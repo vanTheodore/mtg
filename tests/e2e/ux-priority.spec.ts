@@ -274,17 +274,35 @@ test('Resolve All propio no solicita consentimiento compartido', async ({ page }
     const stackCount = await page.locator('section[aria-label="Pila"] ol li').count();
     return waiting === 'TargetSelection' || (waiting === 'Priority' && stackCount === 2);
   }, { timeout: 15_000 }).toBe(true);
-  checkpoint('stack response: Phase conserva Counterspell o solicita su objetivo');
-  if (await page.locator('.app').getAttribute('data-waiting') === 'TargetSelection') {
+  const afterCast = await page.locator('.app').evaluate((element) => ({
+    waiting: element.getAttribute('data-waiting'),
+    viewer: element.getAttribute('data-viewer'),
+    actionsApplied: element.getAttribute('data-actions-applied'),
+    stackCount: document.querySelectorAll('section[aria-label="Pila"] ol li').length
+  }));
+  checkpoint(afterCast.waiting === 'TargetSelection'
+    ? 'diagnóstico: Phase solicitó selección explícita del objetivo de Counterspell'
+    : 'diagnóstico: Phase autoeligió el objetivo y publicó dos objetos en la pila');
+  if (afterCast.waiting === 'TargetSelection') {
     const responseTargets = panel(page).locator('details[data-target-list]');
     if (!(await responseTargets.evaluate((node: HTMLDetailsElement) => node.open))) await responseTargets.locator('summary').click();
     const boltOnStack = responseTargets.locator('button').filter({ hasText: /Elegir Lightning Bolt/ }).first();
     await expect(boltOnStack).toBeVisible();
+    checkpoint('diagnóstico: Phase presentó Lightning Bolt como objetivo accesible');
     await boltOnStack.click();
     checkpoint('stack response: Phase aceptó el objetivo Lightning Bolt');
   }
   await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(beforeResponse);
+  checkpoint('diagnóstico: la respuesta Counterspell avanzó la revisión de Phase');
   await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
+  checkpoint('diagnóstico: Phase devolvió la partida a prioridad');
+  const returnedViewer = await page.locator('.app').getAttribute('data-viewer');
+  const returnedPriority = await panel(page).getAttribute('data-debug-priority');
+  checkpoint(returnedViewer === '1' && returnedPriority === '1'
+    ? 'diagnóstico: el controlador de Counterspell conserva prioridad tras lanzarlo'
+    : returnedViewer === returnedPriority
+      ? 'diagnóstico: Phase concedió prioridad a otro asiento tras el lanzamiento'
+      : 'diagnóstico: snapshot de prioridad y viewer del cliente discrepan');
   await expect(page.locator('.app')).toHaveAttribute('data-viewer', '1');
   const stack = page.locator('section[aria-label="Pila"] ol li');
   await expect(stack).toHaveCount(2);
