@@ -231,8 +231,10 @@ test('Resolve All propio no solicita consentimiento compartido', async ({ page }
   checkpoint('stack response: seleccionada la carta del rival');
   const castResponse = panel(page).locator('button').filter({ hasText: 'Lanzar Counterspell' }).first();
   await expect(castResponse).toBeVisible();
+  checkpoint('stack response: Phase publica Lanzar Counterspell');
   const beforeResponse = await applied(page);
   await castResponse.click();
+  checkpoint('stack response: se envió la acción legal de Counterspell');
   // Counterspell has one legal target in this fixture. Phase can choose it as
   // part of CastSpell and return directly to Priority, or request an explicit
   // target choice; both are valid engine paths and must leave it on the stack.
@@ -241,12 +243,14 @@ test('Resolve All propio no solicita consentimiento compartido', async ({ page }
     const stackCount = await page.locator('section[aria-label="Pila"] ol li').count();
     return waiting === 'TargetSelection' || (waiting === 'Priority' && stackCount === 2);
   }, { timeout: 15_000 }).toBe(true);
+  checkpoint('stack response: Phase conserva Counterspell o solicita su objetivo');
   if (await page.locator('.app').getAttribute('data-waiting') === 'TargetSelection') {
     const responseTargets = panel(page).locator('details[data-target-list]');
     if (!(await responseTargets.evaluate((node: HTMLDetailsElement) => node.open))) await responseTargets.locator('summary').click();
     const boltOnStack = responseTargets.locator('button').filter({ hasText: /Elegir Lightning Bolt/ }).first();
     await expect(boltOnStack).toBeVisible();
     await boltOnStack.click();
+    checkpoint('stack response: Phase aceptó el objetivo Lightning Bolt');
   }
   await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(beforeResponse);
   await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
@@ -255,6 +259,7 @@ test('Resolve All propio no solicita consentimiento compartido', async ({ page }
   await expect(stack).toHaveCount(2);
   await expect(stack.filter({ hasText: 'Counterspell' }).first()).toContainText('Lightning Bolt');
   await expect(page.locator('section[aria-label="Pila"]')).toHaveAttribute('data-empty', 'false');
+  checkpoint('stack response: dos objetos reales visibles en orden inverso');
 
   // Inspect the actual response object and its Phase-published spell target.
   // Opening a target's card view is read-only: it must not dispatch a game action.
