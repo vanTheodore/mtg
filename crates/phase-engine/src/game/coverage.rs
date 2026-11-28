@@ -1705,6 +1705,7 @@ fn fmt_name_sticker_letter_count(stickers: &NameStickerSet, letters: &LetterQuer
             ObjectScope::OwnedLinkedExileCard => "in name stickers on owned linked-exiled card",
             ObjectScope::AmassedArmy => "in name stickers on amassed Army",
             ObjectScope::BatchSource => "in name stickers on batch source",
+            ObjectScope::RingBearer => "in name stickers on Ring-bearer",
             ObjectScope::ChainRootTarget => "in name stickers on chain-root target",
             ObjectScope::GrantingObject => "in name stickers on granting object",
             ObjectScope::SpecificObject { .. } => "in name stickers on bound object",
@@ -1791,6 +1792,7 @@ fn fmt_quantity_ref(qty: &QuantityRef) -> String {
                 ObjectScope::OwnedLinkedExileCard => "owned linked-exiled card",
                 ObjectScope::AmassedArmy => "amassed Army",
                 ObjectScope::BatchSource => "batch source",
+                ObjectScope::RingBearer => "Ring-bearer",
                 ObjectScope::ChainRootTarget => "chain-root target",
                 ObjectScope::GrantingObject => "granting object",
                 ObjectScope::SpecificObject { .. } => "bound object",
@@ -1822,6 +1824,7 @@ fn fmt_quantity_ref(qty: &QuantityRef) -> String {
             ObjectScope::OwnedLinkedExileCard => "owned linked-exiled card's power".into(),
             ObjectScope::AmassedArmy => "amassed Army's power".into(),
             ObjectScope::BatchSource => "batch source's power".into(),
+            ObjectScope::RingBearer => "Ring-bearer's power".into(),
             ObjectScope::ChainRootTarget => "chain-root target's power".into(),
             ObjectScope::GrantingObject => "granting object's power".into(),
             ObjectScope::SpecificObject { .. } => "bound object's power".into(),
@@ -1839,6 +1842,7 @@ fn fmt_quantity_ref(qty: &QuantityRef) -> String {
             ObjectScope::OwnedLinkedExileCard => "owned linked-exiled card's base power".into(),
             ObjectScope::AmassedArmy => "amassed Army's base power".into(),
             ObjectScope::BatchSource => "batch source's base power".into(),
+            ObjectScope::RingBearer => "Ring-bearer's base power".into(),
             ObjectScope::ChainRootTarget => "chain-root target's base power".into(),
             ObjectScope::GrantingObject => "granting object's base power".into(),
             ObjectScope::SpecificObject { .. } => "bound object's base power".into(),
@@ -1856,6 +1860,7 @@ fn fmt_quantity_ref(qty: &QuantityRef) -> String {
             ObjectScope::OwnedLinkedExileCard => "owned linked-exiled card's toughness".into(),
             ObjectScope::AmassedArmy => "amassed Army's toughness".into(),
             ObjectScope::BatchSource => "batch source's toughness".into(),
+            ObjectScope::RingBearer => "Ring-bearer's toughness".into(),
             ObjectScope::ChainRootTarget => "chain-root target's toughness".into(),
             ObjectScope::GrantingObject => "granting object's toughness".into(),
             ObjectScope::SpecificObject { .. } => "bound object's toughness".into(),
@@ -1873,6 +1878,7 @@ fn fmt_quantity_ref(qty: &QuantityRef) -> String {
             ObjectScope::OwnedLinkedExileCard => "owned linked-exiled card's mana value".into(),
             ObjectScope::AmassedArmy => "amassed Army's mana value".into(),
             ObjectScope::BatchSource => "batch source's mana value".into(),
+            ObjectScope::RingBearer => "Ring-bearer's mana value".into(),
             ObjectScope::ChainRootTarget => "chain-root target's mana value".into(),
             ObjectScope::GrantingObject => "granting object's mana value".into(),
             ObjectScope::SpecificObject { .. } => "bound object's mana value".into(),
@@ -1891,6 +1897,7 @@ fn fmt_quantity_ref(qty: &QuantityRef) -> String {
             ObjectScope::OwnedLinkedExileCard => "owned linked-exiled card's colors".into(),
             ObjectScope::AmassedArmy => "amassed Army's colors".into(),
             ObjectScope::BatchSource => "batch source's colors".into(),
+            ObjectScope::RingBearer => "Ring-bearer's colors".into(),
             ObjectScope::ChainRootTarget => "chain-root target's colors".into(),
             ObjectScope::GrantingObject => "granting object's colors".into(),
             ObjectScope::SpecificObject { .. } => "bound object's colors".into(),
@@ -1910,6 +1917,7 @@ fn fmt_quantity_ref(qty: &QuantityRef) -> String {
             }
             ObjectScope::AmassedArmy => "typeline components on amassed Army".into(),
             ObjectScope::BatchSource => "typeline components on batch source".into(),
+            ObjectScope::RingBearer => "typeline components on Ring-bearer".into(),
             ObjectScope::ChainRootTarget => "typeline components on chain-root target".into(),
             ObjectScope::GrantingObject => "typeline components on granting object".into(),
             ObjectScope::SpecificObject { .. } => "typeline components on bound object".into(),
@@ -1927,6 +1935,7 @@ fn fmt_quantity_ref(qty: &QuantityRef) -> String {
             ObjectScope::OwnedLinkedExileCard => "words in owned linked-exiled card's name".into(),
             ObjectScope::AmassedArmy => "words in amassed Army's name".into(),
             ObjectScope::BatchSource => "words in batch source's name".into(),
+            ObjectScope::RingBearer => "words in Ring-bearer's name".into(),
             ObjectScope::ChainRootTarget => "words in chain-root target's name".into(),
             ObjectScope::GrantingObject => "words in granting object's name".into(),
             ObjectScope::SpecificObject { .. } => "words in bound object's name".into(),
@@ -1946,6 +1955,7 @@ fn fmt_quantity_ref(qty: &QuantityRef) -> String {
                 ObjectScope::OwnedLinkedExileCard => "owned linked-exiled card",
                 ObjectScope::AmassedArmy => "amassed Army",
                 ObjectScope::BatchSource => "batch source",
+                ObjectScope::RingBearer => "Ring-bearer",
                 ObjectScope::ChainRootTarget => "chain-root target",
                 ObjectScope::GrantingObject => "granting object",
                 ObjectScope::SpecificObject { .. } => "bound object",
@@ -2176,6 +2186,7 @@ fn fmt_quantity_ref(qty: &QuantityRef) -> String {
             )
         }
         QuantityRef::CrimesCommittedThisTurn => "crimes committed this turn".into(),
+        QuantityRef::RingTemptCount => "completed Ring temptations".into(),
         QuantityRef::EnergyPaidOrLostThisTurn => "energy paid or lost this turn".into(),
         QuantityRef::BendTypesThisTurn => "distinct bend types this turn".into(),
         QuantityRef::LifeGainedThisTurn { player } => {
@@ -3405,6 +3416,7 @@ fn effect_details(effect: &Effect) -> Vec<(String, String)> {
             attack_destination,
             attach_to,
             enters_blocking,
+            additional_members,
             ..
         } => {
             let mut desc = String::new();
@@ -3446,6 +3458,16 @@ fn effect_details(effect: &Effect) -> Vec<(String, String)> {
             d.push(("token".into(), desc));
             if let Some(attacker) = enters_blocking {
                 d.push(("enters_blocking".into(), fmt_target(attacker)));
+            }
+            // Each later member of the list gets its own labels, so every
+            // member's token stays visible in the details. Members are
+            // numbered from 2 because the instruction's own token is the first.
+            for (position, member) in (2..).zip(additional_members) {
+                d.extend(
+                    effect_details(member.effect())
+                        .into_iter()
+                        .map(|(label, value)| (format!("member {position} {label}"), value)),
+                );
             }
         }
         Effect::PutCounter {
@@ -4231,7 +4253,7 @@ fn effect_details(effect: &Effect) -> Vec<(String, String)> {
             d.push(("count".into(), count.to_string()));
             d.push(("zone".into(), fmt_zone(zone)));
         }
-        Effect::RememberCard { target } => {
+        Effect::RememberCard { target, .. } => {
             d.push(("target".into(), fmt_target(target)));
         }
         Effect::ForEachCategory { category, action, .. } => {
@@ -5011,6 +5033,9 @@ fn trigger_details(trig: &TriggerDefinition) -> Vec<(String, String)> {
     if let Some(atf) = &trig.attack_target_filter {
         d.push(("attack target".into(), fmt_attack_target_filter(atf)));
     }
+    if let Some(ordinal) = trig.attack_declaration_ordinal {
+        d.push(("attack declaration ordinal".into(), ordinal.to_string()));
+    }
     // CR 509.3e: the blocker-count threshold decides whether a becomes-blocked
     // trigger fires at all, so it belongs in the parse-diff signature.
     if let Some(threshold) = &trig.blocker_count {
@@ -5185,6 +5210,7 @@ fn fmt_ability_condition(cond: &AbilityCondition) -> String {
             | ObjectScope::OtherRevealedCard
             | ObjectScope::OwnedLinkedExileCard
             | ObjectScope::BatchSource
+            | ObjectScope::RingBearer
             | ObjectScope::ChainRootTarget
             | ObjectScope::GrantingObject
             | ObjectScope::SpecificObject { .. } => format!("target is {}", fmt_target(filter)),
@@ -5312,7 +5338,10 @@ fn fmt_trigger_condition(
         },
         TC::WasPlayed => "was played".into(),
         TC::AdditionalCostPaid { .. } => "additional cost was paid".into(),
-        TC::SourceIsAttacking => "source is attacking".into(),
+        TC::SourceIsAttacking { player } => match player {
+            Some(player) => format!("source is attacking {}", fmt_player_filter(player)),
+            None => "source is attacking".into(),
+        },
         TC::CastVariantPaid { .. } => "cast variant was paid".into(),
         TC::CastVariantPaidPersistent { .. } => "cast variant was paid (persistent)".into(),
         TC::ActivatedAbilityIsNonMana => "activated ability is not a mana ability".into(),
@@ -6113,10 +6142,14 @@ fn replacement_details(repl: &ReplacementDefinition) -> Vec<(String, String)> {
             format!("{:?}", repl.mana_replacement_scope),
         ));
     }
-    if let Some(spec) = &repl.additional_token_spec {
+    if let Some(append) = &repl.additional_token_spec {
         d.push((
             "additional token".into(),
-            without_unspecified_attack_request(format!("{spec:?}")),
+            without_unspecified_attack_request(format!("{:?}", append.spec)),
+        ));
+        d.push((
+            "additional token count".into(),
+            format!("{:?}", append.count),
         ));
     }
     if let Some(specs) = &repl.ensure_token_specs {
@@ -6657,7 +6690,9 @@ fn append_effect_static_carrier_items(
             }
         }
         Effect::Token {
-            static_abilities, ..
+            static_abilities,
+            additional_members,
+            ..
         } if token_static_traversal.includes() => {
             for stat in static_abilities {
                 children.push(build_static_item(
@@ -6666,6 +6701,15 @@ fn append_effect_static_carrier_items(
                     static_registry,
                     token_static_traversal,
                 ));
+            }
+            for member in additional_members {
+                append_effect_static_carrier_items(
+                    member.effect(),
+                    trigger_registry,
+                    static_registry,
+                    token_static_traversal,
+                    children,
+                );
             }
         }
         Effect::Counter {
@@ -9405,10 +9449,19 @@ fn visit_effect_static_carrier_modifications(
             }
         }
         Effect::Token {
-            static_abilities, ..
+            static_abilities,
+            additional_members,
+            ..
         } if token_static_traversal.includes() => {
             for stat in static_abilities {
                 visit_static_modifications(stat, visit);
+            }
+            for member in additional_members {
+                visit_effect_static_carrier_modifications(
+                    member.effect(),
+                    token_static_traversal,
+                    visit,
+                );
             }
         }
         Effect::Counter {
@@ -11755,7 +11808,7 @@ fn extract_trigger_condition_features(
         | TriggerCondition::WasCast { .. }
         | TriggerCondition::WasPlayed
         | TriggerCondition::AdditionalCostPaid { .. }
-        | TriggerCondition::SourceIsAttacking
+        | TriggerCondition::SourceIsAttacking { .. }
         | TriggerCondition::CastVariantPaid { .. }
         | TriggerCondition::CastVariantPaidPersistent { .. }
         | TriggerCondition::ActivatedAbilityIsNonMana
@@ -11949,6 +12002,7 @@ fn window_attr_support(attr: &QuantityRef) -> FeatureSupport {
         | QuantityRef::EnteredThisTurn { .. }
         | QuantityRef::SacrificedThisTurn { .. }
         | QuantityRef::CrimesCommittedThisTurn
+        | QuantityRef::RingTemptCount
         | QuantityRef::EnergyPaidOrLostThisTurn
         | QuantityRef::BendTypesThisTurn
         | QuantityRef::LifeGainedThisTurn { .. }
@@ -12237,6 +12291,7 @@ fn quantity_ref_feature(qref: &QuantityRef) -> (&'static str, FeatureSupport) {
             ObjectScope::OwnedLinkedExileCard => ("OwnedLinkedExileCardPower", Unhandled),
             ObjectScope::AmassedArmy => ("AmassedArmyPower", Handled),
             ObjectScope::BatchSource => ("BatchSourcePower", Handled),
+            ObjectScope::RingBearer => ("RingBearerPower", Handled),
             // Fail-closed `=> 0` in `game/quantity.rs`: no card reads a
             // chain-root target's characteristics yet (CR 601.2c referent is
             // wired for `CountersOn` only).
@@ -12257,6 +12312,7 @@ fn quantity_ref_feature(qref: &QuantityRef) -> (&'static str, FeatureSupport) {
             ObjectScope::OwnedLinkedExileCard => ("OwnedLinkedExileCardBasePower", Unhandled),
             ObjectScope::AmassedArmy => ("AmassedArmyBasePower", Handled),
             ObjectScope::BatchSource => ("BatchSourceBasePower", Handled),
+            ObjectScope::RingBearer => ("RingBearerBasePower", Handled),
             // Fail-closed `=> 0` in `game/quantity.rs`: no card reads a
             // chain-root target's characteristics yet (CR 601.2c referent is
             // wired for `CountersOn` only).
@@ -12277,6 +12333,7 @@ fn quantity_ref_feature(qref: &QuantityRef) -> (&'static str, FeatureSupport) {
             ObjectScope::OwnedLinkedExileCard => ("OwnedLinkedExileCardToughness", Unhandled),
             ObjectScope::AmassedArmy => ("AmassedArmyToughness", Handled),
             ObjectScope::BatchSource => ("BatchSourceToughness", Handled),
+            ObjectScope::RingBearer => ("RingBearerToughness", Handled),
             // Fail-closed `=> 0` in `game/quantity.rs`: no card reads a
             // chain-root target's characteristics yet (CR 601.2c referent is
             // wired for `CountersOn` only).
@@ -12297,6 +12354,7 @@ fn quantity_ref_feature(qref: &QuantityRef) -> (&'static str, FeatureSupport) {
             ObjectScope::OwnedLinkedExileCard => ("OwnedLinkedExileCardManaValue", Handled),
             ObjectScope::AmassedArmy => ("AmassedArmyManaValue", Handled),
             ObjectScope::BatchSource => ("BatchSourceManaValue", Handled),
+            ObjectScope::RingBearer => ("RingBearerManaValue", Handled),
             // Fail-closed `=> 0` in `game/quantity.rs`: no card reads a
             // chain-root target's characteristics yet (CR 601.2c referent is
             // wired for `CountersOn` only).
@@ -12321,6 +12379,7 @@ fn quantity_ref_feature(qref: &QuantityRef) -> (&'static str, FeatureSupport) {
             ObjectScope::OwnedLinkedExileCard => ("OwnedLinkedExileCardColorCount", Handled),
             ObjectScope::AmassedArmy => ("AmassedArmyObjectColorCount", Handled),
             ObjectScope::BatchSource => ("BatchSourceObjectColorCount", Handled),
+            ObjectScope::RingBearer => ("RingBearerObjectColorCount", Handled),
             // Fail-closed `=> 0` in `game/quantity.rs`: no card reads a
             // chain-root target's characteristics yet (CR 601.2c referent is
             // wired for `CountersOn` only).
@@ -12341,6 +12400,7 @@ fn quantity_ref_feature(qref: &QuantityRef) -> (&'static str, FeatureSupport) {
             ObjectScope::OwnedLinkedExileCard => ("OwnedLinkedExileCardNameWordCount", Handled),
             ObjectScope::AmassedArmy => ("AmassedArmyObjectNameWordCount", Handled),
             ObjectScope::BatchSource => ("BatchSourceObjectNameWordCount", Handled),
+            ObjectScope::RingBearer => ("RingBearerObjectNameWordCount", Handled),
             // Fail-closed `=> 0` in `game/quantity.rs`: no card reads a
             // chain-root target's characteristics yet (CR 601.2c referent is
             // wired for `CountersOn` only).
@@ -12365,6 +12425,7 @@ fn quantity_ref_feature(qref: &QuantityRef) -> (&'static str, FeatureSupport) {
             ObjectScope::EventSource => ("EventSourceNameStickerLetterCount", Handled),
             ObjectScope::EventTarget => ("EventTargetNameStickerLetterCount", Handled),
             ObjectScope::BatchSource => ("BatchSourceNameStickerLetterCount", Handled),
+            ObjectScope::RingBearer => ("RingBearerNameStickerLetterCount", Handled),
             // `object_for_scope` has no referent for this scope → fail-closed 0.
             ObjectScope::CostPaidObject => ("CostPaidObjectNameStickerLetterCount", Unhandled),
             // `object_for_scope` has no referent for this scope → fail-closed 0.
@@ -12402,6 +12463,7 @@ fn quantity_ref_feature(qref: &QuantityRef) -> (&'static str, FeatureSupport) {
             }
             ObjectScope::AmassedArmy => ("AmassedArmyObjectTypelineComponentCount", Handled),
             ObjectScope::BatchSource => ("BatchSourceObjectTypelineComponentCount", Handled),
+            ObjectScope::RingBearer => ("RingBearerObjectTypelineComponentCount", Handled),
             // Fail-closed `=> 0` in `game/quantity.rs`: no card reads a
             // chain-root target's characteristics yet (CR 601.2c referent is
             // wired for `CountersOn` only).
@@ -12430,6 +12492,7 @@ fn quantity_ref_feature(qref: &QuantityRef) -> (&'static str, FeatureSupport) {
             }
             ObjectScope::AmassedArmy => ("AmassedArmyManaSymbolsInManaCost", Handled),
             ObjectScope::BatchSource => ("BatchSourceManaSymbolsInManaCost", Handled),
+            ObjectScope::RingBearer => ("RingBearerManaSymbolsInManaCost", Handled),
             // Fail-closed `=> 0` in `game/quantity.rs`: no card reads a
             // chain-root target's characteristics yet (CR 601.2c referent is
             // wired for `CountersOn` only).
@@ -12502,6 +12565,7 @@ fn quantity_ref_feature(qref: &QuantityRef) -> (&'static str, FeatureSupport) {
         QuantityRef::EnteredThisTurn { .. } => ("EnteredThisTurn", Handled),
         QuantityRef::SacrificedThisTurn { .. } => ("SacrificedThisTurn", Handled),
         QuantityRef::CrimesCommittedThisTurn => ("CrimesCommittedThisTurn", Handled),
+        QuantityRef::RingTemptCount => ("RingTemptCount", Handled),
         QuantityRef::EnergyPaidOrLostThisTurn => ("EnergyPaidOrLostThisTurn", Handled),
         QuantityRef::BendTypesThisTurn => ("BendTypesThisTurn", Handled),
         QuantityRef::LifeGainedThisTurn { .. } => ("LifeGainedThisTurn", Handled),
@@ -18853,7 +18917,10 @@ mod tests {
         };
         let details = |attack_request: TokenAttackRequest| {
             let mut repl = ReplacementDefinition::new(ReplacementEvent::CreateToken);
-            repl.additional_token_spec = Some(Box::new(spec(attack_request.clone())));
+            repl = repl.additional_token_spec(
+                spec(attack_request.clone()),
+                QuantityExpr::Fixed { value: 1 },
+            );
             repl.ensure_token_specs = Some(vec![spec(attack_request)]);
             replacement_details(&repl)
         };
@@ -18906,6 +18973,7 @@ mod tests {
             supertypes: vec![],
             static_abilities: vec![],
             enter_with_counters: vec![],
+            additional_members: Vec::new(),
         };
         let token_detail = |effect: &Effect| {
             effect_details(effect)
@@ -18923,6 +18991,65 @@ mod tests {
         }));
         assert!(named.contains("attacking Player"), "{named}");
         assert_ne!(named, unnamed);
+    }
+
+    /// Every member of a shared-verb token list keeps its own detail labels,
+    /// so no member's token is hidden behind another's.
+    #[test]
+    fn token_list_members_render_under_their_own_labels() {
+        use crate::types::ability::{TokenAttackDestination, TokenCreationMember};
+
+        let token = |name: &str| Effect::Token {
+            enters_blocking: None,
+            name: name.to_string(),
+            power: PtValue::Fixed(1),
+            toughness: PtValue::Fixed(1),
+            types: vec!["Creature".to_string(), name.to_string()],
+            colors: vec![],
+            keywords: vec![],
+            tapped: false,
+            count: QuantityExpr::Fixed { value: 1 },
+            owner: TargetFilter::Controller,
+            attach_to: None,
+            enters_attacking: false,
+            attack_destination: TokenAttackDestination::ControllerChooses,
+            supertypes: vec![],
+            static_abilities: vec![],
+            enter_with_counters: vec![],
+            additional_members: Vec::new(),
+        };
+        let mut list = token("Snake");
+        let Effect::Token {
+            additional_members, ..
+        } = &mut list
+        else {
+            unreachable!()
+        };
+        additional_members.extend(
+            ["Wolf", "Elephant"]
+                .map(|name| TokenCreationMember::new(token(name)).expect("single token")),
+        );
+
+        let details = effect_details(&list);
+        let token_detail = |label: &str| {
+            details
+                .iter()
+                .find(|(found, _)| found == label)
+                .map(|(_, value)| value.as_str())
+        };
+        assert_eq!(token_detail("token"), Some("+1/+1 Snake (Creature Snake)"));
+        assert_eq!(
+            token_detail("member 2 token"),
+            Some("+1/+1 Wolf (Creature Wolf)")
+        );
+        assert_eq!(
+            token_detail("member 3 token"),
+            Some("+1/+1 Elephant (Creature Elephant)")
+        );
+        assert_eq!(
+            details.iter().filter(|(label, _)| label == "token").count(),
+            1
+        );
     }
 
     /// A copy-token instruction's named attack destination reaches the parse
@@ -21144,6 +21271,7 @@ have been revealed, Aggressive Detective deals 2 damage to each opponent.";
                 supertypes: vec![],
                 static_abilities: vec![static_ability],
                 enter_with_counters: vec![],
+                additional_members: Vec::new(),
             },
         )
     }
@@ -26461,6 +26589,7 @@ have been revealed, Aggressive Detective deals 2 damage to each opponent.";
                     supertypes: vec![],
                     static_abilities: vec![],
                     enter_with_counters: vec![],
+                    additional_members: Vec::new(),
                 },
             )
             .description(
@@ -26512,6 +26641,7 @@ have been revealed, Aggressive Detective deals 2 damage to each opponent.";
                             },
                         },
                     )],
+                    additional_members: Vec::new(),
                 },
             )
             .description(oracle.to_string()),
