@@ -10,16 +10,25 @@ import { checkpoint } from './support/e2e-checkpoint';
  * inspect engine snapshots and wait for revision changes; the UI never predicts
  * a recommendation, legal action or resolution boundary.
  */
-async function openScenario(page: Page, id: string, handoffMode: 'turn' | 'every' = 'turn', debug = false) {
+const configuredHandoffMode = new WeakMap<Page, 'turn' | 'every'>();
+const scryfallRoutes = new WeakSet<Page>();
+
+async function openScenario(page: Page, id: string, handoffMode: 'turn' | 'every' = 'turn') {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.addInitScript((mode) => {
-    // Compatibility input: this is migrated to temporary P0 Full Control for
-    // the fixture, preventing an automatic pass from racing the test setup.
-    localStorage.setItem('mesa:autoPass', 'off');
-    localStorage.setItem('mesa:handoffMode', mode);
-  }, handoffMode);
-  await page.route('**/api.scryfall.com/**', (route) => route.abort());
-  await page.goto(`/?e2e-scenario=${id}${debug ? '&e2e-debug=1' : ''}`);
+  if (configuredHandoffMode.get(page) !== handoffMode) {
+    await page.addInitScript((mode) => {
+      // Compatibility input: this is migrated to temporary P0 Full Control for
+      // the fixture, preventing an automatic pass from racing the test setup.
+      localStorage.setItem('mesa:autoPass', 'off');
+      localStorage.setItem('mesa:handoffMode', mode);
+    }, handoffMode);
+    configuredHandoffMode.set(page, handoffMode);
+  }
+  if (!scryfallRoutes.has(page)) {
+    await page.route('**/api.scryfall.com/**', (route) => route.abort());
+    scryfallRoutes.add(page);
+  }
+  await page.goto(`/?e2e-scenario=${id}`);
   const app = page.locator('.app');
   await expect(app).toHaveAttribute('data-waiting', /.+/, { timeout: 30_000 });
   await expect(page.locator('section[aria-label="Decisión pendiente"]')).toBeVisible();
@@ -178,15 +187,12 @@ test('handoff estricto oculta y después identifica la mano privada del asiento 
   await expect(page.locator('section[aria-label^="Tu mano"] .fallback-name')).toContainText('Spectral Sailor');
 });
 
-test('Resolve All propio no solicita consentimiento compartido', async ({ page }, testInfo) => {
-  test.setTimeout(180_000);
-  const driver = await openScenario(page, 'priority-resolve-own', 'turn', true);
+async function putCounterspellOnStack(page: Page) {
+  const driver = await openScenario(page, 'priority-resolve-own', 'every');
   const beforeCast = await applied(page);
   const bolt = driver.hand.locator('[data-card-id]').filter({ hasText: 'Lightning Bolt' }).first();
   await expect(bolt).toBeVisible();
-  checkpoint('stack response: Lightning Bolt visible en la mano inicial');
   await driver.clickCard(bolt);
-  checkpoint('stack response: Lightning Bolt seleccionado sin salir de prioridad');
   const cast = panel(page).locator('button').filter({ hasText: 'Lanzar Lightning Bolt' }).first();
   await expect(cast).toBeVisible();
   await cast.click();
@@ -196,7 +202,6 @@ test('Resolve All propio no solicita consentimiento compartido', async ({ page }
   const opponent = targets.locator('button').filter({ hasText: /^Elegir Jugador 2$/ }).first();
   await expect(opponent).toBeVisible();
   await opponent.click();
-  checkpoint('stack response: Phase aceptó el objetivo del hechizo inicial');
   await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(beforeCast);
   await expect(page.locator('section[aria-label="Pila"] ol li')).toHaveCount(1);
   await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
@@ -216,103 +221,49 @@ test('Resolve All propio no solicita consentimiento compartido', async ({ page }
   await expect(page.locator('.app main[data-board-region]')).toHaveAttribute('aria-hidden', 'true');
   await expect(page.locator('section[aria-label^="Tu mano"]')).toHaveCount(0);
   await handoff.locator('button').click();
-  checkpoint('stack response: confirmar la privacidad del asiento con prioridad');
-
   const responseCard = driver.hand.locator('[data-card-id]').filter({ hasText: 'Counterspell' }).first();
   await expect(responseCard).toBeVisible();
-  checkpoint('stack response: carta Counterspell visible antes de responder');
   await openMoreOptions(page);
   const full = advanced(page).locator('button[data-priority-mode="FullControl"]');
   await full.click();
   await waitForPrioritySync(page, 'FullControl', 0);
-  checkpoint('stack response: Full Control sincronizado con Phase');
-
   await driver.clickCard(responseCard);
-  checkpoint('stack response: interacción de selección terminada');
-  const decision = panel(page);
-  const selectedPrompt = decision.locator('[aria-label="Carta seleccionada: Counterspell"]');
-  const debugState = await decision.evaluate((element) => ({
-    waiting: element.getAttribute('data-waiting'),
-    viewer: element.getAttribute('data-debug-viewer'),
-    priority: element.getAttribute('data-debug-priority'),
-    revision: element.getAttribute('data-debug-revision'),
-    selectedId: element.getAttribute('data-debug-selected-id'),
-    selectedObjectId: element.getAttribute('data-debug-selected-object-id'),
-    selectedObjectPresent: element.getAttribute('data-debug-selected-object-present'),
-    byObjectKey: element.getAttribute('data-debug-by-object-key'),
-    actionCount: element.getAttribute('data-debug-selected-action-count'),
-    castCount: element.getAttribute('data-debug-cast-count'),
-    actionTypes: element.getAttribute('data-debug-action-types'),
-    globalActionCount: element.getAttribute('data-debug-global-action-count'),
-    globalCastObjectIds: element.getAttribute('data-debug-global-cast-object-ids')
-  }));
-  if (debugState.waiting !== 'Priority' || debugState.viewer !== debugState.priority) {
-    checkpoint('diagnóstico: la decisión o el asiento activo cambió durante selección');
-  } else if (debugState.selectedObjectPresent !== 'true') {
-    checkpoint('diagnóstico: la selección de Counterspell no llegó al modelo del panel');
-  } else if (debugState.byObjectKey !== 'true') {
-    checkpoint('diagnóstico: el objeto seleccionado no tiene clave en legal.by_object');
-  } else if (debugState.castCount === '0' && JSON.parse(debugState.globalCastObjectIds ?? '[]').includes(Number(debugState.selectedId))) {
-    checkpoint('diagnóstico: CastSpell está en legal.actions pero falta en legal.by_object');
-  } else if (debugState.castCount === '0') {
-    checkpoint('diagnóstico: el snapshot legal de Phase/bridge no contiene CastSpell para Counterspell');
-  } else {
-    checkpoint('diagnóstico: CastSpell está proyectado; revisar rama DOM/nombre accesible');
-  }
-  await expect(selectedPrompt, `Diagnóstico E2E acotado: ${JSON.stringify(debugState)}`).toBeVisible();
-  const castResponse = selectedPrompt.locator('button').filter({ hasText: 'Lanzar Counterspell' }).first();
+
+  const castResponse = panel(page).locator('button').filter({ hasText: 'Lanzar Counterspell' }).first();
   await expect(castResponse).toBeVisible();
-  checkpoint('stack response: Phase publica Lanzar Counterspell');
   const beforeResponse = await applied(page);
   await castResponse.click();
-  checkpoint('stack response: se envió la acción legal de Counterspell');
-  // Counterspell has one legal target in this fixture. Phase can choose it as
-  // part of CastSpell and return directly to Priority, or request an explicit
-  // target choice; both are valid engine paths and must leave it on the stack.
   await expect.poll(async () => {
     const waiting = await page.locator('.app').getAttribute('data-waiting');
     const stackCount = await page.locator('section[aria-label="Pila"] ol li').count();
     return waiting === 'TargetSelection' || (waiting === 'Priority' && stackCount === 2);
   }, { timeout: 15_000 }).toBe(true);
-  const afterCast = await page.locator('.app').evaluate((element) => ({
-    waiting: element.getAttribute('data-waiting'),
-    viewer: element.getAttribute('data-viewer'),
-    actionsApplied: element.getAttribute('data-actions-applied'),
-    stackCount: document.querySelectorAll('section[aria-label="Pila"] ol li').length
-  }));
-  checkpoint(afterCast.waiting === 'TargetSelection'
-    ? 'diagnóstico: Phase solicitó selección explícita del objetivo de Counterspell'
-    : 'diagnóstico: Phase autoeligió el objetivo y publicó dos objetos en la pila');
-  if (afterCast.waiting === 'TargetSelection') {
+  if (await page.locator('.app').getAttribute('data-waiting') === 'TargetSelection') {
     const responseTargets = panel(page).locator('details[data-target-list]');
     if (!(await responseTargets.evaluate((node: HTMLDetailsElement) => node.open))) await responseTargets.locator('summary').click();
     const boltOnStack = responseTargets.locator('button').filter({ hasText: /Elegir Lightning Bolt/ }).first();
     await expect(boltOnStack).toBeVisible();
-    checkpoint('diagnóstico: Phase presentó Lightning Bolt como objetivo accesible');
     await boltOnStack.click();
-    checkpoint('stack response: Phase aceptó el objetivo Lightning Bolt');
   }
   await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(beforeResponse);
-  checkpoint('diagnóstico: la respuesta Counterspell avanzó la revisión de Phase');
   await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
-  checkpoint('diagnóstico: Phase devolvió la partida a prioridad');
-  const returnedViewer = await page.locator('.app').getAttribute('data-viewer');
-  const returnedPriority = await panel(page).getAttribute('data-debug-priority');
-  checkpoint(returnedViewer === '1' && returnedPriority === '1'
-    ? 'diagnóstico: el controlador de Counterspell conserva prioridad tras lanzarlo'
-    : returnedViewer === returnedPriority
-      ? 'diagnóstico: Phase concedió prioridad a otro asiento tras el lanzamiento'
-      : 'diagnóstico: snapshot de prioridad y viewer del cliente discrepan');
   await expect(page.locator('.app')).toHaveAttribute('data-viewer', '1');
-  const stack = page.locator('section[aria-label="Pila"] ol li');
-  await expect(stack).toHaveCount(2);
-  await expect(stack.filter({ hasText: 'Counterspell' }).first()).toContainText('Lightning Bolt');
-  await expect(page.locator('section[aria-label="Pila"]')).toHaveAttribute('data-empty', 'false');
-  checkpoint('stack response: dos objetos reales visibles en orden inverso');
-
-  // Inspect the actual response object and its Phase-published spell target.
-  // Opening a target's card view is read-only: it must not dispatch a game action.
   const stackPanel = page.locator('section[aria-label="Pila"]');
+  const stack = stackPanel.locator('ol li');
+  await expect(stack).toHaveCount(2);
+  await expect(stack.nth(0).getByRole('button')).toHaveAttribute('aria-label', /Se resolverá primero: Counterspell/);
+  await expect(stack.nth(1).getByRole('button')).toHaveAttribute('aria-label', /Posición 2: Lightning Bolt/);
+  await expect(stackPanel).toHaveAttribute('data-empty', 'false');
+  return stackPanel;
+}
+
+test('Resolve All propio no solicita consentimiento compartido', async ({ page }, testInfo) => {
+  test.setTimeout(180_000);
+  const stackPanel = await putCounterspellOnStack(page);
+
+  // Targets are deliberately inspect-on-demand: first inspect the actual
+  // response row, then assert its Phase-published spell target.
+  // Opening a target's card view is read-only: it must not dispatch a game action.
   const responseEntry = stackPanel.getByRole('button', { name: /Se resolverá primero: Counterspell/ });
   const beforeInspect = await applied(page);
   checkpoint('stack inspect: enfocar la respuesta superior por teclado');
@@ -320,6 +271,7 @@ test('Resolve All propio no solicita consentimiento compartido', async ({ page }
   await page.keyboard.press('Enter');
   await expect(responseEntry).toHaveAttribute('aria-pressed', 'true');
   await expect(stackPanel).toContainText('Objetivos publicados por Phase');
+  await expect(stackPanel).toContainText('Lightning Bolt');
   checkpoint('stack inspect: mostrar el objetivo publicado por Phase');
   const inspectTarget = stackPanel.getByRole('button', { name: /Inspeccionar objetivo .*Lightning Bolt/ });
   await expect(inspectTarget).toBeVisible();
@@ -335,6 +287,54 @@ test('Resolve All propio no solicita consentimiento compartido', async ({ page }
   await inspection.getByRole('button', { name: 'Cerrar' }).click();
   expect(await applied(page)).toBe(beforeInspect);
   checkpoint('stack inspect: cerrar vista sin cambiar acciones de Phase');
+
+  // Continue through real Phase priority passes so the response resolves and
+  // the countered Lightning Bolt leaves the stack under engine authority.
+  const p1Pass = panel(page).locator('[data-decision-primary]');
+  await expect(p1Pass).toContainText('Pasar');
+  const beforeP1Pass = await applied(page);
+  await p1Pass.click();
+  await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(beforeP1Pass);
+  await expect(page.locator('.app')).toHaveAttribute('data-viewer', '0');
+  const p0Handoff = page.locator('.handoff');
+  await expect(p0Handoff).toBeVisible();
+  await expect(page.locator('.app main[data-board-region]')).toHaveAttribute('aria-hidden', 'true');
+  await p0Handoff.locator('button').click();
+  await expect(page.locator('.app')).toHaveAttribute('data-viewer', '0');
+  await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
+
+  const p0Pass = panel(page).locator('[data-decision-primary]');
+  await expect(p0Pass).toContainText('Pasar');
+  const beforeCounterspellResolution = await applied(page);
+  await p0Pass.click();
+  await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(beforeCounterspellResolution);
+  await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
+  await expect(page.locator('.app')).toHaveAttribute('data-viewer', '0');
+  await expect(page.locator('section[aria-label="Pila"] ol li')).toHaveCount(0);
+  const history = page.locator('section[aria-label="Registro de la partida"]');
+  await history.locator('details summary').click();
+  await expect(history).toContainText('Lightning Bolt fue contrarrestado.');
+  await page.screenshot({ path: testInfo.outputPath('stack-counterspell-resolved-1440.png'), animations: 'disabled' });
+  checkpoint('stack response: Phase resolvió Counterspell y retiró Lightning Bolt de la pila');
+
+  const nextAction = panel(page).locator('[data-decision-primary]');
+  await expect(nextAction).toBeVisible();
+  const beforeNextAction = await applied(page);
+  await nextAction.click();
+  await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(beforeNextAction);
+  checkpoint('stack response: la interacción posterior vuelve a ejecutar una acción legal');
+});
+
+test('20 repeticiones de la respuesta real conservan prioridad, identidad y pila Phase', async ({ page }) => {
+  test.setTimeout(2_000_000);
+  for (let repetition = 0; repetition < 20; repetition += 1) {
+    const stackPanel = await putCounterspellOnStack(page);
+    await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
+    await expect(page.locator('.app')).toHaveAttribute('data-viewer', '1');
+    await expect(stackPanel.locator('ol li')).toHaveCount(2);
+    await expect(stackPanel.locator('ol li').first().getByRole('button'))
+      .toHaveAttribute('aria-label', /Se resolverá primero: Counterspell/);
+  }
 });
 
 test('una pila vacía no se presenta como Resolve All satisfactorio', async ({ page }) => {

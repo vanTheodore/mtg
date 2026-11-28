@@ -492,9 +492,19 @@ for (const mode of MODES) {
       await expect(app(page)).toHaveAttribute('data-waiting', 'Priority');
       await expect(app(page)).toHaveAttribute('data-viewer', '1');
 
-      const counterspellEntry = page.locator('section[aria-label="Pila"] ol li').filter({ hasText: 'Counterspell' }).first();
-      const counterspellDetails = await counterspellEntry.innerText();
+      const stackPanel = page.locator('section[aria-label="Pila"]');
+      const counterspellEntry = stackPanel.locator('ol li').filter({ hasText: 'Counterspell' }).first();
+      const counterspellRow = counterspellEntry.getByRole('button', { name: /Se resolverá primero: Counterspell/ });
+      const beforeInspection = await applied(page);
+      await counterspellRow.click();
+      await expect(counterspellRow).toHaveAttribute('aria-pressed', 'true');
+      const targetInspection = stackPanel.getByRole('button', { name: /Inspeccionar objetivo .*Lightning Bolt/ });
+      await expect(targetInspection).toBeVisible();
+      const counterspellDetails = await stackPanel.locator('.inspection').innerText();
       const counterspellTargetsBolt = counterspellDetails.includes('Lightning Bolt');
+      expect(await applied(page)).toBe(beforeInspection);
+      await expect(app(page)).toHaveAttribute('data-waiting', 'Priority');
+      await expect(app(page)).toHaveAttribute('data-viewer', '1');
       const trace = await traceEntries(page);
       const automaticPasses = await autoPassCount(page);
       const responseCastAccepted = acceptedActions(trace, ['CastSpell']) >= 2

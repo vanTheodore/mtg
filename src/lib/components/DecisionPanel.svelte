@@ -89,11 +89,6 @@
   import DecisionTiers from './DecisionTiers.svelte';
 
   const s = $derived(session.snapshot);
-  // Opt-in, bounded diagnostics for the Phase response E2E. Never expose action
-  // metadata in normal gameplay; this reports only the current viewer's selected
-  // object and its own legal action projection.
-  const e2eDebug = typeof window !== 'undefined'
-    && new URLSearchParams(window.location.search).get('e2e-debug') === '1';
 
   /**
    * En el teléfono este panel se fija al borde de la pantalla (arena.css, «un
@@ -314,24 +309,7 @@
   }
 </script>
 
-<section
-  class="decision"
-  aria-label="Decisión pendiente"
-  data-waiting={kind ?? 'none'}
-  data-debug-viewer={e2eDebug ? s?.viewer ?? 'none' : undefined}
-  data-debug-priority={e2eDebug ? s?.state.priority_player ?? 'none' : undefined}
-  data-debug-revision={e2eDebug ? s?.revision ?? 'none' : undefined}
-  data-debug-selected-id={e2eDebug ? session.selected ?? 'none' : undefined}
-  data-debug-selected-object-id={e2eDebug ? selected?.id ?? 'none' : undefined}
-  data-debug-selected-object-present={e2eDebug ? String(selected !== undefined) : undefined}
-  data-debug-by-object-key={e2eDebug ? String(selected !== undefined && Object.hasOwn(s?.legal.by_object ?? {}, String(selected.id))) : undefined}
-  data-debug-selected-action-count={e2eDebug ? String(selectedActions.length) : undefined}
-  data-debug-cast-count={e2eDebug ? String(casts.length) : undefined}
-  data-debug-action-types={e2eDebug ? selectedActions.map((action) => action.type).join(',') : undefined}
-  data-debug-global-action-count={e2eDebug ? String(s?.legal.actions.length ?? 0) : undefined}
-  data-debug-global-cast-object-ids={e2eDebug ? JSON.stringify((s?.legal.actions ?? []).filter((action) => action.type === 'CastSpell').map((action) => actionObjectId(action)).filter((id): id is number => id !== undefined)) : undefined}
-  bind:this={root}
->
+<section class="decision" aria-label="Decisión pendiente" data-waiting={kind ?? 'none'} bind:this={root}>
   <!-- UX-DECISION: la cabecera es información contextual pura (turno, fase,
        prioridad, datos necesarios y consecuencia). Conserva los aria-label que
        el HUD y las pruebas de accesibilidad ya conocen. -->
