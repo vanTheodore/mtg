@@ -69,27 +69,32 @@
 - `bun scripts/stack-projection-benchmark.ts`: siete medianas calentadas, sólo proyección (no browser/Svelte). Base reproduce la proyección inline original del panel en `1c4e6dc`; actual proyecta el DTO nuevo. Medianas por estado (ejecución aislada): 0 objetos **0,169 → 0,046 μs**; 1 **0,386 → 0,343 μs**; 8 **0,967 → 1,569 μs**; 24 **4,087 → 5,945 μs**; 100 **16,145 → 20,917 μs**; 500 **138,566 → 164,274 μs**. Para 24 objetos son +1,86 μs absolutos; para 500, +0,026 ms. El nuevo proyector añade campos/grupos de Phase; la medida no equivale a latencia de interacción ni a coste de render.
 - `bun run engine:verify`: **aprobado**, todos los cinco hashes de árbol coinciden con el pin Phase `35a7946e`.
 - `git diff --check`: aprobado.
-- Chromium E2E, test de interacción, accesibilidad automatizada y regresiones de combate/decisión **no ejecutados localmente**: el entorno no tiene Rust/Cargo, fixture WASM E2E ni Chromium. La PR #80 sí ejecutó sus propios gates, pero no cubre estos cambios nuevos.
+- Chromium E2E, test de interacción, accesibilidad automatizada y regresiones de combate/decisión **no ejecutados localmente**: el entorno no tiene Rust/Cargo, fixture WASM E2E ni Chromium. CI de PR #81 sí construyó Phase WASM y ejecutó la regresión UX-PRIORITY con Chromium; falló en la sincronización de la respuesta Counterspell (detalle abajo), así que no se considera integración aceptada.
 
-### Medición pendiente (no reportar como aprobada)
+### Resultado CI y medición pendiente (no reportar como aprobada)
 
-No fue posible obtener en este sandbox mediciones reales del coste de render/acción, recuento de renders, interacción de toque, ni cambios de composición en Chromium. El benchmark de proyección y el delta de bundle anteriores no sustituyen esos datos. Se añadió `tests/e2e/stack-panel.spec.ts` para generar capturas reales de pila vacía a **320, 390, 768 y 1440 px**, y una respuesta real con inspección a 1440 px; deben descargarse del artefacto `playwright-results` de CI tras ejecutarse. No se afirma evidencia visual hasta que ese test pase.
+- CI Mesa `46193514106` (commit inicial `b978626`) y `46195353478` (`2ed1229`) pasó typecheck/unit/build, WASM y escenarios nativos, pero falló UX-PRIORITY evidence, el focused UX-PRIORITY y el gate obligatorio. En `46195353478`, UX-DECISION, UX-HAND y doble activación pasaron; otros jobs dependientes quedaron omitidos.
+- CI `46196990189` (código en `5676d35`) repitió los fallos UX-PRIORITY; pasaron typecheck/unit/build, WASM, escenarios nativos, UX-DECISION, UX-HAND y doble activación. La anotación del focused test fue `Resolve All propio no solicita consentimiento compartido`, línea 181, con checkpoints hasta «seleccionada la carta del rival» pero sin que aparezca la acción de lanzar Counterspell. El objetivo causal exacto sigue sin determinarse.
+- Se añadieron checkpoints de diagnóstico y se compactó el contexto del panel. CI `46197097906` (código de prueba `90e888c`) volvió a fallar UX-PRIORITY evidence y el focused UX-PRIORITY; typecheck/unit/build, WASM, escenarios nativos, UX-DECISION, UX-HAND y doble activación pasaron. Sus checkpoints llegan hasta la selección de Counterspell pero no a «Phase publica Lanzar Counterspell». La inferencia es que el timeout está antes de enviar la acción, pero no se obtuvo estado DOM/trace para conocer por qué. `gh run download` del artefacto `failed-ux-priority-regressions` devolvió EOF; no se debe presentar la causa como conocida.
+- `46198664610`, sobre el mismo contenido de E2E que `90e888c` más documentación, estaba en curso al actualizar este informe; typecheck/unit/build pasó y WASM/native seguían en curso. No hay todavía resultado final para este SHA.
+- La medición de render/acción, renders, toque y composición sigue pendiente; el bundle/projection benchmark no la sustituye. No se afirma evidencia visual de `stack-panel.spec.ts` ni se cuentan los jobs omitidos como aprobados.
 
 ## Escenarios cubiertos y límites
 
 - **Fixture/proyección:** vacía, pila de 24 entradas, ids únicos, orden inverso, selección objetivo, etiquetas y grupo publicados por Phase, ausencia de arco sin ancla, evento de resolución no inferido por desaparición. Es cobertura de presentación, no partida real.
 - **Contrato:** tipos/referencias del pin Phase, hashes vendor y pruebas frontend de DTO. Sin cambios del puente.
-- **Integración E2E añadida, pendiente de ejecutar:** `stack-panel.spec.ts` prueba la pila vacía en cuatro anchos y una respuesta Phase de `Lightning Bolt`, con selección teclado/objetivo y sin incremento de acciones. `ux-priority.spec.ts` amplía la partida Phase con respuesta `Counterspell`, inspección del objetivo `Lightning Bolt` (sin despacho) y dos capturas a 1440 px. Ejecutará sólo si CI genera/descarga fixtures y WASM E2E.
+- **Integración Phase E2E en CI:** UX-PRIORITY se ejecutó con fixtures/WASM generados en el mismo run, pero falló antes de aceptar la respuesta Counterspell. `stack-panel.spec.ts` y matriz completa Chromium no figuran como evidencia aprobada; donde CI los omitió, se mantienen como no ejecutados.
 - **Partida real / Chromium local:** no ejecutada.
 - No hay escenario integrado de pila larga, copia explícita, habilidad activada/disparada, objetivo que pierde legalidad, decisión durante resolución, contrarresto real, resincronización pendiente ni toque real. No contar esos casos como aprobados.
 - La pila no presenta resultados predictivos. La selección del objetivo no los modifica. El historial confirma sólo lo que Phase publica.
 
 ## Riesgos residuales y misión siguiente
 
-1. Confirmar que `46192348587` termina verde y que CI del HEAD de esta rama ejecuta el nuevo E2E sin omitidos/reintentos.
-2. Descargar y revisar capturas de los cuatro anchos; corregir clipping, overlap o tablero/mano desplazados si se demuestra en navegador.
-3. Medir renders/latencias reales en Chromium contra `1c4e6dc`; el bundle incremental ya se midió localmente (2.650 B gzip agregado).
-4. Añadir fixtures/integración real para contrahechizo, habilidad, copia, objetivo que deja de ser válido, decisión durante resolución, pila extensa y reconexión. Para cualquier semántica de copia genérica, abrir primero una misión de contrato: el dato actual es insuficiente para etiquetarla con certeza.
-5. Riesgo actual: el inspector de objetivos usa la vista de inspección de carta ya existente (sólo abre la vista, nunca dispara la acción automáticamente); separar una vista de objetivo estrictamente read-only podría reducir confusión si las pruebas de usabilidad lo requieren.
+1. Diagnosticar por qué el botón de acción legal de Counterspell no aparece tras el handoff y selección de la carta. Obtener trace/reporte Playwright del artifact o añadir una aserción diagnóstica acotada (estado `waiting`, `viewer`, etiqueta de superficie y conteo de acción), sin incluir datos rivales ocultos ni inferir legalidad desde la UI; después corregir y repetir el focused E2E.
+2. Verificar el resultado final del run `46198664610` y del último SHA del Draft; todos los gates obligatorios deben pasar, sin tratar omisiones como aprobaciones.
+3. Descargar y revisar capturas de los cuatro anchos; corregir clipping, overlap o tablero/mano desplazados si se demuestra en navegador.
+4. Medir renders/latencias reales en Chromium contra `1c4e6dc`; el bundle incremental ya se midió localmente (2.650 B gzip agregado).
+5. Añadir fixtures/integración real para contrahechizo, habilidad, copia, objetivo que deja de ser válido, decisión durante resolución, pila extensa y reconexión. Para cualquier semántica de copia genérica, abrir primero una misión de contrato: el dato actual es insuficiente para etiquetarla con certeza.
+6. Riesgo actual: el inspector de objetivos usa la vista de inspección de carta ya existente (sólo abre la vista, nunca dispara la acción automáticamente); separar una vista de objetivo estrictamente read-only podría reducir confusión si las pruebas de usabilidad lo requieren.
 
-**Recomendación:** misión `UX-STACK-QA` sobre este Draft: cerrar la matriz Chromium completa y métricas, capturar evidencias reales de una respuesta a 320/390/768/1440, y ampliar fixtures Phase reales para los escenarios no cubiertos sin tocar el motor ni su pin.
+**Recomendación:** misión `UX-STACK-QA` sobre este Draft: resolver y validar la respuesta Counterspell primero, después cerrar gates Chromium y métricas, revisar capturas reales a 320/390/768/1440, y ampliar fixtures Phase para los escenarios no cubiertos sin tocar el motor ni su pin.
