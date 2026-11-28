@@ -79,6 +79,23 @@ fn scenario() -> GameScenario {
     game
 }
 
+/// A real two-seat Ward trigger, not a fabricated payment prompt. The printed
+/// Ward cost is in the pin's curated integration fixture, not Mesa's card pack.
+fn write_ward_fixture(out: &Path, db: &CardDatabase) {
+    use engine::types::actions::GameAction;
+    let mut board = scenario();
+    let fixture_db = CardDatabase::from_integration_fixture_cached().expect("Phase integration fixture");
+    let ward = board.add_real_card(P1, "Auntie Ool, Cursewretch", Zone::Battlefield, &fixture_db);
+    board.add_vanilla(P0, 2, 4);
+    let bolt = board.add_real_card(P0, "Lightning Bolt", Zone::Hand, db);
+    board.with_mana_pool(P0, vec![ManaUnit::new(ManaType::Red, ObjectId(0), false, vec![])]);
+    let mut runner = board.build();
+    runner.cast(bolt).target_object(ward).commit();
+    for _ in 0..2 { runner.act(GameAction::PassPriority).expect("pass to Ward"); }
+    assert!(matches!(runner.state().waiting_for, WaitingFor::UnlessPayment { player: P0, .. }));
+    write_runner_fixture(out, "ward-blight", runner);
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() != 3 {
@@ -89,6 +106,8 @@ fn main() {
         .expect("Phase card database");
     let out = Path::new(&args[2]);
     fs::create_dir_all(out).expect("create fixture output directory");
+
+    write_ward_fixture(out, &db);
 
     // 1 · Targeting / manual payment / cancellation: the real printed spell is
     // in hand. No deck order or turn advancement.

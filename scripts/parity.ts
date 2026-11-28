@@ -3,7 +3,7 @@
 const cargo = process.env.CARGO ?? 'cargo';
 const seeds = (process.env.PARITY_SEEDS ?? '42,7,123').split(',').map(Number);
 const steps = process.env.PARITY_STEPS ?? '80';
-const args = [cargo, 'run', '-p', 'mtg-engine-wasm', '--bin', 'parity', '-j', '1'];
+const args = [cargo, 'run', '--locked', '-p', 'mtg-engine-wasm', '--bin', 'parity', '-j', '1'];
 if (process.env.CARGO_OFFLINE === '1') args.push('--offline', '--config', '.cargo/offline.toml');
 args.push('--', 'data/mtgjson/test_fixture.json', 'static/data/decks.json');
 

@@ -1,14 +1,6 @@
 <script lang="ts">
-  /**
-   * `WaitingFor::ChooseTokenHost` — digital-only Alchemy, no CR entry: a batch
-   * token entry ("one or more creatures enter … attached to one of them")
-   * stamped every matching entrant, and the controller picks the host.
-   *
-   * The engine's note is explicit that this is a CHOICE, not a target, so
-   * hexproof / shroud / protection never filtered the list: the block must not
-   * imply otherwise. It shows exactly the hosts Phase published and answers with
-   * the `ChooseTarget` action the engine also lists.
-   */
+  // CR 115.10a: the choice belongs to the current token, not necessarily
+  // to a boon or to creatures that have just entered the battlefield.
   import { session } from '#lib/game/session.svelte.ts';
   import { targetLabel } from '#lib/game/interaction.ts';
 
@@ -23,8 +15,8 @@
   <div class="prompt" aria-label="Elegir dónde entra la ficha" data-token-host>
     <strong>¿Dónde entra la ficha?{source ? ` · ${source}` : ''}</strong>
     <p class="hint">
-      Varias criaturas entraron a la vez y la ficha va con una de ellas. Es una
-      elección, no un objetivo: la lista ya viene filtrada por Phase.
+      Elige a qué se anexa esta ficha. Es una elección, no un objetivo:
+      la lista de destinatarios viene de Phase.
     </p>
     {#if prompt.hosts.length === 0}
       <p class="hint">Phase no ofrece ningún destinatario para la ficha.</p>

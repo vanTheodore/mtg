@@ -6,7 +6,8 @@
  * the captured Worker events and visible decisions. Counts are observations
  * from this run, not a general or statistically significant UX-improvement claim.
  */
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import pin from '../docs/PHASE-UPSTREAM-PIN.json';
 
 interface EvidenceMetric {
   scenario: string;
@@ -46,7 +47,6 @@ interface EvidenceFile {
   rows: EvidenceMetric[];
 }
 
-const expectedPin = 'c551672cd7f262579a6cdcd25db128376b1fd9c7';
 const expectedModes = ['Standard', 'SkipLowUseWindows', 'FullControl'];
 const path = process.env.MESA_PRIORITY_EVIDENCE_FILE ?? 'evidence/priority/metrics.json';
 const output = process.env.MESA_PRIORITY_EVIDENCE_OUT ?? 'evidence/priority';
@@ -54,8 +54,8 @@ const evidence = JSON.parse(await readFile(path, 'utf8')) as EvidenceFile;
 const failures: string[] = [];
 const require = (condition: unknown, message: string) => { if (!condition) failures.push(message); };
 
-require(evidence.phasePin === expectedPin, `se esperaba Phase 0.134.0 (${expectedPin}), recibido ${evidence.phasePin}`);
-require(evidence.phaseVersion === '0.134.0', `se esperaba Phase 0.134.0, recibido ${evidence.phaseVersion}`);
+require(evidence.phasePin === pin.commit, `se esperaba Phase ${pin.version} (${pin.commit}), recibido ${evidence.phasePin}`);
+require(evidence.phaseVersion === pin.version, `se esperaba Phase ${pin.version}, recibido ${evidence.phaseVersion}`);
 require(evidence.rows.length === 7, `se esperaban 7 mediciones (3 modos × 2 escenarios + recuperación), recibidas ${evidence.rows.length}`);
 
 const rowFor = (scenario: string, mode: string): EvidenceMetric | undefined =>
@@ -166,5 +166,9 @@ const markdown = [
 await writeFile(`${output}/COMPARACION.md`, markdown);
 console.log(JSON.stringify(summary, null, 2));
 console.log(markdown);
+if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, markdown);
+for (const row of rows) {
+  console.log(`::notice title=Priority measurement::${JSON.stringify({ scenario: row.scenario, mode: row.engineMode, interventions: row.gameplayInterventionsExecuted, passes: row.priorityPassesAccepted, automatic: row.automaticPasses, omitted: row.omittedPriorityWindows, opportunity: row.p1PriorityOpportunityPreserved, response: row.responsesPreserved, recovered: row.controlRecoveredAfterCancellation, revision: row.passRevisionAtAcceptance })}`);
+}
 console.log(`::notice title=UX-PRIORITY evidence::${JSON.stringify({ rows: evidence.rows.length, modes: expectedModes, failures })}`);
 if (failures.length) process.exit(1);

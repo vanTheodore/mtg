@@ -1,6 +1,7 @@
 //! Deterministic parity harness: the raw wrapper must not change rules outcomes.
 //! It drives the same Phase engine twice (direct API vs wrapper ABI) with the
 //! same catalog, decks, seed and action sequence, then diffs viewer projections.
+mod provenance;
 use engine::database::CardDatabase;
 use engine::database::combo_table::ComboTable;
 use engine::game::deck_loading::{resolve_deck_list, DeckList};
@@ -93,7 +94,7 @@ fn main() {
         "steps": steps,
         "mismatches": mismatches,
         "final_state_fingerprint": last_hash,
-        "engine_source": "phase c2fbb7a6634a440c7c6b47e6a87a554cc7382f05"
+        "engine_source": provenance::engine_source()
     });
     println!("{}", serde_json::to_string_pretty(&report).unwrap());
     if !mismatches.is_empty() { std::process::exit(1); }

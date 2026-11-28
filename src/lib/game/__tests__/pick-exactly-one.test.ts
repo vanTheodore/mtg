@@ -113,3 +113,22 @@ describe('las tres ventanas juntas', () => {
     expect(pickExactlyOneAction(null, action('SelectCards', { cards: [1] }))).toBe(false);
   });
 });
+
+test('Ward—Blight conserva al pagador, la criatura y el rechazo exacto que ofrece Phase', () => {
+  const pick = action('SelectCards', { cards: [105] });
+  const decline = action('PayUnlessCost', { pay: false });
+  const data = { player: 1, counters: 2, creatures: [100, 105], affected_object: 30 };
+  const snap = snapshot('UnlessBlightChoice', data, [pick, decline], 1);
+  const prompt = pickExactlyOnePrompt(snap)!;
+  expect(prompt.kind).toBe('unless-blight');
+  expect(prompt.player).toBe(1);
+  expect(prompt.counters).toBe(2);
+  expect(prompt.candidates).toEqual([100, 105]);
+  expect(prompt.actions.get(100)).toBeUndefined();
+  expect(prompt.actions.get(105)).toBe(pick);
+  expect(prompt.decline).toBe(decline);
+  expect(pickExactlyOneAction(snap, decline)).toBe(true);
+  expect(pickExactlyOneAction(snap, action('PayUnlessCost', { pay: true }))).toBe(false);
+  expect(pickExactlyOnePrompt(snapshot('UnlessBlightChoice', data, [pick]))?.decline).toBeNull();
+  expect(pickExactlyOnePrompt(snapshot('BlightChoice', data, [pick, decline]))?.decline).toBeNull();
+});

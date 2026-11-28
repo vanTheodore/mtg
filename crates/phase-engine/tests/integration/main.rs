@@ -381,3 +381,23 @@ mod trigger_that_creature_stat;
 mod two_headed_giant_teammate_priority;
 mod tyvar_the_bellicose_mana_counters;
 mod visitor_two_type_cast_trigger;
+
+// UP-136: new upstream modules (including the frozen post-release delta).
+mod a_girl_and_her_dogs;
+mod assimilate_operand_forms;
+mod blight_cost_payloads;
+mod borg_queen_exile_until_assimilate;
+mod cost_mod_cast_origin_not_hand;
+mod exile_until_cleanup;
+mod look_and_exile_anaphor_bindings;
+mod mill_cast_from_among_them;
+mod plus_token_replacement_count;
+mod reflector_mage;
+mod replicate_non_mana_costs;
+mod ring_tempt_count;
+mod shared_quality_target_choice_768;
+mod teferi_who_slows_the_sunset;
+mod tenuous_truce_reciprocal_attack;
+mod this_way_gate_reads_named_instruction;
+// Original garth_choose helper for cost_mod_cast_origin_not_hand.
+mod create_card_copy_with_chosen_name;

@@ -58,7 +58,7 @@ export const SPECIALIST_DECISIONS = new Set([
   'BetweenGamesSideboard', 'BetweenGamesChoosePlayDraw', 'RippleBottomOrder',
   'RevealUntilBottomOrder', 'DigBottomOrder', 'ChooseRingBearer', 'ChooseLegend',
   'BattleProtectorChoice', 'ChooseDungeon', 'ChooseDungeonRoom', 'BeholdChoice',
-  'PopulateChoice', 'SpecializeColor', 'ChooseRoomDoor', 'BlightChoice', 'HarmonizeTapChoice',
+  'PopulateChoice', 'SpecializeColor', 'ChooseRoomDoor', 'BlightChoice', 'UnlessBlightChoice', 'HarmonizeTapChoice',
   'UnlessBounceChoice', 'EffectZoneChoice', 'HeroEventChoice', 'DrawnThisTurnTopdeckChoice',
   'SearchPartitionChoice', 'ReplacementDecisionOrder'
 ]);

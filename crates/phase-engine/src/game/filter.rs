@@ -3585,6 +3585,7 @@ fn quantity_ref_contains_input(
         | QuantityRef::EventContextSourceCostX
         | QuantityRef::EventContextSourceModesChosen
         | QuantityRef::CrimesCommittedThisTurn
+        | QuantityRef::RingTemptCount
         | QuantityRef::EnergyPaidOrLostThisTurn
         | QuantityRef::BendTypesThisTurn
         | QuantityRef::LifeGainedThisTurn { .. }
@@ -9978,11 +9979,8 @@ fn spell_object_matches_property(
         // zone, so no zone constraint holds — and its negation does.
         FilterProp::InZone { zone: required } => !record.from_outside_game && zone == *required,
         FilterProp::InAnyZone { zones } => !record.from_outside_game && zones.contains(&zone),
-        // CR 608.2c + CR 601.2a + CR 400.11: logical negation must recurse through THIS
-        // zone-aware evaluator, not the history arm below, which reads the record's
-        // `from_zone` (the spell's current zone, the stack) instead of the cast origin
-        // `zone`. "Cast from anywhere other than your hand" lowers to
-        // `Not(InZone(Hand))`, so a cast from outside the game (no zone) satisfies it.
+        // CR 601.2a + CR 400.11: Recurse through this cast-origin evaluator so
+        // `Not(InZone(Hand))` also admits casts from outside the game.
         FilterProp::Not { prop: inner } => {
             !spell_object_matches_property(record, zone, inner, all_creature_types, context)
         }
@@ -10113,6 +10111,39 @@ fn spell_object_matches_property(
                 .objects
                 .get(&spell_id)
                 .is_some_and(|obj| !obj.kickers_paid.is_empty())
+        }),
+        // CR 109.5 + CR 400.3: The spell's owner identifies whose hand it
+        // came from, relative to the controller of the static ability's source.
+        FilterProp::Owned { controller } => context.is_some_and(|ctx| {
+            ctx.spell_object_id
+                .and_then(|id| ctx.state.objects.get(&id))
+                .is_some_and(|spell| {
+                    let source = match controller {
+                        ControllerRef::You | ControllerRef::Opponent => {
+                            SourceContext::for_controller(
+                                ctx.source_id,
+                                Some(ctx.source_controller),
+                            )
+                        }
+                        ControllerRef::ScopedPlayer
+                        | ControllerRef::TargetPlayer
+                        | ControllerRef::TargetOpponent
+                        | ControllerRef::ParentTargetController
+                        | ControllerRef::EventTargetController
+                        | ControllerRef::ParentTargetOwner
+                        | ControllerRef::DefendingPlayer
+                        | ControllerRef::ChosenPlayer { index: _ }
+                        | ControllerRef::DeclaredPlayer { group: _ }
+                        | ControllerRef::SourceChosenPlayer
+                        | ControllerRef::TriggeringPlayer
+                        | ControllerRef::EnchantedPlayer
+                        | ControllerRef::ActivePlayer
+                        | ControllerRef::SpecificPlayer { id: _ } => {
+                            source_context_from_spell_filter(ctx)
+                        }
+                    };
+                    owned_axis_admits(ctx.state, &source, controller, spell.owner)
+                })
         }),
         _ => spell_record_matches_property(record, prop),
     }
@@ -10666,8 +10697,9 @@ fn source_context_from_filter<'a>(
         // would still see the pre-resolution choice). While the source is
         // still the exact observed incarnation in its expected zone, the
         // live object is authoritative for that one attribute: drop any
-        // `Card` copied from the context and layer the live entry over the
-        // snapshot. The overlay keys on `source_read`'s exact
+        // `Card` copied from the context and layer the live entries over the
+        // snapshot (every entry: an accumulated linked record holds one per
+        // affected object). The overlay keys on `source_read`'s exact
         // incarnation/zone gate, so a departed source keeps the latched
         // snapshot on the CR 603.10a look-back path; the layered `Card`
         // value itself is an incarnation pin (CR 400.7), so a returned
@@ -10675,13 +10707,13 @@ fn source_context_from_filter<'a>(
         if let crate::types::game_state::TriggerSourceRead::ExactLive(object) = read {
             lki.chosen_attributes
                 .retain(|attribute| !matches!(attribute, ChosenAttribute::Card(_)));
-            if let Some(card) = object
-                .chosen_attributes
-                .iter()
-                .find(|attribute| matches!(attribute, ChosenAttribute::Card(_)))
-            {
-                lki.chosen_attributes.push(card.clone());
-            }
+            lki.chosen_attributes.extend(
+                object
+                    .chosen_attributes
+                    .iter()
+                    .filter(|attribute| matches!(attribute, ChosenAttribute::Card(_)))
+                    .cloned(),
+            );
         }
         (
             lki,
@@ -10789,14 +10821,66 @@ fn source_chosen_player(source: &SourceContext<'_>) -> Option<PlayerId> {
 /// targets, or when the referenced object has no record in either `state.objects`
 /// or `state.lki_cache`.
 fn parent_target_name(state: &GameState, ability: Option<&ResolvedAbility>) -> Option<String> {
-    let ability = ability?;
+    read_parent_target_name(
+        state,
+        ability?,
+        |object| object.name.clone(),
+        |snapshot| snapshot.name.clone(),
+    )
+}
+
+/// CR 201.2a + CR 608.2h + CR 709.4a: a captured multi-name object keeps each
+/// name from its last-known name identity. Room subtypes are mutable, so they
+/// cannot be used to decide whether a captured joined name has two names.
+pub(crate) fn parent_target_names(
+    state: &GameState,
+    ability: &ResolvedAbility,
+) -> Option<Vec<String>> {
+    fn names(room_names: Option<(&str, &str)>, name: &str) -> Vec<String> {
+        match room_names {
+            Some((left, right)) if !card_names_match(left, right) => [left, right]
+                .into_iter()
+                .filter_map(name_value)
+                .map(str::to_owned)
+                .collect(),
+            Some((left, _)) => vec![left.to_owned()],
+            None => name_value(name).map(str::to_owned).into_iter().collect(),
+        }
+    }
+    read_parent_target_name(
+        state,
+        ability,
+        |object| {
+            let door_names = super::room::effective_battlefield_door_names(object);
+            names(
+                door_names
+                    .as_ref()
+                    .map(|[left, right]| (left.as_str(), right.as_str())),
+                &object.name,
+            )
+        },
+        |snapshot| {
+            names(
+                snapshot.name.split_once(super::room::DOOR_NAME_SEPARATOR),
+                &snapshot.name,
+            )
+        },
+    )
+}
+
+fn read_parent_target_name<T>(
+    state: &GameState,
+    ability: &ResolvedAbility,
+    live_name: impl FnOnce(&GameObject) -> T,
+    captured_name: impl FnOnce(&LKISnapshot) -> T,
+) -> Option<T> {
     let id = first_object_target(ability)?;
     if let Some(snapshot) = ability
         .effect_context_object
         .as_ref()
         .filter(|snapshot| snapshot.object_id == id && snapshot.is_current(state))
     {
-        return Some(snapshot.lki.name.clone());
+        return Some(captured_name(&snapshot.lki));
     }
     if let Some(lki) = ability
         .targets
@@ -10806,12 +10890,12 @@ fn parent_target_name(state: &GameState, ability: Option<&ResolvedAbility>) -> O
         .filter(|pin| !pin.is_current(state))
         .and_then(|pin| exit_lki_for_incarnation(state, id, pin.incarnation))
     {
-        return Some(lki.name.clone());
+        return Some(captured_name(lki));
     }
     if let Some(obj) = state.objects.get(&id) {
-        return Some(obj.name.clone());
+        return Some(live_name(obj));
     }
-    state.lki_cache.get(&id).map(|lki| lki.name.clone())
+    state.lki_cache.get(&id).map(captured_name)
 }
 
 fn first_object_target(ability: &ResolvedAbility) -> Option<ObjectId> {
@@ -12654,6 +12738,9 @@ pub(crate) fn object_has_no_abilities(obj: &GameObject) -> bool {
 /// named" match. Single authority for every
 /// `FilterProp::Named` arm (live object, spell-cast record, zone-change record).
 pub(crate) fn card_names_match(a: &str, b: &str) -> bool {
+    let (Some(a), Some(b)) = (name_value(a), name_value(b)) else {
+        return false;
+    };
     if a.is_ascii() && b.is_ascii() {
         a.eq_ignore_ascii_case(b)
     } else {
@@ -12880,9 +12967,8 @@ fn zone_change_record_matches_property(
         // reference the live door reads — `parent_target_shared_quality_values`,
         // including its parked ladder (the record-side context carries the
         // parked targets) — and compares it against the record's own
-        // event-time characteristics. `reference = None` is the vacuous
-        // per-object pass the live door gives (the CR 608.2b group
-        // constraint is validated at resolution, not per member). Any
+        // event-time characteristics. A missing reference satisfies Shares
+        // and fails DoesNotShare, matching the live per-object evaluator. Any
         // other reference needs the live reference-population scan, which a
         // snapshot cannot run — fail closed.
         FilterProp::SharesQuality {
@@ -13634,6 +13720,29 @@ pub(crate) fn lki_shared_quality_values(
     )
 }
 
+/// CR 115.7d + CR 400.7 + CR 608.2h: A retained target contributes its current
+/// characteristics while the announced incarnation remains in its zone, or
+/// that incarnation's exit snapshot once it leaves.
+pub(super) fn incarnation_shared_quality_values(
+    state: &GameState,
+    pin: ObjectIncarnationRef,
+    quality: &SharedQuality,
+) -> Option<HashSet<String>> {
+    if let Some(object) = state
+        .objects
+        .get(&pin.object_id)
+        .filter(|object| object.incarnation == pin.incarnation)
+    {
+        return Some(object_shared_quality_values(
+            object,
+            quality,
+            &state.all_creature_types,
+        ));
+    }
+    exit_lki_for_incarnation(state, pin.object_id, pin.incarnation)
+        .map(|lki| lki_shared_quality_values(lki, quality, &state.all_creature_types))
+}
+
 /// CR 608.2h: the values of `quality` read from a zone-change event
 /// snapshot. Mirrors `lki_shared_quality_values` — both are snapshots, so
 /// both read plain (already-effective) colors and mana value rather than
@@ -14165,6 +14274,13 @@ pub fn objects_have_common_quality_value(
         ));
     }
 
+    quality_sets_have_common_value(&sets)
+}
+
+pub(super) fn quality_sets_have_common_value(sets: &[HashSet<String>]) -> bool {
+    if sets.len() < 2 {
+        return true;
+    }
     let mut shared = sets[0].clone();
     for set in &sets[1..] {
         shared = shared.intersection(set).cloned().collect();
@@ -22595,6 +22711,9 @@ mod tests {
     /// pairwise path give the same answer.
     #[test]
     fn names_shared_and_shared_name_values_agree_on_the_nameless_test() {
+        assert!(!card_names_match("", ""));
+        assert!(!card_names_match("Grizzly Bears", ""));
+        assert!(card_names_match("Grizzly Bears", "grizzly bears"));
         assert!(
             !names_shared("", ""),
             "a nameless object shares no name, not even with another nameless one"
@@ -25076,6 +25195,115 @@ mod tests {
             source_id,
             &[],
         ));
+    }
+
+    // Shape-only: nearest printed card is Savvy Trader. "Anywhere other than
+    // your hand" is the negation of "in hand AND owned by the controller" (De Morgan:
+    // AnyOf[Not(InZone(Hand)), Not(Owned(You))]). Keep the same caster for
+    // both hands so using the caster instead of the owner fails the test.
+    #[test]
+    fn spell_object_filter_excludes_only_the_source_controllers_hand() {
+        let mut state = setup();
+        let you = PlayerId(0);
+        let opponent = PlayerId(1);
+        let source = add_creature(&mut state, you, "Savvy Trader");
+        let not_you_owned = FilterProp::Not {
+            prop: Box::new(FilterProp::Owned {
+                controller: ControllerRef::You,
+            }),
+        };
+        let origin_filter =
+            TargetFilter::Typed(TypedFilter::card().properties(vec![FilterProp::AnyOf {
+                props: vec![
+                    FilterProp::Not {
+                        prop: Box::new(FilterProp::InZone { zone: Zone::Hand }),
+                    },
+                    not_you_owned,
+                ],
+            }]));
+
+        for (origin, owner, expected) in [
+            (Zone::Hand, you, false),
+            (Zone::Hand, opponent, true),
+            (Zone::Exile, you, true),
+            (Zone::Graveyard, opponent, true),
+        ] {
+            let id = create_object(
+                &mut state,
+                CardId(304),
+                owner,
+                "Divination".to_owned(),
+                origin,
+            );
+            let spell = state.objects.get_mut(&id).unwrap();
+            spell.card_types.core_types.push(CoreType::Sorcery);
+            let spell = &state.objects[&id];
+            assert_eq!(
+                spell_object_matches_filter_from_state(
+                    &state,
+                    spell,
+                    origin,
+                    you,
+                    &origin_filter,
+                    source,
+                    &[],
+                ),
+                expected,
+                "{origin:?}, owner {owner:?}"
+            );
+        }
+    }
+
+    // Shape-only, nearest printed card: Savvy Trader. Exercise the ownership
+    // leg of "your commander"; the separate IsCommander leg is unchanged.
+    #[test]
+    fn spell_object_filter_reads_the_commander_ownership_leg_only_with_context() {
+        let mut state = setup();
+        let you = PlayerId(0);
+        let opponent = PlayerId(1);
+        let source = add_creature(&mut state, you, "Savvy Trader");
+        for owner in [you, opponent] {
+            let id = create_object(
+                &mut state,
+                CardId(305),
+                owner,
+                "Isamaru, Hound of Konda".to_owned(),
+                Zone::Command,
+            );
+            let spell = state.objects.get_mut(&id).unwrap();
+            spell.card_types.core_types.push(CoreType::Creature);
+            spell.is_commander = true;
+            let spell = &state.objects[&id];
+            for (controller, expected) in [
+                (ControllerRef::You, owner == you),
+                (ControllerRef::Opponent, owner == opponent),
+            ] {
+                let filter = TargetFilter::Typed(
+                    TypedFilter::creature().properties(vec![FilterProp::Owned { controller }]),
+                );
+                assert_eq!(
+                    spell_object_matches_filter_from_state(
+                        &state,
+                        spell,
+                        Zone::Command,
+                        you,
+                        &filter,
+                        source,
+                        &[],
+                    ),
+                    expected,
+                    "commander owned by {owner:?}: {filter:?}"
+                );
+                assert!(!spell_object_matches_filter_from(
+                    spell,
+                    Zone::Command,
+                    you,
+                    &filter,
+                    you,
+                    &[],
+                ));
+            }
+        }
     }
 
     fn add_battlefield_creature_with_cmc(
@@ -27977,6 +28205,26 @@ mod tests {
                 &FilterContext::from_ability(&stale),
             ),
             "stale target id must fall through to the effect-context snapshot rung"
+        );
+    }
+
+    #[test]
+    fn parent_target_names_splits_captured_multi_name_identity() {
+        let mut state = setup();
+        let target = add_creature(&mut state, PlayerId(1), "Current Name");
+        let object = &state.objects[&target];
+        let mut ability = ResolvedAbility::new(
+            Effect::unimplemented("test effect", ""),
+            vec![TargetRef::Object(target)],
+            target,
+            PlayerId(0),
+        );
+        let mut lki = object.snapshot_public_characteristics();
+        lki.name = "Moldering Gym // Weight Room".into();
+        ability.effect_context_object = Some(CostPaidObjectSnapshot::capture(object, lki));
+        assert_eq!(
+            parent_target_names(&state, &ability).unwrap(),
+            ["Moldering Gym", "Weight Room"],
         );
     }
 
@@ -32030,6 +32278,7 @@ mod attached_set_host_filter_tests {
             declaration_records: vec![crate::types::game_state::AttackDeclarationRecord {
                 object_id: host,
                 incarnation: Some(departed.incarnation),
+                ordinal_this_turn: None,
                 lki: empty_lki(),
                 is_token: false,
                 is_commander: false,
@@ -32099,6 +32348,7 @@ mod attached_set_host_filter_tests {
             declaration_records: vec![crate::types::game_state::AttackDeclarationRecord {
                 object_id: host,
                 incarnation: Some(current.incarnation),
+                ordinal_this_turn: None,
                 lki: empty_lki(),
                 is_token: false,
                 is_commander: false,

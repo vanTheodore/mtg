@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
+import pin from '../../docs/PHASE-UPSTREAM-PIN.json';
 
 /**
  * UX-PRIORITY evidence. Every row comes from the same real GameScenario state
@@ -707,8 +708,8 @@ test.afterAll(async () => {
   await mkdir(OUT, { recursive: true });
   await writeFile(`${OUT}/metrics.json`, JSON.stringify({
     capturedAt: new Date().toISOString(),
-    phasePin: 'c551672cd7f262579a6cdcd25db128376b1fd9c7',
-    phaseVersion: '0.134.0',
+    phasePin: pin.commit,
+    phaseVersion: pin.version,
     scenarios: ['priority-low-use', 'priority-response-sequence', 'cancel-and-recover'],
     modes: MODES,
     rows

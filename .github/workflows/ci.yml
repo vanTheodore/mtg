@@ -157,6 +157,14 @@ jobs:
         run: |
           set -o pipefail
           bun run e2e:scenarios 2>&1 | tee /tmp/e2e-scenarios.log
+      - name: Check the native reports identify this pin and disclose their results
+        run: |
+          set -euo pipefail
+          pin="phase $(jq -r .commit docs/PHASE-UPSTREAM-PIN.json)"
+          jq -e --arg pin "$pin" '(.reports | length > 0) and all(.reports[]; .engine_source == $pin and .mismatches == [])' docs/parity-report.json
+          jq -e --arg pin "$pin" '.engine_source == $pin and .goals_ok and .parity_ok and .protocol_rejected' docs/scenarios-report.json
+          echo "::notice title=Native parity::$(jq -c '[.reports[] | {seed,steps,mismatches}]' docs/parity-report.json)"
+          echo "::notice title=GameScenario::$(find static/e2e-scenarios -name '*.json' | wc -l) fresh fixtures; $(jq -cr '[.reports[].scenario]' docs/scenarios-report.json)"
       - name: Annotate GameScenario generator errors
         if: failure()
         run: |
@@ -202,9 +210,11 @@ jobs:
     if: needs.static.outputs.heavy == 'true'
     uses: ./.github/workflows/e2e-regression.yml
     with:
-      job_name: UX-PRIORITY state sync, boundary pass and Resolve All
-      specs: tests/e2e/ux-priority.spec.ts
-      expected_tests: 6
+      job_name: UX-PRIORITY state sync, boundary pass, Resolve All and UP-136 Ward
+      specs: |
+        tests/e2e/ux-priority.spec.ts
+        tests/e2e/up136-ward.spec.ts
+      expected_tests: 8
       artifact_name: failed-ux-priority-regressions
 
   target_double_dispatch:
@@ -316,7 +326,7 @@ jobs:
             target-cast manual-payment cancel-cast privacy-handoff \
             priority-empty priority-stack priority-auto-pass priority-low-use \
             priority-resolve-own opponent-turn-response \
-            declare-attackers declare-blockers obligatory-decision optional-decision; do
+            declare-attackers declare-blockers obligatory-decision optional-decision ward-blight; do
             test -s "static/e2e-scenarios/$fixture.json"
           done
       # The JSON report feeds the annotation step below: the directory names
@@ -487,6 +497,10 @@ jobs:
           test -s static/e2e-scenarios/priority-low-use.json
           test -s static/e2e-scenarios/priority-resolve-own.json
           test -s static/e2e-scenarios/priority-auto-pass.json
+          mkdir -p evidence/priority
+          sha256sum docs/PHASE-UPSTREAM-PIN.json Cargo.lock static/wasm*/mtg_engine_wasm*.wasm \
+            static/e2e-scenarios/priority-{low-use,resolve-own,auto-pass}.json | tee evidence/priority/inputs.sha256
+          echo "::notice title=Measured WASM (SHA-256)::$(sha256sum static/wasm-e2e/mtg_engine_wasm_e2e.wasm)"
       - name: Execute UX-PRIORITY measurements in Chromium
         env:
           MESA_PRIORITY_EVIDENCE_OUT: evidence/priority

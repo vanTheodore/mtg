@@ -15,6 +15,8 @@
 //! Several packs may be listed: the client fetches every pack a deck needs and
 //! merges them into one flat catalog before the engine sees it, so the check
 //! merges them the same way. A later pack never overwrites an earlier one.
+mod provenance;
+
 use engine::database::CardDatabase;
 use engine::database::combo_table::ComboTable;
 use engine::game::deck_loading::{resolve_deck_list, DeckList};
@@ -212,7 +214,7 @@ fn main() {
     let ok = faces > 0 && resolved_player > 0 && steps > 0 && unresolved_list.is_empty();
     let report = serde_json::json!({
         "pack": args[1],
-        "engine_source": "phase c2fbb7a6634a440c7c6b47e6a87a554cc7382f05",
+        "engine_source": provenance::engine_source(),
         "loaded": true,
         "faces": faces,
         "decks": args[2],

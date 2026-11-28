@@ -1,6 +1,6 @@
 import type { EngineSnapshot, GameAction, GameObject, ObjectId } from '#lib/engine/types.ts';
 import { actionsForObject } from './actions.ts';
-import { isManaPrompt, namedAbilityCost } from './interaction.ts';
+import { isManaPrompt, namedAbilityCost, paymentModeOf } from './interaction.ts';
 
 /**
  * How the hand sheet presents the actions Phase publishes for one card.
@@ -168,7 +168,8 @@ export function sheetActions(snapshot: EngineSnapshot | null, objectId: ObjectId
     if (action.type === 'PlayLand') return { action, kind: 'land', label: 'Jugar tierra', alternative: false };
     if (manaSet.has(action)) return { action, kind: 'mana', label: 'Producir maná', alternative: false };
     if (action.type === 'ActivateAbility') {
-      return { action, kind: 'activate', label: activationLabel(action, object), alternative: false };
+      const label = activationLabel(action, object);
+      return { action, kind: 'activate', label: paymentModeOf(action.data?.payment_mode) === 'Manual' ? `${label} · pago manual` : label, alternative: false };
     }
     return { action, kind: 'other', label: 'Elegir esta opción', alternative: false };
   });

@@ -42,6 +42,7 @@
     offspring: 'Progenie',
     squad: 'Escuadrón',
     replicate: 'Replicar',
+    conspire: 'Conspirar',
     bargain: 'Regatear',
     teamwork: 'Trabajo en equipo',
     gift: 'Regalo',

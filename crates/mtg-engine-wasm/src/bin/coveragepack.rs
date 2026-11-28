@@ -25,6 +25,8 @@
 //! The SHA-256 of the pack is added by `scripts/build-coverage.ts`: it reads the
 //! bytes and checks them against the index before writing the artifact, so the
 //! digest and the coverage can never describe different files.
+mod provenance;
+
 use engine::database::CardDatabase;
 use engine::game::coverage::analyze_coverage;
 use std::collections::BTreeSet;
@@ -95,7 +97,7 @@ fn main() {
 
     let report = serde_json::json!({
         "generated_by": "coveragepack (phase engine)",
-        "engine_source": "phase c2fbb7a6634a440c7c6b47e6a87a554cc7382f05",
+        "engine_source": provenance::engine_source(),
         "pack": args[1],
         "pack_bytes": bytes,
         "faces": faces,
