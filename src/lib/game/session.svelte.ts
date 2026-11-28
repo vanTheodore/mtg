@@ -77,7 +77,9 @@ class GameSession {
   private automaticHandoffViewer: number | null = null;
   /** A guided lesson owns every automatic decision while its session is active. */
   private tutorialAutomationActive = false;
-  private readonly autoPassGate = new PriorityPassGate();
+  private readonly autoPassGate = new PriorityPassGate((pending) => {
+    this.autoPassDispatchPending = pending;
+  });
   private gameGeneration = 0;
   /** Latest engine initialization request; rejects overlapping start replies. */
   private startRequestGeneration = 0;
@@ -102,6 +104,8 @@ class GameSession {
   handDrawerOpen = $state(false);
   setHandDrawer(open: boolean) { this.handDrawerOpen = open; }
   autoPasses = $state(0);
+  /** Reactive mirror used by the board driver while a recommended pass is queued or in flight. */
+  autoPassDispatchPending = $state(false);
   /** An in-flight engine pass cannot be withdrawn; a cancel request queues behind it. */
   autoPassCancellationPending = $state(false);
   choosing = $state<number[]>([]);

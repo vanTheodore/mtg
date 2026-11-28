@@ -107,6 +107,24 @@ describe('UX-PRIORITY · preferencias y gate', () => {
     }
   });
 
+  test('publica cambios de pending al encolar, revocar y terminar el pase', async () => {
+    const changes: boolean[] = [];
+    const gate = new PriorityPassGate((pending) => changes.push(pending));
+    gate.schedule(anchor, () => anchor, async () => 'accepted', () => {});
+    expect(gate.pending).toBe(true);
+    expect(changes).toEqual([true]);
+    await idle();
+    expect(gate.pending).toBe(false);
+    expect(changes).toEqual([true, false]);
+
+    gate.schedule(anchor, () => anchor, async () => 'accepted', () => {});
+    gate.invalidate();
+    expect(gate.pending).toBe(false);
+    expect(changes).toEqual([true, false, true, false]);
+    await idle();
+    expect(changes).toEqual([true, false, true, false]);
+  });
+
   test('un rechazo pausa la puerta y no vuelve a intentar hasta reanudar', async () => {
     const gate = new PriorityPassGate();
     let sends = 0;

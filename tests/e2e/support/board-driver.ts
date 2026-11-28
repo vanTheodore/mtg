@@ -37,6 +37,8 @@ export interface BoardDriver {
   viewer(): Promise<number>;
   /** The decision Phase is waiting for. */
   waiting(): Promise<string | null>;
+  /** Privacy handoff dialogs the driver has actually encountered. */
+  handoffsEncountered(): number;
   /** Pass the device on, wait for a settled decision, and report GameOver distinctly. */
   settleSeat(): Promise<'decision' | 'game-over'>;
   /** Wait through privacy handoffs; throw explicitly if Phase reaches GameOver first. */
@@ -67,6 +69,7 @@ export function createBoardDriver(page: Page): BoardDriver {
   const handoff = page.locator('.handoff');
   const gameOver = page.locator('.game-over');
   const discard = page.locator('[aria-label="Descartar hasta siete cartas"]');
+  let encounteredHandoffs = 0;
 
   const revision = async () => Number(await app.getAttribute('data-actions-applied'));
   const viewer = async () => Number(await app.getAttribute('data-viewer'));
@@ -82,6 +85,7 @@ export function createBoardDriver(page: Page): BoardDriver {
   /** Confirm exactly the dialog the player can see; never bypass the privacy barrier. */
   const confirmSeat = async (): Promise<boolean> => {
     if (!(await handoff.isVisible().catch(() => false))) return false;
+    encounteredHandoffs += 1;
     checkpoint('handoff: privacy dialog detected');
     const previousViewer = await viewer();
     await handoff.locator('button').click({ timeout: 2_000 }).catch(() => {});
@@ -113,6 +117,7 @@ export function createBoardDriver(page: Page): BoardDriver {
     syncPending: string;
     syncFailed: string;
     autoPassPending: string;
+    autoPassDispatchPending: string;
     handoffVisible: boolean;
     decisionVisible: boolean;
     gameOverVisible: boolean;
@@ -138,6 +143,7 @@ export function createBoardDriver(page: Page): BoardDriver {
       syncPending: root?.dataset.prioritySyncPending ?? '',
       syncFailed: root?.dataset.prioritySyncFailed ?? '',
       autoPassPending: root?.dataset.autoPassPending ?? '',
+      autoPassDispatchPending: root?.dataset.priorityPassPending ?? '',
       handoffVisible: visible(root?.querySelector<HTMLElement>('.handoff') ?? null),
       decisionVisible: visible(decisionPanel),
       gameOverVisible: visible(root?.querySelector<HTMLElement>('.game-over') ?? null)
@@ -148,6 +154,7 @@ export function createBoardDriver(page: Page): BoardDriver {
     && state.syncPending === 'false'
     && state.syncFailed === 'false'
     && state.autoPassPending === 'false'
+    && state.autoPassDispatchPending === 'false'
     && state.engineWaiting !== 'GameOver'
     && state.panelWaiting === state.engineWaiting
     && !state.handoffVisible
@@ -162,7 +169,8 @@ export function createBoardDriver(page: Page): BoardDriver {
     state.busy,
     state.syncPending,
     state.syncFailed,
-    state.autoPassPending
+    state.autoPassPending,
+    state.autoPassDispatchPending
   ]);
 
   /**
@@ -386,6 +394,7 @@ export function createBoardDriver(page: Page): BoardDriver {
     revision,
     viewer,
     waiting,
+    handoffsEncountered: () => encounteredHandoffs,
     settleSeat,
     waitForDecision,
     clickCard,

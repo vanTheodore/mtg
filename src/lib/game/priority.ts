@@ -148,12 +148,20 @@ export class PriorityPassGate {
   private sending = false;
   private halted = false;
 
+  constructor(private readonly onPendingChange: (pending: boolean) => void = () => {}) {}
+
   get pending(): boolean { return this.queued || this.sending; }
   get paused(): boolean { return this.halted; }
 
+  private notifyPendingChange(previous: boolean): void {
+    if (previous !== this.pending) this.onPendingChange(this.pending);
+  }
+
   invalidate(): void {
+    const previous = this.pending;
     this.ticket += 1;
     this.queued = false;
+    this.notifyPendingChange(previous);
   }
 
 
@@ -168,10 +176,13 @@ export class PriorityPassGate {
   }
 
   reset(): void {
+    const previous = this.pending;
     this.halted = false;
     this.sendEpoch += 1;
     this.sending = false;
-    this.invalidate();
+    this.ticket += 1;
+    this.queued = false;
+    this.notifyPendingChange(previous);
   }
 
   schedule(
@@ -182,12 +193,19 @@ export class PriorityPassGate {
   ): void {
     if (this.halted || this.queued || this.sending || !priorityWindowMatches(anchor, current())) return;
     const ticket = ++this.ticket;
+    const previous = this.pending;
     this.queued = true;
+    this.notifyPendingChange(previous);
     queueMicrotask(() => {
       if (ticket !== this.ticket) return;
+      const wasPending = this.pending;
       this.queued = false;
-      if (this.halted || !priorityWindowMatches(anchor, current())) return;
+      if (this.halted || !priorityWindowMatches(anchor, current())) {
+        this.notifyPendingChange(wasPending);
+        return;
+      }
       this.sending = true;
+      this.notifyPendingChange(wasPending);
       const sendEpoch = this.sendEpoch;
       let result: AutoPassResult = 'rejected';
       const stillCurrent = (): boolean => sendEpoch === this.sendEpoch
@@ -201,8 +219,10 @@ export class PriorityPassGate {
           // A reset/new game owns a newer gate epoch; an older in-flight
           // promise must not settle into it or clear its sending flag.
           if (sendEpoch !== this.sendEpoch) return;
+          const wasPending = this.pending;
           this.sending = false;
           if (result === 'stale' || result === 'rejected' || result === 'failed') this.pause();
+          this.notifyPendingChange(wasPending);
           settled(result);
         });
     });

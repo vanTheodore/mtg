@@ -32,13 +32,10 @@ test('partida completa y victoria desde controles Svelte', async ({ page }) => {
   await boardDriver.waitForDecision(90_000);
   await expect(hand.locator('[data-card-id]').first()).toBeVisible({ timeout: 90_000 });
 
-  let handoffs = 0;
   let interactions = 0;
-  const dialog = page.locator('.handoff');
   // Handoff is an explicit privacy boundary, not a Playwright locator handler:
   // confirm it through the shared driver and wait for the next seat's panel.
   async function settleSeat() {
-    if (await dialog.isVisible().catch(() => false)) handoffs++;
     await boardDriver.settleSeat();
   }
   /** Card clicks also cross the seat dialog; keep their timeout short and retry. */
@@ -170,7 +167,7 @@ test('partida completa y victoria desde controles Svelte', async ({ page }) => {
   checkpoint('ui-game: assert enough accepted interactions');
   expect(interactions).toBeGreaterThan(20);
   checkpoint('ui-game: assert a privacy handoff occurred');
-  expect(handoffs).toBeGreaterThan(0);
+  expect(boardDriver.handoffsEncountered()).toBeGreaterThan(0);
   checkpoint('ui-game: assert the discard path remained available');
   expect(discards).toBeGreaterThanOrEqual(0);
   const history = page.locator('section[aria-label="Registro de la partida"]');
@@ -198,7 +195,7 @@ test('partida completa y victoria desde controles Svelte', async ({ page }) => {
   checkpoint('ui-game: assert no browser errors');
   expect(errors).toEqual([]);
   await page.screenshot({ path: 'test-results/ui-game-victory.png', fullPage: true });
-  test.info().annotations.push({ type: 'interacciones', description: `${interactions} acciones, ${handoffs} pasos de asiento, ${discards} descartes` });
+  test.info().annotations.push({ type: 'interacciones', description: `${interactions} acciones, ${boardDriver.handoffsEncountered()} pasos de asiento, ${discards} descartes` });
 });
 
 test('la interfaz explica objetivos, maná y combate sin nombres internos', async ({ page }) => {
