@@ -176,12 +176,11 @@ async function playFromHand(page: Page) {
   await page.keyboard.press('Enter');
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator('.hand-sheet')).toHaveCount(0);
-  await expect(page.locator('main.layout')).not.toHaveAttribute('inert', '');
-  // Focus must follow the surface the player can currently act on. A seat
-  // handoff is a valid next state after Phase accepts the action: its own button
-  // must hold focus, rather than treating the temporarily hidden decision panel
-  // as a failure. Resolve that privacy barrier through the shared driver and
-  // verify that it then exposes a real decision (or an explicit terminal UI).
+  // `main.layout` is intentionally inert when a privacy handoff is visible.
+  // Focus must follow whichever surface the player can currently act on. A seat
+  // handoff is a valid next state after Phase accepts the action; the board is
+  // intentionally inert behind that privacy barrier. Resolve it through the
+  // shared driver and verify that Phase then exposes a decision or GameOver.
   const keyboardSurface = async () => page.evaluate(() => {
     const root = document.querySelector<HTMLElement>('.app');
     const active = document.activeElement as HTMLElement | null;
