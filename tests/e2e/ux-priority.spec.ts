@@ -213,15 +213,19 @@ test('Resolve All propio no solicita consentimiento compartido', async ({ page }
   await expect(page.locator('.app main[data-board-region]')).toHaveAttribute('aria-hidden', 'true');
   await expect(page.locator('section[aria-label^="Tu mano"]')).toHaveCount(0);
   await handoff.locator('button').click();
+  checkpoint('stack response: confirmar la privacidad del asiento con prioridad');
 
   const responseCard = driver.hand.locator('[data-card-id]').filter({ hasText: 'Counterspell' }).first();
   await expect(responseCard).toBeVisible();
+  checkpoint('stack response: carta Counterspell visible antes de responder');
   await openMoreOptions(page);
   const full = advanced(page).locator('button[data-priority-mode="FullControl"]');
   await full.click();
   await waitForPrioritySync(page, 'FullControl', 0);
+  checkpoint('stack response: Full Control sincronizado con Phase');
 
   await driver.clickCard(responseCard);
+  checkpoint('stack response: seleccionada la carta del rival');
   const castResponse = panel(page).locator('button').filter({ hasText: 'Lanzar Counterspell' }).first();
   await expect(castResponse).toBeVisible();
   const beforeResponse = await applied(page);
