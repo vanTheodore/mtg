@@ -350,3 +350,17 @@ test('a cost is named only from what the engine published', () => {
     'Poner 1 contador −1/−1 en una criatura que controlas'
   );
 });
+
+test('UP-136: el coste de Replicar nombra el subtipo publicado; X no se evalúa en la vista', () => {
+  const prompt = optionalCostPrompt(withWaiting({ type: 'OptionalCostChoice', data: {
+    player: 0, origin: 'Replicate', times_kicked: 1,
+    cost: { type: 'Optional', data: { repeatable: true, cost: {
+      type: 'TapCreatures', requirement: { requirement: 'count', count: 1 },
+      tap_display: { type: 'ControlledSubtype', subtype: 'Dalek' }
+    } } }
+  } }))!;
+  expect(prompt.options[0]).toEqual({ index: 0, kind: 'pay', mana: null, label: 'Girar una criatura Dalek que controlas' });
+  expect(prompt.repeatable).toBe(true);
+  expect(namedAbilityCost({ type: 'Blight', count: { type: 'AnnouncedX', maximum: {} } }).label)
+    .toBe('Poner X contadores −1/−1 en una criatura que controlas');
+});

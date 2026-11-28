@@ -1,6 +1,7 @@
 //! Explicit mechanics parity scenarios. Unlike the generic priority-passing
 //! harness, these decks/policies force mana, casting, combat, targets, triggers,
 //! replacement effects and game-over, and compare direct Phase vs wrapper ABI.
+mod provenance;
 use engine::database::CardDatabase;
 use engine::database::combo_table::ComboTable;
 use engine::game::deck_loading::{resolve_deck_list, DeckList};
@@ -218,7 +219,7 @@ fn main() {
     let goals_ok = reports.iter().all(|r| r["missing"].as_array().unwrap().is_empty());
     let report = serde_json::json!({
         "harness": "explicit mechanics parity: direct Phase API vs raw wrapper ABI",
-        "engine_source": "phase c2fbb7a6634a440c7c6b47e6a87a554cc7382f05",
+        "engine_source": provenance::engine_source(),
         "protocol_rejected": protocol_rejected, "stale_rejected": stale_rejected, "revision_unchanged": revision_unchanged,
         "production_scenario_restore_rejected": scenario_restore_rejected,
         "parity_ok": parity_ok, "goals_ok": goals_ok, "reports": reports

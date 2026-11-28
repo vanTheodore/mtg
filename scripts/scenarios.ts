@@ -2,7 +2,7 @@
 /** Explicit mechanics parity scenarios (mana/casting/combat/targets/triggers/replacement/endgame). */
 const cargo = process.env.CARGO ?? 'cargo';
 const seed = process.env.SCENARIO_SEED ?? '42';
-const args = [cargo, 'run', '-p', 'mtg-engine-wasm', '--bin', 'scenarios', '-j', '1'];
+const args = [cargo, 'run', '--locked', '-p', 'mtg-engine-wasm', '--bin', 'scenarios', '-j', '1'];
 if (process.env.CARGO_OFFLINE === '1') args.push('--offline', '--config', '.cargo/offline.toml');
 args.push('--', 'static/data/cards.json', seed);
 const env = {
@@ -24,5 +24,5 @@ try {
   const report = JSON.parse(text);
   await Bun.write('docs/scenarios-report.json', JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify(report, null, 2));
-} catch { console.error(text); }
+} catch (error) { console.error(text); throw error; }
 if (result.exitCode !== 0) process.exit(result.exitCode ?? 1);

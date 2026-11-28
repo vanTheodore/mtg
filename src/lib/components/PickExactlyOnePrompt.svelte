@@ -1,18 +1,6 @@
 <script lang="ts">
-  /**
-   * `BlightChoice` (CR 701.68a), `HarmonizeTapChoice` (CR 702.180b) y
-   * `UnlessBounceChoice` (CR 118.12).
-   *
-   * Las tres piden exactamente uno de una lista cerrada, y las tres responden
-   * distinto: `SelectCards` con una carta, `HarmonizeTap { creature_id }` y otra
-   * vez `SelectCards`. El panel comparte dibujo pero cada botón despacha la
-   * acción de **su** ventana, ya emparejada por el parser.
-   *
-   * Dos cosas no se inventan nunca:
-   *   - «Ninguno»: sólo se dibuja si el motor publicó `HarmonizeTap { creature_id: null }`.
-   *   - El sujeto de la decisión: `counters` y `remaining` se leen del cable, no
-   *     se cuentan aquí.
-   */
+  // One published creature/permanent per button. Harmonize and Ward–Blight
+  // can also publish a decline; the effect-only BlightChoice cannot invent one.
   import { session } from '#lib/game/session.svelte.ts';
   import { typeLine } from '#lib/game/cards.ts';
 
@@ -30,12 +18,13 @@
 
   const title = $derived.by(() => {
     if (!prompt) return '';
+    if (prompt.kind === 'unless-blight') return 'Elegir una criatura para pagar';
     if (prompt.kind === 'blight') return 'Elegir qué criatura malea';
     if (prompt.kind === 'harmonize') return 'Elegir qué criatura girar';
     return 'Elegir qué permanente devolver a la mano';
   });
 
-  const declineLabel = $derived((prompt?.kind === 'harmonize' ? 'No reducir el coste' : ''));
+  const declineLabel = $derived(prompt?.kind === 'unless-blight' ? 'No pagar' : 'No reducir el coste');
 </script>
 
 {#if prompt}
@@ -48,7 +37,9 @@
     data-pick-exactly-one-player={prompt.player}>
     <strong>{title}</strong>
     <p class="hint" data-pick-exactly-one-rule>
-      {#if prompt.kind === 'blight'}
+      {#if prompt.kind === 'unless-blight'}
+        La criatura elegida recibe {prompt.counters} contador(es) −1/−1 para pagar el coste.
+      {:else if prompt.kind === 'blight'}
         CR 701.68a: eliges una criatura, y lleva {prompt.counters} contador(es) -1/-1. La cuenta la fija el motor; aquí sólo se lee.
       {:else if prompt.kind === 'harmonize'}
         CR 702.180b: armonizar reduce el coste girando una criatura que controlas.

@@ -1,5 +1,7 @@
 import type { GameAction, GameObject } from '#lib/engine/types.ts';
 
+import { paymentModeOf } from './interaction.ts';
+
 const LABELS: Record<string, string> = {
   PassPriority: 'Pasar prioridad',
   PlayLand: 'Jugar tierra',
@@ -57,11 +59,11 @@ export function describeAction(action: GameAction, objects: Record<string, GameO
   }
   if (obj && (action.type === 'PlayLand' || action.type === 'CastSpell' || action.type === 'ActivateAbility' || action.type === 'Equip' || action.type === 'Foretell')) {
     if (action.type === 'CastSpell') {
-      const manual = (data.payment_mode as { type?: string } | string | undefined);
-      const mode = typeof manual === 'string' ? manual : manual?.type;
+      const mode = paymentModeOf(data.payment_mode);
       const targets = Array.isArray(data.targets) && data.targets.length ? ` · ${data.targets.length} objetivo(s)` : '';
       return `Lanzar ${obj.name}${targets} · ${mode === 'Manual' ? 'pago manual' : 'pago automático'}`;
     }
+    if (action.type === 'ActivateAbility' && paymentModeOf(data.payment_mode) === 'Manual') return `${base}: ${obj.name} · pago manual`;
     return `${base}: ${obj.name}`;
   }
   if (action.type === 'DeclareAttackers' && Array.isArray(data.attacks)) {

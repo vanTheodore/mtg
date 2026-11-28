@@ -180,3 +180,12 @@ describe('A2 — dos activaciones distintas no se leen igual', () => {
     expect(labels.some((l) => /alternativa/i.test(l))).toBe(true);
   });
 });
+
+test('UP-136: el pago manual anunciado por Suspend conserva su identidad y no se confunde con Auto', () => {
+  const auto = { type: 'ActivateAbility', data: { source_id: 50, ability_index: 0 } };
+  const manual = { ...auto, data: { ...auto.data, payment_mode: { type: 'Manual' } } };
+  const offered = sheetActions(withObject({ '50': [auto, manual] }, { abilities: [{ cost: { type: 'Mana', cost: { type: 'Cost', generic: 1, shards: [] } } }] }), 50);
+  expect(offered.quick).toBeUndefined();
+  expect(offered.choices.map((c) => c.action)).toEqual([auto, manual]);
+  expect(offered.choices.map((c) => c.label)).toEqual(['Activar · {1}', 'Activar · {1} · pago manual']);
+});

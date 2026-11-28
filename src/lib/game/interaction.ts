@@ -128,14 +128,8 @@ export function discardPrompt(snapshot: EngineSnapshot | null): DiscardPrompt | 
     source
   };
 }
-/**
- * Digital-only Alchemy (no CR entry): a batch token entry ("one or more
- * creatures enter … attached to one of them") stamped several hosts, and the
- * controller picks which one. The engine's own note is explicit that this is a
- * choice and NOT a target — hexproof, shroud and protection do not filter the
- * list — so the block only names what Phase published and answers with the
- * `ChooseTarget` the engine offers.
- */
+/** The current member's legal attachment hosts (including Alchemy boons).
+ * `chosen_hosts` belongs to Phase's continuation, not to this choice list. */
 export type TokenHostPrompt = {
   player: PlayerId;
   /** The ability's source, for the block's title. */
@@ -205,6 +199,7 @@ export type UnlessCostText =
   | { kind: 'permanent'; count: number; noun?: string }
   | { kind: 'cards'; verb: 'descartar' | 'exiliar'; count: number }
   | { kind: 'tap' }
+  | { kind: 'blight'; text: string }
   | { kind: 'other' };
 export type UnlessPrompt = {
   player: PlayerId;
@@ -243,6 +238,10 @@ function unlessCostText(raw: unknown): UnlessCostText {
   if (type === 'Discard' || type === 'Exile') {
     const count = fixedCount(cost.count) ?? 1;
     return { kind: 'cards', verb: type === 'Discard' ? 'descartar' : 'exiliar', count };
+  }
+  if (type === 'Blight') {
+    const text = namedAbilityCost(cost).label;
+    if (text) return { kind: 'blight', text };
   }
   if (type === 'Tap') return { kind: 'tap' };
   return { kind: 'other' };
@@ -306,7 +305,7 @@ export function unlessPrompt(snapshot: EngineSnapshot | null): UnlessPrompt | nu
 }
 /** What the cost is called in a sentence, or `null` when it cannot be named. */
 export function unlessCostLabel(cost: UnlessCostText): string | null {
-  if (cost.kind === 'mana') return cost.text;
+  if (cost.kind === 'mana' || cost.kind === 'blight') return cost.text;
   if (cost.kind === 'life') return `${cost.amount} ${cost.amount === 1 ? 'vida' : 'vidas'}`;
   if (cost.kind === 'permanent') {
     if (cost.count < 1) return null;
@@ -2328,6 +2327,9 @@ export function namedAbilityCost(raw: unknown): NamedAbilityCost {
     return { label: count === null ? null : cardCountLabel('Moler', count), mana: null };
   }
   if (type === 'Blight') {
+    if (taggedName(cost.count) === 'AnnouncedX') {
+      return { label: 'Poner X contadores −1/−1 en una criatura que controlas', mana: null };
+    }
     const count = typeof cost.count === 'number' ? cost.count : null;
     if (count === null || count < 1) return { label: null, mana: null };
     return { label: `Poner ${count} ${count === 1 ? 'contador −1/−1' : 'contadores −1/−1'} en una criatura que controlas`, mana: null };
@@ -2351,6 +2353,11 @@ export function namedAbilityCost(raw: unknown): NamedAbilityCost {
     return { label: `Devolver ${count} ${noun} a la mano`, mana: null };
   }
   if (type === 'TapCreatures') {
+    // Phase supplies this display hint for a single tap (e.g. Replicate).
+    const display = cost.tap_display as { type?: unknown; subtype?: unknown } | undefined;
+    if (display?.type === 'ControlledSubtype' && typeof display.subtype === 'string') {
+      return { label: `Girar una criatura ${display.subtype} que controlas`, mana: null };
+    }
     const requirement = (cost.requirement ?? {}) as Record<string, unknown>;
     const kind = typeof requirement.requirement === 'string' ? requirement.requirement : '';
     const owns = (cost.filter as { controller?: unknown } | undefined)?.controller === 'You' ? ' que controlas' : '';
@@ -2410,6 +2417,7 @@ export type OptionalCostOriginName =
   | 'offspring'
   | 'squad'
   | 'replicate'
+  | 'conspire'
   | 'bargain'
   | 'teamwork'
   | 'gift'
@@ -2449,6 +2457,7 @@ const OPTIONAL_COST_ORIGINS: Record<string, OptionalCostOriginName> = {
   Offspring: 'offspring',
   Squad: 'squad',
   Replicate: 'replicate',
+  Conspire: 'conspire',
   Bargain: 'bargain',
   Teamwork: 'teamwork',
   Gift: 'gift',
@@ -2777,7 +2786,7 @@ export function modalFaceOffers(actions: GameAction[]): ModalFaceOffers {
   };
 }
 
-function paymentModeOf(raw: unknown): string {
+export function paymentModeOf(raw: unknown): string {
   if (typeof raw === 'string' && raw) return raw;
   if (raw && typeof raw === 'object' && typeof (raw as { type?: unknown }).type === 'string') {
     return (raw as { type: string }).type;
@@ -5736,7 +5745,7 @@ export type BlightPrompt = {
 
 export function blightPrompt(snapshot: EngineSnapshot | null): BlightPrompt | null {
   const waiting = snapshot?.state.waiting_for;
-  if (!waiting || waiting.type !== 'BlightChoice') return null;
+  if (!waiting || (waiting.type !== 'BlightChoice' && waiting.type !== 'UnlessBlightChoice')) return null;
   const data = waiting.data ?? {};
   return {
     player: typeof data.player === 'number' ? data.player : snapshot!.viewer,
@@ -5823,7 +5832,7 @@ export function pickExactlyOneOffers(actions: GameAction[]): PickExactlyOneOffer
 
 /** La forma que consume `PickExactlyOnePrompt.svelte`. */
 export type PickExactlyOnePrompt = {
-  kind: 'blight' | 'harmonize' | 'unless-bounce';
+  kind: 'blight' | 'unless-blight' | 'harmonize' | 'unless-bounce';
   player: PlayerId;
   candidates: ObjectId[];
   /** CR 701.68a: sólo blight, cuántos contadores lleva la elegida. */
@@ -5831,7 +5840,7 @@ export type PickExactlyOnePrompt = {
   /** CR 118.12: sólo unless-bounce, cuántos quedan por decidir. */
   remaining: number | null;
   actions: Map<number, GameAction>;
-  /** La vía de «no reducir», sólo si el motor la publicó. */
+  /** «No reducir» o «No pagar», sólo si el motor publicó esa acción. */
   decline: GameAction | null;
   /** El nombre del objeto que pide la decisión, si el cable lo publica. */
   sourceId: ObjectId | null;
@@ -5843,14 +5852,15 @@ export function pickExactlyOnePrompt(snapshot: EngineSnapshot | null): PickExact
   const offers = pickExactlyOneOffers(actions);
   const blight = blightPrompt(snapshot);
   if (blight) {
+    const unless = snapshot.state.waiting_for.type === 'UnlessBlightChoice';
     return {
-      kind: 'blight',
+      kind: unless ? 'unless-blight' : 'blight',
       player: blight.player,
       candidates: blight.creatures,
       counters: blight.counters,
       remaining: null,
       actions: offers.byCard,
-      decline: null,
+      decline: unless ? actions.find((a) => a.type === 'PayUnlessCost' && a.data?.pay === false) ?? null : null,
       sourceId: null
     };
   }

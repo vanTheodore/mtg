@@ -5,9 +5,12 @@ name: Phase source regressions
 on:
   pull_request:
     paths:
-      - 'crates/phase-engine/src/**'
-      - 'crates/phase-engine/tests/integration/**'
-      - 'crates/phase-parser/src/**'
+      - 'crates/phase-engine/**'
+      - 'crates/phase-ast/**'
+      - 'crates/phase-parser/**'
+      - 'Cargo.lock'
+      - 'scripts/phase-source-run.ts'
+      - '.github/workflows/phase-source-regressions.yml'
       - 'docs/PHASE-UPSTREAM-PIN.json'
   workflow_dispatch:
 
@@ -16,7 +19,7 @@ permissions:
 
 jobs:
   targeted-rust:
-    name: Ripple visibility and attacked-recipient Rust tests
+    name: Original Phase Rust regressions (base, UP-131, UP-133, UP-134, UP-136)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -43,8 +46,9 @@ jobs:
           # target. One bin has compile-time include_bytes! for this wrapper.
           # The script is never executed or committed; hash-check its exact
           # upstream Git blob before compiling any Rust integration tests.
+          pin=$(jq -r .commit docs/PHASE-UPSTREAM-PIN.json)
           curl --fail --location --retry 3 --proto '=https' --tlsv1.2 \
-            https://raw.githubusercontent.com/phase-rs/phase/d963d0a2379c8396e8ffff28c4df87ab8580559f/scripts/audit-resolution-face-casting.sh \
+            "https://raw.githubusercontent.com/phase-rs/phase/$pin/scripts/audit-resolution-face-casting.sh" \
             -o scripts/audit-resolution-face-casting.sh
           test "$(git hash-object scripts/audit-resolution-face-casting.sh)" = \
             "39bd4a9d04bcdf4ca7ea81eb71dad6c21af5e069"
@@ -95,25 +99,13 @@ jobs:
               exit 1
             }
           done
-      - name: Execute Ripple visibility, pause and cancellation regressions
-        run: cargo test --locked -p phase-engine --test mesa_phase_regressions ripple -- --test-threads=1
-      - name: Execute Hellrider trigger-recipient regressions
-        run: cargo test --locked -p phase-engine --test mesa_phase_regressions hellrider -- --test-threads=1
-      - name: Execute Cavalcade attack-recipient regressions
-        run: cargo test --locked -p phase-engine --test mesa_phase_regressions cavalcade -- --test-threads=1
-
-      - name: Execute original Training Grounds scope regressions
-        run: cargo test --locked -p phase-engine --test mesa_phase_regressions off_zone_ability_cost_reduction -- --test-threads=1
-      - name: Execute original Ignite Memories random reveal regressions
-        run: cargo test --locked -p phase-engine --test mesa_phase_regressions ignite_memories_random_reveal -- --test-threads=1
-      - name: Mana ability reversal during sparse cast-undo recording (original upstream test)
-        run: cargo test --locked -p phase-engine --test mesa_phase_regressions cast_undo_sparse_record::untapping_a_land_before_any_cost_payment_records_nothing_and_cancel_keeps_it_untapped -- --exact --test-threads=1
-      - name: Unattach cost rejects paying with two Equipment (original upstream test)
-        run: cargo test --locked -p phase-engine --test mesa_phase_regressions captain_america_throw::unattach_cost_rejects_two_attachments_for_one_slot -- --exact --test-threads=1
-      - name: Wrath of God co-departure triggers (original upstream test)
-        run: cargo test --locked -p phase-engine --test mesa_phase_regressions board_wipe_co_departure_scaling -- --test-threads=1
-      - name: Nightmare Shepherd copy exceptions (original upstream test)
-        run: cargo test --locked -p phase-engine --test mesa_phase_regressions issue_8065_nightmare_shepherd -- --test-threads=1
+      - name: Execute the historical regression filters and count their actual results
+        run: >-
+          bun scripts/phase-source-run.ts mesa_phase_regressions ripple hellrider cavalcade
+          issue_10401_off_zone_ability_cost_reduction:: ignite_memories_random_reveal::
+          cast_undo_sparse_record::untapping_a_land_before_any_cost_payment_records_nothing_and_cancel_keeps_it_untapped
+          captain_america_throw::unattach_cost_rejects_two_attachments_for_one_slot
+          board_wipe_co_departure_scaling:: issue_8065_nightmare_shepherd::
       # UP-131: the eight mechanics the v0.131.0 pin changed. Each module below is
       # an ORIGINAL upstream test file, copied verbatim from the pinned tarball
       # (same names, same fixtures, no re-implementation), and every one of them
@@ -202,31 +194,13 @@ jobs:
             echo "deterministic_game_state_serde registered $found tests, expected 12" >&2
             exit 1
           }
-      - name: Execute lethal damage, trample and damage assignment
-        run: cargo test --locked -p phase-engine --test mesa_phase_pin_mechanics trample_lethal_assigned_this_step -- --test-threads=1
-      - name: Execute Zilortha lethal-by-power
-        run: cargo test --locked -p phase-engine --test mesa_phase_pin_mechanics zilortha_lethal_damage_by_power -- --test-threads=1
-      - name: Execute simultaneous and sequential unless resolution
-        run: |
-          cargo test --locked -p phase-engine --test mesa_phase_pin_mechanics scoped_unless_choose_all_then_act -- --test-threads=1
-          cargo test --locked -p phase-engine --test mesa_phase_pin_mechanics scoped_unless_payer_per_iteration -- --test-threads=1
-          cargo test --locked -p phase-engine --test mesa_phase_pin_mechanics issue_2916_torment_repeat_unless -- --test-threads=1
-      - name: Execute non-token entered-this-turn counting
-        run: cargo test --locked -p phase-engine --test mesa_phase_pin_mechanics bbfu10_entered_this_turn_snapshot -- --test-threads=1
-      - name: Execute ward and mana windows
-        run: cargo test --locked -p phase-engine --test mesa_phase_pin_mechanics compound_ward_cost_pays_every_part -- --test-threads=1
-      - name: Execute referent identity and suspended Greater Gargadon
-        run: cargo test --locked -p phase-engine --test mesa_phase_pin_mechanics mold_folk_sacrifice_type_union -- --test-threads=1
-      - name: Execute Past in Flames flashback
-        run: cargo test --locked -p phase-engine --test mesa_phase_pin_mechanics issue_8079_past_in_flames_flashback -- --test-threads=1
-      # No --exact: these are module prefixes. The count assertion above is what
-      # proves the prefix is not an empty green no-op.
-      - name: Execute completed cycling history
-        run: cargo test --locked -p phase-engine --test mesa_phase_pin_mechanics yidaro_cycle_publication -- --test-threads=1
-      - name: Execute event-referent identity across zone changes
-        run: cargo test --locked -p phase-engine --test mesa_phase_pin_mechanics event_referent_identity -- --test-threads=1
-      - name: Execute deterministic save/restore serialization regressions
-        run: cargo test --locked -p phase-engine --test mesa_phase_pin_mechanics deterministic_game_state_serde -- --test-threads=1
+      - name: Execute the UP-131 pinned-mechanics regressions
+        run: >-
+          bun scripts/phase-source-run.ts mesa_phase_pin_mechanics
+          trample_lethal_assigned_this_step:: zilortha_lethal_damage_by_power::
+          scoped_unless_choose_all_then_act:: scoped_unless_payer_per_iteration:: issue_2916_torment_repeat_unless::
+          bbfu10_entered_this_turn_snapshot:: compound_ward_cost_pays_every_part:: mold_folk_sacrifice_type_union::
+          issue_8079_past_in_flames_flashback:: yidaro_cycle_publication:: event_referent_identity:: deterministic_game_state_serde::
       # UP-133: original integration modules added by the v0.133.0 pin
       # (31123e2b...e5368963, 60 commits). Every file below is copied verbatim
       # from the pinned tarball and needs only `support`, so they share one
@@ -301,7 +275,7 @@ jobs:
             exit 1
           }
       - name: Execute the UP-133 pinned-mechanics regressions
-        run: cargo test --locked -p phase-engine --test mesa_phase_up133 -- --test-threads=1
+        run: bun scripts/phase-source-run.ts mesa_phase_up133 --all
       # UP-134: original integration modules for the mechanics v0.134.0 changed
       # (e5368963...c551672c, 22 commits). Every file below is copied verbatim
       # from the pinned tarball and needs only `support`, so they share one
@@ -398,38 +372,44 @@ jobs:
             echo "UP-134 registered only $registered tests, expected at least 250" >&2
             exit 1
           }
-      # Per-module filters, like the UP-131 target: `rules` and
-      # `blitz_em_dash_graveyard_cast` are dependency modules for two of the
-      # selected files, not selected suites of their own, so their tests are
-      # compiled (and registered above) but not executed here.
-      - name: Execute the UP-134 pinned-mechanics regressions
+      - name: Execute the UP-134 selection (not its dependency modules)
+        run: >-
+          bun scripts/phase-source-run.ts mesa_phase_up134
+          equip_keyword_target_legality:: forge_anew_equip_timing:: suspend_begin_to_cast:: blocking_token_entry::
+          tomik_mangara_player_led_attack:: top_of_library_foreign_permission:: top_of_library_mixed_permission::
+          additional_cost_declaration_tail:: token_attack_destination:: loyalty_ability_activated_trigger::
+          issue_3246_windbrisk_heights_hideaway_exiled_by_source:: all_in_good_time::
+          archenemy_hero_teammate_priority:: commander_team_formats:: delayed_trigger_occurrence_fanout::
+      - name: Assemble and execute the cumulative UP-136 selection
         run: |
-          set -o pipefail
-          for module in \
-            equip_keyword_target_legality \
-            forge_anew_equip_timing \
-            suspend_begin_to_cast \
-            blocking_token_entry \
-            tomik_mangara_player_led_attack \
-            top_of_library_foreign_permission \
-            top_of_library_mixed_permission \
-            additional_cost_declaration_tail \
-            token_attack_destination \
-            loyalty_ability_activated_trigger \
-            issue_3246_windbrisk_heights_hideaway_exiled_by_source \
-            all_in_good_time \
-            archenemy_hero_teammate_priority \
-            commander_team_formats \
-            delayed_trigger_occurrence_fanout; do
-            echo "::group::$module"
-            cargo test --locked -p phase-engine --test mesa_phase_up134 "$module" -- --test-threads=1 2>&1 | tee -a /tmp/up134-exec.log
-            echo "::endgroup::"
-          done
-      # The job log lives behind a blob download that is unreachable on some
-      # networks; annotations are plain JSON on api.github.com.
+          set -euo pipefail
+          modules=(
+            a_girl_and_her_dogs assimilate_operand_forms blight_cost_payloads borg_queen_exile_until_assimilate
+            cost_mod_cast_origin_not_hand exile_until_cleanup look_and_exile_anaphor_bindings mill_cast_from_among_them
+            plus_token_replacement_count reflector_mage replicate_non_mana_costs ring_tempt_count
+            shared_quality_target_choice_768 teferi_who_slows_the_sunset tenuous_truce_reciprocal_attack
+            this_way_gate_reads_named_instruction suspend_begin_to_cast issue_2355_fear_of_missing_out
+            lasting_play_from_exile_permission
+          )
+          # The first three are helpers, not selected suites. From the large
+          # stack-entry module select only the two new combat-trigger cases.
+          for m in support rules create_card_copy_with_chosen_name stack_entry_declared_targets "${modules[@]}"; do
+            printf '#[path = "integration/%s.rs"]\nmod %s;\n' "$m" "$m"
+          done > crates/phase-engine/tests/mesa_phase_up136.rs
+          bun scripts/phase-source-run.ts mesa_phase_up136 "${modules[@]/%/::}" \
+            stack_entry_declared_targets::opponent_attack_destination_resolves_each_firing_against_its_own_creatures \
+            stack_entry_declared_targets::warmonger_grants_menace_only_to_surviving_incarnations_from_its_firing \
+            2>&1 | tee /tmp/up136-exec.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase-source-results
+          path: test-results/phase
+          if-no-files-found: warn
+          retention-days: 14
       - name: Annotate Rust errors
         if: failure()
         run: |
-          bun scripts/rust-annotations.ts /tmp/phase-tests.log
-          bun scripts/rust-annotations.ts /tmp/up134-list.log
-          grep -E 'FAILED|panicked at|failures:' /tmp/up134-exec.log 2>/dev/null | head -25 | while IFS= read -r line; do echo "::error title=UP-134 exec::$line"; done || true
+          for log in /tmp/{phase-tests,pin-mechanics,up133-list,up134-list,up136-exec}.log; do
+            if test -s "$log" && grep -qE '^error(\[|:)' "$log"; then bun scripts/rust-annotations.ts "$log"; fi
+          done

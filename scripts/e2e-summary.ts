@@ -203,5 +203,8 @@ if (missing.length) {
 const body = lines.join('\n');
 if (summaryPath) appendFileSync(summaryPath, body);
 console.log(body);
+// Keep counts and the opt-in omission readable through the check-runs API,
+// even on networks where the artifact storage host cannot be reached.
+console.log(`::notice title=Chromium::${JSON.stringify({ total, passed: count('passed'), failed: count('failed') + count('timedout'), retried, flaky: count('flaky'), required: REQUIRED.length, missing, skipped: rows.filter((r) => r.outcome === 'skipped').map((r) => r.title) })}`);
 
 process.exit(missing.length && !noGate ? 1 : 0);
