@@ -202,7 +202,8 @@ async function playFromHand(page: Page) {
   // The driver confirms every handoff it encounters and returns only after a
   // real decision or GameOver. Phase may advance again immediately afterward,
   // so a fresh privacy dialog is a valid next surface, not a missing panel.
-  await createBoardDriver(page).settleSeat();
+  const surface = await createBoardDriver(page).settleSeat();
+  if (surface === 'game-over') await expect(page.locator('.game-over')).toBeVisible();
 }
 
 test.describe('teléfono con puntero táctil', () => {
