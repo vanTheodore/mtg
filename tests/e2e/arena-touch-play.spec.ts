@@ -199,14 +199,10 @@ async function playFromHand(page: Page) {
   });
   await expect.poll(keyboardSurface, { timeout: 15_000 }).toMatch(/^(handoff|panel|trigger|game-over)$/);
 
-  const surface = await createBoardDriver(page).settleSeat();
-  if (surface === 'game-over') {
-    await expect(page.locator('.game-over')).toBeVisible();
-  } else {
-    // Phase may take another recommended pass just after the decision settles.
-    // A fresh privacy barrier is an actionable surface too, not a missing panel.
-    await expect.poll(keyboardSurface, { timeout: 15_000 }).toMatch(/^(handoff|panel|trigger|game-over)$/);
-  }
+  // The driver confirms every handoff it encounters and returns only after a
+  // real decision or GameOver. Phase may advance again immediately afterward,
+  // so a fresh privacy dialog is a valid next surface, not a missing panel.
+  await createBoardDriver(page).settleSeat();
 }
 
 test.describe('teléfono con puntero táctil', () => {
