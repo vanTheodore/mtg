@@ -178,7 +178,7 @@ test('handoff estricto oculta y después identifica la mano privada del asiento 
   await expect(page.locator('section[aria-label^="Tu mano"] .fallback-name')).toContainText('Spectral Sailor');
 });
 
-test('Resolve All propio no solicita consentimiento compartido', async ({ page }) => {
+test('Resolve All propio no solicita consentimiento compartido', async ({ page }, testInfo) => {
   test.setTimeout(180_000);
   const driver = await openScenario(page, 'priority-resolve-own');
   const beforeCast = await applied(page);
@@ -248,6 +248,27 @@ test('Resolve All propio no solicita consentimiento compartido', async ({ page }
   await expect(stack).toHaveCount(2);
   await expect(stack.filter({ hasText: 'Counterspell' }).first()).toContainText('Lightning Bolt');
   await expect(page.locator('section[aria-label="Pila"]')).toHaveAttribute('data-empty', 'false');
+
+  // Inspect the actual response object and its Phase-published spell target.
+  // Opening a target's card view is read-only: it must not dispatch a game action.
+  const stackPanel = page.locator('section[aria-label="Pila"]');
+  const responseEntry = stackPanel.getByRole('button', { name: /Se resolverá primero: Counterspell/ });
+  const beforeInspect = await applied(page);
+  await responseEntry.focus();
+  await page.keyboard.press('Enter');
+  await expect(responseEntry).toHaveAttribute('aria-pressed', 'true');
+  await expect(stackPanel).toContainText('Objetivos publicados por Phase');
+  const inspectTarget = stackPanel.getByRole('button', { name: /Inspeccionar objetivo .*Lightning Bolt/ });
+  await expect(inspectTarget).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('stack-response-selected-1440.png'), animations: 'disabled' });
+  await inspectTarget.click();
+  const inspection = page.getByRole('dialog', { name: 'Carta ampliada' });
+  await expect(inspection).toBeVisible();
+  await expect(inspection.locator('h2')).toContainText('Lightning Bolt');
+  await page.screenshot({ path: testInfo.outputPath('stack-target-inspection-1440.png'), animations: 'disabled' });
+  expect(await applied(page)).toBe(beforeInspect);
+  await inspection.getByRole('button', { name: 'Cerrar' }).click();
+  expect(await applied(page)).toBe(beforeInspect);
 });
 
 test('una pila vacía no se presenta como Resolve All satisfactorio', async ({ page }) => {

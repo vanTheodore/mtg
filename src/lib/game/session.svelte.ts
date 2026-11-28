@@ -45,6 +45,8 @@ class GameSession {
   busy = $state(false);
   error = $state<string | null>(null);
   selected = $state<number | null>(null);
+  /** Stable Phase stack-object id selected for read-only inspection. */
+  selectedStackEntryId = $state<number | null>(null);
   /** Card whose action menu is open (context menu / Shift+F10). UI state only. */
   cardMenu = $state<number | null>(null);
   inspect = $state<number | null>(null);
@@ -565,7 +567,7 @@ class GameSession {
   prepareStart() {
     this.startRequestGeneration += 1;
     this.status = 'loading'; this.error = null; this.snapshot = null;
-    this.revealedViewer = null; this.revealedTurn = null; this.selected = null; this.inspect = null;
+    this.revealedViewer = null; this.revealedTurn = null; this.selected = null; this.selectedStackEntryId = null; this.inspect = null;
     this.attacks = {}; this.blocks = {}; this.attackPicker = null; this.history = []; this.lifeChanges = {}; this.lastMetrics = null;
     this.choosing = []; this.historyId = 0;
     this.resetPriorityAutomationForNewGame();
@@ -612,7 +614,7 @@ class GameSession {
     this.fullControlOnNextStart = false;
     this.legacyFullControlOnNextStart = false;
     this.status = 'loading'; this.error = null; this.snapshot = null;
-    this.revealedViewer = null; this.revealedTurn = null; this.selected = null; this.inspect = null;
+    this.revealedViewer = null; this.revealedTurn = null; this.selected = null; this.selectedStackEntryId = null; this.inspect = null;
     this.attacks = {}; this.blocks = {}; this.attackPicker = null; this.history = []; this.lifeChanges = {}; this.lastMetrics = null;
     this.choosing = []; this.historyId = 0;
     await this.queue.catch(() => {});
@@ -664,6 +666,7 @@ class GameSession {
     this.error = null;
     this.modeLabel = '';
     this.selected = null;
+    this.selectedStackEntryId = null;
     this.inspect = null;
     this.revealedViewer = null;
     this.revealedTurn = null;

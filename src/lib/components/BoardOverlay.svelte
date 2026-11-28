@@ -27,7 +27,11 @@
 
   let anchors = $state<Anchors>({ objects: {}, players: {} });
   const snapshot = $derived(session.snapshot);
-  const lines = $derived(boardLines(snapshot, anchors, { attacks: session.attacks, blocks: session.blocks }));
+  const lines = $derived(boardLines(snapshot, anchors, {
+    attacks: session.attacks,
+    blocks: session.blocks,
+    selectedStackEntryId: session.selectedStackEntryId
+  }));
   /**
    * Parallel layers must not hide each other: a stack object's declared target
    * and the legal targets offered for the same spell can share both anchors
@@ -193,6 +197,9 @@
           stroke-dasharray={line.dashed ? '9 7' : undefined}
           marker-end={`url(#mesa-arc-${MARKER_FOR[line.kind]})`}
         ></path>
+        {#if line.kind === 'stack' && session.selectedStackEntryId !== null}
+          <circle class="selected-stack-target" cx={line.to.x} cy={line.to.y} r="19"></circle>
+        {/if}
       </g>
     {/each}
   </svg>
@@ -227,6 +234,7 @@
   .arc[data-kind='target'] .stroke { stroke: #d8a35d; opacity: .85; }
   .arc[data-kind='chosen'] .stroke { stroke: #d8a35d; stroke-width: 3; }
   .arc[data-kind='stack'] .stroke { stroke: #a78bfa; stroke-width: 2.4; }
+  .selected-stack-target { fill: rgb(167 139 250 / 14%); stroke: #c4b5fd; stroke-width: 2; }
   .arc[data-kind='attack'] .stroke { stroke: #ef4444; stroke-width: 2.8; }
   .arc[data-kind='attack-draft'] .stroke { stroke: #fb923c; stroke-width: 2.4; }
   .arc[data-kind='block'] .stroke { stroke: #38bdf8; stroke-width: 2.4; }

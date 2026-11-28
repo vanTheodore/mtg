@@ -1,0 +1,95 @@
+# UX-STACK 1.0 — auditoría y entrega
+
+**Estado:** vertical funcional implementada; Draft pendiente de revisión y de CI/E2E posterior al push.  
+**Base aprobada:** `1c4e6dcb7154a4f78a559b0b8c6248685675beac`.  
+**Phase:** `0.136.0`, pin inmutable `35a7946e62996dfb3d10de8a61f7bbe4bca52191`.  
+**Regla de arquitectura:** Phase sigue siendo la única autoridad. Mesa proyecta el DTO filtrado, envía sólo acciones legales y no predice resultados.
+
+## Preflight
+
+- #79 (`UX-PRIORITY`) está integrado en `77e5cc8933355cd43de79345d4f509ec9861dced`.
+- #80 (`UP-136`) está integrado en la base aprobada `1c4e6dcb7154a4f78a559b0b8c6248685675beac`.
+- La CI de la PR #80 pasó: `Mesa CI` y `Phase source regressions`, run `46187473044` / `46187473050`. Sus pruebas relevantes incluyeron WASM, regresiones originales Phase, Chromium, UX-PRIORITY y UX-DECISION.
+- La corrida de push posterior al merge, `46192348587` (HEAD `1c4e6dc`), estaba **in_progress** al redactar esta auditoría; no se da por aprobada.
+- `bun run engine:verify` verificó los cinco árboles vendor contra sus SHA-256 registrados y dio `ok: true`; el pin, origen, versión y digest del tarball se leen de `docs/PHASE-UPSTREAM-PIN.json`. No se actualizó Phase.
+- No se encontró `AGENTS.md`. Se revisaron `docs/UX-PRIORITY.md`, `docs/PHASE-STUDY.md`, el contrato `client/src/adapter/types.ts`, `src/lib/engine/types.ts`, las proyecciones originales `crates/phase-engine/src/game/{stack,derived_views}.rs`, `src/lib/ui/board-lines.ts` y el puente/worker.
+- El checkout de Arena ya era una rama independiente (`arena/eb90889f-mtg`) apuntada a la base aprobada. Se conserva esa rama de sesión; no se cambia ni se crea otra rama. No se despliega.
+
+## Contratos observados en Phase 0.136.0
+
+| Capacidad | Clasificación | Evidencia/uso en Mesa |
+| --- | --- | --- |
+| Hechizos | Disponible actualmente | `StackEntryKind::Spell`, identidad del objeto, detalles de presentación y etiquetas derivadas por Phase. |
+| Habilidades activadas | Disponible actualmente | Variante `ActivatedAbility`, `ability_kind`, etiqueta y descripción derivadas. |
+| Habilidades disparadas | Disponible actualmente | Variante `TriggeredAbility`, contexto de disparo público y procedencia opcional. |
+| Identidad estable | Disponible actualmente | `StackEntry.id` es el `ObjectId` del objeto de pila. Se usa para keyed each, selección y relaciones. No se deriva de la posición del arreglo. |
+| Controlador | Disponible actualmente | `StackEntry.controller` más `StackEntryDisplay.controller` (controlador vivo para presentación). Fallback únicamente al campo de contrato, nunca al asiento 0 por defecto. |
+| Objetivos y origen | Disponible actualmente | `StackEntryDisplay.targets[]` publica un `TargetRef` (`Object`/`Player`) y una etiqueta Phase; entrada incluye `source_id`. `StackTargetArcs`/las anclas del tablero dibujan la relación. |
+| Copias | Ambigua/insuficiente | El objeto fuente puede exponer `is_copy`, pero el DTO de pila no publica un discriminante general de copia/procedencia de hechizo. `provenance` cubre formas tipadas concretas (p. ej. Storm), no todas las copias. Mesa no infiere una copia a partir del nombre o el texto. |
+| Orden de resolución | Disponible actualmente | La pila de Phase conserva el orden de motor; los objetos nuevos se añaden al final (`push_back`) y el superior es el último elemento. Mesa lo presenta al revés: próximo primero. |
+| Contrarrestado | Disponible, pero sólo para la forma explícita | `SpellCountered { object_id, countered_by }` permite confirmar un contrahechizo de hechizo. No se interpreta una mera desaparición como contrarresto ni se generaliza a toda clase de objeto. |
+| Prioridad/pases | Disponible actualmente | `waiting_for` discriminado (`Priority` con jugador), `priority_player`, acciones legales y `auto_pass_recommended` del snapshot. Mesa usa UX-PRIORITY existente; no añade política, automatización ni resolución local. |
+| Decisiones pendientes | Disponible actualmente, relación a objeto variable | `WaitingFor` publicado determina quién debe contestar; algunas decisiones durante resolución traen su contexto propio. No hay un identificador universal que una cualquier prompt con el objeto que la causó. La pila sólo anuncia la decisión de Phase; no atribuye una decisión a un objeto por heurística. |
+| Eventos/historial | Disponible actualmente | El puente publica eventos filtrados, entre ellos `StackPushed`, `StackResolved`, `SpellCast` y `SpellCountered`. `StackResolved` confirma salida de resolución, no que el efecto haya tenido un resultado previsto. |
+| Historial de desapariciones | Disponible, causa no siempre explícita | Un cambio de snapshot puede confirmar que un id ya no está en `state.stack`; la causa sólo se etiqueta cuando Phase entrega el evento correspondiente. No se incorpora un temporizador de desaparición ni una causa inventada. |
+| Persistencia/reconexión | Estado actual disponible; semántica de hidratación de UI no añadida | El snapshot re-sincronizado conserva ids, orden y detalles si Phase los devuelve. La selección visual se elimina si el id desaparece o al empezar/terminar una partida. |
+
+**Cambios en el puente/Phase:** ninguno. `StackEntry`, `StackEntryDisplay`, `StackTargetDisplay`, grupos, eventos y decisiones están expuestos en el contrato existente; los espejos de contratos no se modifican.
+
+## Decisiones de implementación
+
+- `src/lib/game/stackView.ts` es una proyección pura del snapshot. Consume `stack_display_groups` de Phase (no reimplementa su regla), los detalles autorizados y los ids reales. La fila superior se identifica como «PRIMERO».
+- `StackPanel.svelte` ocupa la zona central existente. Vacía se reduce a una cabecera y contador accesible. Con objetos, presenta tres filas superiores por defecto y expande la lista a demanda. Los botones de fila tienen foco nativo, teclado, click y áreas táctiles de al menos 40 px.
+- La selección es presentación sólo; usa `selectedStackEntryId` (ObjectId Phase), no despacha acciones. El detalle muestra tipo, controlador, origen, descripción/modos/objetivos que Phase publicó. El acceso al objetivo sólo abre inspección y se omite para objetos que Phase marque no visibles.
+- `BoardOverlay` filtra las líneas de pila al objeto seleccionado; el arco termina en el objetivo y añade un anillo. Al deseleccionar, se restauran las relaciones habituales. El SVG sigue siendo `pointer-events: none`.
+- La cabecera distingue prioridad propia, prioridad rival y decisión obligatoria mediante `seatStatus` y el `WaitingFor` actual. La explicación recuerda que pasar da oportunidad de responder y Phase determina la resolución; no duplica el sistema UX-PRIORITY.
+- El flag `StackEntryDisplay.is_pending` de Phase describe el anuncio del hechizo aún en curso, no una decisión durante resolución; por eso la interfaz lo etiqueta «Anuncio aún en curso».
+- `StackPushed` agrega feedback confirmado para pushes que no tengan el `SpellCast` correlacionado en el mismo lote. Así se evita duplicar el historial de un hechizo. `StackResolved` y `SpellCountered` conservan sus eventos independientes.
+- No se añadió dependencia ni animación. La ausencia de animaciones evita bloquear interacciones y respeta automáticamente `prefers-reduced-motion`.
+
+## Antes / después
+
+| Antes | Después |
+| --- | --- |
+| Un panel genérico repetía nombre, controlador, tipo, pagos y objetivos de cada fila; pila vacía ocupaba panel y copy propio. | Vacía casi invisible; contador visible/legible; superior destacado y orden de resolución expresado. |
+| Las filas no eran inspeccionables y no había selección retenida. | Selección con botón accesible y `aria-pressed`, con detalles bajo demanda y tecla Enter/Espacio. |
+| Las relaciones objetivo estaban dibujadas, pero no enfocadas al elemento inspeccionado. | Arcos/ring limitados al id seleccionado y objetivos Phase; botón de inspección no despacha una acción. |
+| Sin expansión específica para una pila larga. | Tres filas compactas y expansión/cierre nativos. Cada fila se keyed por el id estable Phase. |
+| El historial registraba resolución/contrahechizo, pero no el push confirmado. | Push no redundante para triggers/otros objetos; cast confirmado no se repite como «entra a la pila». |
+
+## Métricas y pruebas
+
+### Ejecutadas en este entorno
+
+- `bun test src/lib`: **878 aprobadas, 0 fallidas**, 4.736 expectativas, 117 archivos. Incluye proyección de 24 ids, orden, agrupación DTO, selección compacta/expandida, no identidad posicional, fuentes ocultas, privacidad de anclas y eventos sin causa inventada.
+- Pruebas enfocadas de eventos + pila + líneas: **27 aprobadas, 0 fallidas**, 61 expectativas.
+- `bun run check`: **0 errores**, 3 advertencias preexistentes en `Hand.svelte`, `DecisionTiers.svelte` e `HistoryPanel.svelte`.
+- `bun run build`: **aprobado** (build estático SvelteKit, 397 módulos SSR / 446 de cliente); muestra la advertencia existente de `adapter_fallback_overwrites`. No se añadieron dependencias.
+- Comparación de assets del build base `1c4e6dc` y HEAD de trabajo, con el mismo `node_modules`, contando la suma gzip por archivo emitido: JS **795.159 → 801.079 B** (+5.920 B raw; gzip **231.353 → 233.175 B**, +1.822 B); CSS **194.210 → 198.548 B** (+4.338 B raw; gzip **28.008 → 28.922 B**, +914 B). Incremento total gzip: **2.736 B**.
+- `bun scripts/stack-projection-benchmark.ts`: siete medianas calentadas, sólo proyección (no browser/Svelte). Base reproduce la proyección inline original del panel en `1c4e6dc`; actual proyecta el DTO nuevo. Medianas por estado (ejecución aislada): 0 objetos **0,169 → 0,046 μs**; 1 **0,386 → 0,343 μs**; 8 **0,967 → 1,569 μs**; 24 **4,087 → 5,945 μs**; 100 **16,145 → 20,917 μs**; 500 **138,566 → 164,274 μs**. Para 24 objetos son +1,86 μs absolutos; para 500, +0,026 ms. El nuevo proyector añade campos/grupos de Phase; la medida no equivale a latencia de interacción ni a coste de render.
+- `bun run engine:verify`: **aprobado**, todos los cinco hashes de árbol coinciden con el pin Phase `35a7946e`.
+- `git diff --check`: aprobado.
+- Chromium E2E, test de interacción, accesibilidad automatizada y regresiones de combate/decisión **no ejecutados localmente**: el entorno no tiene Rust/Cargo, fixture WASM E2E ni Chromium. La PR #80 sí ejecutó sus propios gates, pero no cubre estos cambios nuevos.
+
+### Medición pendiente (no reportar como aprobada)
+
+No fue posible obtener en este sandbox mediciones reales del coste de render/acción, recuento de renders, interacción de toque, ni cambios de composición en Chromium. El benchmark de proyección y el delta de bundle anteriores no sustituyen esos datos. Se añadió `tests/e2e/stack-panel.spec.ts` para generar capturas reales de pila vacía a **320, 390, 768 y 1440 px**, y una respuesta real con inspección a 1440 px; deben descargarse del artefacto `playwright-results` de CI tras ejecutarse. No se afirma evidencia visual hasta que ese test pase.
+
+## Escenarios cubiertos y límites
+
+- **Fixture/proyección:** vacía, pila de 24 entradas, ids únicos, orden inverso, selección objetivo, etiquetas y grupo publicados por Phase, ausencia de arco sin ancla, evento de resolución no inferido por desaparición. Es cobertura de presentación, no partida real.
+- **Contrato:** tipos/referencias del pin Phase, hashes vendor y pruebas frontend de DTO. Sin cambios del puente.
+- **Integración E2E añadida, pendiente de ejecutar:** `stack-panel.spec.ts` prueba la pila vacía en cuatro anchos y una respuesta Phase de `Lightning Bolt`, con selección teclado/objetivo y sin incremento de acciones. `ux-priority.spec.ts` amplía la partida Phase con respuesta `Counterspell`, inspección del objetivo `Lightning Bolt` (sin despacho) y dos capturas a 1440 px. Ejecutará sólo si CI genera/descarga fixtures y WASM E2E.
+- **Partida real / Chromium local:** no ejecutada.
+- No hay escenario integrado de pila larga, copia explícita, habilidad activada/disparada, objetivo que pierde legalidad, decisión durante resolución, contrarresto real, resincronización pendiente ni toque real. No contar esos casos como aprobados.
+- La pila no presenta resultados predictivos. La selección del objetivo no los modifica. El historial confirma sólo lo que Phase publica.
+
+## Riesgos residuales y misión siguiente
+
+1. Confirmar que `46192348587` termina verde y que CI del HEAD de esta rama ejecuta el nuevo E2E sin omitidos/reintentos.
+2. Descargar y revisar capturas de los cuatro anchos; corregir clipping, overlap o tablero/mano desplazados si se demuestra en navegador.
+3. Medir renders/latencias reales en Chromium contra `1c4e6dc`; el bundle incremental ya se midió localmente (2.736 B gzip agregado).
+4. Añadir fixtures/integración real para contrahechizo, habilidad, copia, objetivo que deja de ser válido, decisión durante resolución, pila extensa y reconexión. Para cualquier semántica de copia genérica, abrir primero una misión de contrato: el dato actual es insuficiente para etiquetarla con certeza.
+5. Riesgo actual: el inspector de objetivos usa la vista de inspección de carta ya existente (sólo abre la vista, nunca dispara la acción automáticamente); separar una vista de objetivo estrictamente read-only podría reducir confusión si las pruebas de usabilidad lo requieren.
+
+**Recomendación:** misión `UX-STACK-QA` sobre este Draft: cerrar la matriz Chromium completa y métricas, capturar evidencias reales de una respuesta a 320/390/768/1440, y ampliar fixtures Phase reales para los escenarios no cubiertos sin tocar el motor ni su pin.

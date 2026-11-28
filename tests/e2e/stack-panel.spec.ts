@@ -1,0 +1,76 @@
+import { expect, test } from '@playwright/test';
+import { createBoardDriver } from './support/board-driver';
+
+async function open(page: import('@playwright/test').Page, scenario: string, width: number, height = 844) {
+  await page.setViewportSize({ width, height });
+  await page.addInitScript(() => localStorage.setItem('mesa:autoPass', 'off'));
+  await page.route('**/api.scryfall.com/**', (route) => route.abort());
+  await page.goto(`/?e2e-scenario=${scenario}`);
+  await expect(page.locator('.app')).toHaveAttribute('data-waiting', /.+/, { timeout: 30_000 });
+  await expect(page.locator('section[aria-label="Decisión pendiente"]')).toBeVisible();
+  return createBoardDriver(page);
+}
+
+test('pila vacía compacta conserva a mano decisión, campo y acceso a mano en la matriz responsive', async ({ page }, testInfo) => {
+  const widths = [320, 390, 768, 1440];
+  for (const width of widths) {
+    await open(page, 'priority-empty', width, width === 1440 ? 900 : 844);
+    const stack = page.locator('section[aria-label="Pila"]');
+    await expect(stack).toHaveAttribute('data-empty', 'true');
+    await expect(stack).toBeVisible();
+    await expect(page.locator('section[aria-label="Decisión pendiente"]')).toBeVisible();
+    await expect(page.locator('[data-board-region] section[aria-label^="Tu campo de batalla"]')).toBeVisible();
+    if (width <= 390) await expect(page.getByRole('button', { name: /Mano.*Toca para abrir la mano/ })).toBeVisible();
+    const layout = await page.locator('.layout').evaluate((node) => ({
+      clientWidth: node.clientWidth,
+      scrollWidth: node.scrollWidth,
+      stackHeight: node.querySelector('.stack')?.getBoundingClientRect().height ?? 0,
+      decisionTop: node.querySelector('.decision')?.getBoundingClientRect().top ?? 0,
+      battlefieldTop: node.querySelector('[aria-label^="Tu campo de batalla"]')?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY,
+      battlefieldBottom: node.querySelector('[aria-label^="Tu campo de batalla"]')?.getBoundingClientRect().bottom ?? 0,
+      viewportHeight: window.innerHeight
+    }));
+    expect(layout.scrollWidth).toBeLessThanOrEqual(layout.clientWidth + 1);
+    expect(layout.stackHeight).toBeLessThan(48);
+    expect(layout.decisionTop).toBeGreaterThanOrEqual(0);
+    expect(layout.battlefieldBottom).toBeGreaterThan(0);
+    expect(layout.battlefieldTop).toBeLessThan(layout.viewportHeight);
+    await page.screenshot({ path: testInfo.outputPath(`stack-empty-${width}.png`), animations: 'disabled' });
+  }
+});
+
+test('una respuesta real de Phase se inspecciona con teclado sin despachar una acción', async ({ page }, testInfo) => {
+  test.setTimeout(180_000);
+  const driver = await open(page, 'priority-resolve-own', 1440, 900);
+  const handBolt = driver.hand.locator('[data-card-id]').filter({ hasText: 'Lightning Bolt' }).first();
+  await expect(handBolt).toBeVisible();
+  await driver.clickCard(handBolt);
+  const decision = page.locator('section[aria-label="Decisión pendiente"]');
+  await decision.locator('button').filter({ hasText: 'Lanzar Lightning Bolt' }).first().click();
+  await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'TargetSelection');
+  const targetList = decision.locator('details[data-target-list]');
+  if (!(await targetList.evaluate((node: HTMLDetailsElement) => node.open))) await targetList.locator('summary').click();
+  await targetList.getByRole('button', { name: /^Elegir Jugador 2$/ }).click();
+  await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
+
+  const stack = page.locator('section[aria-label="Pila"]');
+  await expect(stack).toHaveAttribute('data-empty', 'false');
+  const rows = stack.locator('ol[aria-label*="resolución"] > li');
+  await expect(rows).toHaveCount(1);
+  const pending = rows.getByRole('button', { name: /Se resolverá primero: Lightning Bolt/ });
+  await expect(pending).toBeVisible();
+  const before = Number(await driver.app.getAttribute('data-actions-applied'));
+  await pending.focus();
+  await page.keyboard.press('Enter');
+  await expect(pending).toHaveAttribute('aria-pressed', 'true');
+  await expect(stack).toContainText('Objetivos publicados por Phase');
+  await expect(stack.locator('.target')).toContainText(/(?:Jugador|Player) 2/);
+  await expect(page.locator('.board-overlay .arc[data-kind="stack"]')).toHaveCount(1, { timeout: 10_000 });
+  expect(Number(await driver.app.getAttribute('data-actions-applied'))).toBe(before);
+
+  await page.screenshot({ path: testInfo.outputPath('stack-response-inspection-1440.png'), animations: 'disabled' });
+  await pending.focus();
+  await page.keyboard.press('Space');
+  await expect(pending).toHaveAttribute('aria-pressed', 'false');
+  expect(Number(await driver.app.getAttribute('data-actions-applied'))).toBe(before);
+});
