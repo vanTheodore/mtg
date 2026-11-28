@@ -65,7 +65,7 @@
 - Pruebas enfocadas de eventos + pila + líneas: **27 aprobadas, 0 fallidas**, 61 expectativas.
 - `bun run check`: **0 errores**, 3 advertencias preexistentes en `Hand.svelte`, `DecisionTiers.svelte` e `HistoryPanel.svelte`.
 - `bun run build`: **aprobado** (build estático SvelteKit, 397 módulos SSR / 446 de cliente); muestra la advertencia existente de `adapter_fallback_overwrites`. No se añadieron dependencias.
-- Comparación de assets del build base `1c4e6dc` y HEAD de trabajo, con el mismo `node_modules`, contando la suma gzip por archivo emitido: JS **795.159 → 801.079 B** (+5.920 B raw; gzip **231.353 → 233.175 B**, +1.822 B); CSS **194.210 → 198.548 B** (+4.338 B raw; gzip **28.008 → 28.922 B**, +914 B). Incremento total gzip: **2.736 B**.
+- Comparación de assets del build base `1c4e6dc` y HEAD de trabajo, con el mismo `node_modules`, contando la suma gzip por archivo emitido: JS **795.159 → 800.815 B** (+5.656 B raw; gzip **231.353 → 233.097 B**, +1.744 B); CSS **194.210 → 198.521 B** (+4.311 B raw; gzip **28.008 → 28.914 B**, +906 B). Incremento total gzip: **2.650 B**.
 - `bun scripts/stack-projection-benchmark.ts`: siete medianas calentadas, sólo proyección (no browser/Svelte). Base reproduce la proyección inline original del panel en `1c4e6dc`; actual proyecta el DTO nuevo. Medianas por estado (ejecución aislada): 0 objetos **0,169 → 0,046 μs**; 1 **0,386 → 0,343 μs**; 8 **0,967 → 1,569 μs**; 24 **4,087 → 5,945 μs**; 100 **16,145 → 20,917 μs**; 500 **138,566 → 164,274 μs**. Para 24 objetos son +1,86 μs absolutos; para 500, +0,026 ms. El nuevo proyector añade campos/grupos de Phase; la medida no equivale a latencia de interacción ni a coste de render.
 - `bun run engine:verify`: **aprobado**, todos los cinco hashes de árbol coinciden con el pin Phase `35a7946e`.
 - `git diff --check`: aprobado.
@@ -88,7 +88,7 @@ No fue posible obtener en este sandbox mediciones reales del coste de render/acc
 
 1. Confirmar que `46192348587` termina verde y que CI del HEAD de esta rama ejecuta el nuevo E2E sin omitidos/reintentos.
 2. Descargar y revisar capturas de los cuatro anchos; corregir clipping, overlap o tablero/mano desplazados si se demuestra en navegador.
-3. Medir renders/latencias reales en Chromium contra `1c4e6dc`; el bundle incremental ya se midió localmente (2.736 B gzip agregado).
+3. Medir renders/latencias reales en Chromium contra `1c4e6dc`; el bundle incremental ya se midió localmente (2.650 B gzip agregado).
 4. Añadir fixtures/integración real para contrahechizo, habilidad, copia, objetivo que deja de ser válido, decisión durante resolución, pila extensa y reconexión. Para cualquier semántica de copia genérica, abrir primero una misión de contrato: el dato actual es insuficiente para etiquetarla con certeza.
 5. Riesgo actual: el inspector de objetivos usa la vista de inspección de carta ya existente (sólo abre la vista, nunca dispara la acción automáticamente); separar una vista de objetivo estrictamente read-only podría reducir confusión si las pruebas de usabilidad lo requieren.
 
