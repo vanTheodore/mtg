@@ -254,21 +254,26 @@ test('Resolve All propio no solicita consentimiento compartido', async ({ page }
   const stackPanel = page.locator('section[aria-label="Pila"]');
   const responseEntry = stackPanel.getByRole('button', { name: /Se resolverá primero: Counterspell/ });
   const beforeInspect = await applied(page);
+  checkpoint('stack inspect: enfocar la respuesta superior por teclado');
   await responseEntry.focus();
   await page.keyboard.press('Enter');
   await expect(responseEntry).toHaveAttribute('aria-pressed', 'true');
   await expect(stackPanel).toContainText('Objetivos publicados por Phase');
+  checkpoint('stack inspect: mostrar el objetivo publicado por Phase');
   const inspectTarget = stackPanel.getByRole('button', { name: /Inspeccionar objetivo .*Lightning Bolt/ });
   await expect(inspectTarget).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('stack-response-selected-1440.png'), animations: 'disabled' });
+  checkpoint('stack inspect: abrir inspección de objetivo sin acción');
   await inspectTarget.click();
   const inspection = page.getByRole('dialog', { name: 'Carta ampliada' });
   await expect(inspection).toBeVisible();
   await expect(inspection.locator('h2')).toContainText('Lightning Bolt');
+  checkpoint('stack inspect: validar el nombre autorizado del objetivo');
   await page.screenshot({ path: testInfo.outputPath('stack-target-inspection-1440.png'), animations: 'disabled' });
   expect(await applied(page)).toBe(beforeInspect);
   await inspection.getByRole('button', { name: 'Cerrar' }).click();
   expect(await applied(page)).toBe(beforeInspect);
+  checkpoint('stack inspect: cerrar vista sin cambiar acciones de Phase');
 });
 
 test('una pila vacía no se presenta como Resolve All satisfactorio', async ({ page }) => {
