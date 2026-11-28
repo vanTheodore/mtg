@@ -102,7 +102,7 @@ jobs:
       - name: Execute the historical regression filters and count their actual results
         run: >-
           bun scripts/phase-source-run.ts mesa_phase_regressions ripple hellrider cavalcade
-          issue_10401_off_zone_ability_cost_reduction:: ignite_memories_random_reveal::
+          off_zone_ability_cost_reduction:: ignite_memories_random_reveal::
           cast_undo_sparse_record::untapping_a_land_before_any_cost_payment_records_nothing_and_cancel_keeps_it_untapped
           captain_america_throw::unattach_cost_rejects_two_attachments_for_one_slot
           board_wipe_co_departure_scaling:: issue_8065_nightmare_shepherd::

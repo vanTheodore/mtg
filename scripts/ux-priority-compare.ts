@@ -168,7 +168,7 @@ console.log(JSON.stringify(summary, null, 2));
 console.log(markdown);
 if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, markdown);
 for (const row of rows) {
-  console.log(`::notice title=Priority measurement::${JSON.stringify({ scenario: row.scenario, mode: row.engineMode, interventions: row.gameplayInterventionsExecuted, passes: row.priorityPassesAccepted, automatic: row.automaticPasses, response: row.responsesPreserved, recovered: row.controlRecoveredAfterCancellation, revision: row.passRevisionAtAcceptance })}`);
+  console.log(`::notice title=Priority measurement::${JSON.stringify({ scenario: row.scenario, mode: row.engineMode, interventions: row.gameplayInterventionsExecuted, passes: row.priorityPassesAccepted, automatic: row.automaticPasses, omitted: row.omittedPriorityWindows, opportunity: row.p1PriorityOpportunityPreserved, response: row.responsesPreserved, recovered: row.controlRecoveredAfterCancellation, revision: row.passRevisionAtAcceptance })}`);
 }
 console.log(`::notice title=UX-PRIORITY evidence::${JSON.stringify({ rows: evidence.rows.length, modes: expectedModes, failures })}`);
 if (failures.length) process.exit(1);
