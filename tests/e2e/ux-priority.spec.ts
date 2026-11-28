@@ -10,7 +10,7 @@ import { checkpoint } from './support/e2e-checkpoint';
  * inspect engine snapshots and wait for revision changes; the UI never predicts
  * a recommendation, legal action or resolution boundary.
  */
-async function openScenario(page: Page, id: string, handoffMode: 'turn' | 'every' = 'turn') {
+async function openScenario(page: Page, id: string, handoffMode: 'turn' | 'every' = 'turn', debug = false) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript((mode) => {
     // Compatibility input: this is migrated to temporary P0 Full Control for
@@ -19,7 +19,7 @@ async function openScenario(page: Page, id: string, handoffMode: 'turn' | 'every
     localStorage.setItem('mesa:handoffMode', mode);
   }, handoffMode);
   await page.route('**/api.scryfall.com/**', (route) => route.abort());
-  await page.goto(`/?e2e-scenario=${id}`);
+  await page.goto(`/?e2e-scenario=${id}${debug ? '&e2e-debug=1' : ''}`);
   const app = page.locator('.app');
   await expect(app).toHaveAttribute('data-waiting', /.+/, { timeout: 30_000 });
   await expect(page.locator('section[aria-label="Decisión pendiente"]')).toBeVisible();
@@ -180,7 +180,7 @@ test('handoff estricto oculta y después identifica la mano privada del asiento 
 
 test('Resolve All propio no solicita consentimiento compartido', async ({ page }, testInfo) => {
   test.setTimeout(180_000);
-  const driver = await openScenario(page, 'priority-resolve-own');
+  const driver = await openScenario(page, 'priority-resolve-own', 'turn', true);
   const beforeCast = await applied(page);
   const bolt = driver.hand.locator('[data-card-id]').filter({ hasText: 'Lightning Bolt' }).first();
   await expect(bolt).toBeVisible();
@@ -228,8 +228,39 @@ test('Resolve All propio no solicita consentimiento compartido', async ({ page }
   checkpoint('stack response: Full Control sincronizado con Phase');
 
   await driver.clickCard(responseCard);
-  checkpoint('stack response: seleccionada la carta del rival');
-  const castResponse = panel(page).locator('button').filter({ hasText: 'Lanzar Counterspell' }).first();
+  checkpoint('stack response: interacción de selección terminada');
+  const decision = panel(page);
+  const selectedPrompt = decision.locator('[aria-label="Carta seleccionada: Counterspell"]');
+  const debugState = await decision.evaluate((element) => ({
+    waiting: element.getAttribute('data-waiting'),
+    viewer: element.getAttribute('data-debug-viewer'),
+    priority: element.getAttribute('data-debug-priority'),
+    revision: element.getAttribute('data-debug-revision'),
+    selectedId: element.getAttribute('data-debug-selected-id'),
+    selectedObjectId: element.getAttribute('data-debug-selected-object-id'),
+    selectedObjectPresent: element.getAttribute('data-debug-selected-object-present'),
+    byObjectKey: element.getAttribute('data-debug-by-object-key'),
+    actionCount: element.getAttribute('data-debug-selected-action-count'),
+    castCount: element.getAttribute('data-debug-cast-count'),
+    actionTypes: element.getAttribute('data-debug-action-types'),
+    globalActionCount: element.getAttribute('data-debug-global-action-count'),
+    globalCastObjectIds: element.getAttribute('data-debug-global-cast-object-ids')
+  }));
+  if (debugState.waiting !== 'Priority' || debugState.viewer !== debugState.priority) {
+    checkpoint('diagnóstico: la decisión o el asiento activo cambió durante selección');
+  } else if (debugState.selectedObjectPresent !== 'true') {
+    checkpoint('diagnóstico: la selección de Counterspell no llegó al modelo del panel');
+  } else if (debugState.byObjectKey !== 'true') {
+    checkpoint('diagnóstico: el objeto seleccionado no tiene clave en legal.by_object');
+  } else if (debugState.castCount === '0' && JSON.parse(debugState.globalCastObjectIds ?? '[]').includes(Number(debugState.selectedId))) {
+    checkpoint('diagnóstico: CastSpell está en legal.actions pero falta en legal.by_object');
+  } else if (debugState.castCount === '0') {
+    checkpoint('diagnóstico: el snapshot legal de Phase/bridge no contiene CastSpell para Counterspell');
+  } else {
+    checkpoint('diagnóstico: CastSpell está proyectado; revisar rama DOM/nombre accesible');
+  }
+  await expect(selectedPrompt, `Diagnóstico E2E acotado: ${JSON.stringify(debugState)}`).toBeVisible();
+  const castResponse = selectedPrompt.locator('button').filter({ hasText: 'Lanzar Counterspell' }).first();
   await expect(castResponse).toBeVisible();
   checkpoint('stack response: Phase publica Lanzar Counterspell');
   const beforeResponse = await applied(page);
