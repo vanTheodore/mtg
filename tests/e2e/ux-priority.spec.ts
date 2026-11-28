@@ -184,7 +184,9 @@ test('Resolve All propio no solicita consentimiento compartido', async ({ page }
   const beforeCast = await applied(page);
   const bolt = driver.hand.locator('[data-card-id]').filter({ hasText: 'Lightning Bolt' }).first();
   await expect(bolt).toBeVisible();
+  checkpoint('stack response: Lightning Bolt visible en la mano inicial');
   await driver.clickCard(bolt);
+  checkpoint('stack response: Lightning Bolt seleccionado sin salir de prioridad');
   const cast = panel(page).locator('button').filter({ hasText: 'Lanzar Lightning Bolt' }).first();
   await expect(cast).toBeVisible();
   await cast.click();
@@ -194,6 +196,7 @@ test('Resolve All propio no solicita consentimiento compartido', async ({ page }
   const opponent = targets.locator('button').filter({ hasText: /^Elegir Jugador 2$/ }).first();
   await expect(opponent).toBeVisible();
   await opponent.click();
+  checkpoint('stack response: Phase aceptó el objetivo del hechizo inicial');
   await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(beforeCast);
   await expect(page.locator('section[aria-label="Pila"] ol li')).toHaveCount(1);
   await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');

@@ -50,9 +50,6 @@
 <section class="stack" aria-label="Pila" data-empty={count === 0} data-count={count}>
   <header class="stack-head">
     <h2>Pila <span class="count" aria-label={`${count} objetos pendientes`}>{count}</span></h2>
-    {#if count > 0}
-      <span class="order-hint">{count === 1 ? '1 pendiente' : `${count} pendientes`}</span>
-    {/if}
   </header>
   <span class="sr-only" aria-live="polite" aria-atomic="true">
     {count === 0 ? 'La pila está vacía.' : `${count} objetos pendientes. ${rows[0]?.name} se resolverá primero.`}
@@ -61,14 +58,14 @@
   {#if count === 0}
     <p class="muted empty-copy">Vacía</p>
   {:else}
-    <div class="stack-context" data-tone={status?.tone}>
+    <div class="stack-context" data-tone={status?.tone} role="status" aria-live="polite">
       <strong>{status?.label}</strong>
       {#if waitingForDecision}
-        <span>Hay una decisión pendiente de Phase; no se resolverá hasta completarla.</span>
+        <span>Decisión pendiente de Phase.</span>
       {:else if snapshot?.state.priority_player === snapshot?.viewer}
-        <span>Puedes responder o pasar prioridad. Phase decide cuándo se resuelve.</span>
+        <span>Puedes responder o pasar; Phase decide la resolución.</span>
       {:else}
-        <span>Esperando al rival; el objeto superior aún puede recibir respuestas.</span>
+        <span>Esperando al rival.</span>
       {/if}
     </div>
 
@@ -135,7 +132,7 @@
   .stack-head { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
   h2 { margin: 0; font-size: .95rem; }
   .count { display: inline-grid; place-items: center; min-width: 1.35rem; min-height: 1.35rem; border-radius: 999px; padding: 0 .25rem; background: var(--surface-raised, rgb(255 255 255 / 8%)); color: var(--ink); font-size: .75rem; font-variant-numeric: tabular-nums; }
-  .order-hint, .muted { color: var(--ink-muted); font-size: .75rem; }
+  .muted { color: var(--ink-muted); font-size: .75rem; }
   .empty-copy { margin: 0; }
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
   .stack-context { display: flex; align-items: baseline; flex-wrap: wrap; gap: .2rem .45rem; margin: .35rem 0 .45rem; color: var(--ink-muted); font-size: .76rem; line-height: 1.35; }
