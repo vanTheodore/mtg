@@ -281,7 +281,10 @@ async function installEvidenceHarness(page: Page) {
         last = key;
         window.__mesaPriorityFrames.push(row);
       };
-      const observationRoot = document.documentElement;
+      // `addInitScript` runs before HTML parsing, when documentElement may be
+      // null. The Document itself already exists and observing its subtree also
+      // catches insertion of `.app` plus the same published attributes.
+      const observationRoot = document;
       window.__mesaPriorityObserverRootIsNode = observationRoot instanceof Node;
       if (!(observationRoot instanceof Node)) {
         window.__mesaPriorityObserverErrors.push('documentElement is not a Node');
