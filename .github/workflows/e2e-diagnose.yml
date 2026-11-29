@@ -313,10 +313,10 @@ jobs:
           DIAG_REPEAT: ${{ steps.plan.outputs.repeat_count }}
           DIAG_WORKERS: ${{ steps.plan.outputs.workers }}
           SETUP_STARTED_MS: ${{ steps.plan.outputs.setup_started_ms }}
-          PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/diagnose-report.json
+          PLAYWRIGHT_JSON_OUTPUT_NAME: .cache/diagnose/diagnose-report.json
         run: |
           set -euo pipefail
-          mkdir -p test-results
+          mkdir -p .cache/diagnose test-results
           NOW_MS=$(date +%s%3N)
           SETUP_MS=$((NOW_MS - SETUP_STARTED_MS))
           echo "setup_ms=$SETUP_MS" >> "$GITHUB_OUTPUT"
@@ -327,7 +327,7 @@ jobs:
             EXTRA_ARGS+=(--grep "$DIAG_GREP")
           fi
 
-          bun --bun playwright test "${SPEC_ARGS[@]}" "${EXTRA_ARGS[@]}" --list --reporter=json > test-results/diagnose-discovered.json
+          bun --bun playwright test "${SPEC_ARGS[@]}" "${EXTRA_ARGS[@]}" --list --reporter=json > .cache/diagnose/diagnose-discovered.json
 
           RUN_START_MS=$(date +%s%3N)
           set +e
@@ -343,6 +343,9 @@ jobs:
           fi
           PW_EXIT=$?
           set -e
+          mkdir -p test-results
+          cp .cache/diagnose/diagnose-discovered.json test-results/diagnose-discovered.json
+          [ -f .cache/diagnose/diagnose-report.json ] && cp .cache/diagnose/diagnose-report.json test-results/diagnose-report.json || true
           RUN_END_MS=$(date +%s%3N)
           echo "run_ms=$((RUN_END_MS - RUN_START_MS))" >> "$GITHUB_OUTPUT"
           echo "pw_exit=$PW_EXIT" >> "$GITHUB_OUTPUT"
@@ -474,15 +477,15 @@ jobs:
         run: bun scripts/install-playwright-ci.ts
       - name: Execute benchmark (${{ matrix.label }})
         env:
-          PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/bench-${{ matrix.label }}.json
+          PLAYWRIGHT_JSON_OUTPUT_NAME: .cache/bench/bench-${{ matrix.label }}.json
         run: |
           set -euo pipefail
-          mkdir -p test-results
+          mkdir -p .cache/bench .cache/plan test-results
           T0=$(date +%s%3N)
           if [ "${{ matrix.mode }}" = "lpt" ]; then
-            bun scripts/e2e-shard-plan.ts --shards "${{ matrix.shards }}" --out-dir test-results/plan
+            bun scripts/e2e-shard-plan.ts --shards "${{ matrix.shards }}" --out-dir .cache/plan
             bun --bun playwright test \
-              --test-list "test-results/plan/shard-${{ matrix.shard }}-of-${{ matrix.shards }}.txt" \
+              --test-list ".cache/plan/shard-${{ matrix.shard }}-of-${{ matrix.shards }}.txt" \
               --workers "${{ matrix.workers }}" \
               --reporter=list,json
           elif [ "${{ matrix.mode }}" = "naive" ]; then
@@ -499,7 +502,7 @@ jobs:
           fi
           T1=$(date +%s%3N)
           ELAPSED_MS=$((T1 - T0))
-          STATS=$(jq -c --arg lbl "${{ matrix.label }}" --argjson ms "$ELAPSED_MS" '{label: $lbl, wallMs: $ms, expected: .stats.expected, unexpected: .stats.unexpected, flaky: .stats.flaky, skipped: .stats.skipped}' "test-results/bench-${{ matrix.label }}.json")
+          STATS=$(jq -c --arg lbl "${{ matrix.label }}" --argjson ms "$ELAPSED_MS" '{label: $lbl, wallMs: $ms, expected: .stats.expected, unexpected: .stats.unexpected, flaky: .stats.flaky, skipped: .stats.skipped}' ".cache/bench/bench-${{ matrix.label }}.json")
           echo "::notice title=Bench Browser::$STATS"
 
   bench-rust-cache:

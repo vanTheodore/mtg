@@ -459,17 +459,25 @@ jobs:
         run: |
           bun scripts/e2e-shard-plan.ts \
             --shards "${{ env.MESA_E2E_SHARDS }}" \
-            --out-dir test-results/shard-plan
+            --out-dir .cache/shard-plan
 
       - name: Run Playwright shard ${{ matrix.shard }}/${{ env.MESA_E2E_SHARDS }} (${{ env.MESA_E2E_WORKERS }} workers)
         env:
-          PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/shards/shard-${{ matrix.shard }}-of-${{ env.MESA_E2E_SHARDS }}.json
+          PLAYWRIGHT_JSON_OUTPUT_NAME: .cache/shards/shard-${{ matrix.shard }}-of-${{ env.MESA_E2E_SHARDS }}.json
         run: |
-          mkdir -p test-results/shards
+          mkdir -p .cache/shards test-results/shards
+          set +e
           bun --bun playwright test \
-            --test-list "test-results/shard-plan/shard-${{ matrix.shard }}-of-${{ env.MESA_E2E_SHARDS }}.txt" \
+            --test-list ".cache/shard-plan/shard-${{ matrix.shard }}-of-${{ env.MESA_E2E_SHARDS }}.txt" \
             --workers "${{ env.MESA_E2E_WORKERS }}" \
             --reporter=list,json
+          PW_EXIT=$?
+          set -e
+          if [ -f ".cache/shards/shard-${{ matrix.shard }}-of-${{ env.MESA_E2E_SHARDS }}.json" ]; then
+            cp ".cache/shards/shard-${{ matrix.shard }}-of-${{ env.MESA_E2E_SHARDS }}.json" \
+               "test-results/shards/shard-${{ matrix.shard }}-of-${{ env.MESA_E2E_SHARDS }}.json"
+          fi
+          exit "$PW_EXIT"
 
       - name: Annotate shard failures
         if: failure()
