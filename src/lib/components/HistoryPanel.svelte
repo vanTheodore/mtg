@@ -41,7 +41,7 @@
   ol { margin: .2rem 0; padding-left: 1.1rem; display: grid; gap: .25rem; font-size: .8rem; }
   li.damage { color: var(--danger); }
   li.life { color: var(--ok); }
-  .latest { margin: .15rem 0; font-size: .81rem; line-height: 1.35; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .latest { margin: .15rem 0; font-size: .81rem; line-height: 1.35; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .history-entries { margin-top: .4rem; font-size: .79rem; }
   .history-entries summary { cursor: pointer; color: var(--ink-muted); padding: .25rem 0; }
   .history-entries summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
