@@ -34,7 +34,7 @@ type JsonTest = {
 type JsonSpec = { title?: string; file?: string; line?: number; ok?: boolean; tests?: JsonTest[] };
 type JsonSuite = { file?: string; specs?: JsonSpec[]; suites?: JsonSuite[] };
 
-const MESSAGE_LIMIT = 4_500;
+const MESSAGE_LIMIT = 6_000;
 const MAX_CHECKPOINTS = 8;
 const MAX_CHECKPOINT_LENGTH = 120;
 
@@ -143,6 +143,14 @@ function safePointerRect(value: unknown): Record<string, number | null> | null {
   };
 }
 
+function boundedMilliseconds(value: unknown): number | null {
+  if (typeof value !== 'string') return null;
+  const duration = value.split(',')[0]?.trim() ?? '';
+  const amount = Number.parseFloat(duration);
+  if (!Number.isFinite(amount) || amount < 0) return null;
+  return boundedNumber(duration.endsWith('ms') ? amount : amount * 1_000, 0, 10_000);
+}
+
 function safePointerElement(value: unknown): unknown {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const element = value as Record<string, unknown>;
@@ -159,13 +167,18 @@ function safePointerElement(value: unknown): unknown {
   const overflow = typeof style.overflow === 'string'
     ? style.overflow.split('/').map(safeToken).slice(0, 2)
     : [];
+  const contain = typeof style.contain === 'string' ? style.contain.split(/\s+/).map(safeToken).filter(Boolean).slice(0, 4) : [];
   const rect = safePointerRect(element.rect);
   return {
     t: safeToken(element.tag), c: classes, r: safeToken(element.role), h: ariaHidden,
+    disabled: element.disabled === true, inert: element.inert === true,
     b: rect ? [rect.x, rect.y, rect.width, rect.height] : null,
     s: {
       d: safeToken(style.display), v: safeToken(style.visibility), o: opacity,
-      pe: safeToken(style.pointerEvents), p: safeToken(style.position), z: zIndex, ov: overflow
+      pe: safeToken(style.pointerEvents), p: safeToken(style.position), z: zIndex, ov: overflow,
+      transform: style.transform === true, isolation: safeToken(style.isolation), contain,
+      transitionMs: boundedMilliseconds(style.transitionDuration),
+      animation: safeToken(style.animationName), animationMs: boundedMilliseconds(style.animationDuration)
     }
   };
 }
@@ -181,8 +194,8 @@ function safePointerDiagnostic(line: string): string | null {
   const app = value.app && typeof value.app === 'object' ? value.app as Record<string, unknown> : {};
   return `pointer ${JSON.stringify({
     label: safeToken(value.label), connected: value.connected === true,
-    target: safePointerElement(value.target), ancestors: list(value.ancestors, 10),
-    elementFromPoint: safePointerElement(value.firstHit), overlays: list(Array.isArray(value.hitStack) ? value.hitStack.slice(1) : [], 6), frames,
+    target: safePointerElement(value.target), ancestors: list(value.ancestors, 8),
+    elementFromPoint: safePointerElement(value.firstHit), overlays: list(Array.isArray(value.hitStack) ? value.hitStack.slice(1) : [], 4), frames,
     visibleState: safeToken(value.visibilityState), handoffPresent: value.handoffPresent === true,
     observerRootIsNode: value.observerRootIsNode === true,
     observerExceptionCount: safeCount(value.observerExceptionCount, 100),

@@ -93,6 +93,7 @@ function reportObserverDiagnostics(page: Page, label: string) {
 }
 
 async function diagnosePointerTarget(page: Page, locator: import('@playwright/test').Locator, label: string) {
+  await locator.scrollIntoViewIfNeeded();
   const diagnostics = await locator.evaluate(async (element) => {
     const rectOf = (node: Element) => {
       const rect = node.getBoundingClientRect();
@@ -103,13 +104,17 @@ async function diagnosePointerTarget(page: Page, locator: import('@playwright/te
       return {
         display: style.display, visibility: style.visibility, opacity: style.opacity,
         pointerEvents: style.pointerEvents, position: style.position, zIndex: style.zIndex,
-        overflow: `${style.overflowX}/${style.overflowY}`, transform: style.transform
+        overflow: `${style.overflowX}/${style.overflowY}`, transform: style.transform !== 'none',
+        isolation: style.isolation, contain: style.contain,
+        transitionDuration: style.transitionDuration,
+        animationName: style.animationName, animationDuration: style.animationDuration
       };
     };
     const summarize = (node: Element | null) => node ? ({
       tag: node.tagName.toLowerCase(), className: typeof node.className === 'string' ? node.className.slice(0, 100) : '',
       role: node.getAttribute('role'), ariaHidden: node.getAttribute('aria-hidden'),
-      rect: rectOf(node), style: stylesOf(node)
+      disabled: node instanceof HTMLButtonElement ? node.disabled : false,
+      inert: node.hasAttribute('inert'), rect: rectOf(node), style: stylesOf(node)
     }) : null;
     const center = () => {
       const rect = element.getBoundingClientRect();
