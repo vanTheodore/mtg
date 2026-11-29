@@ -277,6 +277,14 @@ function parseFlag(argv: string[], flag: string): string | undefined {
   return idx >= 0 ? argv[idx + 1] : undefined;
 }
 
+function cleanDiscoveryEnv(): Record<string, string | undefined> {
+  const copy: Record<string, string | undefined> = { ...process.env };
+  delete copy.PLAYWRIGHT_JSON_OUTPUT_NAME;
+  delete copy.PLAYWRIGHT_JSON_OUTPUT_DIR;
+  delete copy.PLAYWRIGHT_JSON_OUTPUT_FILE;
+  return copy;
+}
+
 function runPlaywrightDiscovery(grepInvert: string): PlaywrightListReport {
   const args = ['--bun', 'playwright', 'test', '--list', '--reporter=json'];
   if (grepInvert) {
@@ -285,7 +293,7 @@ function runPlaywrightDiscovery(grepInvert: string): PlaywrightListReport {
   const proc = Bun.spawnSync(['bun', ...args], {
     stdout: 'pipe',
     stderr: 'pipe',
-    env: process.env
+    env: cleanDiscoveryEnv()
   });
   if (proc.exitCode !== 0) {
     const errText = new TextDecoder().decode(proc.stderr);
@@ -336,7 +344,7 @@ if (import.meta.main) {
     if (verifyPlaywright && shard.tests.length > 0) {
       const check = Bun.spawnSync(
         ['bun', '--bun', 'playwright', 'test', '--test-list', listFile, '--list', '--reporter=json'],
-        { stdout: 'pipe', stderr: 'pipe', env: process.env }
+        { stdout: 'pipe', stderr: 'pipe', env: cleanDiscoveryEnv() }
       );
       if (check.exitCode !== 0) {
         console.error(`playwright --test-list verification failed for shard ${shard.shardIndex}`);

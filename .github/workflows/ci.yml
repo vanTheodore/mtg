@@ -465,7 +465,7 @@ jobs:
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: .cache/shards/shard-${{ matrix.shard }}-of-${{ env.MESA_E2E_SHARDS }}.json
         run: |
-          mkdir -p .cache/shards test-results/shards
+          mkdir -p .cache/shards
           set +e
           bun --bun playwright test \
             --test-list ".cache/shard-plan/shard-${{ matrix.shard }}-of-${{ env.MESA_E2E_SHARDS }}.txt" \
@@ -473,6 +473,7 @@ jobs:
             --reporter=list,json
           PW_EXIT=$?
           set -e
+          mkdir -p test-results/shards
           if [ -f ".cache/shards/shard-${{ matrix.shard }}-of-${{ env.MESA_E2E_SHARDS }}.json" ]; then
             cp ".cache/shards/shard-${{ matrix.shard }}-of-${{ env.MESA_E2E_SHARDS }}.json" \
                "test-results/shards/shard-${{ matrix.shard }}-of-${{ env.MESA_E2E_SHARDS }}.json"

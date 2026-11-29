@@ -52,8 +52,6 @@ on:
         default: false
   pull_request:
     types: [labeled]
-  push:
-    branches-ignore: [main]
 
 permissions:
   contents: read
@@ -78,11 +76,6 @@ jobs:
         github.event.pull_request.head.repo.full_name == github.repository &&
         startsWith(github.event.label.name, 'diagnose:') &&
         !startsWith(github.event.label.name, 'diagnose:bench-')
-      ) ||
-      (
-        github.event_name == 'push' &&
-        contains(github.event.head_commit.message, '[diagnose:') &&
-        !contains(github.event.head_commit.message, '[diagnose:bench-')
       )
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -327,7 +320,8 @@ jobs:
             EXTRA_ARGS+=(--grep "$DIAG_GREP")
           fi
 
-          bun --bun playwright test "${SPEC_ARGS[@]}" "${EXTRA_ARGS[@]}" --list --reporter=json > .cache/diagnose/diagnose-discovered.json
+          env -u PLAYWRIGHT_JSON_OUTPUT_NAME -u PLAYWRIGHT_JSON_OUTPUT_DIR -u PLAYWRIGHT_JSON_OUTPUT_FILE \
+            bun --bun playwright test "${SPEC_ARGS[@]}" "${EXTRA_ARGS[@]}" --list --reporter=json > .cache/diagnose/diagnose-discovered.json
 
           RUN_START_MS=$(date +%s%3N)
           set +e
@@ -479,11 +473,11 @@ jobs:
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: .cache/bench/bench-${{ matrix.label }}.json
         run: |
-          set -euo pipefail
           mkdir -p .cache/bench .cache/plan test-results
           T0=$(date +%s%3N)
+          set +e
           if [ "${{ matrix.mode }}" = "lpt" ]; then
-            bun scripts/e2e-shard-plan.ts --shards "${{ matrix.shards }}" --out-dir .cache/plan
+            bun scripts/e2e-shard-plan.ts --shards "${{ matrix.shards }}" --out-dir .cache/plan && \
             bun --bun playwright test \
               --test-list ".cache/plan/shard-${{ matrix.shard }}-of-${{ matrix.shards }}.txt" \
               --workers "${{ matrix.workers }}" \
@@ -500,10 +494,18 @@ jobs:
               --grep-invert 'MESA_EVIDENCE_UX_(DECISION|PRIORITY)' \
               --reporter=list,json
           fi
+          PW_EXIT=$?
+          set -e
           T1=$(date +%s%3N)
           ELAPSED_MS=$((T1 - T0))
-          STATS=$(jq -c --arg lbl "${{ matrix.label }}" --argjson ms "$ELAPSED_MS" '{label: $lbl, wallMs: $ms, expected: .stats.expected, unexpected: .stats.unexpected, flaky: .stats.flaky, skipped: .stats.skipped}' ".cache/bench/bench-${{ matrix.label }}.json")
-          echo "::notice title=Bench Browser::$STATS"
+          if [ -f ".cache/bench/bench-${{ matrix.label }}.json" ]; then
+            STATS=$(jq -c --arg lbl "${{ matrix.label }}" --argjson ms "$ELAPSED_MS" --argjson exit "$PW_EXIT" '{label: $lbl, wallMs: $ms, exitCode: $exit, expected: .stats.expected, unexpected: .stats.unexpected, flaky: .stats.flaky, skipped: .stats.skipped}' ".cache/bench/bench-${{ matrix.label }}.json")
+            echo "::notice title=Bench Browser::$STATS"
+            if [ "$PW_EXIT" -ne 0 ]; then
+              bun scripts/e2e-annotations.ts ".cache/bench/bench-${{ matrix.label }}.json" || true
+            fi
+          fi
+          exit "$PW_EXIT"
 
   bench-rust-cache:
     name: Benchmark Rust Native Cache (${{ matrix.strategy }})
