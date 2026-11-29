@@ -258,7 +258,7 @@ async function putCounterspellOnStack(page: Page) {
 }
 
 async function expectPointerSurface(page: Page, locator: import('@playwright/test').Locator, label: string) {
-  await locator.scrollIntoViewIfNeeded();
+  await locator.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
   const hit = await locator.evaluate((element) => {
     const rect = element.getBoundingClientRect();
     const x = rect.left + rect.width / 2;

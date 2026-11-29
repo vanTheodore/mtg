@@ -93,7 +93,7 @@ function reportObserverDiagnostics(page: Page, label: string) {
 }
 
 async function diagnosePointerTarget(page: Page, locator: import('@playwright/test').Locator, label: string) {
-  await locator.scrollIntoViewIfNeeded();
+  await locator.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
   const diagnostics = await locator.evaluate(async (element) => {
     const rectOf = (node: Element) => {
       const rect = node.getBoundingClientRect();
