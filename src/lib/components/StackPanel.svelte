@@ -32,10 +32,15 @@
     session.inspect = parsed.id;
   }
 
-  function canInspect(target: unknown): boolean {
+  function objectTargetId(target: unknown): ObjectId | undefined {
     const parsed = parseTarget(target);
-    if (!parsed || parsed.kind !== 'object') return false;
-    const object = objects[String(parsed.id)] as GameObject | undefined;
+    return parsed?.kind === 'object' ? parsed.id : undefined;
+  }
+
+  function canInspect(target: unknown): boolean {
+    const id = objectTargetId(target);
+    if (id === undefined) return false;
+    const object = objects[String(id)] as GameObject | undefined;
     return !!object && !isHidden(object);
   }
 
@@ -111,7 +116,7 @@
             <span class="target-label">Objetivos:</span>
             {#each selectedRow.targets as target, i (`${selectedRow.id}:${i}`)}
               {#if canInspect(target.target)}
-                <button type="button" class="target" onclick={() => inspectTarget(target.target)} aria-label={`Inspeccionar objetivo ${target.label}`}>
+                <button type="button" class="target" data-target-object-id={objectTargetId(target.target)} onclick={() => inspectTarget(target.target)} aria-label={`Inspeccionar objetivo ${target.label}`}>
                   {target.label}
                 </button>
               {:else}

@@ -273,18 +273,25 @@ test('Resolve All propio no solicita consentimiento compartido', async ({ page }
   checkpoint('stack inspect: Enter activó la inspección de la respuesta');
   await expect(responseEntry).toHaveAttribute('aria-pressed', 'true');
   checkpoint('stack inspect: la selección accesible quedó marcada');
-  await expect(stackPanel).toContainText('Objetivos publicados por Phase');
-  await expect(stackPanel).toContainText('Lightning Bolt');
-  checkpoint('stack inspect: mostrar el objetivo publicado por Phase');
-  const inspectTarget = stackPanel.getByRole('button', { name: /Inspeccionar objetivo .*Lightning Bolt/ });
+  const responseDetails = stackPanel.locator('.inspection[aria-label="Detalles de Counterspell"]');
+  await expect(responseDetails).toBeVisible();
+  await expect(responseDetails.locator('[aria-label="Objetivos publicados por Phase"]')).toBeVisible();
+  await expect(responseEntry).toHaveAttribute('data-stack-entry-id', /^\d+$/);
+  const inspectTarget = responseDetails.getByRole('button', { name: 'Inspeccionar objetivo Lightning Bolt' });
   await expect(inspectTarget).toBeVisible();
+  await expect(inspectTarget).toHaveAttribute('data-target-object-id', /^\d+$/);
+  await expect(responseDetails.locator('.target')).toHaveCount(1);
+  checkpoint('stack inspect: mostrar el objetivo publicado por Phase dentro de Counterspell');
   await page.screenshot({ path: testInfo.outputPath('stack-response-selected-1440.png'), animations: 'disabled' });
   checkpoint('stack inspect: abrir inspección de objetivo sin acción');
   await inspectTarget.click();
   const inspection = page.getByRole('dialog', { name: 'Carta ampliada' });
   await expect(inspection).toBeVisible();
-  await expect(inspection.locator('h2')).toContainText('Lightning Bolt');
-  checkpoint('stack inspect: validar el nombre autorizado del objetivo');
+  await expect(inspection.locator('h2')).toHaveText('Lightning Bolt');
+  await expect(inspection.locator('[data-card-id]').first()).toHaveAttribute(
+    'data-card-id', await inspectTarget.getAttribute('data-target-object-id') ?? ''
+  );
+  checkpoint('stack inspect: validar la identidad publicada del objetivo');
   await page.screenshot({ path: testInfo.outputPath('stack-target-inspection-1440.png'), animations: 'disabled' });
   expect(await applied(page)).toBe(beforeInspect);
   await inspection.getByRole('button', { name: 'Cerrar' }).click();

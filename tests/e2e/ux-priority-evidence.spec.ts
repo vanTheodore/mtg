@@ -81,13 +81,78 @@ interface EvidenceMetric {
 
 const OUT = process.env.MESA_PRIORITY_EVIDENCE_OUT ?? 'test-results/ux-priority-evidence';
 const rows: EvidenceMetric[] = [];
+const observerErrors = new WeakMap<Page, string[]>();
 const app = (page: Page) => page.locator('.app');
 const panel = (page: Page) => page.locator('section[aria-label="Decisión pendiente"]');
 const handoff = (page: Page) => page.locator('.handoff');
 const applied = async (page: Page) => Number(await app(page).getAttribute('data-actions-applied'));
 const autoPassCount = async (page: Page) => Number(await app(page).getAttribute('data-auto-passes'));
 
+async function diagnosePointerTarget(page: Page, locator: import('@playwright/test').Locator, label: string) {
+  const diagnostics = await locator.evaluate(async (element) => {
+    const rectOf = (node: Element) => {
+      const rect = node.getBoundingClientRect();
+      return { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) };
+    };
+    const stylesOf = (node: Element) => {
+      const style = getComputedStyle(node);
+      return {
+        display: style.display, visibility: style.visibility, opacity: style.opacity,
+        pointerEvents: style.pointerEvents, position: style.position, zIndex: style.zIndex,
+        overflow: `${style.overflowX}/${style.overflowY}`, transform: style.transform
+      };
+    };
+    const summarize = (node: Element | null) => node ? ({
+      tag: node.tagName.toLowerCase(), className: typeof node.className === 'string' ? node.className.slice(0, 100) : '',
+      role: node.getAttribute('role'), ariaHidden: node.getAttribute('aria-hidden'),
+      rect: rectOf(node), style: stylesOf(node)
+    }) : null;
+    const center = () => {
+      const rect = element.getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    };
+    const point = center();
+    const ancestors: ReturnType<typeof summarize>[] = [];
+    for (let node: Element | null = element; node && ancestors.length < 10; node = node.parentElement) ancestors.push(summarize(node));
+    const hitStack = document.elementsFromPoint(point.x, point.y).slice(0, 8).map(summarize);
+    const firstHit = document.elementFromPoint(point.x, point.y);
+    const frames: Array<{ connected: boolean; rect: ReturnType<typeof rectOf> }> = [];
+    for (let index = 0; index < 4; index += 1) {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      frames.push({ connected: element.isConnected, rect: rectOf(element) });
+    }
+    const root = document.querySelector('.app');
+    return {
+      connected: element.isConnected, target: summarize(element), ancestors,
+      firstHit: summarize(firstHit), hitStack, frames,
+      app: root ? {
+        waiting: root.getAttribute('data-waiting'), viewer: root.getAttribute('data-viewer'),
+        busy: root.getAttribute('data-busy'), boardHidden: root.querySelector('main[data-board-region]')?.getAttribute('aria-hidden') ?? null
+      } : null,
+      handoffPresent: !!document.querySelector('.handoff'), visibilityState: document.visibilityState
+    };
+  });
+  console.log(`[pointer-diagnostic:${label}] ${JSON.stringify(diagnostics)}`);
+  const errors = observerErrors.get(page) ?? [];
+  if (errors.length) console.log(`[page-errors:${label}] ${JSON.stringify(errors.slice(-8))}`);
+  try {
+    await locator.click({ trial: true, timeout: 2500 });
+    console.log(`[pointer-trial:${label}] actionable`);
+  } catch (error) {
+    const message = error instanceof Error ? error.message.split('Call log:')[0].slice(-1200) : String(error).slice(-1200);
+    console.log(`[pointer-trial:${label}] ${JSON.stringify(message)}`);
+  }
+}
+
 async function installEvidenceHarness(page: Page) {
+  const errors: string[] = [];
+  observerErrors.set(page, errors);
+  page.on('pageerror', (error) => {
+    if (/MutationObserver|observe\(/i.test(error.message)) errors.push(error.message.slice(0, 500));
+  });
+  page.on('console', (message) => {
+    if (message.type() === 'error' && /MutationObserver|observe\(/i.test(message.text())) errors.push(message.text().slice(0, 500));
+  });
   await page.addInitScript({ content: `
     (() => {
       const params = new URLSearchParams(location.search);
@@ -102,6 +167,7 @@ async function installEvidenceHarness(page: Page) {
 
       window.__mesaPriorityTrace = [];
       window.__mesaPriorityFrames = [];
+      window.__mesaPriorityObserverErrors = [];
       window.__mesaPriorityHoldPassReply = params.get('hold-priority-pass-reply') === '1';
       window.__mesaPriorityPendingPassIds = new Set();
       window.__mesaPriorityProbeResolvers = {};
@@ -191,10 +257,20 @@ async function installEvidenceHarness(page: Page) {
         last = key;
         window.__mesaPriorityFrames.push(row);
       };
-      new MutationObserver(recordFrame).observe(document.documentElement, {
-        subtree: true, childList: true, attributes: true,
-        attributeFilter: ['data-viewer', 'data-waiting', 'data-phase', 'data-actions-applied', 'data-auto-passes', 'aria-hidden']
-      });
+      const observationRoot = document.documentElement;
+      if (!(observationRoot instanceof Node)) {
+        window.__mesaPriorityObserverErrors.push('documentElement is not a Node');
+      } else {
+        const observer = new MutationObserver(recordFrame);
+        try {
+          observer.observe(observationRoot, {
+            subtree: true, childList: true, attributes: true,
+            attributeFilter: ['data-viewer', 'data-waiting', 'data-phase', 'data-actions-applied', 'data-auto-passes', 'aria-hidden']
+          });
+        } catch (error) {
+          window.__mesaPriorityObserverErrors.push(String(error).slice(0, 300));
+        }
+      }
       recordFrame();
     })();
   ` });
@@ -498,12 +574,35 @@ for (const mode of MODES) {
       const counterspellEntry = stackPanel.locator('ol li').filter({ hasText: 'Counterspell' }).first();
       const counterspellRow = counterspellEntry.getByRole('button', { name: /Se resolverá primero: Counterspell/ });
       const beforeInspection = await applied(page);
-      await counterspellRow.click();
+      await expect(counterspellRow).toBeVisible();
+      await expect(counterspellRow).toHaveAttribute('data-stack-entry-id', /^\d+$/);
+      await diagnosePointerTarget(page, counterspellRow, `stack-row-${mode.key}`);
+      await counterspellRow.click({ timeout: 5_000 });
       await expect(counterspellRow).toHaveAttribute('aria-pressed', 'true');
-      const targetInspection = stackPanel.getByRole('button', { name: /Inspeccionar objetivo .*Lightning Bolt/ });
+      const responseDetails = stackPanel.locator('.inspection[aria-label="Detalles de Counterspell"]');
+      await expect(responseDetails).toBeVisible();
+      await expect(responseDetails.locator('[aria-label="Objetivos publicados por Phase"]')).toBeVisible();
+      const targetInspection = responseDetails.getByRole('button', { name: 'Inspeccionar objetivo Lightning Bolt' });
       await expect(targetInspection).toBeVisible();
-      const counterspellDetails = await stackPanel.locator('.inspection').innerText();
-      const counterspellTargetsBolt = counterspellDetails.includes('Lightning Bolt');
+      await expect(responseDetails.locator('.target')).toHaveCount(1);
+      await expect(targetInspection).toHaveText('Lightning Bolt');
+      await expect(targetInspection).toHaveAttribute('data-target-object-id', /^\d+$/);
+      await diagnosePointerTarget(page, targetInspection, `stack-target-${mode.key}`);
+      await targetInspection.click({ timeout: 5_000 });
+      const targetDialog = page.getByRole('dialog', { name: 'Carta ampliada' });
+      await expect(targetDialog).toBeVisible();
+      await expect(targetDialog.locator('h2')).toHaveText('Lightning Bolt');
+      await expect(targetDialog.locator('[data-card-id]').first()).toHaveAttribute(
+        'data-card-id', await targetInspection.getAttribute('data-target-object-id') ?? ''
+      );
+      const counterspellTargetsBolt = (await targetDialog.locator('h2').innerText()) === 'Lightning Bolt';
+      await targetDialog.getByRole('button', { name: 'Cerrar' }).click();
+      await expect(responseDetails).toBeVisible();
+      const observerErrorsInPage = await page.evaluate(() => {
+        const win = window as Window & { __mesaPriorityObserverErrors?: string[] };
+        return win.__mesaPriorityObserverErrors ?? [];
+      });
+      if (observerErrorsInPage.length) console.log(`[mutation-observer-errors:${mode.key}] ${JSON.stringify(observerErrorsInPage)}`);
       expect(await applied(page)).toBe(beforeInspection);
       await expect(app(page)).toHaveAttribute('data-waiting', 'Priority');
       await expect(app(page)).toHaveAttribute('data-viewer', '1');
@@ -515,7 +614,7 @@ for (const mode of MODES) {
       const stackEntriesAfterResponse = await page.locator('section[aria-label="Pila"] ol li').count();
       expect(privacy.hidden).toBe(true);
       expect(responseOffered).toBe(true);
-      expect(responseCastAccepted, `Counterspell debía entrar a la pila dirigido a Lightning Bolt; fila=${counterspellDetails}`).toBe(true);
+      expect(responseCastAccepted, 'Counterspell debe mostrar en su propia inspección el objetivo publicado por Phase').toBe(true);
       expect(stackEntriesAfterResponse).toBe(2);
       expect(fullControlNotPersisted).toBe(true);
       expect(acceptedPriorityPasses(trace)).toBe(1);
