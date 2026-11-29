@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { createBoardDriver } from './support/board-driver';
 import { checkpoint } from './support/e2e-checkpoint';
 
@@ -257,6 +257,95 @@ async function putCounterspellOnStack(page: Page) {
   return stackPanel;
 }
 
+async function inspectStackResponse(page: Page, stackPanel: import('@playwright/test').Locator, input: 'mouse' | 'touch') {
+  const before = await applied(page);
+  const responseRow = stackPanel.getByRole('button', { name: /Se resolverá primero: Counterspell/ });
+  if (input === 'mouse') {
+    await responseRow.click();
+  } else {
+    const box = await responseRow.boundingBox();
+    expect(box, 'la fila de Counterspell debe tener área táctil visible').not.toBeNull();
+    await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  }
+  await expect(responseRow).toHaveAttribute('aria-pressed', 'true');
+  await expect(responseRow).toHaveAttribute('data-stack-entry-id', /^\\d+$/);
+  const details = stackPanel.locator('.inspection[aria-label="Detalles de Counterspell"]');
+  await expect(details.locator('[aria-label="Objetivos publicados por Phase"]')).toBeVisible();
+  const target = details.getByRole('button', { name: 'Inspeccionar objetivo Lightning Bolt' });
+  await expect(target).toBeVisible();
+  await expect(target).toHaveAttribute('data-target-object-id', /^\\d+$/);
+  if (input === 'mouse') {
+    await target.click();
+  } else {
+    const box = await target.boundingBox();
+    expect(box, 'el objetivo publicado debe tener área táctil visible').not.toBeNull();
+    await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  }
+  const dialog = page.getByRole('dialog', { name: 'Carta ampliada' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('h2')).toHaveText('Lightning Bolt');
+  await expect(dialog.locator('[data-card-id]').first()).toHaveAttribute(
+    'data-card-id', await target.getAttribute('data-target-object-id') ?? ''
+  );
+  const closeDialog = dialog.getByRole('button', { name: 'Cerrar' });
+  if (input === 'mouse') {
+    await closeDialog.click();
+  } else {
+    const box = await closeDialog.boundingBox();
+    expect(box).not.toBeNull();
+    await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  }
+  const closeDetails = stackPanel.getByRole('button', { name: 'Cerrar detalles' });
+  if (input === 'mouse') {
+    await closeDetails.click();
+  } else {
+    const box = await closeDetails.boundingBox();
+    expect(box).not.toBeNull();
+    await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  }
+  await expect(responseRow).toHaveAttribute('aria-pressed', 'false');
+  await expect(details).toHaveCount(0);
+  expect(await applied(page)).toBe(before);
+  await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
+  await expect(page.locator('.app')).toHaveAttribute('data-viewer', '1');
+}
+
+async function resolveCounterspellAndContinue(page: Page, testInfo?: TestInfo) {
+  const p1Pass = panel(page).locator('[data-decision-primary]');
+  await expect(p1Pass).toContainText('Pasar');
+  const beforeP1Pass = await applied(page);
+  await p1Pass.click();
+  await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(beforeP1Pass);
+  await expect(page.locator('.app')).toHaveAttribute('data-viewer', '0');
+  const p0Handoff = page.locator('.handoff');
+  await expect(p0Handoff).toBeVisible();
+  await expect(page.locator('.app main[data-board-region]')).toHaveAttribute('aria-hidden', 'true');
+  await p0Handoff.locator('button').click();
+  await expect(page.locator('.app')).toHaveAttribute('data-viewer', '0');
+  await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
+
+  const p0Pass = panel(page).locator('[data-decision-primary]');
+  await expect(p0Pass).toContainText('Pasar');
+  const beforeCounterspellResolution = await applied(page);
+  await p0Pass.click();
+  await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(beforeCounterspellResolution);
+  await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
+  await expect(page.locator('.app')).toHaveAttribute('data-viewer', '0');
+  await expect(page.locator('section[aria-label="Pila"] ol li')).toHaveCount(0);
+  const history = page.locator('section[aria-label="Registro de la partida"]');
+  await history.locator('details summary').click();
+  await expect(history).toContainText('Lightning Bolt fue contrarrestado.');
+  if (testInfo) await page.screenshot({ path: testInfo.outputPath('stack-counterspell-resolved-1440.png'), animations: 'disabled' });
+  checkpoint('stack response: Phase resolvió Counterspell y retiró Lightning Bolt de la pila');
+
+  const nextAction = panel(page).locator('[data-decision-primary]');
+  await expect(nextAction).toBeVisible();
+  const beforeNextAction = await applied(page);
+  await nextAction.click();
+  await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(beforeNextAction);
+  checkpoint('stack response: la interacción posterior vuelve a ejecutar una acción legal');
+}
+
 test('Resolve All propio no solicita consentimiento compartido', async ({ page }, testInfo) => {
   test.setTimeout(180_000);
   const stackPanel = await putCounterspellOnStack(page);
@@ -296,55 +385,52 @@ test('Resolve All propio no solicita consentimiento compartido', async ({ page }
   expect(await applied(page)).toBe(beforeInspect);
   await inspection.getByRole('button', { name: 'Cerrar' }).click();
   expect(await applied(page)).toBe(beforeInspect);
-  checkpoint('stack inspect: cerrar vista sin cambiar acciones de Phase');
-
-  // Continue through real Phase priority passes so the response resolves and
-  // the countered Lightning Bolt leaves the stack under engine authority.
-  const p1Pass = panel(page).locator('[data-decision-primary]');
-  await expect(p1Pass).toContainText('Pasar');
-  const beforeP1Pass = await applied(page);
-  await p1Pass.click();
-  await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(beforeP1Pass);
-  await expect(page.locator('.app')).toHaveAttribute('data-viewer', '0');
-  const p0Handoff = page.locator('.handoff');
-  await expect(p0Handoff).toBeVisible();
-  await expect(page.locator('.app main[data-board-region]')).toHaveAttribute('aria-hidden', 'true');
-  await p0Handoff.locator('button').click();
-  await expect(page.locator('.app')).toHaveAttribute('data-viewer', '0');
+  await expect(responseDetails).toBeVisible();
+  await stackPanel.getByRole('button', { name: 'Cerrar detalles' }).click();
+  expect(await applied(page)).toBe(beforeInspect);
+  await expect(responseDetails).toHaveCount(0);
   await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
-
-  const p0Pass = panel(page).locator('[data-decision-primary]');
-  await expect(p0Pass).toContainText('Pasar');
-  const beforeCounterspellResolution = await applied(page);
-  await p0Pass.click();
-  await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(beforeCounterspellResolution);
-  await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
-  await expect(page.locator('.app')).toHaveAttribute('data-viewer', '0');
-  await expect(page.locator('section[aria-label="Pila"] ol li')).toHaveCount(0);
-  const history = page.locator('section[aria-label="Registro de la partida"]');
-  await history.locator('details summary').click();
-  await expect(history).toContainText('Lightning Bolt fue contrarrestado.');
-  await page.screenshot({ path: testInfo.outputPath('stack-counterspell-resolved-1440.png'), animations: 'disabled' });
-  checkpoint('stack response: Phase resolvió Counterspell y retiró Lightning Bolt de la pila');
-
-  const nextAction = panel(page).locator('[data-decision-primary]');
-  await expect(nextAction).toBeVisible();
-  const beforeNextAction = await applied(page);
-  await nextAction.click();
-  await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(beforeNextAction);
-  checkpoint('stack response: la interacción posterior vuelve a ejecutar una acción legal');
+  checkpoint('stack inspect: cerrar detalles sin cambiar decisión ni consumir prioridad');
+  await resolveCounterspellAndContinue(page, testInfo);
 });
 
-test('20 repeticiones de la respuesta real conservan prioridad, identidad y pila Phase', async ({ page }) => {
-  test.setTimeout(2_000_000);
-  for (let repetition = 0; repetition < 20; repetition += 1) {
+for (let repetition = 1; repetition <= 20; repetition += 1) {
+  test(`respuesta Counterspell repetición ${repetition} de 20: lanzar, inspeccionar, resolver y recuperar`, async ({ page }) => {
     const stackPanel = await putCounterspellOnStack(page);
     await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
     await expect(page.locator('.app')).toHaveAttribute('data-viewer', '1');
     await expect(stackPanel.locator('ol li')).toHaveCount(2);
     await expect(stackPanel.locator('ol li').first().getByRole('button'))
       .toHaveAttribute('aria-label', /Se resolverá primero: Counterspell/);
+    await inspectStackResponse(page, stackPanel, 'mouse');
+    await resolveCounterspellAndContinue(page);
+  });
+}
+
+test.describe('inspección táctil de la respuesta', () => {
+  test.use({ hasTouch: true });
+  test('tap inspecciona Counterspell y su objetivo sin alterar prioridad, luego Phase resuelve', async ({ page }) => {
+    const stackPanel = await putCounterspellOnStack(page);
+    const before = await applied(page);
+    await inspectStackResponse(page, stackPanel, 'touch');
+    expect(await applied(page)).toBe(before);
+    await resolveCounterspellAndContinue(page);
+  });
+});
+
+test('pila activa y controles de inspección en 320, 390, 768 y 1440 px', async ({ page }, testInfo) => {
+  const stackPanel = await putCounterspellOnStack(page);
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+    await expect(stackPanel).toBeVisible();
+    await expect(stackPanel.locator('ol li')).toHaveCount(2);
+    const dimensions = await page.locator('.layout').evaluate((node) => ({ client: node.clientWidth, scroll: node.scrollWidth }));
+    expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.client + 1);
+    await inspectStackResponse(page, stackPanel, 'mouse');
+    await page.screenshot({ path: testInfo.outputPath(`stack-counterspell-${width}.png`), animations: 'disabled' });
   }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await resolveCounterspellAndContinue(page);
 });
 
 test('una pila vacía no se presenta como Resolve All satisfactorio', async ({ page }) => {

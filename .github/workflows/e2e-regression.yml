@@ -82,10 +82,19 @@ jobs:
           TARGET_GREP: ${{ inputs.grep }}
         run: |
           set -euo pipefail
+          mkdir -p test-results
           if [ -n "$TARGET_GREP" ]; then
-            bun --bun playwright test $TARGET_SPECS --reporter=list,json --grep "$TARGET_GREP"
+            bun --bun playwright test $TARGET_SPECS --reporter=list,json --grep "$TARGET_GREP" 2>&1 | tee test-results/focused-playwright.log
           else
-            bun --bun playwright test $TARGET_SPECS --reporter=list,json
+            bun --bun playwright test $TARGET_SPECS --reporter=list,json 2>&1 | tee test-results/focused-playwright.log
+          fi
+      - name: Publish bounded focused Playwright diagnostics
+        if: always()
+        run: |
+          if [ -f test-results/focused-playwright.log ]; then
+            echo '::group::Focused Chromium diagnostics (last 120 lines)'
+            tail -n 120 test-results/focused-playwright.log
+            echo '::endgroup::'
           fi
       - name: Gate skipped, missing, retried, and failed focused tests
         if: always()

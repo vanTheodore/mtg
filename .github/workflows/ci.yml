@@ -214,7 +214,7 @@ jobs:
       specs: |
         tests/e2e/ux-priority.spec.ts
         tests/e2e/up136-ward.spec.ts
-      expected_tests: 8
+      expected_tests: 30
       artifact_name: failed-ux-priority-regressions
 
   target_double_dispatch:
@@ -505,7 +505,17 @@ jobs:
         env:
           MESA_PRIORITY_EVIDENCE_OUT: evidence/priority
           PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/priority-report.json
-        run: bun --bun playwright test tests/e2e/ux-priority-evidence.spec.ts --reporter=list,json --grep MESA_EVIDENCE_UX_PRIORITY
+        run: |
+          set -o pipefail
+          bun --bun playwright test tests/e2e/ux-priority-evidence.spec.ts --reporter=list,json --grep MESA_EVIDENCE_UX_PRIORITY 2>&1 | tee /tmp/ux-priority-evidence.log
+      - name: Publish bounded UX-PRIORITY diagnostic tail
+        if: always()
+        run: |
+          if [ -f /tmp/ux-priority-evidence.log ]; then
+            echo '::group::UX-PRIORITY Chromium diagnostics (last 160 lines)'
+            tail -n 160 /tmp/ux-priority-evidence.log
+            echo '::endgroup::'
+          fi
       - name: Annotate UX-PRIORITY E2E failures
         if: failure()
         run: bun scripts/e2e-annotations.ts test-results/priority-report.json

@@ -122,9 +122,10 @@ async function diagnosePointerTarget(page: Page, locator: import('@playwright/te
       frames.push({ connected: element.isConnected, rect: rectOf(element) });
     }
     const root = document.querySelector('.app');
+    const observerErrors = (window as Window & { __mesaPriorityObserverErrors?: string[] }).__mesaPriorityObserverErrors ?? [];
     return {
       connected: element.isConnected, target: summarize(element), ancestors,
-      firstHit: summarize(firstHit), hitStack, frames,
+      firstHit: summarize(firstHit), hitStack, frames, observerErrors,
       app: root ? {
         waiting: root.getAttribute('data-waiting'), viewer: root.getAttribute('data-viewer'),
         busy: root.getAttribute('data-busy'), boardHidden: root.querySelector('main[data-board-region]')?.getAttribute('aria-hidden') ?? null
@@ -139,7 +140,7 @@ async function diagnosePointerTarget(page: Page, locator: import('@playwright/te
     await locator.click({ trial: true, timeout: 2500 });
     console.log(`[pointer-trial:${label}] actionable`);
   } catch (error) {
-    const message = error instanceof Error ? error.message.split('Call log:')[0].slice(-1200) : String(error).slice(-1200);
+    const message = error instanceof Error ? error.message.slice(-1500) : String(error).slice(-1500);
     console.log(`[pointer-trial:${label}] ${JSON.stringify(message)}`);
   }
 }
@@ -603,6 +604,8 @@ for (const mode of MODES) {
         return win.__mesaPriorityObserverErrors ?? [];
       });
       if (observerErrorsInPage.length) console.log(`[mutation-observer-errors:${mode.key}] ${JSON.stringify(observerErrorsInPage)}`);
+      expect(observerErrorsInPage, 'el MutationObserver de evidencia debe observar un Node válido').toEqual([]);
+      expect(observerErrors.get(page) ?? [], 'la página no debe reportar excepciones de MutationObserver').toEqual([]);
       expect(await applied(page)).toBe(beforeInspection);
       await expect(app(page)).toHaveAttribute('data-waiting', 'Priority');
       await expect(app(page)).toHaveAttribute('data-viewer', '1');

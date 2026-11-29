@@ -63,8 +63,9 @@ test('una respuesta real de Phase se inspecciona con teclado sin despachar una a
   await pending.focus();
   await page.keyboard.press('Enter');
   await expect(pending).toHaveAttribute('aria-pressed', 'true');
-  await expect(stack).toContainText('Objetivos publicados por Phase');
-  await expect(stack.locator('.target')).toContainText(/(?:Jugador|Player) 2/);
+  const publishedTargets = stack.locator('.inspection[aria-label="Detalles de Lightning Bolt"] [aria-label="Objetivos publicados por Phase"]');
+  await expect(publishedTargets).toBeVisible();
+  await expect(publishedTargets.locator('.target')).toHaveText('Jugador 2');
   await expect(page.locator('.board-overlay .arc[data-kind="stack"]')).toHaveCount(1, { timeout: 10_000 });
   expect(Number(await driver.app.getAttribute('data-actions-applied'))).toBe(before);
 
