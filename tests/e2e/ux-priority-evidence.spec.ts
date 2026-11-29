@@ -104,10 +104,7 @@ async function diagnosePointerTarget(page: Page, locator: import('@playwright/te
       return {
         display: style.display, visibility: style.visibility, opacity: style.opacity,
         pointerEvents: style.pointerEvents, position: style.position, zIndex: style.zIndex,
-        overflow: `${style.overflowX}/${style.overflowY}`, transform: style.transform !== 'none',
-        isolation: style.isolation, contain: style.contain,
-        transitionDuration: style.transitionDuration,
-        animationName: style.animationName, animationDuration: style.animationDuration
+        overflow: `${style.overflowX}/${style.overflowY}`
       };
     };
     const summarize = (node: Element | null) => node ? ({

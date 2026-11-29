@@ -143,14 +143,6 @@ function safePointerRect(value: unknown): Record<string, number | null> | null {
   };
 }
 
-function boundedMilliseconds(value: unknown): number | null {
-  if (typeof value !== 'string') return null;
-  const duration = value.split(',')[0]?.trim() ?? '';
-  const amount = Number.parseFloat(duration);
-  if (!Number.isFinite(amount) || amount < 0) return null;
-  return boundedNumber(duration.endsWith('ms') ? amount : amount * 1_000, 0, 10_000);
-}
-
 function safePointerElement(value: unknown): unknown {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const element = value as Record<string, unknown>;
@@ -167,7 +159,6 @@ function safePointerElement(value: unknown): unknown {
   const overflow = typeof style.overflow === 'string'
     ? style.overflow.split('/').map(safeToken).slice(0, 2)
     : [];
-  const contain = typeof style.contain === 'string' ? style.contain.split(/\s+/).map(safeToken).filter(Boolean).slice(0, 4) : [];
   const rect = safePointerRect(element.rect);
   return {
     t: safeToken(element.tag), c: classes, r: safeToken(element.role), h: ariaHidden,
@@ -175,10 +166,7 @@ function safePointerElement(value: unknown): unknown {
     b: rect ? [rect.x, rect.y, rect.width, rect.height] : null,
     s: {
       d: safeToken(style.display), v: safeToken(style.visibility), o: opacity,
-      pe: safeToken(style.pointerEvents), p: safeToken(style.position), z: zIndex, ov: overflow,
-      transform: style.transform === true, isolation: safeToken(style.isolation), contain,
-      transitionMs: boundedMilliseconds(style.transitionDuration),
-      animation: safeToken(style.animationName), animationMs: boundedMilliseconds(style.animationDuration)
+      pe: safeToken(style.pointerEvents), p: safeToken(style.position), z: zIndex, ov: overflow
     }
   };
 }
