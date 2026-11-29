@@ -60,17 +60,17 @@ function wasmName(str: string): number[] {
 function buildMockMesaWasm(replyJson: string, initialPages = 256): Uint8Array {
   const replyBytes = [...new TextEncoder().encode(replyJson)];
   const replyOffset = 2048;
-  const packedReturn = (BigInt(replyBytes.length) << 32n) | BigInt(replyOffset);
+  const packedReturn = (BigInt(replyOffset) << 32n) | BigInt(replyBytes.length);
 
   // Section 1: Type
   // t0: (i32) -> (i32)
   // t1: (i32, i32) -> ()
-  // t2: (i32, i32) -> (i64)
+  // t2: (i32, i32, i32) -> (i64)
   const typePayload = [
     3,
     0x60, 1, 0x7f, 1, 0x7f,
     0x60, 2, 0x7f, 0x7f, 0,
-    0x60, 2, 0x7f, 0x7f, 1, 0x7e
+    0x60, 3, 0x7f, 0x7f, 0x7f, 1, 0x7e
   ];
 
   // Section 3: Function -> [0, 1, 2]

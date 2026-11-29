@@ -52,13 +52,15 @@ on:
         default: false
   pull_request:
     types: [labeled]
+  push:
+    branches-ignore: [main]
 
 permissions:
   contents: read
   actions: read
 
 concurrency:
-  group: mesa-e2e-diagnose-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event.label.name || inputs.preset || 'manual' }}
+  group: mesa-e2e-diagnose-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event.label.name || inputs.preset || github.sha }}
   cancel-in-progress: true
 
 env:
@@ -76,6 +78,11 @@ jobs:
         github.event.pull_request.head.repo.full_name == github.repository &&
         startsWith(github.event.label.name, 'diagnose:') &&
         !startsWith(github.event.label.name, 'diagnose:bench-')
+      ) ||
+      (
+        github.event_name == 'push' &&
+        contains(github.event.head_commit.message, '[diagnose:') &&
+        !contains(github.event.head_commit.message, '[diagnose:bench-')
       )
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -102,6 +109,7 @@ jobs:
           INPUT_WORKERS: ${{ inputs.workers }}
           INPUT_REBUILD: ${{ inputs.allow_rust_rebuild }}
           PR_LABEL: ${{ github.event.label.name }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
           set -euo pipefail
           echo "setup_started_ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
@@ -117,6 +125,12 @@ jobs:
 
           if [ -n "$PR_LABEL" ]; then
             PRESET="${PR_LABEL#diagnose:}"
+            MODE="single"
+            REPEAT="1"
+            WORKERS="1"
+            ALLOW_REBUILD="false"
+          elif [[ "$COMMIT_MSG" =~ \[diagnose:([a-z0-9_-]+)\] ]]; then
+            PRESET="${BASH_REMATCH[1]}"
             MODE="single"
             REPEAT="1"
             WORKERS="1"
@@ -373,9 +387,15 @@ jobs:
   bench-browser:
     name: Benchmark Chromium (${{ matrix.label }})
     if: >-
-      github.event_name == 'pull_request' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.label.name == 'diagnose:bench-browser'
+      (
+        github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        github.event.label.name == 'diagnose:bench-browser'
+      ) ||
+      (
+        github.event_name == 'push' &&
+        contains(github.event.head_commit.message, '[diagnose:bench-browser]')
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -485,9 +505,15 @@ jobs:
   bench-rust-cache:
     name: Benchmark Rust Native Cache (${{ matrix.strategy }})
     if: >-
-      github.event_name == 'pull_request' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.label.name == 'diagnose:bench-rust-cache'
+      (
+        github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        github.event.label.name == 'diagnose:bench-rust-cache'
+      ) ||
+      (
+        github.event_name == 'push' &&
+        contains(github.event.head_commit.message, '[diagnose:bench-rust-cache]')
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:

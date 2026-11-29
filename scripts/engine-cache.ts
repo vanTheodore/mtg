@@ -583,7 +583,7 @@ interface RawWasmExports {
   memory: WebAssembly.Memory;
   mtg_alloc: (len: number) => number;
   mtg_free: (ptr: number, len: number) => void;
-  mtg_request: (ptr: number, len: number) => bigint;
+  mtg_request: (op: number, ptr: number, len: number) => bigint;
   __wasm_call_ctors?: () => void;
 }
 
@@ -608,7 +608,9 @@ export async function verifyWasmBinaryContract(
   const imports = buildImports(WebAssembly.Module.imports(compiledModule), {
     now: () => performance.now(),
     random: (dest: Uint8Array): number => {
-      crypto.getRandomValues(dest);
+      for (let offset = 0; offset < dest.length; offset += 65_536) {
+        crypto.getRandomValues(dest.subarray(offset, Math.min(offset + 65_536, dest.length)));
+      }
       return 0;
     },
     memory: () => {
@@ -622,15 +624,29 @@ export async function verifyWasmBinaryContract(
   memoryRef = exports.memory;
   exports.__wasm_call_ctors?.();
 
-  const encoded = new TextEncoder().encode(JSON.stringify({ v: 2, op: 5, payload: {} }));
+  const encoded = new TextEncoder().encode('{}');
   const inPtr = exports.mtg_alloc(encoded.byteLength);
-  new Uint8Array(exports.memory.buffer, inPtr, encoded.byteLength).set(encoded);
-  const packed = exports.mtg_request(inPtr, encoded.byteLength);
-  const outPtr = Number(packed & 0xffff_ffffn);
-  const outLen = Number((packed >> 32n) & 0xffff_ffffn);
+  if (!inPtr) {
+    throw new Error('mtg_alloc returned null pointer');
+  }
+  let packed = 0n;
+  try {
+    new Uint8Array(exports.memory.buffer, inPtr, encoded.byteLength).set(encoded);
+    packed = exports.mtg_request(5, inPtr, encoded.byteLength);
+  } finally {
+    exports.mtg_free(inPtr, encoded.byteLength);
+  }
+
+  const outPtr = Number(packed >> 32n);
+  const outLen = Number(packed & 0xffff_ffffn);
+  if (!outPtr || !outLen) {
+    throw new Error('WASM mtg_request(5, ...) returned invalid empty pointer/length');
+  }
   let replyText: string;
   try {
-    replyText = new TextDecoder().decode(new Uint8Array(exports.memory.buffer, outPtr, outLen));
+    replyText = new TextDecoder().decode(
+      new Uint8Array(exports.memory.buffer, outPtr, outLen).slice()
+    );
   } finally {
     exports.mtg_free(outPtr, outLen);
   }
