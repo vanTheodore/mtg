@@ -805,14 +805,39 @@ test.describe('escenarios deterministas (Phase GameScenario, motor real)', () =>
     await expect(page.locator('.sheet-detail'), 'el cambio debe comenzar con el detalle abierto').toBeVisible();
 
     // This test-only signal dispatches a genuine Phase PassPriority through the
-    // app session while both presentation layers are open. The delayed E2E worker
-    // makes the in-flight state observable; strict handoff then covers the new
-    // seat and prevents either old hand content or its detail from leaking.
-    await page.evaluate(() => window.dispatchEvent(new Event('mesa:e2e-pass-priority')));
-    await expect(page.locator('.app')).toHaveAttribute('data-busy', 'true', { timeout: 5_000 });
-    await expect(page.locator('.hand-sheet')).toBeVisible();
-    await expect(page.locator('.sheet-detail'), 'el detalle debe seguir visible mientras el pase está en vuelo').toBeVisible();
-    await expect(page.locator('.app')).toHaveAttribute('data-viewer', '0');
+    // app session while both presentation layers are open. Capture the in-flight
+    // state atomically inside the page (avoiding 4 sequential CDP roundtrips
+    // racing the worker timer under parallel CPU load); strict handoff then
+    // covers the new seat and prevents either old hand content or its detail from leaking.
+    const inFlight = await page.evaluate(async () => {
+      window.dispatchEvent(new Event('mesa:e2e-pass-priority'));
+      const deadline = performance.now() + 4_000;
+      while (performance.now() < deadline) {
+        const app = document.querySelector('.app');
+        if (app?.getAttribute('data-busy') === 'true') {
+          const sheet = document.querySelector<HTMLElement>('.hand-sheet');
+          const detail = document.querySelector<HTMLElement>('.sheet-detail');
+          return {
+            busy: app.getAttribute('data-busy'),
+            viewer: app.getAttribute('data-viewer'),
+            sheetVisible: !!sheet && sheet.getClientRects().length > 0,
+            detailVisible: !!detail && detail.getClientRects().length > 0
+          };
+        }
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      const app = document.querySelector('.app');
+      return {
+        busy: app?.getAttribute('data-busy') ?? null,
+        viewer: app?.getAttribute('data-viewer') ?? null,
+        sheetVisible: !!document.querySelector('.hand-sheet'),
+        detailVisible: !!document.querySelector('.sheet-detail')
+      };
+    });
+    expect(inFlight.busy, 'el pase debe quedar observable en vuelo (data-busy=true)').toBe('true');
+    expect(inFlight.sheetVisible, 'la hoja debe seguir visible mientras el pase está en vuelo').toBe(true);
+    expect(inFlight.detailVisible, 'el detalle debe seguir visible mientras el pase está en vuelo').toBe(true);
+    expect(inFlight.viewer).toBe('0');
     await expect(page.locator('.app')).toHaveAttribute('data-viewer', '1', { timeout: 15_000 });
     expect(await page.locator('.app').getAttribute('data-viewer')).not.toBe(viewerBefore);
     await expect(page.locator('.handoff'), 'el cambio real debe activar el handoff estricto').toBeVisible();

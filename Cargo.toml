@@ -19,6 +19,12 @@ opt-level = 0
 debug = 0
 incremental = false
 
+[profile.tool]
+inherits = "dev"
+opt-level = 1
+strip = true
+codegen-units = 16
+
 [workspace.dependencies]
 serde = { version = "1", features = ["derive", "rc"] }
 tracing = "0.1"
