@@ -288,15 +288,23 @@ async function inspectStackResponse(page: Page, stackPanel: import('@playwright/
     expect(box, 'la fila de Counterspell debe tener área táctil visible').not.toBeNull();
     await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
   }
+  const selectedEntryId = await responseRow.getAttribute('data-stack-entry-id');
+  expect(selectedEntryId, 'Phase stack-entry ID must be a decimal object identity').toMatch(/^\d+$/);
+  const entryIdentities = await stackPanel.locator('[data-stack-entry-id]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-stack-entry-id')));
+  expect(entryIdentities).toHaveLength(2);
+  expect(new Set(entryIdentities).size, 'visible stack rows must keep distinct Phase identities').toBe(entryIdentities.length);
   await expect(responseRow).toHaveAttribute('aria-pressed', 'true');
-  await expect(responseRow).toHaveAttribute('data-stack-entry-id', /^\\d+$/);
+  await expect(responseRow).toHaveAttribute('data-stack-entry-id', selectedEntryId!);
   const details = stackPanel.locator('.inspection[aria-label="Detalles de Counterspell"]');
+  await expect(details).toHaveAttribute('data-stack-entry-id', selectedEntryId!);
   await expect(details.locator('[aria-label="Objetivos publicados por Phase"]')).toBeVisible();
   const target = details.getByRole('button', { name: 'Inspeccionar objetivo Lightning Bolt' });
   await expect(target).toBeVisible();
   await expectPointerSurface(page, target, 'inspección del objetivo publicado por Phase');
   if (input === 'touch') await target.scrollIntoViewIfNeeded();
-  await expect(target).toHaveAttribute('data-target-object-id', /^\\d+$/);
+  const targetObjectId = await target.getAttribute('data-target-object-id');
+  expect(targetObjectId, 'Phase-published target must have a decimal object identity').toMatch(/^\d+$/);
+  await expect(target).toHaveAttribute('data-target-object-id', targetObjectId!);
   if (input === 'mouse') {
     await target.click();
   } else {
@@ -337,15 +345,63 @@ async function inspectStackResponse(page: Page, stackPanel: import('@playwright/
   await expect(page.locator('.app')).toHaveAttribute('data-viewer', '1');
 }
 
+async function capturePriorityContext(page: Page) {
+  return page.evaluate(() => {
+    const app = document.querySelector<HTMLElement>('.app');
+    const decision = document.querySelector<HTMLElement>('section[aria-label="Decisión pendiente"]');
+    const stack = document.querySelector<HTMLElement>('section[aria-label="Pila"]');
+    const preference = JSON.parse(localStorage.getItem('mesa:priorityPreferences') ?? '{}');
+    const viewer = Number(app?.dataset.viewer);
+    return {
+      activeSeat: viewer,
+      activePlayer: app?.dataset.activePlayer ?? null,
+      prioritySeat: app?.dataset.priorityPlayer ?? null,
+      priorityMode: document.querySelector<HTMLElement>('[data-advanced-surface]')?.dataset.enginePriorityMode
+        ?? preference[String(viewer)]?.mode ?? null,
+      decision: decision ? {
+        published: decision.dataset.waiting ?? null,
+        controls: Array.from(decision.querySelectorAll<HTMLButtonElement>('button')).filter((button) => !button.disabled).map((button) => ({
+          text: button.innerText.trim().replace(/\s+/g, ' ').slice(0, 100),
+          key: button.dataset.decisionPrimary ?? button.dataset.decisionAction ?? null
+        }))
+      } : null,
+      revision: Number(app?.dataset.actionsApplied ?? -1),
+      automaticPassesAccepted: Number(app?.dataset.autoPasses ?? 0),
+      autoPassPending: app?.dataset.autoPassPending ?? null,
+      priorityPassPending: app?.dataset.priorityPassPending ?? null,
+      handoff: !!document.querySelector('.handoff'),
+      stack: {
+        count: Number(stack?.dataset.count ?? 0),
+        objects: Array.from(stack?.querySelectorAll<HTMLElement>('[data-stack-entry-id]') ?? []).map((row) => ({
+          id: row.dataset.stackEntryId ?? null,
+          label: row.getAttribute('aria-label')
+        }))
+      }
+    };
+  });
+}
+
 async function resolveCounterspellAndContinue(page: Page, testInfo?: TestInfo) {
   const p1Pass = panel(page).locator('[data-decision-primary]');
-  await expect(p1Pass).toContainText('Pasar');
-  const beforeP1Pass = await applied(page);
-  await p1Pass.click();
-  await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(beforeP1Pass);
-  await expect(page.locator('.app')).toHaveAttribute('data-viewer', '0');
+  const beforePriority = await capturePriorityContext(page);
+  const manualP1Pass = p1Pass.filter({ hasText: 'Pasar' });
+  if (beforePriority.activeSeat === 1 && beforePriority.prioritySeat === '1' && await manualP1Pass.isVisible().catch(() => false)) {
+    await manualP1Pass.click();
+    await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(beforePriority.revision);
+  } else {
+    const advancedByPhase = await expect.poll(async () => {
+      const current = await capturePriorityContext(page);
+      return current.prioritySeat === '0'
+        && (current.revision > beforePriority.revision || current.automaticPassesAccepted > beforePriority.automaticPassesAccepted);
+    }, { timeout: 5_000, message: `Phase should either publish P1's pass or advance priority itself; before=${JSON.stringify(beforePriority)} after=${JSON.stringify(await capturePriorityContext(page))}` }).toBe(true).then(() => true).catch(() => false);
+    if (!advancedByPhase) {
+      throw new Error(`No legal manual pass was published and Phase did not prove an accepted automatic pass: ${JSON.stringify({ before: beforePriority, current: await capturePriorityContext(page) })}`);
+    }
+  }
+  const afterP1Pass = await capturePriorityContext(page);
+  expect(afterP1Pass.prioritySeat, `P1 pass must hand priority to P0: ${JSON.stringify(afterP1Pass)}`).toBe('0');
   const p0Handoff = page.locator('.handoff');
-  await expect(p0Handoff).toBeVisible();
+  await expect(p0Handoff, `the privacy handoff to P0 must remain visible: ${JSON.stringify(afterP1Pass)}`).toBeVisible();
   await expect(page.locator('.app main[data-board-region]')).toHaveAttribute('aria-hidden', 'true');
   await p0Handoff.locator('button').click();
   await expect(page.locator('.app')).toHaveAttribute('data-viewer', '0');

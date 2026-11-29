@@ -103,7 +103,7 @@
     {/if}
 
     {#if selectedRow}
-      <section class="inspection" aria-label={`Detalles de ${selectedRow.name}`}>
+      <section class="inspection" aria-label={`Detalles de ${selectedRow.name}`} data-stack-entry-id={selectedRow.id}>
         <div class="inspection-title">
           <strong>{selectedRow.name}</strong>
           {#if selectedRow.isPending}<span class="pending">Anuncio aún en curso</span>{/if}

@@ -44,6 +44,10 @@ export function gitChangedPaths(base: string, head: string, cwd = process.cwd())
 }
 
 function main(): void {
+  if (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' && /^[0-9]+$/.test(process.env.REUSE_PHASE_RUN ?? '')) {
+    emit(false, 'focused browser dispatch reuses provenance-checked Phase artifacts');
+    return;
+  }
   if (process.env.GITHUB_EVENT_NAME !== 'pull_request') {
     emit(true, 'push main / manual: never skip rules');
     return;

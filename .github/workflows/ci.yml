@@ -5,8 +5,35 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      reuse_phase_run:
+        description: Same-branch Mesa CI run whose successful WASM and native scenario artifacts are reused for a focused browser gate.
+        required: false
+        type: string
+        default: ''
+      reuse_phase_sha:
+        description: Exact head SHA of the source run (required when reusing its artifacts).
+        required: false
+        type: string
+        default: ''
+      priority_specs:
+        description: Space-separated Playwright specs for the focused UX-PRIORITY run.
+        required: false
+        type: string
+        default: ''
+      priority_grep:
+        description: Optional Playwright title filter for the focused UX-PRIORITY run.
+        required: false
+        type: string
+        default: ''
+      priority_expected_tests:
+        description: Exact number of tests expected when a title filter is supplied.
+        required: false
+        type: number
+        default: 30
 
 permissions:
+  actions: read
   contents: read
 
 env:
@@ -33,6 +60,7 @@ jobs:
         id: scope
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          REUSE_PHASE_RUN: ${{ inputs.reuse_phase_run }}
         run: bun scripts/ci-change-scope.ts
       - uses: actions/cache@v4
         with:
@@ -207,15 +235,19 @@ jobs:
   target_priority_sync:
     name: Focused · UX-PRIORITY synchronization and handoff contracts
     needs: [static, wasm, native-integration]
-    if: needs.static.outputs.heavy == 'true'
+    if: >-
+      always() && needs.static.result == 'success' &&
+      ((needs.static.outputs.heavy == 'true' && needs.wasm.result == 'success' && needs.native-integration.result == 'success') ||
+      (github.event_name == 'workflow_dispatch' && inputs.reuse_phase_run != ''))
     uses: ./.github/workflows/e2e-regression.yml
     with:
       job_name: UX-PRIORITY state sync, boundary pass, Resolve All and UP-136 Ward
-      specs: |
-        tests/e2e/ux-priority.spec.ts
-        tests/e2e/up136-ward.spec.ts
-      expected_tests: 30
+      specs: ${{ inputs.priority_specs || 'tests/e2e/ux-priority.spec.ts tests/e2e/up136-ward.spec.ts' }}
+      grep: ${{ inputs.priority_grep || '' }}
+      expected_tests: ${{ inputs.priority_expected_tests || 30 }}
       artifact_name: failed-ux-priority-regressions
+      source_run_id: ${{ inputs.reuse_phase_run || '' }}
+      source_head_sha: ${{ inputs.reuse_phase_sha || '' }}
 
   target_double_dispatch:
     name: Focused · one dispatch per double activation
