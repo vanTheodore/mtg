@@ -81,12 +81,16 @@ interface EvidenceMetric {
 
 const OUT = process.env.MESA_PRIORITY_EVIDENCE_OUT ?? 'test-results/ux-priority-evidence';
 const rows: EvidenceMetric[] = [];
-const observerErrors = new WeakMap<Page, string[]>();
+const observerErrors = new WeakMap<Page, number>();
 const app = (page: Page) => page.locator('.app');
 const panel = (page: Page) => page.locator('section[aria-label="Decisión pendiente"]');
 const handoff = (page: Page) => page.locator('.handoff');
 const applied = async (page: Page) => Number(await app(page).getAttribute('data-actions-applied'));
 const autoPassCount = async (page: Page) => Number(await app(page).getAttribute('data-auto-passes'));
+
+function reportObserverDiagnostics(page: Page, label: string) {
+  console.log(`MESA_E2E_OBSERVER_DIAGNOSTIC ${JSON.stringify({ label, pageExceptionCount: observerErrors.get(page) ?? 0 })}`);
+}
 
 async function diagnosePointerTarget(page: Page, locator: import('@playwright/test').Locator, label: string) {
   const diagnostics = await locator.evaluate(async (element) => {
@@ -113,7 +117,7 @@ async function diagnosePointerTarget(page: Page, locator: import('@playwright/te
     };
     const point = center();
     const ancestors: ReturnType<typeof summarize>[] = [];
-    for (let node: Element | null = element; node && ancestors.length < 10; node = node.parentElement) ancestors.push(summarize(node));
+    for (let node: Element | null = element.parentElement; node && ancestors.length < 10; node = node.parentElement) ancestors.push(summarize(node));
     const hitStack = document.elementsFromPoint(point.x, point.y).slice(0, 8).map(summarize);
     const firstHit = document.elementFromPoint(point.x, point.y);
     const frames: Array<{ connected: boolean; rect: ReturnType<typeof rectOf> }> = [];
@@ -130,29 +134,34 @@ async function diagnosePointerTarget(page: Page, locator: import('@playwright/te
         waiting: root.getAttribute('data-waiting'), viewer: root.getAttribute('data-viewer'),
         busy: root.getAttribute('data-busy'), boardHidden: root.querySelector('main[data-board-region]')?.getAttribute('aria-hidden') ?? null
       } : null,
-      handoffPresent: !!document.querySelector('.handoff'), visibilityState: document.visibilityState
+      handoffPresent: !!document.querySelector('.handoff'), visibilityState: document.visibilityState,
+      observerRootIsNode: (window as Window & { __mesaPriorityObserverRootIsNode?: boolean }).__mesaPriorityObserverRootIsNode ?? false,
+      observerExceptionCount: (window as Window & { __mesaPriorityObserverErrors?: string[] }).__mesaPriorityObserverErrors?.length ?? 0
     };
   });
-  console.log(`[pointer-diagnostic:${label}] ${JSON.stringify(diagnostics)}`);
-  const errors = observerErrors.get(page) ?? [];
-  if (errors.length) console.log(`[page-errors:${label}] ${JSON.stringify(errors.slice(-8))}`);
+  console.log(`MESA_E2E_POINTER_DIAGNOSTIC ${JSON.stringify({ label, ...diagnostics })}`);
+  console.log(`MESA_E2E_OBSERVER_DIAGNOSTIC ${JSON.stringify({ exceptionCount: observerErrors.get(page) ?? 0, rootIsNode: diagnostics.observerRootIsNode, caughtExceptionCount: diagnostics.observerExceptionCount })}`);
   try {
     await locator.click({ trial: true, timeout: 2500 });
-    console.log(`[pointer-trial:${label}] actionable`);
+    console.log(`MESA_E2E_POINTER_TRIAL ${JSON.stringify({ label, reason: 'actionable' })}`);
   } catch (error) {
-    const message = error instanceof Error ? error.message.slice(-1500) : String(error).slice(-1500);
-    console.log(`[pointer-trial:${label}] ${JSON.stringify(message)}`);
+    const message = error instanceof Error ? error.message : String(error);
+    const reason = /intercepts pointer events/i.test(message) ? 'intercepted'
+      : /not visible|visibility/i.test(message) ? 'not-visible'
+        : /not enabled|disabled/i.test(message) ? 'disabled'
+          : /stable/i.test(message) ? 'unstable'
+            : /Timeout/i.test(message) ? 'timeout' : 'other';
+    console.log(`MESA_E2E_POINTER_TRIAL ${JSON.stringify({ label, reason })}`);
   }
 }
 
 async function installEvidenceHarness(page: Page) {
-  const errors: string[] = [];
-  observerErrors.set(page, errors);
+  observerErrors.set(page, 0);
   page.on('pageerror', (error) => {
-    if (/MutationObserver|observe\(/i.test(error.message)) errors.push(error.message.slice(0, 500));
+    if (/MutationObserver|observe\(/i.test(error.message)) observerErrors.set(page, (observerErrors.get(page) ?? 0) + 1);
   });
   page.on('console', (message) => {
-    if (message.type() === 'error' && /MutationObserver|observe\(/i.test(message.text())) errors.push(message.text().slice(0, 500));
+    if (message.type() === 'error' && /MutationObserver|observe\(/i.test(message.text())) observerErrors.set(page, (observerErrors.get(page) ?? 0) + 1);
   });
   await page.addInitScript({ content: `
     (() => {
@@ -259,6 +268,7 @@ async function installEvidenceHarness(page: Page) {
         window.__mesaPriorityFrames.push(row);
       };
       const observationRoot = document.documentElement;
+      window.__mesaPriorityObserverRootIsNode = observationRoot instanceof Node;
       if (!(observationRoot instanceof Node)) {
         window.__mesaPriorityObserverErrors.push('documentElement is not a Node');
       } else {
@@ -578,7 +588,11 @@ for (const mode of MODES) {
       await expect(counterspellRow).toBeVisible();
       await expect(counterspellRow).toHaveAttribute('data-stack-entry-id', /^\d+$/);
       await diagnosePointerTarget(page, counterspellRow, `stack-row-${mode.key}`);
-      await counterspellRow.click({ timeout: 5_000 });
+      try {
+        await counterspellRow.click({ timeout: 5_000 });
+      } finally {
+        reportObserverDiagnostics(page, `stack-row-${mode.key}-after-click`);
+      }
       await expect(counterspellRow).toHaveAttribute('aria-pressed', 'true');
       const responseDetails = stackPanel.locator('.inspection[aria-label="Detalles de Counterspell"]');
       await expect(responseDetails).toBeVisible();
@@ -589,7 +603,11 @@ for (const mode of MODES) {
       await expect(targetInspection).toHaveText('Lightning Bolt');
       await expect(targetInspection).toHaveAttribute('data-target-object-id', /^\d+$/);
       await diagnosePointerTarget(page, targetInspection, `stack-target-${mode.key}`);
-      await targetInspection.click({ timeout: 5_000 });
+      try {
+        await targetInspection.click({ timeout: 5_000 });
+      } finally {
+        reportObserverDiagnostics(page, `stack-target-${mode.key}-after-click`);
+      }
       const targetDialog = page.getByRole('dialog', { name: 'Carta ampliada' });
       await expect(targetDialog).toBeVisible();
       await expect(targetDialog.locator('h2')).toHaveText('Lightning Bolt');
@@ -599,13 +617,15 @@ for (const mode of MODES) {
       const counterspellTargetsBolt = (await targetDialog.locator('h2').innerText()) === 'Lightning Bolt';
       await targetDialog.getByRole('button', { name: 'Cerrar' }).click();
       await expect(responseDetails).toBeVisible();
-      const observerErrorsInPage = await page.evaluate(() => {
-        const win = window as Window & { __mesaPriorityObserverErrors?: string[] };
-        return win.__mesaPriorityObserverErrors ?? [];
+      const observerDiagnostics = await page.evaluate(() => {
+        const win = window as Window & { __mesaPriorityObserverErrors?: string[]; __mesaPriorityObserverRootIsNode?: boolean };
+        return { rootIsNode: win.__mesaPriorityObserverRootIsNode === true, caughtExceptionCount: win.__mesaPriorityObserverErrors?.length ?? 0 };
       });
-      if (observerErrorsInPage.length) console.log(`[mutation-observer-errors:${mode.key}] ${JSON.stringify(observerErrorsInPage)}`);
-      expect(observerErrorsInPage, 'el MutationObserver de evidencia debe observar un Node válido').toEqual([]);
-      expect(observerErrors.get(page) ?? [], 'la página no debe reportar excepciones de MutationObserver').toEqual([]);
+      const observerDiagnostic = { ...observerDiagnostics, pageExceptionCount: observerErrors.get(page) ?? 0 };
+      console.log(`MESA_E2E_OBSERVER_DIAGNOSTIC ${JSON.stringify(observerDiagnostic)}`);
+      expect(observerDiagnostics.rootIsNode, 'el MutationObserver de evidencia debe observar un Node válido').toBe(true);
+      expect(observerDiagnostics.caughtExceptionCount, 'observe() del harness no debe lanzar').toBe(0);
+      expect(observerErrors.get(page) ?? 0, 'la página no debe reportar excepciones de MutationObserver').toBe(0);
       expect(await applied(page)).toBe(beforeInspection);
       await expect(app(page)).toHaveAttribute('data-waiting', 'Priority');
       await expect(app(page)).toHaveAttribute('data-viewer', '1');

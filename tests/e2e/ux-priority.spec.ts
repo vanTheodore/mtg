@@ -260,6 +260,7 @@ async function putCounterspellOnStack(page: Page) {
 async function inspectStackResponse(page: Page, stackPanel: import('@playwright/test').Locator, input: 'mouse' | 'touch') {
   const before = await applied(page);
   const responseRow = stackPanel.getByRole('button', { name: /Se resolverá primero: Counterspell/ });
+  if (input === 'touch') await responseRow.scrollIntoViewIfNeeded();
   if (input === 'mouse') {
     await responseRow.click();
   } else {
@@ -273,6 +274,7 @@ async function inspectStackResponse(page: Page, stackPanel: import('@playwright/
   await expect(details.locator('[aria-label="Objetivos publicados por Phase"]')).toBeVisible();
   const target = details.getByRole('button', { name: 'Inspeccionar objetivo Lightning Bolt' });
   await expect(target).toBeVisible();
+  if (input === 'touch') await target.scrollIntoViewIfNeeded();
   await expect(target).toHaveAttribute('data-target-object-id', /^\\d+$/);
   if (input === 'mouse') {
     await target.click();
@@ -288,6 +290,7 @@ async function inspectStackResponse(page: Page, stackPanel: import('@playwright/
     'data-card-id', await target.getAttribute('data-target-object-id') ?? ''
   );
   const closeDialog = dialog.getByRole('button', { name: 'Cerrar' });
+  if (input === 'touch') await closeDialog.scrollIntoViewIfNeeded();
   if (input === 'mouse') {
     await closeDialog.click();
   } else {
@@ -296,6 +299,7 @@ async function inspectStackResponse(page: Page, stackPanel: import('@playwright/
     await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
   }
   const closeDetails = stackPanel.getByRole('button', { name: 'Cerrar detalles' });
+  if (input === 'touch') await closeDetails.scrollIntoViewIfNeeded();
   if (input === 'mouse') {
     await closeDetails.click();
   } else {
@@ -411,9 +415,11 @@ test.describe('inspección táctil de la respuesta', () => {
   test.use({ hasTouch: true });
   test('tap inspecciona Counterspell y su objetivo sin alterar prioridad, luego Phase resuelve', async ({ page }) => {
     const stackPanel = await putCounterspellOnStack(page);
+    await page.setViewportSize({ width: 390, height: 844 });
     const before = await applied(page);
     await inspectStackResponse(page, stackPanel, 'touch');
     expect(await applied(page)).toBe(before);
+    await page.setViewportSize({ width: 1440, height: 900 });
     await resolveCounterspellAndContinue(page);
   });
 });

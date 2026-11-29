@@ -1,6 +1,6 @@
 # UX-STACK 1.0 — auditoría y entrega
 
-**Estado:** vertical funcional implementada; Draft pendiente de revisión y de CI/E2E posterior al push.  
+**Estado:** PR #81 Draft, gate no aprobado; seguimiento UX-STACK 1.0.2 en curso. El clic de inspección por ratón sigue sin causa raíz confirmada ni corrección funcional verificada.
 **Base aprobada:** `1c4e6dcb7154a4f78a559b0b8c6248685675beac`.  
 **Phase:** `0.136.0`, pin inmutable `35a7946e62996dfb3d10de8a61f7bbe4bca52191`.  
 **Regla de arquitectura:** Phase sigue siendo la única autoridad. Mesa proyecta el DTO filtrado, envía sólo acciones legales y no predice resultados.
@@ -98,3 +98,18 @@
 6. Riesgo actual: el inspector de objetivos usa la vista de inspección de carta ya existente (sólo abre la vista, nunca dispara la acción automáticamente); separar una vista de objetivo estrictamente read-only podría reducir confusión si las pruebas de usabilidad lo requieren.
 
 **Recomendación:** misión `UX-STACK-QA` sobre este Draft: resolver y validar la respuesta Counterspell primero, después cerrar gates Chromium y métricas, revisar capturas reales a 320/390/768/1440, y ampliar fixtures Phase para los escenarios no cubiertos sin tocar el motor ni su pin.
+
+## Seguimiento UX-STACK 1.0.2 — 2026-11-29
+
+La nueva auditoría del run `46206032597` sobre `77253a4adf4cb72e2c2a80cb7730b40f1e2dbcb8` confirma que el problema de lanzamiento investigado anteriormente ya no es el bloqueo: la respuesta Counterspell se ofrece, se despacha, Phase autoelige Lightning Bolt y publica dos objetos en la pila. No atribuir ese recorrido a un defecto de Phase.
+
+- En el focused UX-PRIORITY, la repetición de respuesta real pasó; la inspección por teclado alcanzó `aria-pressed="true"` y falló por comparar texto visible con el antiguo nombre accesible «Objetivos publicados por Phase». La interfaz presenta «Objetivos: Lightning Bolt». Se cambió la comprobación a la región con ese `aria-label`, anidada bajo los detalles de Counterspell, y al control exacto de Lightning Bolt; no se busca el nombre en el panel entero.
+- UX-PRIORITY evidence falló en el clic de la fila superior de Counterspell durante actionability en los tres modos. El clic normal no se sustituyó por Enter ni `force`. Se añadieron snapshots de rectángulo, estilos y ancestros, estabilidad de cuatro `requestAnimationFrame`, `elementFromPoint` y pila de hit-test; `click({ trial: true, timeout: 2500 })` deja su razón acotada en logs. El clic de producto continúa siendo normal y acotado.
+- Revisión estática del repositorio: el único `MutationObserver` de la aplicación de prueba está en el harness E2E y apunta a `document.documentElement`; el resto de las observaciones UI encontradas son `ResizeObserver` sobre elementos. Eso hace plausible que el mensaje anterior perteneciera al harness, pero no demuestra todavía la excepción ni su relación causal con el hit-test. El harness ahora valida y captura cualquier excepción/error de observer; la causalidad queda pendiente del Chromium diagnosticado.
+- Se adjuntó `data-target-object-id` al botón de inspección de objetivo (el id Phase ya visible para este jugador) para comparar el objeto señalado con `data-card-id` dentro del diálogo abierto. Los checks de fila y objetivo están restringidos a los detalles del mismo objeto Counterspell.
+- El run `46209765838` sobre `2c1c7c4c5183d1a1a410858d94f01f849fbcc070` terminó **failure**. Typecheck/unit/build, WASM, native scenarios, UX-DECISION, UX-HAND y doble activación pasaron. UX-PRIORITY evidence falló en los tres modos tras despachar Counterspell; focused falló al hacer click en el botón de inspección del objetivo después de que la selección por teclado funcionara. La descarga de logs/artifact volvió a `EOF`, así que la medición anterior no publicó snapshots computados. La causa del hit-test sigue sin probarse; no se atribuye a Phase.
+- La cobertura preparada para el siguiente SHA añade interacción de ratón, teclado y toque real (`hasTouch` en Chromium a 390×844), inspección del objetivo y cierre de ambos detalles sin alterar `actions-applied`/prioridad. Veinte pruebas independientes cubren cada una lanzamiento, inspección por ratón, cierre, resolución publicada por Phase y acción posterior; se añade inspección de pila activa en 320/390/768/1440 px. Discovery sólo confirma que Playwright encuentra las pruebas, no que se ejecutaron.
+- Se actualizó el runner para repetir en el log un tail textual acotado de los resultados, además de conservar trazas/screenshots en artefactos. El acceso EOF a los ZIP deja de ser el único camino de diagnóstico.
+- Validación local en este checkout posterior: `bun run check` (0 errores; 3 warnings preexistentes), `bun test src/lib` (878/0; 4.736 assertions), `bun run build`, `bun run engine:verify` y `git diff --check` pasaron. Playwright discovery enumeró 28 pruebas en `ux-priority.spec.ts` y 7 en evidence; no se ejecutó Chromium local. Pin `0.136.0` intacto.
+
+**Pendiente obligatorio:** obtener la salida actionability del run, demostrar el elemento que intercepta/no permite click, aplicar corrección en la capa apropiada (si es Mesa) o dejar causa externa reproducible; ejecutar focussed/evidence/20 repeticiones/responsive y todo el gate en el SHA final. Esta actualización no aprueba UX-STACK ni autoriza salir de Draft.
