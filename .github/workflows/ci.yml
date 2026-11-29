@@ -238,7 +238,7 @@ jobs:
     if: >-
       always() && needs.static.result == 'success' &&
       ((needs.static.outputs.heavy == 'true' && needs.wasm.result == 'success' && needs.native-integration.result == 'success') ||
-      (github.event_name == 'workflow_dispatch' && inputs.reuse_phase_run != ''))
+      (github.event_name == 'workflow_dispatch' && needs.static.outputs.heavy == 'false'))
     uses: ./.github/workflows/e2e-regression.yml
     with:
       job_name: UX-PRIORITY state sync, boundary pass, Resolve All and UP-136 Ward
