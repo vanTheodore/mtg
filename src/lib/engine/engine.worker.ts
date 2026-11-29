@@ -73,9 +73,10 @@ scope.addEventListener('message', async (event: MessageEvent<WorkerRequest>) => 
     const scenario = import.meta.env.DEV
       ? new URL(scope.location.href).searchParams.get('e2e-scenario')
       : null;
-    // Keep the privacy E2E's real pass request observable in-flight: it asserts
+    // Keep the privacy E2E's real pass request observable in-flight even when
+    // multiple parallel Chromium workers contend for runner vCPUs: it asserts
     // the sheet and selected detail are both open before Phase changes viewers.
-    if (scenario === 'privacy-handoff' && op === OP.ACTION) await new Promise((resolve) => setTimeout(resolve, 100));
+    if (scenario === 'privacy-handoff' && op === OP.ACTION) await new Promise((resolve) => setTimeout(resolve, 500));
     const callResult = call(op, payload);
     const msg: WorkerResponse = { id, reply: callResult.reply, metrics: {
       worker_ms: performance.now() - started, wasm_compile_ms: compileMs, response_bytes: callResult.responseBytes,
