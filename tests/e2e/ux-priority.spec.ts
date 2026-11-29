@@ -266,10 +266,13 @@ test('Resolve All propio no solicita consentimiento compartido', async ({ page }
   // Opening a target's card view is read-only: it must not dispatch a game action.
   const responseEntry = stackPanel.getByRole('button', { name: /Se resolverá primero: Counterspell/ });
   const beforeInspect = await applied(page);
-  checkpoint('stack inspect: enfocar la respuesta superior por teclado');
+  checkpoint('stack inspect: preparar enfoque teclado de la respuesta superior');
   await responseEntry.focus();
+  checkpoint('stack inspect: respuesta superior recibió foco');
   await page.keyboard.press('Enter');
+  checkpoint('stack inspect: Enter activó la inspección de la respuesta');
   await expect(responseEntry).toHaveAttribute('aria-pressed', 'true');
+  checkpoint('stack inspect: la selección accesible quedó marcada');
   await expect(stackPanel).toContainText('Objetivos publicados por Phase');
   await expect(stackPanel).toContainText('Lightning Bolt');
   checkpoint('stack inspect: mostrar el objetivo publicado por Phase');

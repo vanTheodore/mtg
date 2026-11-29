@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import pin from '../../docs/PHASE-UPSTREAM-PIN.json';
+import { checkpoint } from './support/e2e-checkpoint';
 
 /**
  * UX-PRIORITY evidence. Every row comes from the same real GameScenario state
@@ -471,6 +472,7 @@ for (const mode of MODES) {
       const responseOffered = true;
       const beforeResponse = await applied(page);
       await cast.click();
+      checkpoint('stack response: se envió la acción legal de Counterspell');
       // Counterspell has exactly one legal target in this fixture. Phase may
       // choose it during CastSpell and return directly to Priority, or publish
       // TargetSelection when it needs an explicit choice; accept either real
@@ -508,7 +510,7 @@ for (const mode of MODES) {
       const trace = await traceEntries(page);
       const automaticPasses = await autoPassCount(page);
       const responseCastAccepted = acceptedActions(trace, ['CastSpell']) >= 2
-        && acceptedActions(trace, ['ChooseTarget', 'SelectTargets']) >= 1
+        && (acceptedActions(trace, ['ChooseTarget', 'SelectTargets']) >= 1 || counterspellTargetsBolt)
         && counterspellTargetsBolt;
       const stackEntriesAfterResponse = await page.locator('section[aria-label="Pila"] ol li').count();
       expect(privacy.hidden).toBe(true);
