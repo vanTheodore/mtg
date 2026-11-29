@@ -71,7 +71,7 @@ jobs:
           for fixture in \
             target-cast manual-payment cancel-cast privacy-handoff \
             priority-empty priority-stack priority-auto-pass priority-low-use \
-            priority-resolve-own opponent-turn-response \
+            priority-resolve-own priority-long-stack opponent-turn-response \
             declare-attackers declare-blockers obligatory-decision optional-decision; do
             test -s "static/e2e-scenarios/$fixture.json"
           done

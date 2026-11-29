@@ -471,6 +471,33 @@ test('pila activa e hit-testing en la matriz responsive 320–1920 px', async ({
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await resolveCounterspellAndContinue(page);
+
+  // The extended view is seeded by Phase GameScenario using eleven accepted
+  // real casts. It stresses the same rail's own scrollport without inventing
+  // stack entries or bypassing the engine's legality checks.
+  const longDriver = await openScenario(page, 'priority-long-stack');
+  const longStack = page.locator('section[aria-label="Pila"]');
+  await expect(longStack).toHaveAttribute('data-count', '11');
+  await expect(longStack.locator('ol li')).toHaveCount(3);
+  await longStack.getByRole('button', { name: 'Ver los 11 objetos' }).click();
+  const longRows = longStack.locator('ol li');
+  await expect(longRows).toHaveCount(11);
+  const lastRow = longRows.last().getByRole('button');
+  await expectPointerSurface(page, lastRow, 'última fila de la pila extensa');
+  const rail = await page.locator('.middle').evaluate((node) => ({ client: node.clientHeight, scroll: node.scrollHeight, top: node.scrollTop }));
+  expect(rail.scroll).toBeGreaterThan(rail.client);
+  expect(rail.top).toBeGreaterThan(0);
+  const longName = longRows.filter({ hasText: 'Swords to Plowshares' }).getByRole('button').first();
+  await expect(longName).toContainText('Swords to Plowshares');
+  await expectPointerSurface(page, longName, 'nombre extenso de carta en la pila');
+  const beforeInspection = await applied(page);
+  await longName.click();
+  await expect(longName).toHaveAttribute('aria-pressed', 'true');
+  await expect(longStack.locator('.inspection[aria-label="Detalles de Swords to Plowshares"]')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('stack-long-names-expanded-1440.png'), animations: 'disabled' });
+  await longStack.getByRole('button', { name: 'Cerrar detalles' }).click();
+  expect(await applied(page)).toBe(beforeInspection);
+  expect(await longDriver.app.getAttribute('data-waiting')).toBe('Priority');
 });
 
 test('una pila vacía no se presenta como Resolve All satisfactorio', async ({ page }) => {
