@@ -22,6 +22,7 @@ test('cada carta de la mano expone su herramienta a un clic real, dentro del scr
 
   const cards = page.locator('.hand-zone .hand-card');
   await expect(cards).toHaveCount(7);
+  await expect(page.locator('.hand-zone .hand-scroll.fan')).toBeVisible();
   const total = await cards.count();
   const report: Array<Record<string, unknown>> = [];
 
@@ -32,19 +33,19 @@ test('cada carta de la mano expone su herramienta a un clic real, dentro del scr
     await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
 
     // `.card-tools` (not the child button) owns `opacity: 0 -> 1` on `:hover`,
-    // and `.hand-card` animates `transform 160ms ease`. Wait for `:hover`
-    // (`pointer-events: auto`), `.card-tools` opacity `'1'`, and all subtree
-    // CSS transitions to finish before hit-testing under multi-worker CPU load.
+    // and both the newly hovered `.hand-card` and previously hovered card animate
+    // `transform 160ms ease`. Wait for `:hover`, `.card-tools` opacity `'1'`, and
+    // all `.hand-zone` animations to finish before hit-testing.
     const tools = cards.nth(index).locator('.card-tools');
     const inspect = cards.nth(index).getByRole('button', { name: /^Ampliar / });
     await expect(inspect).toHaveCSS('pointer-events', 'auto');
     await expect(tools).toHaveCSS('opacity', '1');
-    await page.evaluate(async (cardIndex) => {
-      const shell = document.querySelectorAll<HTMLElement>('.hand-zone .hand-card')[cardIndex];
-      if (!shell) return;
-      await Promise.all(shell.getAnimations({ subtree: true }).map((anim) => anim.finished.catch(() => {})));
+    await page.evaluate(async () => {
+      const zone = document.querySelector<HTMLElement>('.hand-zone');
+      if (!zone) return;
+      await Promise.all(zone.getAnimations({ subtree: true }).map((anim) => anim.finished.catch(() => {})));
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    }, index);
+    });
 
     const geometry = await page.evaluate((cardIndex) => {
       const shell = document.querySelectorAll<HTMLElement>('.hand-zone .hand-card')[cardIndex];

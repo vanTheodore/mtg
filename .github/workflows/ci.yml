@@ -20,7 +20,7 @@ env:
   BUN_VERSION: "1.4.4"
   RUST_TOOLCHAIN: "nightly-2025-03-02"
   MESA_E2E_SHARDS: "4"
-  MESA_E2E_WORKERS: "3"
+  MESA_E2E_WORKERS: "2"
 
 jobs:
   scope:
