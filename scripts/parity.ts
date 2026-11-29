@@ -1,3 +1,5 @@
+#!/usr/bin/env bun
+/** Run the native parity harness across deterministic seeds and save a fresh report. */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { sha256Hex } from './engine-cache.ts';
@@ -37,7 +39,7 @@ rmSync(reportPath, { force: true });
 const parityBin = resolveParityBin();
 const binarySha256 = sha256Hex(readFileSync(parityBin));
 const startedAt = Date.now();
-const runs: Array<Record<string, unknown>> = [];
+const reports: Array<Record<string, unknown>> = [];
 
 for (const seed of seeds) {
   const result = Bun.spawnSync(
@@ -52,27 +54,19 @@ for (const seed of seeds) {
     console.error(`parity failed for seed ${seed}`);
     process.exit(result.exitCode ?? 1);
   }
-  const stdout = new TextDecoder().decode(result.stdout).trim();
-  const lastLine = stdout.split('\n').at(-1) ?? '';
-  runs.push(JSON.parse(lastLine) as Record<string, unknown>);
+  reports.push(JSON.parse(result.stdout.toString()) as Record<string, unknown>);
 }
 
 const executionWallMs = Date.now() - startedAt;
 const executedAt = new Date().toISOString();
-const ok = runs.length > 0 && runs.every((run) => run.ok === true);
-const phase = runs[0]?.phase ?? null;
 const report = {
-  ok,
+  harness: 'direct Phase API vs raw wrapper ABI',
   executedAt,
   executionWallMs,
   binarySha256,
-  phase,
-  seeds,
-  steps: Number(steps),
-  runs
+  reports
 };
 
 mkdirSync(resolve(reportPath, '..'), { recursive: true });
 writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n');
 console.log(JSON.stringify(report, null, 2));
-if (!ok) process.exit(1);

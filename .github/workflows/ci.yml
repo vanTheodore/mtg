@@ -70,10 +70,11 @@ jobs:
         run: bun run build
 
   wasm:
+    name: Production WASM (content-addressed)
     needs: [scope]
     if: needs.scope.outputs.heavy == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 25
     env:
       MESA_HEAD_REPO_FULL_NAME: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
     steps:
@@ -81,9 +82,9 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
-      - name: Compute content-addressed WASM identities
+      - name: Compute content-addressed prod WASM identity
         id: id
-        run: bun scripts/engine-cache.ts identity --kind all --github-output "$GITHUB_OUTPUT"
+        run: bun scripts/engine-cache.ts identity --kind wasm-prod --github-output "$GITHUB_OUTPUT"
 
       - name: Restore content-addressed prod WASM
         uses: actions/cache/restore@v4
@@ -91,16 +92,9 @@ jobs:
           path: .cache/mesa-artifacts/wasm-prod
           key: ${{ steps.id.outputs.wasm_prod_cache_key }}
 
-      - name: Restore content-addressed E2E WASM
-        uses: actions/cache/restore@v4
-        with:
-          path: .cache/mesa-artifacts/wasm-e2e
-          key: ${{ steps.id.outputs.wasm_e2e_cache_key }}
-
-      - name: Check & verify restored WASM artifacts (purge & rebuild if missing/corrupt)
+      - name: Check & verify restored prod WASM (purge & rebuild if missing/corrupt)
         id: check
         run: |
-          set -euo pipefail
           bun scripts/engine-cache.ts restore-check \
             --kind wasm-prod \
             --bundle-dir .cache/mesa-artifacts/wasm-prod \
@@ -109,16 +103,8 @@ jobs:
             --on-corrupt rebuild \
             --github-output "$GITHUB_OUTPUT"
 
-          bun scripts/engine-cache.ts restore-check \
-            --kind wasm-e2e \
-            --bundle-dir .cache/mesa-artifacts/wasm-e2e \
-            --install-to static/wasm-e2e \
-            --require-ci \
-            --on-corrupt rebuild \
-            --github-output "$GITHUB_OUTPUT"
-
-      - name: Install Rust toolchain (only on WASM cache miss)
-        if: steps.check.outputs.wasm_prod_hit != 'true' || steps.check.outputs.wasm_e2e_hit != 'true'
+      - name: Install Rust toolchain (only on prod WASM cache miss)
+        if: steps.check.outputs.wasm_prod_hit != 'true'
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
@@ -137,6 +123,76 @@ jobs:
             --source-dir static/wasm \
             --bundle-dir .cache/mesa-artifacts/wasm-prod
 
+      - name: Annotate Rust build errors
+        if: failure()
+        run: '[ -f build-wasm.stderr ] && bun scripts/rust-annotations.ts build-wasm.stderr || true'
+
+      - name: Verify certified prod WASM op5 separation & integrity
+        run: |
+          set -euo pipefail
+          bun run engine:verify-no-e2e-op
+          bun scripts/engine-cache.ts verify --kind wasm-prod --dir static/wasm --require-ci
+
+      - name: Save content-addressed prod WASM cache
+        if: steps.check.outputs.wasm_prod_hit != 'true' && steps.id.outputs.trusted_context == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/mesa-artifacts/wasm-prod
+          key: ${{ steps.id.outputs.wasm_prod_cache_key }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mtg-engine-wasm
+          path: |
+            static/wasm/mtg_engine_wasm.wasm
+            static/wasm/mtg_engine_wasm.wasm.sha256
+            static/wasm/Cargo.lock.sha256
+            static/wasm/rustc-version.txt
+            static/wasm/manifest.json
+          if-no-files-found: error
+          retention-days: ${{ github.ref == 'refs/heads/main' && 30 || 7 }}
+
+  wasm-e2e:
+    name: E2E WASM (content-addressed)
+    needs: [scope]
+    if: needs.scope.outputs.heavy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      MESA_HEAD_REPO_FULL_NAME: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - name: Compute content-addressed E2E WASM identity
+        id: id
+        run: bun scripts/engine-cache.ts identity --kind wasm-e2e --github-output "$GITHUB_OUTPUT"
+
+      - name: Restore content-addressed E2E WASM
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/mesa-artifacts/wasm-e2e
+          key: ${{ steps.id.outputs.wasm_e2e_cache_key }}
+
+      - name: Check & verify restored E2E WASM (purge & rebuild if missing/corrupt)
+        id: check
+        run: |
+          bun scripts/engine-cache.ts restore-check \
+            --kind wasm-e2e \
+            --bundle-dir .cache/mesa-artifacts/wasm-e2e \
+            --install-to static/wasm-e2e \
+            --require-ci \
+            --on-corrupt rebuild \
+            --github-output "$GITHUB_OUTPUT"
+
+      - name: Install Rust toolchain (only on E2E WASM cache miss)
+        if: steps.check.outputs.wasm_e2e_hit != 'true'
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: wasm32-unknown-unknown
+
       - name: Compile & pack E2E WASM (on cache miss)
         if: steps.check.outputs.wasm_e2e_hit != 'true'
         env:
@@ -151,23 +207,10 @@ jobs:
 
       - name: Annotate Rust build errors
         if: failure()
-        run: |
-          [ -f build-wasm.stderr ] && bun scripts/rust-annotations.ts build-wasm.stderr || true
-          [ -f build-wasm-e2e.stderr ] && bun scripts/rust-annotations.ts build-wasm-e2e.stderr || true
+        run: '[ -f build-wasm-e2e.stderr ] && bun scripts/rust-annotations.ts build-wasm-e2e.stderr || true'
 
-      - name: Verify certified prod & E2E WASM separation and integrity
-        run: |
-          set -euo pipefail
-          bun run engine:verify-no-e2e-op
-          bun scripts/engine-cache.ts verify --kind wasm-prod --dir static/wasm --require-ci
-          bun scripts/engine-cache.ts verify --kind wasm-e2e --dir static/wasm-e2e --require-ci
-
-      - name: Save content-addressed prod WASM cache
-        if: steps.check.outputs.wasm_prod_hit != 'true' && steps.id.outputs.trusted_context == 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: .cache/mesa-artifacts/wasm-prod
-          key: ${{ steps.id.outputs.wasm_prod_cache_key }}
+      - name: Verify certified E2E WASM op5 capability & integrity
+        run: bun scripts/engine-cache.ts verify --kind wasm-e2e --dir static/wasm-e2e --require-ci
 
       - name: Save content-addressed E2E WASM cache
         if: steps.check.outputs.wasm_e2e_hit != 'true' && steps.id.outputs.trusted_context == 'true'
@@ -178,18 +221,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: mtg-engine-wasm
-          path: |
-            static/wasm/mtg_engine_wasm.wasm
-            static/wasm/mtg_engine_wasm.wasm.sha256
-            static/wasm/Cargo.lock.sha256
-            static/wasm/rustc-version.txt
-            static/wasm/manifest.json
-          if-no-files-found: error
-          retention-days: ${{ github.ref == 'refs/heads/main' && 30 || 7 }}
-
-      - uses: actions/upload-artifact@v4
-        with:
           name: mtg-engine-wasm-e2e
           path: |
             static/wasm-e2e/mtg_engine_wasm_e2e.wasm
@@ -197,11 +228,12 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  native-integration:
+  scenario-fixtures:
+    name: GameScenario fixtures (content-addressed)
     needs: [scope]
     if: needs.scope.outputs.heavy == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     env:
       MESA_HEAD_REPO_FULL_NAME: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
     steps:
@@ -209,16 +241,9 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
-
-      - name: Compute content-addressed native & fixture identities
+      - name: Compute content-addressed GameScenario fixture identity
         id: id
-        run: bun scripts/engine-cache.ts identity --kind all --github-output "$GITHUB_OUTPUT"
-
-      - name: Restore content-addressed native validation binaries
-        uses: actions/cache/restore@v4
-        with:
-          path: .cache/mesa-artifacts/native-bins
-          key: ${{ steps.id.outputs.native_bins_cache_key }}
+        run: bun scripts/engine-cache.ts identity --kind game-scenario-fixtures --github-output "$GITHUB_OUTPUT"
 
       - name: Restore content-addressed GameScenario fixtures
         uses: actions/cache/restore@v4
@@ -226,18 +251,9 @@ jobs:
           path: .cache/mesa-artifacts/game-scenario-fixtures
           key: ${{ steps.id.outputs.game_scenario_fixtures_cache_key }}
 
-      - name: Check & verify restored native binaries and fixtures
+      - name: Check & verify restored GameScenario fixtures
         id: check
         run: |
-          set -euo pipefail
-          bun scripts/engine-cache.ts restore-check \
-            --kind native-bins \
-            --bundle-dir .cache/mesa-artifacts/native-bins \
-            --install-to .cache/mesa-native-bins \
-            --require-ci \
-            --on-corrupt rebuild \
-            --github-output "$GITHUB_OUTPUT"
-
           bun scripts/engine-cache.ts restore-check \
             --kind game-scenario-fixtures \
             --bundle-dir .cache/mesa-artifacts/game-scenario-fixtures \
@@ -246,8 +262,82 @@ jobs:
             --on-corrupt rebuild \
             --github-output "$GITHUB_OUTPUT"
 
-      - name: Install Rust toolchain (only on native/fixture cache miss)
-        if: steps.check.outputs.native_bins_hit != 'true' || steps.check.outputs.game_scenario_fixtures_hit != 'true'
+      - name: Install Rust toolchain (only on GameScenario fixture cache miss)
+        if: steps.check.outputs.game_scenario_fixtures_hit != 'true'
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+
+      - name: Generate & pack GameScenario fixtures (on cache miss)
+        if: steps.check.outputs.game_scenario_fixtures_hit != 'true'
+        env:
+          MESA_CARGO_JOBS: "4"
+        run: |
+          set -euo pipefail
+          bun run e2e:scenarios static/e2e-scenarios 2> >(tee build-scenarios-gen.stderr >&2)
+          bun scripts/engine-cache.ts pack \
+            --kind game-scenario-fixtures \
+            --source-dir static/e2e-scenarios \
+            --bundle-dir .cache/mesa-artifacts/game-scenario-fixtures
+
+      - name: Annotate GameScenario generator errors
+        if: failure()
+        run: '[ -f build-scenarios-gen.stderr ] && bun scripts/rust-annotations.ts build-scenarios-gen.stderr || true'
+
+      - name: Verify certified GameScenario fixtures
+        run: bun scripts/engine-cache.ts verify --kind game-scenario-fixtures --dir static/e2e-scenarios --require-ci
+
+      - name: Save content-addressed GameScenario fixtures cache
+        if: steps.check.outputs.game_scenario_fixtures_hit != 'true' && steps.id.outputs.trusted_context == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/mesa-artifacts/game-scenario-fixtures
+          key: ${{ steps.id.outputs.game_scenario_fixtures_cache_key }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e2e-scenario-fixtures
+          path: static/e2e-scenarios/
+          if-no-files-found: error
+          retention-days: 7
+
+  native-integration:
+    name: Native parity and explicit mechanics scenarios
+    needs: [scope]
+    if: needs.scope.outputs.heavy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      MESA_HEAD_REPO_FULL_NAME: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Compute content-addressed native validation binary identity
+        id: id
+        run: bun scripts/engine-cache.ts identity --kind native-bins --github-output "$GITHUB_OUTPUT"
+
+      - name: Restore content-addressed native validation binaries
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/mesa-artifacts/native-bins
+          key: ${{ steps.id.outputs.native_bins_cache_key }}
+
+      - name: Check & verify restored native binaries
+        id: check
+        run: |
+          bun scripts/engine-cache.ts restore-check \
+            --kind native-bins \
+            --bundle-dir .cache/mesa-artifacts/native-bins \
+            --install-to .cache/mesa-native-bins \
+            --require-ci \
+            --on-corrupt rebuild \
+            --github-output "$GITHUB_OUTPUT"
+
+      - name: Install Rust toolchain (only on native binary cache miss)
+        if: steps.check.outputs.native_bins_hit != 'true'
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
@@ -264,29 +354,12 @@ jobs:
             --source-dir .cache/mesa-native-bins \
             --bundle-dir .cache/mesa-artifacts/native-bins
 
-      - name: Generate & pack GameScenario fixtures (on cache miss)
-        if: steps.check.outputs.game_scenario_fixtures_hit != 'true'
-        env:
-          MESA_CARGO_JOBS: "4"
-        run: |
-          set -euo pipefail
-          bun run e2e:scenarios static/e2e-scenarios 2> >(tee build-scenarios-gen.stderr >&2)
-          bun scripts/engine-cache.ts pack \
-            --kind game-scenario-fixtures \
-            --source-dir static/e2e-scenarios \
-            --bundle-dir .cache/mesa-artifacts/game-scenario-fixtures
-
       - name: Annotate Rust build errors
         if: failure()
-        run: |
-          [ -f build-native.stderr ] && bun scripts/rust-annotations.ts build-native.stderr || true
-          [ -f build-scenarios-gen.stderr ] && bun scripts/rust-annotations.ts build-scenarios-gen.stderr || true
+        run: '[ -f build-native.stderr ] && bun scripts/rust-annotations.ts build-native.stderr || true'
 
-      - name: Verify certified native binaries & GameScenario fixtures
-        run: |
-          set -euo pipefail
-          bun scripts/engine-cache.ts verify --kind native-bins --dir .cache/mesa-native-bins --require-ci
-          bun scripts/engine-cache.ts verify --kind game-scenario-fixtures --dir static/e2e-scenarios --require-ci
+      - name: Verify certified native validation binaries
+        run: bun scripts/engine-cache.ts verify --kind native-bins --dir .cache/mesa-native-bins --require-ci
 
       - name: Save content-addressed native binaries cache
         if: steps.check.outputs.native_bins_hit != 'true' && steps.id.outputs.trusted_context == 'true'
@@ -294,13 +367,6 @@ jobs:
         with:
           path: .cache/mesa-artifacts/native-bins
           key: ${{ steps.id.outputs.native_bins_cache_key }}
-
-      - name: Save content-addressed GameScenario fixtures cache
-        if: steps.check.outputs.game_scenario_fixtures_hit != 'true' && steps.id.outputs.trusted_context == 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: .cache/mesa-artifacts/game-scenario-fixtures
-          key: ${{ steps.id.outputs.game_scenario_fixtures_cache_key }}
 
       - name: Execute fresh native parity & rules scenarios (never cached)
         env:
@@ -314,17 +380,16 @@ jobs:
           bun run engine:scenarios
           EXEC_END=$(date +%s%3N)
 
-          jq -e '.ok == true and (.executedAt | type == "string")' docs/parity-report.json >/dev/null
-          jq -e '.ok == true and (.executedAt | type == "string")' docs/scenarios-report.json >/dev/null
+          pin="phase $(jq -r .commit docs/PHASE-UPSTREAM-PIN.json)"
+          jq -e --arg pin "$pin" \
+            '(.executedAt | type == "string") and (.reports | length > 0) and all(.reports[]; .engine_source == $pin and .mismatches == [])' \
+            docs/parity-report.json >/dev/null
+          jq -e --arg pin "$pin" \
+            '(.executedAt | type == "string") and .engine_source == $pin and .goals_ok and .parity_ok and .protocol_rejected' \
+            docs/scenarios-report.json >/dev/null
 
-          PIN_COMMIT=$(jq -r '.commit' docs/PHASE-UPSTREAM-PIN.json)
-          PIN_SOURCE=$(jq -r '.sourceSha256' docs/PHASE-UPSTREAM-PIN.json)
-          jq -e --arg c "$PIN_COMMIT" --arg s "$PIN_SOURCE" \
-            '.phase.commit == $c and .phase.sourceSha256 == $s' docs/parity-report.json >/dev/null
-          jq -e --arg c "$PIN_COMMIT" --arg s "$PIN_SOURCE" \
-            '.phase.commit == $c and .phase.sourceSha256 == $s' docs/scenarios-report.json >/dev/null
-
-          echo "::notice title=Native Validation::Fresh parity + scenarios passed in $((EXEC_END - EXEC_START))ms (native_bins_hit=${{ steps.check.outputs.native_bins_hit }}, fixtures_hit=${{ steps.check.outputs.game_scenario_fixtures_hit }})"
+          echo "::notice title=Native parity::$(jq -c '[.reports[] | {seed,steps,mismatches}]' docs/parity-report.json)"
+          echo "::notice title=Native Validation::Fresh parity + scenarios executed in $((EXEC_END - EXEC_START))ms (native_bins_hit=${{ steps.check.outputs.native_bins_hit }})"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -335,15 +400,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: e2e-scenario-fixtures
-          path: static/e2e-scenarios/
-          if-no-files-found: error
-          retention-days: 7
-
   browser:
-    needs: [static, wasm, native-integration]
+    needs: [static, wasm, wasm-e2e, scenario-fixtures]
     if: needs.scope.outputs.heavy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -491,7 +549,7 @@ jobs:
 
   ux-evidence:
     name: UX-DECISION baseline and result evidence
-    needs: [static, wasm, native-integration]
+    needs: [static, wasm, wasm-e2e, scenario-fixtures]
     if: needs.scope.outputs.heavy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -603,7 +661,7 @@ jobs:
 
   ux-priority-evidence:
     name: UX-PRIORITY evidence (three Phase modes and live responses)
-    needs: [static, wasm, native-integration]
+    needs: [static, wasm, wasm-e2e, scenario-fixtures]
     if: needs.scope.outputs.heavy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -679,6 +737,8 @@ jobs:
       - scope
       - static
       - wasm
+      - wasm-e2e
+      - scenario-fixtures
       - native-integration
       - browser
       - browser-gate
@@ -693,6 +753,8 @@ jobs:
       SCOPE: ${{ needs.scope.result }}
       STATIC: ${{ needs.static.result }}
       WASM: ${{ needs.wasm.result }}
+      WASM_E2E: ${{ needs.wasm-e2e.result }}
+      FIXTURES: ${{ needs.scenario-fixtures.result }}
       NATIVE: ${{ needs.native-integration.result }}
       BROWSER: ${{ needs.browser.result }}
       BROWSER_GATE: ${{ needs.browser-gate.result }}
@@ -710,7 +772,9 @@ jobs:
             echo "| Event | \`$EVENT_NAME\` |"
             echo "| Scope (\`heavy=$HEAVY\`) | \`$SCOPE\` |"
             echo "| Static | \`$STATIC\` |"
-            echo "| WASM (content-addressed) | \`$WASM\` |"
+            echo "| Production WASM (content-addressed) | \`$WASM\` |"
+            echo "| E2E WASM (content-addressed) | \`$WASM_E2E\` |"
+            echo "| GameScenario fixtures (content-addressed) | \`$FIXTURES\` |"
             echo "| Native integration (fresh run) | \`$NATIVE\` |"
             echo "| Chromium shards | \`$BROWSER\` |"
             echo "| Chromium global gate | \`$BROWSER_GATE\` |"
@@ -736,6 +800,8 @@ jobs:
           if [ "$HEAVY" = "true" ]; then
             for pair in \
               "wasm:$WASM" \
+              "wasm-e2e:$WASM_E2E" \
+              "scenario-fixtures:$FIXTURES" \
               "native-integration:$NATIVE" \
               "browser:$BROWSER" \
               "browser-gate:$BROWSER_GATE" \
@@ -751,6 +817,8 @@ jobs:
           else
             for pair in \
               "wasm:$WASM" \
+              "wasm-e2e:$WASM_E2E" \
+              "scenario-fixtures:$FIXTURES" \
               "native-integration:$NATIVE" \
               "browser:$BROWSER" \
               "browser-gate:$BROWSER_GATE" \

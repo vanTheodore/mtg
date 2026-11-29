@@ -12,6 +12,7 @@ import {
   writeFileSync
 } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
+import { buildImports } from '../src/lib/engine/wasm-imports.ts';
 
 export const ENGINE_CACHE_SCHEMA_VERSION = 1;
 export const ENGINE_CACHE_PREFIX = 'mesa-ca-v1';
@@ -602,23 +603,21 @@ export async function verifyWasmBinaryContract(
     return { initialPages, op5Error: null };
   }
 
+  const compiledModule = await WebAssembly.compile(wasmBytes as BufferSource);
   let memoryRef: WebAssembly.Memory | null = null;
-  const imports: WebAssembly.Imports = {
-    env: {
-      mtg_random_fill: (ptr: number, len: number): number => {
-        if (!memoryRef) return -1;
-        const target = new Uint8Array(memoryRef.buffer, ptr >>> 0, len >>> 0);
-        crypto.getRandomValues(target);
-        return 0;
-      }
+  const imports = buildImports(WebAssembly.Module.imports(compiledModule), {
+    now: () => performance.now(),
+    random: (dest: Uint8Array): number => {
+      crypto.getRandomValues(dest);
+      return 0;
+    },
+    memory: () => {
+      if (!memoryRef) throw new Error('WASM memory not initialized');
+      return memoryRef.buffer;
     }
-  };
+  });
 
-  const instantiated = await WebAssembly.instantiate(wasmBytes, imports);
-  const instance =
-    'instance' in instantiated
-      ? instantiated.instance
-      : (instantiated as unknown as WebAssembly.Instance);
+  const instance = await WebAssembly.instantiate(compiledModule, imports);
   const exports = instance.exports as unknown as RawWasmExports;
   memoryRef = exports.memory;
   exports.__wasm_call_ctors?.();

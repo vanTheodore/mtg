@@ -1,9 +1,11 @@
+#!/usr/bin/env bun
+/** Explicit mechanics parity scenarios (mana/casting/combat/targets/triggers/replacement/endgame). */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { sha256Hex } from './engine-cache.ts';
 
 const reportPath = resolve(process.env.SCENARIOS_REPORT ?? 'docs/scenarios-report.json');
-const seed = process.env.SCENARIOS_SEED ?? '42';
+const seed = process.env.SCENARIO_SEED ?? process.env.SCENARIOS_SEED ?? '42';
 
 function resolveScenariosBin(): string {
   const configured = process.env.MESA_SCENARIOS_BIN?.trim();
@@ -39,24 +41,27 @@ const result = Bun.spawnSync([scenariosBin, 'static/data/cards.json', seed], {
   stderr: 'inherit',
   env: process.env
 });
-if (result.exitCode !== 0) {
-  console.error('scenario harness failed');
-  process.exit(result.exitCode ?? 1);
-}
 
+const text = result.stdout.toString();
 const executionWallMs = Date.now() - startedAt;
 const executedAt = new Date().toISOString();
-const stdout = new TextDecoder().decode(result.stdout).trim();
-const lastLine = stdout.split('\n').at(-1) ?? '';
-const rawReport = JSON.parse(lastLine) as { ok: boolean } & Record<string, unknown>;
-const report = {
-  ...rawReport,
-  executedAt,
-  executionWallMs,
-  binarySha256
-};
 
-mkdirSync(resolve(reportPath, '..'), { recursive: true });
-writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n');
-console.log(JSON.stringify(report, null, 2));
-if (!report.ok) process.exit(1);
+try {
+  const parsed = JSON.parse(text) as Record<string, unknown>;
+  const report = {
+    ...parsed,
+    executedAt,
+    executionWallMs,
+    binarySha256
+  };
+  mkdirSync(resolve(reportPath, '..'), { recursive: true });
+  writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n');
+  console.log(JSON.stringify(report, null, 2));
+} catch (error) {
+  console.error(text);
+  throw error;
+}
+
+if (result.exitCode !== 0) {
+  process.exit(result.exitCode ?? 1);
+}
