@@ -455,7 +455,12 @@ test('pila activa e hit-testing en la matriz responsive 320–1920 px', async ({
     { width: 1024, height: 768 }, { width: 1280, height: 720 },
     { width: 1440, height: 900 }, { width: 1920, height: 1080 }
   ];
-  for (const { width, height } of viewports) {
+  for (const [index, { width, height }] of viewports.entries()) {
+    const theme = index % 2 === 0 ? 'light' : 'dark';
+    await page.getByRole('button', { name: 'Ajustes' }).click();
+    await page.getByRole('combobox', { name: 'Tema' }).selectOption(theme);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await page.getByRole('button', { name: 'Cerrar' }).click();
     await page.setViewportSize({ width, height });
     await expect(stackPanel).toBeVisible();
     await expect(stackPanel.locator('ol li')).toHaveCount(2);
