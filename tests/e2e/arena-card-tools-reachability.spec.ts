@@ -31,11 +31,14 @@ test('cada carta de la mano expone su herramienta a un clic real, dentro del scr
     expect(box, `la carta ${index} debe tener geometría`).not.toBeNull();
     await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
 
-    // The raised card animates (`transform 160ms ease` on `.hand-card`); wait for
-    // both opacity AND all active CSS transitions on the card subtree to finish
-    // settling before measuring bounding rects under multi-worker CPU load.
+    // `.card-tools` (not the child button) owns `opacity: 0 -> 1` on `:hover`,
+    // and `.hand-card` animates `transform 160ms ease`. Wait for `:hover`
+    // (`pointer-events: auto`), `.card-tools` opacity `'1'`, and all subtree
+    // CSS transitions to finish before hit-testing under multi-worker CPU load.
+    const tools = cards.nth(index).locator('.card-tools');
     const inspect = cards.nth(index).getByRole('button', { name: /^Ampliar / });
-    await expect(inspect).toHaveCSS('opacity', '1');
+    await expect(inspect).toHaveCSS('pointer-events', 'auto');
+    await expect(tools).toHaveCSS('opacity', '1');
     await page.evaluate(async (cardIndex) => {
       const shell = document.querySelectorAll<HTMLElement>('.hand-zone .hand-card')[cardIndex];
       if (!shell) return;
