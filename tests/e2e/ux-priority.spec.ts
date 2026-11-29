@@ -257,9 +257,29 @@ async function putCounterspellOnStack(page: Page) {
   return stackPanel;
 }
 
+async function expectPointerSurface(page: Page, locator: import('@playwright/test').Locator, label: string) {
+  await locator.scrollIntoViewIfNeeded();
+  const hit = await locator.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const actual = document.elementFromPoint(x, y);
+    const center = element.closest('.middle > .center');
+    const centerRect = center?.getBoundingClientRect();
+    return {
+      belongsToTarget: !!actual && (actual === element || element.contains(actual)),
+      actual: actual ? `${actual.tagName.toLowerCase()}.${typeof actual.className === 'string' ? actual.className : ''}` : null,
+      center: centerRect ? { x: centerRect.x, y: centerRect.y, width: centerRect.width, height: centerRect.height, scrollHeight: center!.scrollHeight } : null,
+      target: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
+    };
+  });
+  expect(hit.belongsToTarget, `${label}: centro del control fuera de la superficie interactiva: ${JSON.stringify(hit)}`).toBe(true);
+}
+
 async function inspectStackResponse(page: Page, stackPanel: import('@playwright/test').Locator, input: 'mouse' | 'touch') {
   const before = await applied(page);
   const responseRow = stackPanel.getByRole('button', { name: /Se resolverá primero: Counterspell/ });
+  await expectPointerSurface(page, responseRow, 'inspección de Counterspell');
   if (input === 'touch') await responseRow.scrollIntoViewIfNeeded();
   if (input === 'mouse') {
     await responseRow.click();
@@ -274,6 +294,7 @@ async function inspectStackResponse(page: Page, stackPanel: import('@playwright/
   await expect(details.locator('[aria-label="Objetivos publicados por Phase"]')).toBeVisible();
   const target = details.getByRole('button', { name: 'Inspeccionar objetivo Lightning Bolt' });
   await expect(target).toBeVisible();
+  await expectPointerSurface(page, target, 'inspección del objetivo publicado por Phase');
   if (input === 'touch') await target.scrollIntoViewIfNeeded();
   await expect(target).toHaveAttribute('data-target-object-id', /^\\d+$/);
   if (input === 'mouse') {
@@ -290,6 +311,7 @@ async function inspectStackResponse(page: Page, stackPanel: import('@playwright/
     'data-card-id', await target.getAttribute('data-target-object-id') ?? ''
   );
   const closeDialog = dialog.getByRole('button', { name: 'Cerrar' });
+  await expectPointerSurface(page, closeDialog, 'cierre de la inspección ampliada');
   if (input === 'touch') await closeDialog.scrollIntoViewIfNeeded();
   if (input === 'mouse') {
     await closeDialog.click();
@@ -299,6 +321,7 @@ async function inspectStackResponse(page: Page, stackPanel: import('@playwright/
     await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
   }
   const closeDetails = stackPanel.getByRole('button', { name: 'Cerrar detalles' });
+  await expectPointerSurface(page, closeDetails, 'cierre de los detalles de Counterspell');
   if (input === 'touch') await closeDetails.scrollIntoViewIfNeeded();
   if (input === 'mouse') {
     await closeDetails.click();
@@ -424,10 +447,16 @@ test.describe('inspección táctil de la respuesta', () => {
   });
 });
 
-test('pila activa y controles de inspección en 320, 390, 768 y 1440 px', async ({ page }, testInfo) => {
+test('pila activa e hit-testing en la matriz responsive 320–1920 px', async ({ page }, testInfo) => {
   const stackPanel = await putCounterspellOnStack(page);
-  for (const width of [320, 390, 768, 1440]) {
-    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+  const viewports = [
+    { width: 320, height: 844 }, { width: 375, height: 812 },
+    { width: 390, height: 844 }, { width: 768, height: 1024 },
+    { width: 1024, height: 768 }, { width: 1280, height: 720 },
+    { width: 1440, height: 900 }, { width: 1920, height: 1080 }
+  ];
+  for (const { width, height } of viewports) {
+    await page.setViewportSize({ width, height });
     await expect(stackPanel).toBeVisible();
     await expect(stackPanel.locator('ol li')).toHaveCount(2);
     const dimensions = await page.locator('.layout').evaluate((node) => ({ client: node.clientWidth, scroll: node.scrollWidth }));

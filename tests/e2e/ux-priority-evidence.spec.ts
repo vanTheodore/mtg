@@ -134,7 +134,15 @@ async function diagnosePointerTarget(page: Page, locator: import('@playwright/te
     const observerErrors = (window as Window & { __mesaPriorityObserverErrors?: string[] }).__mesaPriorityObserverErrors ?? [];
     return {
       connected: element.isConnected, target: summarize(element), ancestors,
-      firstHit: summarize(firstHit), hitStack, frames, observerErrors,
+      firstHit: summarize(firstHit), hitStack,
+      hitTargetBelongsToTarget: !!firstHit && (firstHit === element || element.contains(firstHit)),
+      centerScrollport: (() => {
+        const center = element.closest('.middle > .center');
+        if (!center) return null;
+        const rect = center.getBoundingClientRect();
+        return { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height), clientHeight: center.clientHeight, scrollHeight: center.scrollHeight };
+      })(),
+      frames, observerErrors,
       app: root ? {
         waiting: root.getAttribute('data-waiting'), viewer: root.getAttribute('data-viewer'),
         busy: root.getAttribute('data-busy'), boardHidden: root.querySelector('main[data-board-region]')?.getAttribute('aria-hidden') ?? null
@@ -146,6 +154,10 @@ async function diagnosePointerTarget(page: Page, locator: import('@playwright/te
   });
   console.log(`MESA_E2E_POINTER_DIAGNOSTIC ${JSON.stringify({ label, ...diagnostics })}`);
   console.log(`MESA_E2E_OBSERVER_DIAGNOSTIC ${JSON.stringify({ exceptionCount: observerErrors.get(page) ?? 0, rootIsNode: diagnostics.observerRootIsNode, caughtExceptionCount: diagnostics.observerExceptionCount })}`);
+  expect(
+    diagnostics.hitTargetBelongsToTarget,
+    `${label}: el centro del control debe pertenecer a su superficie interactiva; hit=${JSON.stringify(diagnostics.firstHit)}, center=${JSON.stringify(diagnostics.centerScrollport)}`
+  ).toBe(true);
   try {
     await locator.click({ trial: true, timeout: 2500 });
     console.log(`MESA_E2E_POINTER_TRIAL ${JSON.stringify({ label, reason: 'actionable' })}`);

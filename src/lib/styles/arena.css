@@ -1659,10 +1659,14 @@
   }
   .app[data-board-style="arena"] .layout[data-room="tall"] > .middle > .center {
     order: 2;
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior-y: contain;
+    /* `.middle` is already the bounded, sticky scrollport. A second flex
+       scrollport here can collapse to 0px when the rail's max-height is only a
+       constraint (not a definite height); its children retain layout boxes
+       but are clipped and hit-testing falls through to `.middle`. Keep this
+       content at its intrinsic height so the rail alone owns vertical scroll. */
+    flex: 0 0 auto;
+    min-height: max-content;
+    overflow: visible;
     align-content: start;
   }
   .app[data-board-style="arena"] .layout[data-room="tall"] > .middle > .decision {
