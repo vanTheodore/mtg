@@ -23,11 +23,12 @@ import { fileURLToPath } from 'node:url';
  * oscuro. Las capturas de este fichero existen para revisar el tema, así que se
  * toman donde el tema manda.
  */
-// Este fichero recorre **todas** las escenas dentro de un solo `test` por tema
-// (dos capturas y dos auditorías por escena), así que su presupuesto es el del
-// recorrido entero y crece con el catálogo; el límite del proyecto es para un test
-// corto. Cuando la lista crezca otra vez, este número es el que hay que mirar.
-test.describe.configure({ timeout: 1_410_000 });
+// Las escenas se particionan en lotes deterministas e independientes (cada
+// captura escribe `${sceneSlug}-${slug}.jpg` sin colisiones y cada test recibe
+// su propio BrowserContext/localStorage), permitiendo paralelizar entre workers
+// y entre shards sin necesitar un timeout monolítico de 23 minutos.
+const THEME_BATCH_COUNT = 8;
+test.describe.configure({ mode: 'parallel', timeout: 300_000 });
 
 const shotsDir = fileURLToPath(new URL('../../docs/screenshots/temas/', import.meta.url));
 
@@ -233,49 +234,60 @@ test.beforeAll(async () => {
   await mkdir(shotsDir, { recursive: true });
 });
 
+const sceneBatches = Array.from({ length: THEME_BATCH_COUNT }, (_, batchIndex) => {
+  const start = Math.floor((batchIndex * SCENES.length) / THEME_BATCH_COUNT);
+  const end = Math.floor(((batchIndex + 1) * SCENES.length) / THEME_BATCH_COUNT);
+  return {
+    batchNumber: batchIndex + 1,
+    scenes: SCENES.slice(start, end)
+  };
+}).filter((b) => b.scenes.length > 0);
+
 for (const { theme, slug } of THEMES) {
-  test(`las vistas de Phase en tema ${slug}, auditadas`, async ({ page }) => {
-    // El ajuste guarda la preferencia; `system` quedaría a merced del anfitrión.
-    await page.addInitScript(
-      ({ value, boardStyle }) => {
-        window.localStorage.setItem('mesa:theme', value);
-        window.localStorage.setItem('mesa:boardStyle', boardStyle);
-      },
-      { value: theme, boardStyle: CHROME.boardStyle }
-    );
-
-    for (const { scene, slug: sceneSlug, block } of SCENES) {
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto(`/ux?scene=${scene}`, { waitUntil: 'networkidle' });
-
-      // El tema tiene que estar aplicado de verdad antes de capturar, y el
-      // cromo tiene que ser el que lo resuelve: si `data-chrome="arena"`
-      // siguiera puesto, las dos capturas saldrían idénticas.
-      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      await expect(page.locator('.app')).toHaveAttribute('data-board-style', CHROME.boardStyle);
-      await expect(page.locator('.app')).not.toHaveAttribute('data-chrome', 'arena');
-      const prompt = page.locator(block).first();
-      await expect(prompt, `la escena ${scene} no muestra su bloque`).toBeVisible();
-
-      const audit = await new AxeBuilder({ page }).analyze();
-      const serious = audit.violations.filter((violation) =>
-        ['critical', 'serious'].includes(violation.impact ?? '')
+  for (const { batchNumber, scenes } of sceneBatches) {
+    test(`las vistas de Phase en tema ${slug}, auditadas (lote ${batchNumber}/${sceneBatches.length})`, async ({ page }) => {
+      // El ajuste guarda la preferencia; `system` quedaría a merced del anfitrión.
+      await page.addInitScript(
+        ({ value, boardStyle }) => {
+          window.localStorage.setItem('mesa:theme', value);
+          window.localStorage.setItem('mesa:boardStyle', boardStyle);
+        },
+        { value: theme, boardStyle: CHROME.boardStyle }
       );
-      expect(serious, `axe en ${scene} (${slug}): ${serious.map((v) => v.id).join(', ')}`).toEqual([]);
 
-      // La captura tiene que enseñar el bloque: con el cromo clásico el panel
-      // cae por debajo del pliegue a 1440×900 y una foto del campo no dice nada
-      // del tema aplicado al prompt.
-      await prompt.scrollIntoViewIfNeeded();
-      await page.waitForTimeout(150);
-      await page.screenshot({
-        path: `${shotsDir}${sceneSlug}-${slug}.jpg`,
-        type: 'jpeg',
-        quality: 72,
-        fullPage: false
-      });
-    }
-  });
+      for (const { scene, slug: sceneSlug, block } of scenes) {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto(`/ux?scene=${scene}`, { waitUntil: 'networkidle' });
+
+        // El tema tiene que estar aplicado de verdad antes de capturar, y el
+        // cromo tiene que ser el que lo resuelve: si `data-chrome="arena"`
+        // siguiera puesto, las dos capturas saldrían idénticas.
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await expect(page.locator('.app')).toHaveAttribute('data-board-style', CHROME.boardStyle);
+        await expect(page.locator('.app')).not.toHaveAttribute('data-chrome', 'arena');
+        const prompt = page.locator(block).first();
+        await expect(prompt, `la escena ${scene} no muestra su bloque`).toBeVisible();
+
+        const audit = await new AxeBuilder({ page }).analyze();
+        const serious = audit.violations.filter((violation) =>
+          ['critical', 'serious'].includes(violation.impact ?? '')
+        );
+        expect(serious, `axe en ${scene} (${slug}): ${serious.map((v) => v.id).join(', ')}`).toEqual([]);
+
+        // La captura tiene que enseñar el bloque: con el cromo clásico el panel
+        // cae por debajo del pliegue a 1440×900 y una foto del campo no dice nada
+        // del tema aplicado al prompt.
+        await prompt.scrollIntoViewIfNeeded();
+        await page.waitForTimeout(150);
+        await page.screenshot({
+          path: `${shotsDir}${sceneSlug}-${slug}.jpg`,
+          type: 'jpeg',
+          quality: 72,
+          fullPage: false
+        });
+      }
+    });
+  }
 }
 
 test('los dos temas no pintan lo mismo', async ({ page }) => {

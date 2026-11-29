@@ -33,15 +33,26 @@ function channels() {
   return base;
 }
 
+const port = Number(process.env.MESA_E2E_PORT ?? '5173');
+const baseURL = process.env.MESA_E2E_BASE_URL ?? `http://127.0.0.1:${port}`;
+const workers = (() => {
+  const raw = process.env.MESA_E2E_WORKERS?.trim();
+  if (!raw) return 1;
+  if (raw.endsWith('%')) return raw;
+  const parsed = Number(raw);
+  return Number.isInteger(parsed) && parsed >= 1 ? parsed : 1;
+})();
+const reuseExistingServer = !process.env.CI || process.env.MESA_REUSE_SERVER === '1';
+
 export default defineConfig({
   testDir: './tests/e2e',
   timeout: 120_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,
-  workers: 1,
+  workers,
   reporter: [['list']],
   use: {
-    baseURL: 'http://127.0.0.1:5173',
+    baseURL,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     ...use,
@@ -53,9 +64,9 @@ export default defineConfig({
   },
   projects: [{ name: projectName, use }],
   webServer: {
-    command: 'bun run dev --port 5173',
-    url: 'http://127.0.0.1:5173',
-    reuseExistingServer: true,
+    command: `bun run dev --port ${port}`,
+    url: baseURL,
+    reuseExistingServer,
     timeout: 60_000
   }
 });

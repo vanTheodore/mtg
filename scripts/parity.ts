@@ -1,32 +1,78 @@
-#!/usr/bin/env bun
-/** Run the native parity harness across deterministic seeds and save a report. */
-const cargo = process.env.CARGO ?? 'cargo';
-const seeds = (process.env.PARITY_SEEDS ?? '42,7,123').split(',').map(Number);
-const steps = process.env.PARITY_STEPS ?? '80';
-const args = [cargo, 'run', '--locked', '-p', 'mtg-engine-wasm', '--bin', 'parity', '-j', '1'];
-if (process.env.CARGO_OFFLINE === '1') args.push('--offline', '--config', '.cargo/offline.toml');
-args.push('--', 'data/mtgjson/test_fixture.json', 'static/data/decks.json');
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { sha256Hex } from './engine-cache.ts';
 
-const env = {
-  ...process.env,
-  CARGO_BUILD_JOBS: '1',
-  CARGO_INCREMENTAL: '0',
-  RUSTFLAGS: [
-    process.env.RUSTFLAGS,
-    '-Zcrate-attr=feature(if_let_guard)',
-    '-Zcrate-attr=feature(let_chains)',
-    '-Zthreads=1',
-    '-Zshare-generics',
-    '-Zmir-opt-level=0'
-  ].filter(Boolean).join(' ')
+const reportPath = resolve(process.env.PARITY_REPORT ?? 'docs/parity-report.json');
+const seeds = (process.env.PARITY_SEEDS ?? '42,7,123')
+  .split(',')
+  .map((value) => Number(value.trim()))
+  .filter(Number.isFinite);
+const steps = process.env.PARITY_STEPS ?? '80';
+
+function resolveParityBin(): string {
+  const configured = process.env.MESA_PARITY_BIN?.trim();
+  if (configured) {
+    const abs = resolve(configured);
+    if (!existsSync(abs)) {
+      throw new Error(`MESA_PARITY_BIN does not exist: ${abs}`);
+    }
+    return abs;
+  }
+
+  const ext = process.platform === 'win32' ? '.exe' : '';
+  const outDir = resolve('.cache/mesa-native-bins');
+  const build = Bun.spawnSync(
+    ['bun', 'scripts/build-native-bins.ts', '--bins', 'parity', '--out-dir', outDir],
+    { stdout: 'inherit', stderr: 'inherit', env: process.env }
+  );
+  if (build.exitCode !== 0) {
+    process.exit(build.exitCode ?? 1);
+  }
+  return resolve(outDir, `parity${ext}`);
+}
+
+// Never allow a pre-existing or git-tracked report to pass as a fresh execution.
+rmSync(reportPath, { force: true });
+
+const parityBin = resolveParityBin();
+const binarySha256 = sha256Hex(readFileSync(parityBin));
+const startedAt = Date.now();
+const runs: Array<Record<string, unknown>> = [];
+
+for (const seed of seeds) {
+  const result = Bun.spawnSync(
+    [parityBin, 'data/mtgjson/test_fixture.json', 'static/data/decks.json', String(seed), steps],
+    {
+      stdout: 'pipe',
+      stderr: 'inherit',
+      env: process.env
+    }
+  );
+  if (result.exitCode !== 0) {
+    console.error(`parity failed for seed ${seed}`);
+    process.exit(result.exitCode ?? 1);
+  }
+  const stdout = new TextDecoder().decode(result.stdout).trim();
+  const lastLine = stdout.split('\n').at(-1) ?? '';
+  runs.push(JSON.parse(lastLine) as Record<string, unknown>);
+}
+
+const executionWallMs = Date.now() - startedAt;
+const executedAt = new Date().toISOString();
+const ok = runs.length > 0 && runs.every((run) => run.ok === true);
+const phase = runs[0]?.phase ?? null;
+const report = {
+  ok,
+  executedAt,
+  executionWallMs,
+  binarySha256,
+  phase,
+  seeds,
+  steps: Number(steps),
+  runs
 };
 
-const reports: unknown[] = [];
-for (const seed of seeds) {
-  const result = Bun.spawnSync([...args, String(seed), steps], { stdout: 'pipe', stderr: 'inherit', env });
-  if (result.exitCode !== 0) process.exit(result.exitCode ?? 1);
-  reports.push(JSON.parse(result.stdout.toString()));
-}
-const report = { harness: 'direct Phase API vs raw wrapper ABI', reports };
-await Bun.write('docs/parity-report.json', JSON.stringify(report, null, 2) + '\n');
+mkdirSync(resolve(reportPath, '..'), { recursive: true });
+writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n');
 console.log(JSON.stringify(report, null, 2));
+if (!ok) process.exit(1);

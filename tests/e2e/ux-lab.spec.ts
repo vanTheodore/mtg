@@ -6,6 +6,8 @@ import { expect, test } from '@playwright/test';
  * zone viewer **without** the WASM engine, so it can be asserted in CI on its
  * own terms. It never claims to test rules: `/` and the engine specs do that.
  */
+test.describe.configure({ mode: 'parallel' });
+
 test.beforeEach(async ({ page }) => {
   await page.route('**/api.scryfall.com/**', (route) => route.abort());
 });
