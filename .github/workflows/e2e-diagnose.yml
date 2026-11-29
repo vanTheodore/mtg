@@ -74,8 +74,7 @@ jobs:
       (
         github.event_name == 'pull_request' &&
         github.event.pull_request.head.repo.full_name == github.repository &&
-        startsWith(github.event.label.name, 'diagnose:') &&
-        !startsWith(github.event.label.name, 'diagnose:bench-')
+        startsWith(github.event.label.name, 'diagnose:')
       )
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -102,7 +101,6 @@ jobs:
           INPUT_WORKERS: ${{ inputs.workers }}
           INPUT_REBUILD: ${{ inputs.allow_rust_rebuild }}
           PR_LABEL: ${{ github.event.label.name }}
-          COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
           set -euo pipefail
           echo "setup_started_ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
@@ -118,12 +116,6 @@ jobs:
 
           if [ -n "$PR_LABEL" ]; then
             PRESET="${PR_LABEL#diagnose:}"
-            MODE="single"
-            REPEAT="1"
-            WORKERS="1"
-            ALLOW_REBUILD="false"
-          elif [[ "$COMMIT_MSG" =~ \[diagnose:([a-z0-9_-]+)\] ]]; then
-            PRESET="${BASH_REMATCH[1]}"
             MODE="single"
             REPEAT="1"
             WORKERS="1"
@@ -146,7 +138,7 @@ jobs:
             esac
           fi
 
-          # Normalize commas to spaces and reject unsafe characters
+          # Normalize commas to spaces and validate relative spec paths
           SPECS_NORM=$(printf '%s' "$SPECS_RAW" | tr ',' ' ' | xargs)
           if [ -z "$SPECS_NORM" ]; then
             echo "::error title=Diagnostic Selection::La selección de specs está vacía."
@@ -246,8 +238,12 @@ jobs:
             steps.verify_engine.outputs.wasm_e2e_hit != 'true' ||
             steps.verify_engine.outputs.game_scenario_fixtures_hit != 'true'
           ) && steps.plan.outputs.allow_rebuild != 'true'
+        env:
+          WASM_PROD_HIT: ${{ steps.verify_engine.outputs.wasm_prod_hit }}
+          WASM_E2E_HIT: ${{ steps.verify_engine.outputs.wasm_e2e_hit }}
+          FIXTURES_HIT: ${{ steps.verify_engine.outputs.game_scenario_fixtures_hit }}
         run: |
-          echo "::error title=Missing Content-Addressed Engine Cache::No existe artefacto certificado en caché para las entradas Rust actuales (wasm-prod=${{ steps.verify_engine.outputs.wasm_prod_hit }}, wasm-e2e=${{ steps.verify_engine.outputs.wasm_e2e_hit }}, fixtures=${{ steps.verify_engine.outputs.game_scenario_fixtures_hit }}). Ejecuta Mesa CI una vez o activa allow_rust_rebuild=true."
+          echo "::error title=Missing Content-Addressed Engine Cache::No existe artefacto certificado en caché para las entradas Rust actuales (wasm-prod=${WASM_PROD_HIT}, wasm-e2e=${WASM_E2E_HIT}, fixtures=${FIXTURES_HIT}). Ejecuta Mesa CI una vez o activa allow_rust_rebuild=true."
           exit 1
 
       - name: Optional Rust toolchain (only when allow_rust_rebuild=true on miss)
@@ -271,17 +267,20 @@ jobs:
           ) && steps.plan.outputs.allow_rebuild == 'true'
         env:
           MESA_CARGO_JOBS: "4"
+          WASM_PROD_HIT: ${{ steps.verify_engine.outputs.wasm_prod_hit }}
+          WASM_E2E_HIT: ${{ steps.verify_engine.outputs.wasm_e2e_hit }}
+          FIXTURES_HIT: ${{ steps.verify_engine.outputs.game_scenario_fixtures_hit }}
         run: |
           set -euo pipefail
-          if [ "${{ steps.verify_engine.outputs.wasm_prod_hit }}" != "true" ]; then
+          if [ "$WASM_PROD_HIT" != "true" ]; then
             bun run engine:build
             bun scripts/engine-cache.ts pack --kind wasm-prod --source-dir static/wasm --bundle-dir .cache/mesa-artifacts/wasm-prod
           fi
-          if [ "${{ steps.verify_engine.outputs.wasm_e2e_hit }}" != "true" ]; then
+          if [ "$WASM_E2E_HIT" != "true" ]; then
             bun run engine:build-e2e
             bun scripts/engine-cache.ts pack --kind wasm-e2e --source-dir static/wasm-e2e --bundle-dir .cache/mesa-artifacts/wasm-e2e
           fi
-          if [ "${{ steps.verify_engine.outputs.game_scenario_fixtures_hit }}" != "true" ]; then
+          if [ "$FIXTURES_HIT" != "true" ]; then
             bun run e2e:scenarios static/e2e-scenarios
             bun scripts/engine-cache.ts pack --kind game-scenario-fixtures --source-dir static/e2e-scenarios --bundle-dir .cache/mesa-artifacts/game-scenario-fixtures
           fi
@@ -347,23 +346,42 @@ jobs:
 
       - name: Publish focused diagnostic summary & failure annotations
         if: always()
+        env:
+          WASM_PROD_HIT: ${{ steps.verify_engine.outputs.wasm_prod_hit }}
+          WASM_E2E_HIT: ${{ steps.verify_engine.outputs.wasm_e2e_hit }}
+          FIXTURES_HIT: ${{ steps.verify_engine.outputs.game_scenario_fixtures_hit }}
+          DIAG_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          DIAG_REF: ${{ github.head_ref || github.ref_name }}
+          DIAG_EVENT: ${{ github.event_name }}
+          DIAG_LABEL: ${{ github.event.label.name || '' }}
+          DIAG_MODE: ${{ steps.plan.outputs.mode }}
+          DIAG_REPEAT: ${{ steps.plan.outputs.repeat_count }}
+          DIAG_WORKERS: ${{ steps.plan.outputs.workers }}
+          DIAG_SPECS: ${{ steps.plan.outputs.specs }}
+          DIAG_GREP: ${{ steps.plan.outputs.grep }}
+          DIAG_SETUP_MS: ${{ steps.run_diag.outputs.setup_ms || '0' }}
+          DIAG_RUN_MS: ${{ steps.run_diag.outputs.run_ms || '0' }}
         run: |
-          PROD_SRC=$([ "${{ steps.verify_engine.outputs.wasm_prod_hit }}" = "true" ] && echo "cache-hit" || echo "rebuilt")
-          E2E_SRC=$([ "${{ steps.verify_engine.outputs.wasm_e2e_hit }}" = "true" ] && echo "cache-hit" || echo "rebuilt")
-          FIX_SRC=$([ "${{ steps.verify_engine.outputs.game_scenario_fixtures_hit }}" = "true" ] && echo "cache-hit" || echo "rebuilt")
+          PROD_SRC=$([ "$WASM_PROD_HIT" = "true" ] && echo "cache-hit" || echo "rebuilt")
+          E2E_SRC=$([ "$WASM_E2E_HIT" = "true" ] && echo "cache-hit" || echo "rebuilt")
+          FIX_SRC=$([ "$FIXTURES_HIT" = "true" ] && echo "cache-hit" || echo "rebuilt")
+          TRIGGER="$DIAG_EVENT"
+          if [ -n "$DIAG_LABEL" ]; then
+            TRIGGER="${DIAG_EVENT}:${DIAG_LABEL}"
+          fi
 
           bun scripts/e2e-annotations.ts test-results/diagnose-report.json || true
           bun scripts/e2e-diagnose-summary.ts \
-            --head "${{ github.event.pull_request.head.sha || github.sha }}" \
-            --ref "${{ github.head_ref || github.ref_name }}" \
-            --trigger "${{ github.event_name }}${{ github.event.label.name && format(':{0}', github.event.label.name) || '' }}" \
-            --mode "${{ steps.plan.outputs.mode }}" \
-            --repeat-count "${{ steps.plan.outputs.repeat_count }}" \
-            --workers "${{ steps.plan.outputs.workers }}" \
-            --specs "${{ steps.plan.outputs.specs }}" \
-            --grep "${{ steps.plan.outputs.grep }}" \
-            --setup-ms "${{ steps.run_diag.outputs.setup_ms || '0' }}" \
-            --run-ms "${{ steps.run_diag.outputs.run_ms || '0' }}" \
+            --head "$DIAG_HEAD" \
+            --ref "$DIAG_REF" \
+            --trigger "$TRIGGER" \
+            --mode "$DIAG_MODE" \
+            --repeat-count "$DIAG_REPEAT" \
+            --workers "$DIAG_WORKERS" \
+            --specs "$DIAG_SPECS" \
+            --grep "$DIAG_GREP" \
+            --setup-ms "$DIAG_SETUP_MS" \
+            --run-ms "$DIAG_RUN_MS" \
             --wasm-prod-source "$PROD_SRC" \
             --wasm-e2e-source "$E2E_SRC" \
             --fixtures-source "$FIX_SRC" \
@@ -380,231 +398,3 @@ jobs:
             playwright-report/
           if-no-files-found: ignore
           retention-days: 7
-
-  bench-browser:
-    name: Benchmark Chromium (${{ matrix.label }})
-    if: >-
-      (
-        github.event_name == 'pull_request' &&
-        github.event.pull_request.head.repo.full_name == github.repository &&
-        github.event.label.name == 'diagnose:bench-browser'
-      ) ||
-      (
-        github.event_name == 'push' &&
-        contains(github.event.head_commit.message, '[diagnose:bench-browser]')
-      )
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - label: 1s-2w
-            mode: full
-            shards: 1
-            shard: 1
-            workers: 2
-          - label: 1s-4w
-            mode: full
-            shards: 1
-            shard: 1
-            workers: 4
-          - label: 2s-lpt-3w-s1
-            mode: lpt
-            shards: 2
-            shard: 1
-            workers: 3
-          - label: 2s-lpt-3w-s2
-            mode: lpt
-            shards: 2
-            shard: 2
-            workers: 3
-          - label: 2s-naive-3w-s1
-            mode: naive
-            shards: 2
-            shard: 1
-            workers: 3
-          - label: 2s-naive-3w-s2
-            mode: naive
-            shards: 2
-            shard: 2
-            workers: 3
-    env:
-      MESA_HEAD_REPO_FULL_NAME: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-      - name: Compute content-addressed engine keys
-        id: id
-        run: bun scripts/engine-cache.ts identity --kind all --github-output "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
-        with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-      - run: bun install --frozen-lockfile
-      - uses: actions/cache/restore@v4
-        with:
-          path: .cache/mesa-artifacts/wasm-prod
-          key: ${{ steps.id.outputs.wasm_prod_cache_key }}
-      - uses: actions/cache/restore@v4
-        with:
-          path: .cache/mesa-artifacts/wasm-e2e
-          key: ${{ steps.id.outputs.wasm_e2e_cache_key }}
-      - uses: actions/cache/restore@v4
-        with:
-          path: .cache/mesa-artifacts/game-scenario-fixtures
-          key: ${{ steps.id.outputs.game_scenario_fixtures_cache_key }}
-      - name: Verify restored artifacts
-        run: |
-          bun scripts/engine-cache.ts restore-check --kind wasm-prod --bundle-dir .cache/mesa-artifacts/wasm-prod --install-to static/wasm --require-ci --on-corrupt fail
-          bun scripts/engine-cache.ts restore-check --kind wasm-e2e --bundle-dir .cache/mesa-artifacts/wasm-e2e --install-to static/wasm-e2e --require-ci --on-corrupt fail
-          bun scripts/engine-cache.ts restore-check --kind game-scenario-fixtures --bundle-dir .cache/mesa-artifacts/game-scenario-fixtures --install-to static/e2e-scenarios --require-ci --on-corrupt fail
-      - id: pw_cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-      - env:
-          PLAYWRIGHT_CACHE_HIT: ${{ steps.pw_cache.outputs.cache-hit }}
-        run: bun scripts/install-playwright-ci.ts
-      - name: Execute benchmark (${{ matrix.label }})
-        env:
-          PLAYWRIGHT_JSON_OUTPUT_NAME: .cache/bench/bench-${{ matrix.label }}.json
-        run: |
-          mkdir -p .cache/bench .cache/plan test-results
-          T0=$(date +%s%3N)
-          set +e
-          if [ "${{ matrix.mode }}" = "lpt" ]; then
-            bun scripts/e2e-shard-plan.ts --shards "${{ matrix.shards }}" --out-dir .cache/plan && \
-            bun --bun playwright test \
-              --test-list ".cache/plan/shard-${{ matrix.shard }}-of-${{ matrix.shards }}.txt" \
-              --workers "${{ matrix.workers }}" \
-              --reporter=list,json
-          elif [ "${{ matrix.mode }}" = "naive" ]; then
-            bun --bun playwright test \
-              --shard "${{ matrix.shard }}/${{ matrix.shards }}" \
-              --workers "${{ matrix.workers }}" \
-              --grep-invert 'MESA_EVIDENCE_UX_(DECISION|PRIORITY)' \
-              --reporter=list,json
-          else
-            bun --bun playwright test \
-              --workers "${{ matrix.workers }}" \
-              --grep-invert 'MESA_EVIDENCE_UX_(DECISION|PRIORITY)' \
-              --reporter=list,json
-          fi
-          PW_EXIT=$?
-          set -e
-          T1=$(date +%s%3N)
-          ELAPSED_MS=$((T1 - T0))
-          if [ -f ".cache/bench/bench-${{ matrix.label }}.json" ]; then
-            STATS=$(jq -c --arg lbl "${{ matrix.label }}" --argjson ms "$ELAPSED_MS" --argjson exit "$PW_EXIT" '{label: $lbl, wallMs: $ms, exitCode: $exit, expected: .stats.expected, unexpected: .stats.unexpected, flaky: .stats.flaky, skipped: .stats.skipped}' ".cache/bench/bench-${{ matrix.label }}.json")
-            echo "::notice title=Bench Browser::$STATS"
-            if [ "$PW_EXIT" -ne 0 ]; then
-              bun scripts/e2e-annotations.ts ".cache/bench/bench-${{ matrix.label }}.json" || true
-            fi
-          fi
-          exit "$PW_EXIT"
-
-  bench-rust-cache:
-    name: Benchmark Rust Native Cache (${{ matrix.strategy }})
-    if: >-
-      (
-        github.event_name == 'pull_request' &&
-        github.event.pull_request.head.repo.full_name == github.repository &&
-        github.event.label.name == 'diagnose:bench-rust-cache'
-      ) ||
-      (
-        github.event_name == 'push' &&
-        contains(github.event.head_commit.message, '[diagnose:bench-rust-cache]')
-      )
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        strategy: [ca-final-bins, target-native-dir, sccache-local]
-    env:
-      MESA_HEAD_REPO_FULL_NAME: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-      - id: id
-        run: bun scripts/engine-cache.ts identity --kind all --github-output "$GITHUB_OUTPUT"
-      - name: Restore content-addressed native-bins (for ca-final-bins)
-        if: matrix.strategy == 'ca-final-bins'
-        uses: actions/cache/restore@v4
-        with:
-          path: .cache/mesa-artifacts/native-bins
-          key: ${{ steps.id.outputs.native_bins_cache_key }}
-      - name: Benchmark Strategy A — Content-addressed final binaries (no rustup/cargo on hit)
-        if: matrix.strategy == 'ca-final-bins'
-        run: |
-          set -euo pipefail
-          T0=$(date +%s%3N)
-          bun scripts/engine-cache.ts restore-check --kind native-bins --bundle-dir .cache/mesa-artifacts/native-bins --install-to .cache/mesa-native-bins --require-ci --on-corrupt fail
-          T1=$(date +%s%3N)
-          BYTES=$(du -sb .cache/mesa-artifacts/native-bins | awk '{print $1}')
-          MESA_PARITY_BIN=.cache/mesa-native-bins/parity bun run engine:parity
-          MESA_SCENARIOS_BIN=.cache/mesa-native-bins/scenarios bun run engine:scenarios
-          T2=$(date +%s%3N)
-          echo "::notice title=Bench Rust Cache::{\"strategy\":\"ca-final-bins\",\"verifyInstallMs\":$((T1 - T0)),\"execMs\":$((T2 - T1)),\"totalWarmMs\":$((T2 - T0)),\"artifactBytes\":$BYTES}"
-      - name: Install Rust toolchain (for target-native-dir & sccache-local)
-        if: matrix.strategy != 'ca-final-bins'
-        uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: ${{ env.RUST_TOOLCHAIN }}
-      - name: Benchmark Strategy B — Restoring target-native + cargo fingerprint check + bridge touch
-        if: matrix.strategy == 'target-native-dir'
-        env:
-          MESA_CARGO_JOBS: "4"
-        run: |
-          set -euo pipefail
-          T_COLD0=$(date +%s%3N)
-          bun run engine:build-native --out-dir .cache/mesa-native-bins
-          T_COLD1=$(date +%s%3N)
-          TARGET_BYTES=$(du -sb target-native | awk '{print $1}')
-          BINS_BYTES=$(du -sb .cache/mesa-native-bins | awk '{print $1}')
-          # Measure tar+zstd archive/restore of target-native (simulating actions/cache transfer)
-          T_TAR0=$(date +%s%3N)
-          tar --zstd -cf /tmp/target-native.tzst target-native
-          ARCHIVE_BYTES=$(stat -c%s /tmp/target-native.tzst)
-          rm -rf target-native
-          T_REST0=$(date +%s%3N)
-          tar --zstd -xf /tmp/target-native.tzst
-          T_REST1=$(date +%s%3N)
-          bun run engine:build-native --out-dir .cache/mesa-native-bins
-          T_WARM_CARGO=$(date +%s%3N)
-          MESA_PARITY_BIN=.cache/mesa-native-bins/parity bun run engine:parity
-          MESA_SCENARIOS_BIN=.cache/mesa-native-bins/scenarios bun run engine:scenarios
-          T_EXEC=$(date +%s%3N)
-          echo "::notice title=Bench Rust Cache::{\"strategy\":\"target-native-dir\",\"coldCompileMs\":$((T_COLD1 - T_COLD0)),\"targetUncompressedBytes\":$TARGET_BYTES,\"targetZstdBytes\":$ARCHIVE_BYTES,\"finalBinsBytes\":$BINS_BYTES,\"archiveSaveMs\":$((T_REST0 - T_TAR0)),\"archiveRestoreMs\":$((T_REST1 - T_REST0)),\"warmCargoCheckMs\":$((T_WARM_CARGO - T_REST1)),\"execMs\":$((T_EXEC - T_WARM_CARGO)),\"totalWarmMs\":$((T_EXEC - T_REST0))}"
-      - name: Setup sccache (for sccache-local)
-        if: matrix.strategy == 'sccache-local'
-        uses: mozilla-actions/sccache-action@v0.0.9
-      - name: Benchmark Strategy C — sccache (cold populate vs clean-target warm recompile)
-        if: matrix.strategy == 'sccache-local'
-        env:
-          MESA_CARGO_JOBS: "4"
-          RUSTC_WRAPPER: sccache
-          SCCACHE_DIR: /tmp/sccache-bench
-        run: |
-          set -euo pipefail
-          sccache --zero-stats || true
-          T_COLD0=$(date +%s%3N)
-          bun run engine:build-native --out-dir .cache/mesa-native-bins
-          T_COLD1=$(date +%s%3N)
-          rm -rf target-native .cache/mesa-native-bins
-          sccache --zero-stats || true
-          T_WARM0=$(date +%s%3N)
-          bun run engine:build-native --out-dir .cache/mesa-native-bins
-          T_WARM1=$(date +%s%3N)
-          SCCACHE_BYTES=$(du -sb /tmp/sccache-bench | awk '{print $1}')
-          STATS_JSON=$(sccache --show-stats --stats-format json | jq -c '{compile_requests: .stats.compile_requests, cache_hits: (.stats.cache_hits.counts.Rust // 0), cache_misses: (.stats.cache_misses.counts.Rust // 0)}')
-          MESA_PARITY_BIN=.cache/mesa-native-bins/parity bun run engine:parity
-          MESA_SCENARIOS_BIN=.cache/mesa-native-bins/scenarios bun run engine:scenarios
-          T_EXEC=$(date +%s%3N)
-          echo "::notice title=Bench Rust Cache::{\"strategy\":\"sccache\",\"coldPopulateMs\":$((T_COLD1 - T_COLD0)),\"warmCleanTargetBuildMs\":$((T_WARM1 - T_WARM0)),\"execMs\":$((T_EXEC - T_WARM1)),\"sccacheDirBytes\":$SCCACHE_BYTES,\"sccacheStats\":$STATS_JSON}"

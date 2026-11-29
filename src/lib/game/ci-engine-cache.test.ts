@@ -12,6 +12,7 @@ import {
   verifyArtifactBundle,
   verifyWasmBinaryContract
 } from '../../../scripts/engine-cache.ts';
+import { parseSha256sum } from '../../../scripts/install-ci-wasm.ts';
 
 function uleb128(value: number): number[] {
   const out: number[] = [];
@@ -355,9 +356,19 @@ describe('Content-addressed engine artifacts & mandatory invalidation/corruption
     });
     expect(warmCheck.hit).toBe(true);
     expect(warmCheck.status).toBe('hit');
-    expect(readFileSync(join(prodInstall, 'mtg_engine_wasm.wasm.sha256'), 'utf8')).toContain(
-      'mtg_engine_wasm.wasm'
-    );
+    // Cross-contract check: both cached bundle and installed static/wasm directory satisfy scripts/install-ci-wasm.ts
+    for (const dir of [prodCache, prodInstall]) {
+      const wasmHash = parseSha256sum(
+        readFileSync(join(dir, 'mtg_engine_wasm.wasm.sha256'), 'utf8'),
+        'static/wasm/mtg_engine_wasm.wasm'
+      );
+      const cargoHash = parseSha256sum(
+        readFileSync(join(dir, 'Cargo.lock.sha256'), 'utf8'),
+        'Cargo.lock'
+      );
+      expect(wasmHash).toBe(warmCheck.manifest!.outputs[0]!.sha256);
+      expect(cargoHash).toBe(warmCheck.identity.cargoLockSha256);
+    }
 
     // Exp 11 (Prod / E2E separation):
     // 1. Direct WASM contract rejects E2E binary when verifying as prod, and rejects prod binary when verifying as E2E!

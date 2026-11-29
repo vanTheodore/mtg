@@ -869,7 +869,7 @@ export async function packArtifactBundle(params: {
     const writeSidecars = (targetDir: string) => {
       writeFileSync(
         join(targetDir, 'mtg_engine_wasm.wasm.sha256'),
-        `${wasmOut.sha256}  mtg_engine_wasm.wasm\n`
+        `${wasmOut.sha256}  static/wasm/mtg_engine_wasm.wasm\n`
       );
       writeFileSync(
         join(targetDir, 'Cargo.lock.sha256'),
@@ -1075,10 +1075,17 @@ export function installVerifiedBundle(
   }
 
   copyFileSync(join(srcRoot, 'manifest.json'), join(dstRoot, 'manifest.json'));
-  for (const sidecar of ['mtg_engine_wasm.wasm.sha256', 'Cargo.lock.sha256', 'rustc-version.txt']) {
-    if (existsSync(join(srcRoot, sidecar))) {
-      copyFileSync(join(srcRoot, sidecar), join(dstRoot, sidecar));
-    }
+  if (manifest.artifactKind === 'wasm-prod') {
+    const wasmOut = manifest.outputs[0]!;
+    writeFileSync(
+      join(dstRoot, 'mtg_engine_wasm.wasm.sha256'),
+      `${wasmOut.sha256}  static/wasm/mtg_engine_wasm.wasm\n`
+    );
+    writeFileSync(
+      join(dstRoot, 'Cargo.lock.sha256'),
+      `${manifest.inputs.cargoLockSha256}  Cargo.lock\n`
+    );
+    writeFileSync(join(dstRoot, 'rustc-version.txt'), `${manifest.compiler.rustcVerbose}\n`);
   }
 }
 

@@ -28,12 +28,12 @@ jobs:
     timeout-minutes: 5
     outputs:
       heavy: ${{ steps.classify.outputs.heavy }}
-      reason: ${{ steps.classify.outputs.reason }}
-      files: ${{ steps.classify.outputs.files }}
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: ${{ github.event_name == 'pull_request' && 0 || 1 }}
+          # Fetch full history so git diff against PR_BASE_SHA succeeds cleanly
+          # (including docs-only PRs where heavy=false).
+          fetch-depth: 0
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
@@ -42,8 +42,7 @@ jobs:
       - name: Classify changed paths
         id: classify
         env:
-          GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
-          GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: bun scripts/ci-change-scope.ts
 
   static:
@@ -372,6 +371,7 @@ jobs:
         env:
           MESA_PARITY_BIN: .cache/mesa-native-bins/parity
           MESA_SCENARIOS_BIN: .cache/mesa-native-bins/scenarios
+          NATIVE_BINS_HIT: ${{ steps.check.outputs.native_bins_hit }}
         run: |
           set -euo pipefail
           rm -f docs/parity-report.json docs/scenarios-report.json
@@ -389,7 +389,7 @@ jobs:
             docs/scenarios-report.json >/dev/null
 
           echo "::notice title=Native parity::$(jq -c '[.reports[] | {seed,steps,mismatches}]' docs/parity-report.json)"
-          echo "::notice title=Native Validation::Fresh parity + scenarios executed in $((EXEC_END - EXEC_START))ms (native_bins_hit=${{ steps.check.outputs.native_bins_hit }})"
+          echo "::notice title=Native Validation::Fresh parity + scenarios executed in $((EXEC_END - EXEC_START))ms (native_bins_hit=${NATIVE_BINS_HIT})"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -401,7 +401,7 @@ jobs:
           retention-days: 14
 
   browser:
-    needs: [static, wasm, wasm-e2e, scenario-fixtures]
+    needs: [scope, static, wasm, wasm-e2e, scenario-fixtures]
     if: needs.scope.outputs.heavy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -558,7 +558,7 @@ jobs:
 
   ux-evidence:
     name: UX-DECISION baseline and result evidence
-    needs: [static, wasm, wasm-e2e, scenario-fixtures]
+    needs: [scope, static, wasm, wasm-e2e, scenario-fixtures]
     if: needs.scope.outputs.heavy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -670,7 +670,7 @@ jobs:
 
   ux-priority-evidence:
     name: UX-PRIORITY evidence (three Phase modes and live responses)
-    needs: [static, wasm, wasm-e2e, scenario-fixtures]
+    needs: [scope, static, wasm, wasm-e2e, scenario-fixtures]
     if: needs.scope.outputs.heavy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
