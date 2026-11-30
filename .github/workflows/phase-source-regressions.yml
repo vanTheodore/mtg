@@ -424,9 +424,12 @@ jobs:
             semester_s_end_conditional_mass_return token_head_keeps_printed_name
             typed_graveyard_exile_x_cost x_tap_activation x_tap_restore
           )
-          # support is the shared harness; blitz_em_dash_graveyard_cast is a
-          # helper, not a selected suite (polukranos_escape reaches it).
-          for m in support blitz_em_dash_graveyard_cast "${modules[@]}"; do
+          # support is the shared harness; blitz_em_dash_graveyard_cast and
+          # rules are helpers, not selected suites (polukranos_escape reaches
+          # the former via crate::, gorbag_assault_suit_when_you_do the latter
+          # via super::rules). The rules/attractions.rs + rules/battle.rs
+          # symlinks the UP-134 step creates persist in this job's workspace.
+          for m in support rules blitz_em_dash_graveyard_cast "${modules[@]}"; do
             printf '#[path = "integration/%s.rs"]\nmod %s;\n' "$m" "$m"
           done > crates/phase-engine/tests/mesa_phase_up137.rs
           set -o pipefail
