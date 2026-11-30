@@ -1,8 +1,8 @@
 # UX-STACK 1.0 — auditoría y entrega
 
-**Estado:** PR #81 Draft, gate no aprobado; seguimiento UX-STACK 1.0.2 en curso. El clic de inspección por ratón sigue sin causa raíz confirmada ni corrección funcional verificada.
-**Base aprobada:** `1c4e6dcb7154a4f78a559b0b8c6248685675beac`.  
-**Phase:** `0.136.0`, pin inmutable `35a7946e62996dfb3d10de8a61f7bbe4bca52191`.  
+**Estado:** PR #81 Draft. UX-STACK 1.0.5 (2026-11-30) reconcilió la rama sobre `main` certificado (`6df2f17ba44c803ad2e8fe02758f5ca6aea80bfd`) y corrigió los bloqueos de accesibilidad, hojas fijas y expectativas de pase que quedaban abiertos. Ver «Seguimiento UX-STACK 1.0.5» al final: ahí están la causa raíz medida, la corrección y la evidencia.
+**Base aprobada:** `6df2f17ba44c803ad2e8fe02758f5ca6aea80bfd` (`main` con TECH-CI 1.0.1 y UP-137). Historia UX-STACK previa: `1c4e6dcb7154a4f78a559b0b8c6248685675beac`.  
+**Phase:** `0.137.0`, pin inmutable `66849f22df02f3d954f82344953726793e6c6680`.  
 **Regla de arquitectura:** Phase sigue siendo la única autoridad. Mesa proyecta el DTO filtrado, envía sólo acciones legales y no predice resultados.
 
 ## Preflight
@@ -113,3 +113,43 @@ La nueva auditoría del run `46206032597` sobre `77253a4adf4cb72e2c2a80cb7730b40
 - Validación local en este checkout posterior: `bun run check` (0 errores; 3 warnings preexistentes), `bun test src/lib` (878/0; 4.736 assertions), `bun run build`, `bun run engine:verify` y `git diff --check` pasaron. Playwright discovery enumeró 28 pruebas en `ux-priority.spec.ts` y 7 en evidence; no se ejecutó Chromium local. Pin `0.136.0` intacto.
 
 **Pendiente obligatorio:** obtener la salida actionability del run, demostrar el elemento que intercepta/no permite click, aplicar corrección en la capa apropiada (si es Mesa) o dejar causa externa reproducible; ejecutar focussed/evidence/20 repeticiones/responsive y todo el gate en el SHA final. Esta actualización no aprueba UX-STACK ni autoriza salir de Draft.
+
+## Seguimiento UX-STACK 1.0.5 — 2026-11-30 (reconciliación, recuperación y certificación)
+
+### 1. Reconciliación con `main`
+
+- Rama de sesión `arena/eb90889f-mtg`, HEAD previo `4ef03cf4051e8269829e8e4dc65731184b4171bd`, fusionada con `origin/main` en `6df2f17ba44c803ad2e8fe02758f5ca6aea80bfd` (TECH-CI 1.0.1 + UP-137). El clon de Arena era `shallow`, así que `git merge` respondía «unrelated histories»; `git fetch --unshallow origin` reveló el merge-base real `1c4e6dc`. Historia UX-STACK y main certificado se conservan: la fusión es un commit de merge, no un reemplazo de archivos.
+- Único conflicto: `.github/workflows/ci.yml` (3 hunks). Resolución auditada: se conserva el grafo optimizado de main (needs directos, `heavy`, `Required CI gate`), **no** se restauran los jobs `target_*` duplicados de UX-STACK, y se integra el diagnóstico acotado de UX-PRIORITY (`tee` + `pipefail` + cola de 160 líneas) que sí aporta. YAML validado: 11 jobs.
+- Se conservaron sin tocar: los cinco árboles vendored de Phase 0.137.0, `docs/PHASE-UPSTREAM-PIN.json`, las 32 regresiones Rust nuevas y las 39 retenidas, la prueba real CR 508.7 (`tests/e2e/up137-reselect.spec.ts` + fixture `reselect-attack-target`), TECH-CI 1.0.1, el instalador Windows, las cuatro identidades de artefactos, 4 shards LPT × 2 workers y el gate fail-closed.
+- Fixtures y artefactos: `priority-long-stack` ya lo produce el generador (`e2e_scenarios.rs`, auto-mergeado) y ahora está en `REQUIRED_SCENARIO_FIXTURES`; `reselect-attack-target` sigue en la lista. `bun run engine:verify` → 6 comprobaciones `ok:true`, pin `66849f22` / `0.137.0`, sin recompilar nada por CSS/TS (las identidades sólo cambian con Rust, `Cargo.lock`, pin o generador).
+
+### 2. Bloqueos recuperados: causa raíz y corrección
+
+Se auditaron los siete bloqueos pendientes sobre Phase 0.137.0 real (no se dieron por buenos los resultados de 0.136.0). Todos se reprodujeron primero en local, con Chromium 158 y el motor WASM de este mismo commit.
+
+| Bloqueo | Divergencia medida | Corrección |
+| --- | --- | --- |
+| Nombre accesible de la fila de pila | axe `label-content-name-mismatch` (serious) en `/ux?scene=targets`, `retarget` y `retargetSingle`: el `aria-label` decía «…controlador Jugador 1» y el texto visible «…· Jugador 1», y `PRIMERO` no aparecía en el nombre. Rompía `ux-lab.spec.ts` (3 pruebas). | `stackRowLabel()` / `stackRowVisibleText()` en `stackView.ts`: el nombre accesible empieza con el texto visible exacto; probado en `stackView.test.ts`. |
+| Contraste en tema claro | axe `color-contrast` (serious) 2.21:1: `.top .rank` usaba el oro de tema oscuro `#d8a35d` sobre `#fffdf8`. Rompía `ux-themes.spec.ts` (lotes 1/8 y 2/8 en claro). | `.rank`/`.pending`/borde superior usan `var(--accent)` (claro `#9a5b24`, oscuro `#d8a35d`); 4 lotes de temas vuelven a pasar. |
+| Inspección táctil | `elementFromPoint` devolvía `p.consequence`: la hoja fija de decisión medía 716 de 844 px con «Más opciones» desplegado y tapaba la pila entera. | Hoja acotada a `min(100dvh - 8rem, 62dvh)` con scroll propio (`overflow-y:auto`): siempre queda banda de mesa hittable. |
+| Solapamiento de controles en móvil | El panel de ajustes (`z-index: 20`) quedaba bajo la hoja fija (`z-index: 30`) y su «Cerrar» no era clicable a 375 px (timeout en la matriz). | Panel de ajustes a `z-index: 60`, por encima de hoja (30) y botón de mano (40). |
+| Intercepción por superficie sticky | En 768×1024 el HUD `sticky` crecía más que la pantalla: la fila de Counterspell quedaba en `y=-51` y `elementFromPoint` devolvía `null`. | Rail del HUD en tablet acotado (`max-height: calc(100dvh - 6rem)`) con scroll propio, igual que el rail de escritorio. |
+| Pase manual vs avance automático legítimo | Tras el pase de P1, el asiento 0 vuelve a su preferencia persistida (Estándar) y Phase puede pasar su ventana solo; la prueba exigía un «Pasar» manual y un `data-viewer` concreto. | `resolveCounterspellAndContinue` acepta el pase manual **o** el avance que Phase publica (`auto_passes`/`actions_applied`), confirma los handoffs por cambio real de asiento y nunca pulsa un control ausente (clic acotado a 5 s). |
+| Identidad y duplicados en la inspección | El selector contaba la sección de detalles como tercera fila (`["2","1","2"]`), porque también lleva `data-stack-entry-id`. | Se cuentan sólo `ol li > button[data-stack-entry-id]`; las dos identidades Phase siguen siendo distintas. |
+| Expectativa de DTO en `stack-panel` | La prueba esperaba «Jugador 2»; Phase publica `Player 1` (índice 0-based de su asiento) porque Mesa no fija `log_player_names`. | La prueba afirma el DTO real (`Player 1`) y documenta el mapeo; no se inventa traducción ni procedencia. |
+
+No se tocó Phase, ni el pin, ni los árboles vendored. Todos los cambios son de Mesa (componente, tokens CSS, proyección y pruebas) o de la expectativa cuando el DTO real decía otra cosa.
+
+### 3. Evidencia funcional con Phase 0.137.0
+
+- 20/20 repeticiones completas del recorrido Counterspell contra Lightning Bolt, sin `retries` y sin duplicados: tres corridas independientes de `--grep "repetición"` con 2 workers dieron 20/20 cada una. Cada repetición lanza Lightning Bolt, pasa la prioridad con «Resolver mis ventanas», revela la mano del asiento 1 con handoff, cambia a Control total, lanza Counterspell con objetivo publicado por Phase, inspecciona la fila y el objetivo (ratón; toque en la variante `hasTouch`), cierra ambos detalles sin despachar, y Phase resuelve y registra «Lightning Bolt fue contrarrestado.».
+- Matriz responsive 320×844, 375×812, 390×844, 768×1024, 1024×768, 1280×720, 1440×900 y 1920×1080: pila con 2 objetos, sin desbordamiento horizontal del layout, hit-testing real del centro de la fila y del objetivo en cada tamaño, temas claro/oscuro alternados y captura por tamaño (`stack-counterspell-*.png`).
+- Pila larga real (11 objetos, fixture `priority-long-stack` generado por el motor): expansión a 11 filas, scroll del carril, última fila y «Swords to Plowshares» hittables, inspección sin despacho y `data-waiting` intacto.
+- Pila vacía, `CancelAutoPass`, handoff estricto, modos por asiento y sincronización de prioridad: verdes en la misma corrida.
+- Puente de evidencia: `wasm-handoff.yml` publica además del motor de producción el motor E2E y los fixtures reales del generador nativo (`ci/wasm-artifacts`, run `46361253713`), y `fetch-handoff-wasm.ts` los instala verificando SHA-256. Así el Chromium local corre el motor real; no se fabricó ninguna captura ni estado.
+
+### 4. Estado de los gates
+
+- Reconciliación y correcciones: listas y verificadas en local.
+- Gate completo (Mesa CI + Phase regressions + Required CI gate) sobre el HEAD final: ver la PR #81; no se declara aprobado antes de que la CI lo publique.
+- La PR #81 permanece en **Draft**. No se fusiona ni se despliega sin autorización.
