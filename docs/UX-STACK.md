@@ -153,3 +153,17 @@ No se tocó Phase, ni el pin, ni los árboles vendored. Todos los cambios son de
 - Reconciliación y correcciones: listas y verificadas en local.
 - Gate completo (Mesa CI + Phase regressions + Required CI gate) sobre el HEAD final: ver la PR #81; no se declara aprobado antes de que la CI lo publique.
 - La PR #81 permanece en **Draft**. No se fusiona ni se despliega sin autorización.
+
+### 5. Capturas reales (Chromium, motor Phase 0.137.0)
+
+Las capturas de esta misión salen de la matriz responsive del propio recorrido, sin mockups ni estados sintéticos. Versiones ligeras en `docs/evidence/ux-stack-1.0.5/`; los PNG originales (y las trazas) viajan en los artefactos de la CI:
+
+| Estado | Archivo |
+| --- | --- |
+| Counterspell en la pila + inspección del objetivo publicado, 320×844 (tema claro) | `docs/evidence/ux-stack-1.0.5/counterspell-inspeccion-320x844.jpg` |
+| El mismo estado, 390×844 (tema oscuro) | `docs/evidence/ux-stack-1.0.5/counterspell-inspeccion-390x844.jpg` |
+| El mismo estado, 768×1024 | `docs/evidence/ux-stack-1.0.5/counterspell-inspeccion-768x1024.jpg` |
+| El mismo estado, 1440×900 | `docs/evidence/ux-stack-1.0.5/counterspell-inspeccion-1440x900.jpg` |
+| Pila larga real de 11 objetos con la inspección abierta | `docs/evidence/ux-stack-1.0.5/pila-larga-expandida-1440x900.jpg` |
+
+Reproducibles con `bun run test:e2e tests/e2e/ux-priority.spec.ts --grep "matriz responsive"` (una captura por tamaño) y `--grep "repetición"` (recorrido completo). La pila vacía, la decisión activa junto a la pila y la resolución quedan cubiertas por `ux-priority.spec.ts`, `stack-panel.spec.ts` y `ux-decision-evidence.spec.ts`, que suben sus propias capturas a los artefactos `ux-priority-evidence` / `ux-decision-evidence`.
