@@ -212,6 +212,9 @@ No se abrió otra ronda de refactorización ni se amplió el alcance.
 
 ### 7.3 Certificación post-merge (Mesa CI sobre el nuevo `main`)
 
+`main` quedó en `ed5a534b90b4c8ed3413df342e4d2d857062e389` con la fusión de UX-STACK; después, este mismo registro de cierre entró como merge commit `a005db5715c9100544cf752f8948ce51d0f5fcc4` (padres `ed5a534` + `6be0a2e`, sólo `docs/UX-STACK.md`), sin tocar código ni el pin. La certificación de producto es la del run siguiente.
+
+
 Run `46498986520` sobre `ed5a534`, 19:47:01 → 20:04:37 UTC (**17m36s**), **14/14 jobs en verde**.
 
 | Job | Duración | Resultado |
