@@ -519,7 +519,10 @@ jobs:
         if: failure()
         run: |
           for log in /tmp/{phase-tests,pin-mechanics,up133-list,up134-list,up136-exec,up137-list,up137-exec,up138-list,up138-exec}.log; do
-            if test -s "$log" && grep -qE '^error(\[|:)' "$log"; then bun scripts/rust-annotations.ts "$log"; fi
+            # No `grep` gate: a failed assertion or an assertion-only failure has
+            # no `error[...]` line, and the script's tail fallback is what makes
+            # those visible. A non-empty log always yields one annotation.
+            if test -s "$log"; then bun scripts/rust-annotations.ts "$log"; fi
           done
 
   # UP-138: Mesa retains a pruned copy of upstream's integration suite and only
@@ -566,12 +569,13 @@ jobs:
           set -o pipefail
           for target in integration integration_2 integration_3 integration_4 integration_5; do
             echo "::group::cargo test -p phase-engine --test $target --no-run"
-            cargo test --locked -p phase-engine --test "$target" --no-run 2>&1 | tee "/tmp/$target-build.log"
+            if ! cargo test --locked -p phase-engine --test "$target" --no-run 2>&1 | tee "/tmp/$target-build.log"; then
+              echo "::endgroup::"
+              # The job log itself is unreachable from some networks; annotations
+              # are plain JSON on api.github.com, so surface the first failure
+              # here instead of only at the end of the loop.
+              bun scripts/rust-annotations.ts "/tmp/$target-build.log"
+              exit 1
+            fi
             echo "::endgroup::"
-          done
-      - name: Annotate Rust errors
-        if: failure()
-        run: |
-          for log in /tmp/integration*-build.log; do
-            if test -s "$log" && grep -qE '^error(\[|:)' "$log"; then bun scripts/rust-annotations.ts "$log"; fi
           done
