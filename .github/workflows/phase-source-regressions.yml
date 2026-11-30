@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   targeted-rust:
-    name: Original Phase Rust regressions (base, UP-131, UP-133, UP-134, UP-136)
+    name: Original Phase Rust regressions (base, UP-131, UP-133, UP-134, UP-136, UP-137)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -400,6 +400,57 @@ jobs:
             stack_entry_declared_targets::opponent_attack_destination_resolves_each_firing_against_its_own_creatures \
             stack_entry_declared_targets::warmonger_grants_menace_only_to_surviving_incarnations_from_its_firing \
             2>&1 | tee /tmp/up136-exec.log
+      # UP-137: the 32 ORIGINAL upstream modules the 0.137.0 pin adds, copied
+      # verbatim from the pinned tarball (same names, same fixtures, no
+      # re-implementation), plus the one helper polukranos_escape reaches
+      # through crate:: (blitz_em_dash_graveyard_cast, retained by Mesa).
+      # The five mission-required regressions are asserted by name below and
+      # executed as part of their modules; see
+      # docs/PHASE-UPSTREAM-2026-11-30-66849F22.md.
+      - name: Assemble and execute the UP-137 selection
+        run: |
+          set -euo pipefail
+          modules=(
+            capped_free_cast_during_resolution census_release_batch_11 census_release_batch_12
+            census_release_combat_requirements census_release_untap_controller census_release_wrong_zone
+            conditional_body_single_gate conquest_mission_borg_tokens copy_except_keyword_rider
+            dathon_his_heart_open_counter_kind defending_player_retired_planeswalker_relation
+            gorbag_assault_suit_when_you_do ichormoon_gauntlet_counter_kind intervening_if_self_state
+            issue_11393_counter_placement_instructions issue_11393_destroy_instruction_boundaries
+            issue_11393_occurrence_boundaries jasmine_boreal_blocking life_total_saturation
+            mana_spent_to_activate misleading_signpost_reselect_attack_target polukranos_escape
+            quark_humble_proprietor_cant_sacrifice restricted_mana_spell_properties
+            role_token_optional_host search_shuffle_found_card_referent self_possessive_clause_boundary
+            semester_s_end_conditional_mass_return token_head_keeps_printed_name
+            typed_graveyard_exile_x_cost x_tap_activation x_tap_restore
+          )
+          # support is the shared harness; blitz_em_dash_graveyard_cast is a
+          # helper, not a selected suite (polukranos_escape reaches it).
+          for m in support blitz_em_dash_graveyard_cast "${modules[@]}"; do
+            printf '#[path = "integration/%s.rs"]\nmod %s;\n' "$m" "$m"
+          done > crates/phase-engine/tests/mesa_phase_up137.rs
+          set -o pipefail
+          cargo test --locked -p phase-engine --test mesa_phase_up137 -- --list 2>&1 \
+            | tee /tmp/up137-list.log > /tmp/up137-list.txt
+          for name in \
+            hostel_third_soul_counter_removes_counters_transforms_and_untaps \
+            sauron_creates_a_black_wraith_with_menace \
+            calming_verse_two_destroy_instructions_fire_chainsaw_twice \
+            mr_house_rolls_one_extra_die_per_treasure_mana \
+            savage_order_found_dinosaur_survives_destruction_until_your_next_turn; do
+            grep -Fq "$name: test" /tmp/up137-list.txt || {
+              echo "Missing required UP-137 test: $name" >&2
+              exit 1
+            }
+          done
+          registered=$(grep -c ': test' /tmp/up137-list.txt || true)
+          echo "registered: $registered tests"
+          test "$registered" -ge 100 || {
+            echo "UP-137 registered only $registered tests, expected at least 100" >&2
+            exit 1
+          }
+          bun scripts/phase-source-run.ts mesa_phase_up137 "${modules[@]/%/::}" \
+            2>&1 | tee /tmp/up137-exec.log
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -410,6 +461,6 @@ jobs:
       - name: Annotate Rust errors
         if: failure()
         run: |
-          for log in /tmp/{phase-tests,pin-mechanics,up133-list,up134-list,up136-exec}.log; do
+          for log in /tmp/{phase-tests,pin-mechanics,up133-list,up134-list,up136-exec,up137-list,up137-exec}.log; do
             if test -s "$log" && grep -qE '^error(\[|:)' "$log"; then bun scripts/rust-annotations.ts "$log"; fi
           done
