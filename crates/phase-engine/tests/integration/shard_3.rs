@@ -9,6 +9,8 @@
 // recursion limit of 128 (a future-incompatibility error on newer toolchains).
 #![recursion_limit = "512"]
 
+mod dathon_his_heart_open_counter_kind;
+mod defending_player_retired_planeswalker_relation;
 mod event_referent_identity;
 pub mod support;
 
@@ -318,6 +320,7 @@ mod human_torch_combat_damage_redirect;
 mod hundred_battle_veteran_counter_kind_gate;
 mod i_call_for_slaughter;
 mod ichneumon_druid;
+mod ichormoon_gauntlet_counter_kind;
 mod identity_crisis_multi_zone_exile;
 mod idol_of_false_gods_counter_animation;
 mod if_you_do_declined_gate_later_instruction_p7;
@@ -337,6 +340,7 @@ mod integration_adventure;
 mod integration_bending;
 mod integration_landfall;
 mod intensity_triggered_source_read;
+mod intervening_if_self_state;
 mod invoke_calamity_free_cast;
 mod ir_spell_node_readers;
 mod isildur_object_controller_exile;
@@ -359,6 +363,8 @@ mod issue_1092_chthonian_nightmare;
 mod issue_1120_warden_of_the_grove;
 mod issue_1128_elrond_scry_counter;
 mod issue_1135_ents_fury_fight;
+mod issue_11393_counter_placement_instructions;
+mod issue_11393_destroy_instruction_boundaries;
 mod issue_1156_coin_of_mastery;
 mod issue_1202_prepared_spell_cast_timing;
 mod issue_1206_shelob_spider_death_tokens;

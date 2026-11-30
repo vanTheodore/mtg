@@ -12,10 +12,18 @@
 //! derives `Serialize` only, so it is deliberately never deserialized here.
 //! A window that Phase would not accept fails
 //! here, in the Rust fixture job, instead of silently drifting into the browser.
+//! Two fixtures (declare-blockers, reselect-attack-target) go further: they
+//! drive real engine actions through `GameRunner` (a real attack declaration;
+//! a real Flash cast resolved to the engine-published reselection window) and
+//! serialize the resulting state, so the browser starts from a state Phase
+//! itself produced.
 use engine::database::CardDatabase;
+use engine::game::combat::AttackTarget;
 use engine::game::scenario::{GameScenario, GameRunner, P0, P1};
 use engine::game::scenario_db::GameScenarioDbExt;
-use engine::types::game_state::{AutoPassMode, TurnBoundary, WaitingFor};
+use engine::types::ability::TargetRef;
+use engine::types::actions::GameAction;
+use engine::types::game_state::{AttackTargetChoicePurpose, AutoPassMode, TurnBoundary, WaitingFor};
 use engine::types::mana::{ManaType, ManaUnit};
 use engine::types::phase::Phase;
 use engine::types::identifiers::ObjectId;
@@ -358,6 +366,120 @@ fn main() {
         }),
         |_| {},
     );
+
+    // 13 · CR 508.7 reselection (UP-137.1): a real Misleading Signpost (verbatim
+    // Oracle text, driven exactly as upstream's own regression drives it) is
+    // declared against, cast during the declare-attackers step and resolved
+    // through GameRunner, and the fixture is the exact state where Phase
+    // itself published EntryAttackTargetChoice with purpose=Reselect. The
+    // generator asserts the window's purpose and both legal destinations
+    // before writing: a fixture the engine would not produce fails here, in
+    // the Rust fixture job, instead of drifting into the browser.
+    const SIGNPOST_ORACLE: &str = "Flash\nWhen this artifact enters during the declare attackers step, you may reselect which player or permanent target attacking creature is attacking. (It can't attack its controller or their permanents.)\n{T}: Add {U}.";
+    const JACE_ORACLE: &str = "[+2]: Each player draws a card.\n[\u{2212}1]: Target player draws a card.\n[\u{2212}10]: Target player mills twenty cards.";
+    let mut reselect = scenario();
+    let attacker = reselect.add_vanilla(P0, 2, 2);
+    let jace = reselect
+        .add_planeswalker_from_oracle(P1, "Jace Beleren", "Jace", 3, JACE_ORACLE)
+        .as_planeswalker_with_loyalty("Jace", 3)
+        .id();
+    let signpost = reselect
+        .add_artifact_to_hand_from_oracle(P0, "Misleading Signpost", SIGNPOST_ORACLE)
+        .from_oracle_text_with_keywords(&["Flash"], SIGNPOST_ORACLE)
+        .id();
+    reselect.with_mana_pool(
+        P0,
+        vec![ManaUnit::new(ManaType::Blue, ObjectId(0), false, vec![])],
+    );
+    let mut runner = reselect.build();
+    // Move to the real DeclareAttackers window (same guard as declare-blockers).
+    let attack_window: WaitingFor = serde_json::from_value(json!({
+        "type": "DeclareAttackers",
+        "data": {
+            "player": 0,
+            "valid_attacker_ids": [attacker.0],
+            "valid_attack_targets": [{ "type": "Player", "data": 1 }],
+            "valid_attack_targets_by_attacker": {
+                (attacker.0.to_string()): [{ "type": "Player", "data": 1 }]
+            }
+        }
+    }))
+    .expect("fixture reselect-attack-target: Phase rejected the DeclareAttackers window");
+    {
+        let state = runner.state_mut();
+        state.phase = Phase::DeclareAttackers;
+        state.waiting_for = attack_window;
+    }
+    let declared = runner.declare_attackers(&[(attacker, AttackTarget::Player(P1))]);
+    assert!(
+        declared.is_ok(),
+        "fixture reselect-attack-target: Phase rejected the real attack declaration"
+    );
+    // Pass until the active player holds priority with an empty stack, then
+    // cast the Signpost (Flash) through the real cast pipeline.
+    let mut p0_priority = false;
+    for _ in 0..16 {
+        match runner.state().waiting_for {
+            WaitingFor::Priority { player } if player == P0 && runner.state().stack.is_empty() => {
+                p0_priority = true;
+                break;
+            }
+            WaitingFor::Priority { .. } => {
+                runner.act(GameAction::PassPriority).expect("pass priority");
+            }
+            ref other => panic!("fixture reselect-attack-target: unexpected window {other:?}"),
+        }
+    }
+    assert!(p0_priority, "fixture reselect-attack-target: P0 never received priority");
+    runner.cast(signpost).commit();
+    // Drive the entering trigger to the reselection window the engine itself
+    // publishes: accept the "you may", target the attacker, pass priority.
+    let mut reselection = false;
+    for _ in 0..24 {
+        match runner.state().waiting_for.clone() {
+            WaitingFor::EntryAttackTargetChoice {
+                player,
+                object_id,
+                valid_targets,
+                purpose,
+            } => {
+                assert_eq!(player, P0, "the Signpost's controller chooses");
+                assert_eq!(object_id, attacker);
+                assert_eq!(purpose, AttackTargetChoicePurpose::Reselect);
+                assert!(
+                    valid_targets.contains(&AttackTarget::Player(P1)),
+                    "P1 is a legal reselection destination: {valid_targets:?}"
+                );
+                assert!(
+                    valid_targets.contains(&AttackTarget::Planeswalker(jace)),
+                    "Jace is a legal reselection destination: {valid_targets:?}"
+                );
+                reselection = true;
+                break;
+            }
+            WaitingFor::OptionalEffectChoice { .. } => {
+                runner
+                    .act(GameAction::DecideOptionalEffect { accept: true })
+                    .expect("accept the optional reselection");
+            }
+            WaitingFor::TriggerTargetSelection { .. } => {
+                runner
+                    .act(GameAction::ChooseTarget {
+                        target: Some(TargetRef::Object(attacker)),
+                    })
+                    .expect("target the attacking creature");
+            }
+            WaitingFor::Priority { .. } => {
+                runner.act(GameAction::PassPriority).expect("pass priority");
+            }
+            ref other => panic!("fixture reselect-attack-target: unexpected window {other:?}"),
+        }
+    }
+    assert!(
+        reselection,
+        "fixture reselect-attack-target: Phase never published the reselection window"
+    );
+    write_runner_fixture(out, "reselect-attack-target", runner);
 }
 
 /// Same guard as `with_window`, but starting from an already-built runner whose

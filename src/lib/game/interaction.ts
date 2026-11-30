@@ -1518,6 +1518,14 @@ export type EntryAttackPrompt = {
   /** The permanent that is entering attacking. */
   objectId: ObjectId;
   targets: AttackTarget[];
+  /**
+   * UP-137 (Phase 0.137.0, CR 508.7): why the engine asks for a destination.
+   * `EnterAttacking` (CR 508.4, the serde default, absent on the wire) is a
+   * permanent entering attacking; `Reselect` is an already-attacking creature
+   * whose attacked player or permanent is reselected (Misleading Signpost,
+   * Portal Mage) — it stays attacking either way.
+   */
+  purpose: 'EnterAttacking' | 'Reselect';
 };
 export function entryAttackPrompt(snapshot: EngineSnapshot | null): EntryAttackPrompt | null {
   const waiting = snapshot?.state.waiting_for;
@@ -1527,10 +1535,12 @@ export function entryAttackPrompt(snapshot: EngineSnapshot | null): EntryAttackP
   const targets = attackTargetList(data.valid_targets);
   // The engine only pauses when it has a destination to ask about.
   if (!targets.length) return null;
+  const purpose = (data.purpose as { type?: unknown } | undefined)?.type;
   return {
     player: typeof data.player === 'number' ? data.player : snapshot!.viewer,
     objectId: data.object_id as ObjectId,
-    targets
+    targets,
+    purpose: purpose === 'Reselect' ? 'Reselect' : 'EnterAttacking'
   };
 }
 

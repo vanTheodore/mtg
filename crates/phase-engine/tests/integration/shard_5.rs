@@ -8,6 +8,8 @@
 // recursion limit of 128 (a future-incompatibility error on newer toolchains).
 #![recursion_limit = "512"]
 
+mod restricted_mana_spell_properties;
+mod role_token_optional_host;
 mod scoped_unless_choose_all_then_act;
 pub mod support;
 
@@ -100,6 +102,7 @@ mod search_choice_duplicate_ids;
 mod search_delivery_observer_dedup;
 mod search_result_conditional_destination;
 mod search_result_missing_referent;
+mod search_shuffle_found_card_referent;
 mod season_points_budget_modal;
 mod seasoned_dungeoneer_initiative_room_trigger;
 mod secret_of_bloodbending_control_window;
@@ -111,6 +114,8 @@ mod self_copy_last_known_values;
 mod self_destruct_target_power;
 mod self_exile_at_resolution_8721;
 mod self_name_of_short_name_rules_words;
+mod self_possessive_clause_boundary;
+mod semester_s_end_conditional_mass_return;
 mod sensei_golden_tail_5950;
 mod sentinel_sliver_vigilance_grant;
 mod sephiroth_super_nova_transform_emblem_4359;
@@ -288,6 +293,7 @@ mod tinybones_pocket_nuisance;
 mod tobita_master_of_winds_flying_grant;
 mod token_abilities_from_creating_effect;
 mod token_art_descriptor;
+mod token_head_keeps_printed_name;
 mod token_storm_scaling_gate;
 mod token_zone_change_index;
 mod tom_bombadil_lore_counter_gate;
@@ -327,6 +333,7 @@ mod twice_instead_repeat_for;
 mod twilight_prophet_upkeep_drain_1375;
 mod twinned_vision_cast_origin;
 mod type_phrase_union_rows;
+mod typed_graveyard_exile_x_cost;
 mod typhoon_per_opponent_island_count;
 mod tyvar_activate_as_though_haste;
 mod uba_mask_draw_to_exile_play;
@@ -418,6 +425,8 @@ mod wrenn_and_six_up_to_one_optout;
 mod wrens_run_vanquisher_reveal_cost;
 mod x_announcement_target_constraints;
 mod x_mana_sacrifice_residual;
+mod x_tap_activation;
+mod x_tap_restore;
 mod xantid_swarm_defending_player_cant_cast;
 mod yare_extra_blockers;
 mod yavimaya_enchantress_dynamic_pump;

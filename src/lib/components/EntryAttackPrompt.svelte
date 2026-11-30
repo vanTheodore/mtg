@@ -20,17 +20,28 @@
   const entering = $derived(
     prompt ? objects[String(prompt.objectId)]?.name ?? `Carta ${prompt.objectId}` : ''
   );
+  // UP-137 (Phase 0.137.0): CR 508.7 reselection reuses this variant with
+  // `purpose: Reselect`; the creature is already attacking, not entering.
+  const reselect = $derived(prompt?.purpose === 'Reselect');
   const key = (target: { type: string; data: number }) => `${target.type}:${target.data}`;
 </script>
 
 {#if prompt && mine}
   <div class="prompt" aria-label="A quién ataca el permanente que entra" data-entry-attack data-entry-attack-targets={prompt.targets.length}>
-    <strong>Entra atacando · {entering}</strong>
-    <p class="hint">
-      CR 508.4: el permanente entra en el campo ya atacando —ninjutsu, sneak o un efecto que
-      lo pone en el campo atacando— y no fue declarado atacante, así que eliges a quién ataca
-      entre los destinos que Phase publica. Una batalla también es un destino legal (CR 310.5).
-    </p>
+    <strong>{reselect ? 'Reelige a quién ataca' : 'Entra atacando'} · {entering}</strong>
+    {#if reselect}
+      <p class="hint">
+        CR 508.7: la criatura ya está atacando y un efecto (Misleading Signpost, Portal Mage)
+        te deja reseleccionar a quién ataca; sigue atacando en cualquier caso. Una batalla
+        también es un destino legal (CR 310.5).
+      </p>
+    {:else}
+      <p class="hint">
+        CR 508.4: el permanente entra en el campo ya atacando —ninjutsu, sneak o un efecto que
+        lo pone en el campo atacando— y no fue declarado atacante, así que eliges a quién ataca
+        entre los destinos que Phase publica. Una batalla también es un destino legal (CR 310.5).
+      </p>
+    {/if}
     <p class="hint" data-entry-attack-count>
       {prompt.targets.length === 1 ? 'Hay 1 destino posible.' : `Hay ${prompt.targets.length} destinos posibles.`}
     </p>

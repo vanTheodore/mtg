@@ -43,6 +43,7 @@ export const REQUIRED_SCENARIO_FIXTURES = [
   'priority-resolve-own.json',
   'priority-stack.json',
   'privacy-handoff.json',
+  'reselect-attack-target.json',
   'target-cast.json',
   'ward-blight.json'
 ] as const;
