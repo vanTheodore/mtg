@@ -226,6 +226,7 @@ mod self_exile_cast_permission;
 mod sliver_static_grants;
 mod smaug_noncombat_damage_treasure;
 mod sovereign_okinec_ahau;
+mod split_card_alternative_life_cost;
 mod sprout_inalla_realistic_offer;
 mod std_counters_grammar_axes;
 mod std_dynqty_a_damage_mod_runtime;

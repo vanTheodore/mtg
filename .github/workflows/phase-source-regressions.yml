@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   targeted-rust:
-    name: Original Phase Rust regressions (base, UP-131, UP-133, UP-134, UP-136, UP-137)
+    name: Original Phase Rust regressions (base, UP-131, UP-133, UP-134, UP-136, UP-137, UP-138)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -454,6 +454,60 @@ jobs:
           }
           bun scripts/phase-source-run.ts mesa_phase_up137 "${modules[@]/%/::}" \
             2>&1 | tee /tmp/up137-exec.log
+      # UP-138: the 20 ORIGINAL upstream modules the 59cc9f8a pin adds, copied
+      # verbatim from the pinned tarball (same names, same fixtures, no
+      # re-implementation). They need `support`; `split_card_alternative_life_cost`
+      # also reaches `super::rules::run_combat`, and the two `rules/` submodule
+      # links the earlier steps create already live in this job's workspace.
+      - name: Assemble and execute the UP-138 selection
+        run: |
+          set -euo pipefail
+          modules=(
+            assimilate_linked_ability_pair benthic_anomaly_summed_copy borg_cube_assimilate
+            caught_in_a_parallel_universe_departure census_release_next_turn_prohibition
+            damage_compound_optional_second_target issue_11393_discard_occurrences
+            issue_11393_reveal_resume_observers issue_11470_scute_scaling_yield_loop_shortcut
+            issue_7639_pregame_color_identity issue_778_amped_raptor_energy_cast
+            issue_964_pest_rescuer_token_life linked_exile_single_cast_budget linked_pile_live_read
+            linked_pile_scan_work peace_in_our_time protection_ring_bearers_object_colors
+            shared_budget_pile_election_gap split_card_alternative_life_cost
+            untargeted_opponent_pile_assimilate_gap
+          )
+          for m in support rules "${modules[@]}"; do
+            printf '#[path = "integration/%s.rs"]\nmod %s;\n' "$m" "$m"
+          done > crates/phase-engine/tests/mesa_phase_up138.rs
+          set -o pipefail
+          cargo test --locked -p phase-engine --test mesa_phase_up138 -- --list 2>&1 \
+            | tee /tmp/up138-list.log > /tmp/up138-list.txt
+          # One nominal name per area the mission asked to audit, so a silently
+          # empty module cannot pass as coverage.
+          for name in \
+            a_granted_exile_latched_before_attack_is_not_assimilated \
+            a_pest_rescuer_pest_gains_two_life_when_it_dies \
+            drawing_on_your_own_turn_stops_your_attack_and_skips_the_declaration \
+            raptor_offers_the_energy_cast_while_its_trigger_resolves \
+            doubled_mysterious_limousine_returns_the_first_instances_card_only \
+            an_opponents_ring_bearer_cannot_block_a_wraith_but_another_creature_can \
+            benthic_anomaly_copies_one_chosen_creature_with_the_chosen_creatures_total_pt; do
+            grep -Fq "$name: test" /tmp/up138-list.txt || {
+              echo "Missing required UP-138 test: $name" >&2
+              exit 1
+            }
+          done
+          for module in "${modules[@]}"; do
+            grep -qE "^ *$module::" /tmp/up138-list.txt || {
+              echo "UP-138 module $module registered no tests" >&2
+              exit 1
+            }
+          done
+          registered=$(grep -c ': test' /tmp/up138-list.txt || true)
+          echo "registered: $registered tests"
+          test "$registered" -ge 60 || {
+            echo "UP-138 registered only $registered tests, expected at least 60" >&2
+            exit 1
+          }
+          bun scripts/phase-source-run.ts mesa_phase_up138 "${modules[@]/%/::}" \
+            2>&1 | tee /tmp/up138-exec.log
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -464,6 +518,60 @@ jobs:
       - name: Annotate Rust errors
         if: failure()
         run: |
-          for log in /tmp/{phase-tests,pin-mechanics,up133-list,up134-list,up136-exec,up137-list,up137-exec}.log; do
+          for log in /tmp/{phase-tests,pin-mechanics,up133-list,up134-list,up136-exec,up137-list,up137-exec,up138-list,up138-exec}.log; do
+            if test -s "$log" && grep -qE '^error(\[|:)' "$log"; then bun scripts/rust-annotations.ts "$log"; fi
+          done
+
+  # UP-138: Mesa retains a pruned copy of upstream's integration suite and only
+  # executes selections. Without this job the retained tree is never built, so a
+  # registration pointing at a pruned helper could rot unnoticed. This compiles
+  # the five roots in `--no-run` mode: it proves the vendored suite still builds
+  # against the new pin, and it runs nothing from it.
+  retained-tree-compile:
+    name: Retained Phase integration tree compiles (UP-138)
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      BUN_VERSION: '1.4.4'
+      CARGO_TARGET_DIR: target-phase-retained
+      CARGO_BUILD_JOBS: '1'
+      CARGO_INCREMENTAL: '0'
+      RUSTFLAGS: '-Zcrate-attr=feature(if_let_guard) -Zcrate-attr=feature(let_chains) -Zthreads=1 -Zshare-generics -Zmir-opt-level=0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2025-03-02
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: '. -> target-phase-retained'
+          shared-key: mesa-phase-retained
+      - name: Supply the original pinned audit script required by a test binary
+        run: |
+          pin=$(jq -r .commit docs/PHASE-UPSTREAM-PIN.json)
+          curl --fail --location --retry 3 --proto '=https' --tlsv1.2 \
+            "https://raw.githubusercontent.com/phase-rs/phase/$pin/scripts/audit-resolution-face-casting.sh" \
+            -o scripts/audit-resolution-face-casting.sh
+          test "$(git hash-object scripts/audit-resolution-face-casting.sh)" = \
+            "39bd4a9d04bcdf4ca7ea81eb71dad6c21af5e069"
+      - name: Link the rules submodules the retained roots resolve by name
+        run: |
+          ln -s rules/attractions.rs crates/phase-engine/tests/integration/attractions.rs
+          ln -s rules/battle.rs crates/phase-engine/tests/integration/battle.rs
+      - name: Compile the retained integration roots without executing them
+        run: |
+          set -o pipefail
+          for target in integration integration_2 integration_3 integration_4 integration_5; do
+            echo "::group::cargo test -p phase-engine --test $target --no-run"
+            cargo test --locked -p phase-engine --test "$target" --no-run 2>&1 | tee "/tmp/$target-build.log"
+            echo "::endgroup::"
+          done
+      - name: Annotate Rust errors
+        if: failure()
+        run: |
+          for log in /tmp/integration*-build.log; do
             if test -s "$log" && grep -qE '^error(\[|:)' "$log"; then bun scripts/rust-annotations.ts "$log"; fi
           done

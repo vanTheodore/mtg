@@ -210,9 +210,11 @@ describe('Content-addressed engine artifacts & mandatory invalidation/corruption
     expect(uniqueCacheKeys.size).toBe(4);
     for (const id of ids) {
       expect(id.inputKey).toMatch(/^[0-9a-f]{64}$/);
-      // UP-137: first real TECH-CI pin change — the productive pin moved from
-      // 35a7946e (0.136.0) to 66849f22 (0.137.0) and all 4 identities rebuilt.
-      expect(id.phasePinCommit).toBe('66849f22df02f3d954f82344953726793e6c6680');
+      // UP-138: second real TECH-CI pin change — the productive pin moved from
+      // 66849f22 to 59cc9f8a within the same declared workspace version
+      // (0.137.0, upstream never bumped it), so the commit is what invalidates
+      // the 4 content-addressed identities, not a version string.
+      expect(id.phasePinCommit).toBe('59cc9f8a332336f2a5749a6873f3002906ac228f');
       expect(id.phasePinVersion).toBe('0.137.0');
     }
     expect(readFileSync('docs/PHASE-UPSTREAM-PIN.json', 'utf8')).toBe(pinBefore);
