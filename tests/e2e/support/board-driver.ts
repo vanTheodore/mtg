@@ -182,16 +182,21 @@ export function createBoardDriver(page: Page): BoardDriver {
    */
   const waitForSettledSurface = async (timeout = 30_000): Promise<SettledSurface> => {
     checkpoint('board-driver: wait for a decision through privacy handoffs');
-    const deadline = Date.now() + timeout;
+    // A confirmed handoff is progress, not a stalled surface: Phase may hand the
+    // device back and forth several times while it auto-passes seats. Those
+    // confirmations refresh the settle deadline, while `hardDeadline` keeps the
+    // wait bounded so a truly stuck surface still fails closed.
+    let deadline = Date.now() + timeout;
+    const hardDeadline = Date.now() + Math.max(timeout * 3, 120_000);
     let stableState = '';
-    while (Date.now() < deadline) {
+    while (Date.now() < deadline && Date.now() < hardDeadline) {
       const state = await readBoardState();
       if (state.gameOverVisible || state.engineWaiting === 'GameOver') {
         checkpoint('board-driver: terminal game state reached during wait');
         return 'game-over';
       }
       if (state.handoffVisible) {
-        await confirmSeat();
+        if (await confirmSeat()) deadline = Date.now() + timeout;
         stableState = '';
         continue;
       }

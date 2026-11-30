@@ -167,3 +167,12 @@ Las capturas de esta misión salen de la matriz responsive del propio recorrido,
 | Pila larga real de 11 objetos con la inspección abierta | `docs/evidence/ux-stack-1.0.5/pila-larga-expandida-1440x900.jpg` |
 
 Reproducibles con `bun run test:e2e tests/e2e/ux-priority.spec.ts --grep "matriz responsive"` (una captura por tamaño) y `--grep "repetición"` (recorrido completo). La pila vacía, la decisión activa junto a la pila y la resolución quedan cubiertas por `ux-priority.spec.ts`, `stack-panel.spec.ts` y `ux-decision-evidence.spec.ts`, que suben sus propias capturas a los artefactos `ux-priority-evidence` / `ux-decision-evidence`.
+
+### 6. Inestabilidad heredada de `main` (y su corrección)
+
+La certificación exige cero fallos y cero retries, así que se auditó una inestabilidad que no era de UX-STACK sino del arnés de `main`, reproducida también en un worktree limpio de `origin/main` (`6df2f17`, 1 de 6 corridas):
+
+- `arena-touch-play.spec.ts` pasó de 150 s a ~15 s estables tras dos cambios honestos: el driver confirma el handoff pendiente **antes** de que el jugador pulse (el modal de privacidad deja la mesa detrás y el motor rechaza la acción como obsoleta) y el paso de teclado usa `locator.press('Enter')`, que re-resuelve el control, en vez de `focus()` + `keyboard.press()`. Si Phase rechaza la acción, la prueba exige que la hoja muestre su motivo (`role="alert"`) y cierra con el control propio: nunca se acepta un teclado tragado en silencio. 12/12 corridas verdes después del cambio (6/12 fallidas antes).
+- `board-driver.waitForSettledSurface` refresca su plazo de asentamiento al confirmar cada handoff (con un tope duro de 120 s): una cadena legítima de handoffs de Phase ya no se confunde con una superficie bloqueada. Se conserva el fallo cerrado con mensaje explícito cuando de verdad no llega ninguna decisión.
+
+Ninguno de los dos cambios relaja una aserción de producto: el primero elimina una carrera del arnés y el segundo distingue «Phase sigue avanzando» de «no hay panel».

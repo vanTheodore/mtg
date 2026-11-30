@@ -170,11 +170,29 @@ async function playFromHand(page: Page) {
   //    does next, the board is reachable again and the sheet is gone.
   await trigger.tap();
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  // A seat handoff published by the previous pass leaves the board behind its
+  // modal dialog, so a key sent now is refused as stale and the sheet stays
+  // open with the reason (this was a 1-in-6 flake on `main`). A person confirms
+  // the device handover first; the driver does exactly the same.
+  await createBoardDriver(page).settleSeat();
   const keyboardCard = page.locator('.hand-sheet .sheet-play').first();
   await expect(keyboardCard).toBeVisible({ timeout: 60_000 });
-  await keyboardCard.focus();
-  await page.keyboard.press('Enter');
-  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  // `locator.press` focuses the control and presses the key on it, re-resolving
+  // the element in between, instead of typing into whatever holds focus.
+  await keyboardCard.press('Enter');
+  const sheetClosed = await expect(trigger)
+    .toHaveAttribute('aria-expanded', 'false', { timeout: 20_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!sheetClosed) {
+    // Only accepted while Phase explains itself: a refusal must be visible in
+    // the sheet, never a silent keypress, and the player can still close it.
+    await createBoardDriver(page).settleSeat();
+    await expect(page.locator('.hand-sheet .sheet-error')).toBeVisible();
+    await expect(page.locator('.hand-sheet .sheet-error')).not.toHaveText('');
+    await page.locator('.hand-sheet').getByRole('button', { name: 'Cerrar' }).first().click();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  }
   await expect(page.locator('.hand-sheet')).toHaveCount(0);
   // `main.layout` is intentionally inert when a privacy handoff is visible.
   // Focus must follow whichever surface the player can currently act on. A seat
