@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import pin from '../../docs/PHASE-UPSTREAM-PIN.json';
+import { checkpoint } from './support/e2e-checkpoint';
 
 /**
  * UX-PRIORITY evidence. Every row comes from the same real GameScenario state
@@ -83,13 +84,102 @@ interface EvidenceMetric {
 
 const OUT = process.env.MESA_PRIORITY_EVIDENCE_OUT ?? 'test-results/ux-priority-evidence';
 const rows: EvidenceMetric[] = [];
+const observerErrors = new WeakMap<Page, number>();
 const app = (page: Page) => page.locator('.app');
 const panel = (page: Page) => page.locator('section[aria-label="Decisión pendiente"]');
 const handoff = (page: Page) => page.locator('.handoff');
 const applied = async (page: Page) => Number(await app(page).getAttribute('data-actions-applied'));
 const autoPassCount = async (page: Page) => Number(await app(page).getAttribute('data-auto-passes'));
 
+function reportObserverDiagnostics(page: Page, label: string) {
+  console.log(`MESA_E2E_OBSERVER_DIAGNOSTIC ${JSON.stringify({ label, pageExceptionCount: observerErrors.get(page) ?? 0 })}`);
+}
+
+async function diagnosePointerTarget(page: Page, locator: import('@playwright/test').Locator, label: string) {
+  await locator.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
+  const diagnostics = await locator.evaluate(async (element) => {
+    const rectOf = (node: Element) => {
+      const rect = node.getBoundingClientRect();
+      return { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) };
+    };
+    const stylesOf = (node: Element) => {
+      const style = getComputedStyle(node);
+      return {
+        display: style.display, visibility: style.visibility, opacity: style.opacity,
+        pointerEvents: style.pointerEvents, position: style.position, zIndex: style.zIndex,
+        overflow: `${style.overflowX}/${style.overflowY}`
+      };
+    };
+    const summarize = (node: Element | null) => node ? ({
+      tag: node.tagName.toLowerCase(), className: typeof node.className === 'string' ? node.className.slice(0, 100) : '',
+      role: node.getAttribute('role'), ariaHidden: node.getAttribute('aria-hidden'),
+      disabled: node instanceof HTMLButtonElement ? node.disabled : false,
+      inert: node.hasAttribute('inert'), rect: rectOf(node), style: stylesOf(node)
+    }) : null;
+    const center = () => {
+      const rect = element.getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    };
+    const point = center();
+    const ancestors: ReturnType<typeof summarize>[] = [];
+    for (let node: Element | null = element.parentElement; node && ancestors.length < 10; node = node.parentElement) ancestors.push(summarize(node));
+    const hitStack = document.elementsFromPoint(point.x, point.y).slice(0, 8).map(summarize);
+    const firstHit = document.elementFromPoint(point.x, point.y);
+    const frames: Array<{ connected: boolean; rect: ReturnType<typeof rectOf> }> = [];
+    for (let index = 0; index < 4; index += 1) {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      frames.push({ connected: element.isConnected, rect: rectOf(element) });
+    }
+    const root = document.querySelector('.app');
+    const observerErrors = (window as Window & { __mesaPriorityObserverErrors?: string[] }).__mesaPriorityObserverErrors ?? [];
+    return {
+      connected: element.isConnected, target: summarize(element), ancestors,
+      firstHit: summarize(firstHit), hitStack,
+      hitTargetBelongsToTarget: !!firstHit && (firstHit === element || element.contains(firstHit)),
+      centerScrollport: (() => {
+        const center = element.closest('.middle > .center');
+        if (!center) return null;
+        const rect = center.getBoundingClientRect();
+        return { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height), clientHeight: center.clientHeight, scrollHeight: center.scrollHeight };
+      })(),
+      frames, observerErrors,
+      app: root ? {
+        waiting: root.getAttribute('data-waiting'), viewer: root.getAttribute('data-viewer'),
+        busy: root.getAttribute('data-busy'), boardHidden: root.querySelector('main[data-board-region]')?.getAttribute('aria-hidden') ?? null
+      } : null,
+      handoffPresent: !!document.querySelector('.handoff'), visibilityState: document.visibilityState,
+      observerRootIsNode: (window as Window & { __mesaPriorityObserverRootIsNode?: boolean }).__mesaPriorityObserverRootIsNode ?? false,
+      observerExceptionCount: (window as Window & { __mesaPriorityObserverErrors?: string[] }).__mesaPriorityObserverErrors?.length ?? 0
+    };
+  });
+  console.log(`MESA_E2E_POINTER_DIAGNOSTIC ${JSON.stringify({ label, ...diagnostics })}`);
+  console.log(`MESA_E2E_OBSERVER_DIAGNOSTIC ${JSON.stringify({ exceptionCount: observerErrors.get(page) ?? 0, rootIsNode: diagnostics.observerRootIsNode, caughtExceptionCount: diagnostics.observerExceptionCount })}`);
+  expect(
+    diagnostics.hitTargetBelongsToTarget,
+    `${label}: el centro del control debe pertenecer a su superficie interactiva; hit=${JSON.stringify(diagnostics.firstHit)}, center=${JSON.stringify(diagnostics.centerScrollport)}`
+  ).toBe(true);
+  try {
+    await locator.click({ trial: true, timeout: 2500 });
+    console.log(`MESA_E2E_POINTER_TRIAL ${JSON.stringify({ label, reason: 'actionable' })}`);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const reason = /intercepts pointer events/i.test(message) ? 'intercepted'
+      : /not visible|visibility/i.test(message) ? 'not-visible'
+        : /not enabled|disabled/i.test(message) ? 'disabled'
+          : /stable/i.test(message) ? 'unstable'
+            : /Timeout/i.test(message) ? 'timeout' : 'other';
+    console.log(`MESA_E2E_POINTER_TRIAL ${JSON.stringify({ label, reason })}`);
+  }
+}
+
 async function installEvidenceHarness(page: Page) {
+  observerErrors.set(page, 0);
+  page.on('pageerror', (error) => {
+    if (/MutationObserver|observe\(/i.test(error.message)) observerErrors.set(page, (observerErrors.get(page) ?? 0) + 1);
+  });
+  page.on('console', (message) => {
+    if (message.type() === 'error' && /MutationObserver|observe\(/i.test(message.text())) observerErrors.set(page, (observerErrors.get(page) ?? 0) + 1);
+  });
   await page.addInitScript({ content: `
     (() => {
       const params = new URLSearchParams(location.search);
@@ -104,6 +194,7 @@ async function installEvidenceHarness(page: Page) {
 
       window.__mesaPriorityTrace = [];
       window.__mesaPriorityFrames = [];
+      window.__mesaPriorityObserverErrors = [];
       window.__mesaPriorityHoldPassReply = params.get('hold-priority-pass-reply') === '1';
       window.__mesaPriorityPendingPassIds = new Set();
       window.__mesaPriorityProbeResolvers = {};
@@ -193,10 +284,24 @@ async function installEvidenceHarness(page: Page) {
         last = key;
         window.__mesaPriorityFrames.push(row);
       };
-      new MutationObserver(recordFrame).observe(document.documentElement, {
-        subtree: true, childList: true, attributes: true,
-        attributeFilter: ['data-viewer', 'data-waiting', 'data-phase', 'data-actions-applied', 'data-auto-passes', 'aria-hidden']
-      });
+      // This init script runs before HTML parsing, when documentElement may be
+      // null. The Document itself already exists and observing its subtree also
+      // catches insertion of the app plus the same published attributes.
+      const observationRoot = document;
+      window.__mesaPriorityObserverRootIsNode = observationRoot instanceof Node;
+      if (!(observationRoot instanceof Node)) {
+        window.__mesaPriorityObserverErrors.push('documentElement is not a Node');
+      } else {
+        const observer = new MutationObserver(recordFrame);
+        try {
+          observer.observe(observationRoot, {
+            subtree: true, childList: true, attributes: true,
+            attributeFilter: ['data-viewer', 'data-waiting', 'data-phase', 'data-actions-applied', 'data-auto-passes', 'aria-hidden']
+          });
+        } catch (error) {
+          window.__mesaPriorityObserverErrors.push(String(error).slice(0, 300));
+        }
+      }
       recordFrame();
     })();
   ` });
@@ -474,6 +579,7 @@ for (const mode of MODES) {
       const responseOffered = true;
       const beforeResponse = await applied(page);
       await cast.click();
+      checkpoint('stack response: se envió la acción legal de Counterspell');
       // Counterspell has exactly one legal target in this fixture. Phase may
       // choose it during CastSpell and return directly to Priority, or publish
       // TargetSelection when it needs an explicit choice; accept either real
@@ -495,18 +601,63 @@ for (const mode of MODES) {
       await expect(app(page)).toHaveAttribute('data-waiting', 'Priority');
       await expect(app(page)).toHaveAttribute('data-viewer', '1');
 
-      const counterspellEntry = page.locator('section[aria-label="Pila"] ol li').filter({ hasText: 'Counterspell' }).first();
-      const counterspellDetails = await counterspellEntry.innerText();
-      const counterspellTargetsBolt = counterspellDetails.includes('Lightning Bolt');
+      const stackPanel = page.locator('section[aria-label="Pila"]');
+      const counterspellEntry = stackPanel.locator('ol li').filter({ hasText: 'Counterspell' }).first();
+      const counterspellRow = counterspellEntry.getByRole('button', { name: /Se resolverá primero: Counterspell/ });
+      const beforeInspection = await applied(page);
+      await expect(counterspellRow).toBeVisible();
+      await expect(counterspellRow).toHaveAttribute('data-stack-entry-id', /^\d+$/);
+      await diagnosePointerTarget(page, counterspellRow, `stack-row-${mode.key}`);
+      try {
+        await counterspellRow.click({ timeout: 5_000 });
+      } finally {
+        reportObserverDiagnostics(page, `stack-row-${mode.key}-after-click`);
+      }
+      await expect(counterspellRow).toHaveAttribute('aria-pressed', 'true');
+      const responseDetails = stackPanel.locator('.inspection[aria-label="Detalles de Counterspell"]');
+      await expect(responseDetails).toBeVisible();
+      await expect(responseDetails.locator('[aria-label="Objetivos publicados por Phase"]')).toBeVisible();
+      const targetInspection = responseDetails.getByRole('button', { name: 'Inspeccionar objetivo Lightning Bolt' });
+      await expect(targetInspection).toBeVisible();
+      await expect(responseDetails.locator('.target')).toHaveCount(1);
+      await expect(targetInspection).toHaveText('Lightning Bolt');
+      await expect(targetInspection).toHaveAttribute('data-target-object-id', /^\d+$/);
+      await diagnosePointerTarget(page, targetInspection, `stack-target-${mode.key}`);
+      try {
+        await targetInspection.click({ timeout: 5_000 });
+      } finally {
+        reportObserverDiagnostics(page, `stack-target-${mode.key}-after-click`);
+      }
+      const targetDialog = page.getByRole('dialog', { name: 'Carta ampliada' });
+      await expect(targetDialog).toBeVisible();
+      await expect(targetDialog.locator('h2')).toHaveText('Lightning Bolt');
+      await expect(targetDialog.locator('[data-card-id]').first()).toHaveAttribute(
+        'data-card-id', await targetInspection.getAttribute('data-target-object-id') ?? ''
+      );
+      const counterspellTargetsBolt = (await targetDialog.locator('h2').innerText()) === 'Lightning Bolt';
+      await targetDialog.getByRole('button', { name: 'Cerrar' }).click();
+      await expect(responseDetails).toBeVisible();
+      const observerDiagnostics = await page.evaluate(() => {
+        const win = window as Window & { __mesaPriorityObserverErrors?: string[]; __mesaPriorityObserverRootIsNode?: boolean };
+        return { rootIsNode: win.__mesaPriorityObserverRootIsNode === true, caughtExceptionCount: win.__mesaPriorityObserverErrors?.length ?? 0 };
+      });
+      const observerDiagnostic = { ...observerDiagnostics, pageExceptionCount: observerErrors.get(page) ?? 0 };
+      console.log(`MESA_E2E_OBSERVER_DIAGNOSTIC ${JSON.stringify(observerDiagnostic)}`);
+      expect(observerDiagnostics.rootIsNode, 'el MutationObserver de evidencia debe observar un Node válido').toBe(true);
+      expect(observerDiagnostics.caughtExceptionCount, 'observe() del harness no debe lanzar').toBe(0);
+      expect(observerErrors.get(page) ?? 0, 'la página no debe reportar excepciones de MutationObserver').toBe(0);
+      expect(await applied(page)).toBe(beforeInspection);
+      await expect(app(page)).toHaveAttribute('data-waiting', 'Priority');
+      await expect(app(page)).toHaveAttribute('data-viewer', '1');
       const trace = await traceEntries(page);
       const automaticPasses = await autoPassCount(page);
       const responseCastAccepted = acceptedActions(trace, ['CastSpell']) >= 2
-        && acceptedActions(trace, ['ChooseTarget', 'SelectTargets']) >= 1
+        && (acceptedActions(trace, ['ChooseTarget', 'SelectTargets']) >= 1 || counterspellTargetsBolt)
         && counterspellTargetsBolt;
       const stackEntriesAfterResponse = await page.locator('section[aria-label="Pila"] ol li').count();
       expect(privacy.hidden).toBe(true);
       expect(responseOffered).toBe(true);
-      expect(responseCastAccepted, `Counterspell debía entrar a la pila dirigido a Lightning Bolt; fila=${counterspellDetails}`).toBe(true);
+      expect(responseCastAccepted, 'Counterspell debe mostrar en su propia inspección el objetivo publicado por Phase').toBe(true);
       expect(stackEntriesAfterResponse).toBe(2);
       expect(fullControlNotPersisted).toBe(true);
       expect(acceptedPriorityPasses(trace)).toBe(1);

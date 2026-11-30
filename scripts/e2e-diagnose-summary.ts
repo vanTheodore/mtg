@@ -36,15 +36,18 @@ function readManifestSummary(dir: string, sourceLabel: string) {
     };
   }
   const m = JSON.parse(readFileSync(manifestPath, 'utf8')) as ArtifactManifest;
-  const totalBytes = m.outputs.reduce((acc, o) => acc + o.bytes, 0);
+  // A handoff/bridge manifest records a build, not the content-addressed output
+  // list: publish what it does say instead of crashing the whole summary.
+  const outputs = Array.isArray(m.outputs) ? m.outputs : [];
+  const totalBytes = outputs.reduce((acc, o) => acc + o.bytes, 0);
   return {
     present: true,
     source: sourceLabel,
-    artifactKind: m.artifactKind,
-    inputKey: m.inputKey,
-    phasePinCommit: m.inputs.phasePinCommit,
-    outputsCount: m.outputs.length,
-    primarySha256: m.outputs[0]?.sha256 ?? 'none',
+    artifactKind: m.artifactKind ?? 'unknown',
+    inputKey: m.inputKey ?? 'unknown',
+    phasePinCommit: m.inputs?.phasePinCommit ?? 'unknown',
+    outputsCount: outputs.length,
+    primarySha256: outputs[0]?.sha256 ?? 'none',
     totalBytes
   };
 }

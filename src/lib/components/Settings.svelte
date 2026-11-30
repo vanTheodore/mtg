@@ -52,7 +52,10 @@
 <style>
   .settings { position: relative; }
   .settings > button { border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); border-radius: 9px; padding: .4rem .7rem; }
-  .panel { position: absolute; right: 0; top: calc(100% + .4rem); z-index: 20; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .8rem; display: grid; gap: .6rem; min-width: 220px; box-shadow: var(--shadow); }
+  /* Above the fixed phone decision sheet (z-index 30) and the hand button
+     (z-index 40): an opened settings panel is the surface the player just
+     asked for, and its «Cerrar» must stay hittable at 320–390 px. */
+  .panel { position: absolute; right: 0; top: calc(100% + .4rem); z-index: 60; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .8rem; display: grid; gap: .6rem; min-width: 220px; box-shadow: var(--shadow); }
   label { display: grid; gap: .25rem; font-size: .82rem; color: var(--ink-muted); }
   select, input { accent-color: var(--accent); }
   .locale { display: grid; gap: .2rem; font-size: .78rem; color: var(--ink-muted); border-top: 1px solid var(--line); padding-top: .55rem; }

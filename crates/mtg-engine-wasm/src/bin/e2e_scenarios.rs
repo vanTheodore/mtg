@@ -216,6 +216,34 @@ fn main() {
     );
     write_fixture(out, "priority-stack", pending);
 
+    // UX-STACK · long real stack for layout/scroll verification. Every entry is
+    // cast by Phase from a real card in P0's hand through GameRunner's legal
+    // cast pipeline; no stack entry or action is fabricated. The mixed long
+    // names exercise wrapping/truncation while the eleven entries force the
+    // rail to scroll beyond its compact three-row presentation.
+    let mut long_stack = scenario();
+    let bolts: Vec<_> = (0..8)
+        .map(|_| long_stack.add_real_card(P0, "Lightning Bolt", Zone::Hand, &db))
+        .collect();
+    let strike = long_stack.add_real_card(P0, "Lightning Strike", Zone::Hand, &db);
+    let swords = long_stack.add_real_card(P0, "Swords to Plowshares", Zone::Hand, &db);
+    let throat = long_stack.add_real_card(P0, "Go for the Throat", Zone::Hand, &db);
+    let creature = long_stack.add_vanilla(P1, 2, 2);
+    let mana = std::iter::repeat_n(ManaType::Red, 9)
+        .chain([ManaType::White, ManaType::Black, ManaType::Colorless, ManaType::Colorless])
+        .map(|kind| ManaUnit::new(kind, ObjectId(0), false, vec![]))
+        .collect();
+    long_stack.with_mana_pool(P0, mana);
+    let mut long_stack = long_stack.build();
+    for spell in bolts {
+        long_stack.cast(spell).target_player(P1).commit();
+    }
+    long_stack.cast(strike).target_player(P1).commit();
+    long_stack.cast(swords).target_object(creature).commit();
+    long_stack.cast(throat).target_object(creature).commit();
+    assert_eq!(long_stack.state().stack.len(), 11, "long-stack fixture must contain 11 Phase-accepted spells");
+    write_runner_fixture(out, "priority-long-stack", long_stack);
+
     // UX-PRIORITY · Resolve All Own must stop at P1's real response window.
     // The browser casts Lightning Bolt through Phase, then submits Own; P1's
     // actual Counterspell and two blue mana make the preserved opportunity

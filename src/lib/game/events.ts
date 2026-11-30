@@ -5,6 +5,11 @@ export interface HistoryEntry { id: number; revision: number; text: string; kind
 /** Summarize public events already filtered by Phase; never infer a rules result. */
 export function summarizeEvents(events: unknown[], objects: Record<string, GameObject>, revision: number, nextId: () => number): HistoryEntry[] {
   const result: HistoryEntry[] = [];
+  const castObjects = new Set(events.flatMap((raw) => {
+    const event = raw as { type?: string; data?: Record<string, unknown> };
+    const id = event.data?.object_id;
+    return event.type === 'SpellCast' && typeof id === 'number' ? [id] : [];
+  }));
   const push = (entry: Omit<HistoryEntry, 'id' | 'revision'>) => result.push({ ...entry, id: nextId(), revision });
   for (const raw of events) {
     const e = raw as { type?: string; data?: Record<string, unknown> };
@@ -14,6 +19,11 @@ export function summarizeEvents(events: unknown[], objects: Record<string, GameO
       push({ kind: 'damage', text: `${name} hace ${d.amount} de daño${d.is_combat ? ' de combate' : ''} a ${targetLabel(d.target, objects)}.` });
     } else if (e.type === 'LifeChanged' && typeof d.amount === 'number' && d.amount !== 0) {
       push({ kind: 'life', text: `Jugador ${Number(d.player_id) + 1} ${d.amount > 0 ? 'gana' : 'pierde'} ${Math.abs(d.amount)} vidas.` });
+    } else if (e.type === 'StackPushed' && !castObjects.has(Number(d.object_id))) {
+      // SpellCast already confirms that spell's entry; avoid a duplicate line.
+      // Pushes without a matching cast (triggers/other stack objects) retain
+      // their own engine-confirmed feedback.
+      push({ kind: 'stack', text: `${name} entra en la pila.` });
     } else if (e.type === 'StackResolved') {
       push({ kind: 'stack', text: `Se resuelve: ${name}.` });
     } else if (e.type === 'SpellCast') {

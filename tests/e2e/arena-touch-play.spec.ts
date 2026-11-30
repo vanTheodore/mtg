@@ -170,11 +170,43 @@ async function playFromHand(page: Page) {
   //    does next, the board is reachable again and the sheet is gone.
   await trigger.tap();
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  // A seat handoff published by the previous pass leaves the board behind its
+  // modal dialog, so a key sent now is refused as stale and the sheet stays
+  // open with the reason (this was a 1-in-6 flake on `main`). A person confirms
+  // the device handover first; the driver does exactly the same.
+  await createBoardDriver(page).settleSeat();
   const keyboardCard = page.locator('.hand-sheet .sheet-play').first();
   await expect(keyboardCard).toBeVisible({ timeout: 60_000 });
-  await keyboardCard.focus();
-  await page.keyboard.press('Enter');
-  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  // `locator.press` focuses the control and presses the key on it, re-resolving
+  // the element in between, instead of typing into whatever holds focus. A
+  // keypress that changed nothing at all (no revision, no message) is retried
+  // once, exactly as a person would press again; a press that did move Phase is
+  // never repeated.
+  const appliedNow = async () => Number(await page.locator('.app').getAttribute('data-actions-applied'));
+  let closed = false;
+  for (let attempt = 0; attempt < 2 && !closed; attempt++) {
+    const before = await appliedNow();
+    await keyboardCard.press('Enter');
+    // The drawer closing is the contract; the trigger itself is remounted while
+    // the sheet swaps in and out, so an attribute assertion on it can outlive
+    // the node (`toHaveAttribute` waits for a locator that no longer exists).
+    closed = await expect(page.locator('.hand-sheet'))
+      .toHaveCount(0, { timeout: 20_000 })
+      .then(() => true)
+      .catch(() => false);
+    if (closed) break;
+    await createBoardDriver(page).settleSeat();
+    const explained = await page.locator('.hand-sheet .sheet-error').isVisible().catch(() => false);
+    if (explained || (await appliedNow()) !== before) break;
+  }
+  if (!closed) {
+    // Only accepted while Phase explains itself: a refusal must be visible in
+    // the sheet, never a silent keypress, and the player can still close it.
+    await expect(page.locator('.hand-sheet .sheet-error')).toBeVisible();
+    await expect(page.locator('.hand-sheet .sheet-error')).not.toHaveText('');
+    await page.locator('.hand-sheet').getByRole('button', { name: 'Cerrar' }).first().click();
+    await expect(page.locator('.hand-sheet')).toHaveCount(0);
+  }
   await expect(page.locator('.hand-sheet')).toHaveCount(0);
   // `main.layout` is intentionally inert when a privacy handoff is visible.
   // Focus must follow whichever surface the player can currently act on. A seat
@@ -202,7 +234,21 @@ async function playFromHand(page: Page) {
   // real decision or GameOver. Phase may advance again immediately afterward,
   // so a fresh privacy dialog is a valid next surface, not a missing panel.
   const surface = await createBoardDriver(page).settleSeat();
-  if (surface === 'game-over') await expect(page.locator('.game-over')).toBeVisible();
+  if (surface === 'game-over') {
+    await expect(page.locator('.game-over')).toBeVisible();
+  } else {
+    // A handoff does not render the trigger at all (the board behind it is
+    // inert), so only read the closed state once a real surface is back. The
+    // trigger is remounted between frames, hence `poll` rather than an
+    // attribute assertion that can outlive the node.
+    await expect
+      .poll(
+        async () =>
+          page.locator('.hand-trigger').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-expanded'))),
+        { timeout: 15_000 }
+      )
+      .not.toContain('true');
+  }
 }
 
 test.describe('teléfono con puntero táctil', () => {

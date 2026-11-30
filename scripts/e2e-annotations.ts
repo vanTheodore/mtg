@@ -34,7 +34,7 @@ type JsonTest = {
 type JsonSpec = { title?: string; file?: string; line?: number; ok?: boolean; tests?: JsonTest[] };
 type JsonSuite = { file?: string; specs?: JsonSpec[]; suites?: JsonSuite[] };
 
-const MESSAGE_LIMIT = 1_800;
+const MESSAGE_LIMIT = 6_000;
 const MAX_CHECKPOINTS = 8;
 const MAX_CHECKPOINT_LENGTH = 120;
 
@@ -129,6 +129,87 @@ function safeTutorialState(line: string): string | null {
   })}`;
 }
 
+function boundedNumber(value: unknown, min = -10_000, max = 10_000): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) return null;
+  return Math.round(value * 100) / 100;
+}
+
+function safePointerRect(value: unknown): Record<string, number | null> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const rect = value as Record<string, unknown>;
+  return {
+    x: boundedNumber(rect.x), y: boundedNumber(rect.y),
+    width: boundedNumber(rect.width, 0, 10_000), height: boundedNumber(rect.height, 0, 10_000)
+  };
+}
+
+function safePointerElement(value: unknown): unknown {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const element = value as Record<string, unknown>;
+  const style = element.style && typeof element.style === 'object' ? element.style as Record<string, unknown> : {};
+  const classes = typeof element.className === 'string'
+    ? element.className.split(/\s+/).map(safeToken).filter(Boolean).slice(0, 5)
+    : [];
+  const ariaHidden = typeof element.ariaHidden === 'string'
+    ? element.ariaHidden === 'true' ? true : element.ariaHidden === 'false' ? false : null
+    : null;
+  const zIndex = typeof style.zIndex === 'string' && style.zIndex === 'auto'
+    ? 'auto' : boundedNumber(Number(style.zIndex));
+  const opacity = boundedNumber(Number(style.opacity), 0, 1);
+  const overflow = typeof style.overflow === 'string'
+    ? style.overflow.split('/').map(safeToken).slice(0, 2)
+    : [];
+  const rect = safePointerRect(element.rect);
+  return {
+    t: safeToken(element.tag), c: classes, r: safeToken(element.role), h: ariaHidden,
+    disabled: element.disabled === true, inert: element.inert === true,
+    b: rect ? [rect.x, rect.y, rect.width, rect.height] : null,
+    s: {
+      d: safeToken(style.display), v: safeToken(style.visibility), o: opacity,
+      pe: safeToken(style.pointerEvents), p: safeToken(style.position), z: zIndex, ov: overflow
+    }
+  };
+}
+
+function safePointerDiagnostic(line: string): string | null {
+  const value = parseMarker<Record<string, unknown>>(line, 'MESA_E2E_POINTER_DIAGNOSTIC ');
+  if (!value) return null;
+  const frames = Array.isArray(value.frames) ? value.frames.slice(0, 4).map((frame) => {
+    const item = frame && typeof frame === 'object' ? frame as Record<string, unknown> : {};
+    return { connected: item.connected === true, rect: safePointerRect(item.rect) };
+  }) : [];
+  const list = (raw: unknown, limit: number) => Array.isArray(raw) ? raw.slice(0, limit).map(safePointerElement) : [];
+  const app = value.app && typeof value.app === 'object' ? value.app as Record<string, unknown> : {};
+  return `pointer ${JSON.stringify({
+    label: safeToken(value.label), connected: value.connected === true,
+    target: safePointerElement(value.target), ancestors: list(value.ancestors, 8),
+    elementFromPoint: safePointerElement(value.firstHit), overlays: list(Array.isArray(value.hitStack) ? value.hitStack.slice(1) : [], 4), frames,
+    visibleState: safeToken(value.visibilityState), handoffPresent: value.handoffPresent === true,
+    observerRootIsNode: value.observerRootIsNode === true,
+    observerExceptionCount: safeCount(value.observerExceptionCount, 100),
+    app: {
+      waiting: safeToken(app.waiting), viewer: safeCount(app.viewer, 8), busy: app.busy === true,
+      boardHidden: app.boardHidden === 'true' ? true : app.boardHidden === 'false' ? false : null
+    }
+  })}`;
+}
+
+function safePointerTrial(line: string): string | null {
+  const value = parseMarker<Record<string, unknown>>(line, 'MESA_E2E_POINTER_TRIAL ');
+  return value ? `pointer-trial ${JSON.stringify({ label: safeToken(value.label), reason: safeToken(value.reason) })}` : null;
+}
+
+function safeObserverDiagnostic(line: string): string | null {
+  const value = parseMarker<Record<string, unknown>>(line, 'MESA_E2E_OBSERVER_DIAGNOSTIC ');
+  if (!value) return null;
+  return `observer ${JSON.stringify({
+    label: safeToken(value.label),
+    rootIsNode: value.rootIsNode === true,
+    exceptionCount: safeCount(value.exceptionCount ?? value.caughtExceptionCount, 100),
+    pageExceptionCount: safeCount(value.pageExceptionCount, 100)
+  })}`;
+}
+
 function safeTutorialTrace(line: string): string | null {
   const raw = parseMarker<unknown>(line, 'MESA_E2E_TUTORIAL_TRACE ');
   if (!Array.isArray(raw)) return null;
@@ -177,10 +258,11 @@ function safeTutorialTrace(line: string): string | null {
 function safeDiagnostics(result: JsonResult): string {
   const lines = decodeOutput(result).split(/\r?\n/);
   const markers = lines.flatMap((line) => {
-    const safe = safeBoardDiagnostic(line) ?? safeTutorialState(line) ?? safeTutorialTrace(line);
+    const safe = safePointerDiagnostic(line) ?? safePointerTrial(line) ?? safeObserverDiagnostic(line)
+      ?? safeBoardDiagnostic(line) ?? safeTutorialState(line) ?? safeTutorialTrace(line);
     return safe ? [safe] : [];
   });
-  return markers.slice(-3).join(' · ');
+  return markers.slice(-5).join(' · ');
 }
 
 /** Classify failures without publishing Playwright's expected/received content. */

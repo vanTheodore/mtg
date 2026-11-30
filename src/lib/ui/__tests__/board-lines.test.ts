@@ -185,6 +185,30 @@ describe('stack lines', () => {
     });
     expect(stackLines(withStack, anchors)).toEqual([]);
   });
+
+  test('inspection filters arcs to the selected stable Phase object id', () => {
+    const withStack = snapshot({
+      state: { ...snapshot().state, stack: [{ id: 7, source_id: 300 }, { id: 8, source_id: 301 }] },
+      derived: {
+        stack_entry_details: {
+          '7': { targets: [{ target: { Player: 1 } }] },
+          '8': { targets: [{ target: { Player: 0 } }] }
+        }
+      }
+    });
+    const lines = stackLines(withStack, anchors, 8);
+    expect(lines).toHaveLength(1);
+    expect(lines[0].key).toBe('stack:8:0');
+    expect(lines[0].label).toContain('Jugador 1');
+  });
+
+  test('does not synthesize a stack identity from its transient array position', () => {
+    const malformed = snapshot({
+      state: { ...snapshot().state, stack: [{ source_id: 300 }] },
+      derived: { stack_entry_details: { '0': { targets: [{ target: { Player: 1 } }] } } }
+    });
+    expect(stackLines(malformed, anchors)).toEqual([]);
+  });
 });
 
 describe('combat lines', () => {

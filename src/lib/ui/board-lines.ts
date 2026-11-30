@@ -55,6 +55,8 @@ export interface BoardLinesOptions {
   attacks?: Record<string, AttackTarget>;
   /** Local block draft: blocker id → attacker id (`session.blocks`). */
   blocks?: Record<string, ObjectId>;
+  /** Read-only stack inspection selection; filters the shown target arcs. */
+  selectedStackEntryId?: ObjectId | null;
 }
 
 function objectPoint(anchors: Anchors, id: ObjectId): Point | undefined {
@@ -178,16 +180,20 @@ export function targetingLines(
   return lines;
 }
 
-type StackEntry = { id?: number; source_id?: ObjectId; controller?: number };
+type StackEntry = { id: number; source_id?: ObjectId; controller?: number };
 type StackTargetDetail = { targets?: { label?: string; target?: unknown }[]; source_name?: string };
 
 /** Arcs from each stack object to the targets it declared (Phase `StackTargetArcs`). */
-export function stackLines(snapshot: EngineSnapshot | null, anchors: Anchors): BoardLine[] {
+export function stackLines(snapshot: EngineSnapshot | null, anchors: Anchors, selectedStackEntryId?: ObjectId | null): BoardLine[] {
   if (!snapshot) return [];
   const details = (snapshot.derived?.stack_entry_details ?? {}) as Record<string, StackTargetDetail>;
   const lines: BoardLine[] = [];
-  (snapshot.state.stack as StackEntry[] | undefined)?.forEach((entry, index) => {
-    const id = entry.id ?? index;
+  (snapshot.state.stack as StackEntry[] | undefined)?.forEach((entry) => {
+    // Phase's stack-object id is the only stable identity; malformed/legacy rows
+    // without it are omitted rather than keyed by their transient array index.
+    if (typeof entry.id !== 'number') return;
+    const id = entry.id;
+    if (selectedStackEntryId != null && selectedStackEntryId !== id) return;
     const detail = details[String(id)];
     if (!detail?.targets?.length) return;
     const from = (entry.source_id !== undefined ? objectPoint(anchors, entry.source_id) : undefined)
@@ -301,7 +307,7 @@ export function boardLines(
   options: BoardLinesOptions = {}
 ): BoardLine[] {
   return [
-    ...stackLines(snapshot, anchors),
+    ...stackLines(snapshot, anchors, options.selectedStackEntryId),
     ...combatLines(snapshot, anchors, options),
     ...targetingLines(snapshot, anchors)
   ];

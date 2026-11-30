@@ -40,6 +40,7 @@ export const REQUIRED_SCENARIO_FIXTURES = [
   'priority-auto-pass.json',
   'priority-empty.json',
   'priority-low-use.json',
+  'priority-long-stack.json',
   'priority-resolve-own.json',
   'priority-stack.json',
   'privacy-handoff.json',

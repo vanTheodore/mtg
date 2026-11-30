@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { createBoardDriver } from './support/board-driver';
 import { checkpoint } from './support/e2e-checkpoint';
 
@@ -10,15 +10,24 @@ import { checkpoint } from './support/e2e-checkpoint';
  * inspect engine snapshots and wait for revision changes; the UI never predicts
  * a recommendation, legal action or resolution boundary.
  */
+const configuredHandoffMode = new WeakMap<Page, 'turn' | 'every'>();
+const scryfallRoutes = new WeakSet<Page>();
+
 async function openScenario(page: Page, id: string, handoffMode: 'turn' | 'every' = 'turn') {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.addInitScript((mode) => {
-    // Compatibility input: this is migrated to temporary P0 Full Control for
-    // the fixture, preventing an automatic pass from racing the test setup.
-    localStorage.setItem('mesa:autoPass', 'off');
-    localStorage.setItem('mesa:handoffMode', mode);
-  }, handoffMode);
-  await page.route('**/api.scryfall.com/**', (route) => route.abort());
+  if (configuredHandoffMode.get(page) !== handoffMode) {
+    await page.addInitScript((mode) => {
+      // Compatibility input: this is migrated to temporary P0 Full Control for
+      // the fixture, preventing an automatic pass from racing the test setup.
+      localStorage.setItem('mesa:autoPass', 'off');
+      localStorage.setItem('mesa:handoffMode', mode);
+    }, handoffMode);
+    configuredHandoffMode.set(page, handoffMode);
+  }
+  if (!scryfallRoutes.has(page)) {
+    await page.route('**/api.scryfall.com/**', (route) => route.abort());
+    scryfallRoutes.add(page);
+  }
   await page.goto(`/?e2e-scenario=${id}`);
   const app = page.locator('.app');
   await expect(app).toHaveAttribute('data-waiting', /.+/, { timeout: 30_000 });
@@ -178,9 +187,8 @@ test('handoff estricto oculta y después identifica la mano privada del asiento 
   await expect(page.locator('section[aria-label^="Tu mano"] .fallback-name')).toContainText('Spectral Sailor');
 });
 
-test('Resolve All propio no solicita consentimiento compartido', async ({ page }) => {
-  test.setTimeout(180_000);
-  const driver = await openScenario(page, 'priority-resolve-own');
+async function putCounterspellOnStack(page: Page) {
+  const driver = await openScenario(page, 'priority-resolve-own', 'every');
   const beforeCast = await applied(page);
   const bolt = driver.hand.locator('[data-card-id]').filter({ hasText: 'Lightning Bolt' }).first();
   await expect(bolt).toBeVisible();
@@ -213,22 +221,18 @@ test('Resolve All propio no solicita consentimiento compartido', async ({ page }
   await expect(page.locator('.app main[data-board-region]')).toHaveAttribute('aria-hidden', 'true');
   await expect(page.locator('section[aria-label^="Tu mano"]')).toHaveCount(0);
   await handoff.locator('button').click();
-
   const responseCard = driver.hand.locator('[data-card-id]').filter({ hasText: 'Counterspell' }).first();
   await expect(responseCard).toBeVisible();
   await openMoreOptions(page);
   const full = advanced(page).locator('button[data-priority-mode="FullControl"]');
   await full.click();
   await waitForPrioritySync(page, 'FullControl', 0);
-
   await driver.clickCard(responseCard);
+
   const castResponse = panel(page).locator('button').filter({ hasText: 'Lanzar Counterspell' }).first();
   await expect(castResponse).toBeVisible();
   const beforeResponse = await applied(page);
   await castResponse.click();
-  // Counterspell has one legal target in this fixture. Phase can choose it as
-  // part of CastSpell and return directly to Priority, or request an explicit
-  // target choice; both are valid engine paths and must leave it on the stack.
   await expect.poll(async () => {
     const waiting = await page.locator('.app').getAttribute('data-waiting');
     const stackCount = await page.locator('section[aria-label="Pila"] ol li').count();
@@ -244,10 +248,388 @@ test('Resolve All propio no solicita consentimiento compartido', async ({ page }
   await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(beforeResponse);
   await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
   await expect(page.locator('.app')).toHaveAttribute('data-viewer', '1');
-  const stack = page.locator('section[aria-label="Pila"] ol li');
+  const stackPanel = page.locator('section[aria-label="Pila"]');
+  const stack = stackPanel.locator('ol li');
   await expect(stack).toHaveCount(2);
-  await expect(stack.filter({ hasText: 'Counterspell' }).first()).toContainText('Lightning Bolt');
-  await expect(page.locator('section[aria-label="Pila"]')).toHaveAttribute('data-empty', 'false');
+  await expect(stack.nth(0).getByRole('button')).toHaveAttribute('aria-label', /Se resolverá primero: Counterspell/);
+  await expect(stack.nth(1).getByRole('button')).toHaveAttribute('aria-label', /Posición 2: Lightning Bolt/);
+  await expect(stackPanel).toHaveAttribute('data-empty', 'false');
+  return stackPanel;
+}
+
+async function expectPointerSurface(page: Page, locator: import('@playwright/test').Locator, label: string) {
+  await locator.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
+  const hit = await locator.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const actual = document.elementFromPoint(x, y);
+    const center = element.closest('.middle > .center');
+    const centerRect = center?.getBoundingClientRect();
+    return {
+      belongsToTarget: !!actual && (actual === element || element.contains(actual)),
+      actual: actual ? `${actual.tagName.toLowerCase()}.${typeof actual.className === 'string' ? actual.className : ''}` : null,
+      center: centerRect ? { x: centerRect.x, y: centerRect.y, width: centerRect.width, height: centerRect.height, scrollHeight: center!.scrollHeight } : null,
+      target: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
+    };
+  });
+  expect(hit.belongsToTarget, `${label}: centro del control fuera de la superficie interactiva: ${JSON.stringify(hit)}`).toBe(true);
+}
+
+async function inspectStackResponse(page: Page, stackPanel: import('@playwright/test').Locator, input: 'mouse' | 'touch') {
+  const before = await applied(page);
+  const responseRow = stackPanel.getByRole('button', { name: /Se resolverá primero: Counterspell/ });
+  await expectPointerSurface(page, responseRow, 'inspección de Counterspell');
+  if (input === 'touch') await responseRow.scrollIntoViewIfNeeded();
+  if (input === 'mouse') {
+    await responseRow.click();
+  } else {
+    const box = await responseRow.boundingBox();
+    expect(box, 'la fila de Counterspell debe tener área táctil visible').not.toBeNull();
+    await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  }
+  const selectedEntryId = await responseRow.getAttribute('data-stack-entry-id');
+  expect(selectedEntryId, 'Phase stack-entry ID must be a decimal object identity').toMatch(/^\d+$/);
+  // Rows only: the open inspection section also carries `data-stack-entry-id`
+  // for the same identity, and counting it as a third row is not a duplicate.
+  const entryIdentities = await stackPanel.locator('ol li > button[data-stack-entry-id]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-stack-entry-id')));
+  expect(entryIdentities).toHaveLength(2);
+  expect(new Set(entryIdentities).size, 'visible stack rows must keep distinct Phase identities').toBe(entryIdentities.length);
+  await expect(responseRow).toHaveAttribute('aria-pressed', 'true');
+  await expect(responseRow).toHaveAttribute('data-stack-entry-id', selectedEntryId!);
+  const details = stackPanel.locator('.inspection[aria-label="Detalles de Counterspell"]');
+  await expect(details).toHaveAttribute('data-stack-entry-id', selectedEntryId!);
+  await expect(details.locator('[aria-label="Objetivos publicados por Phase"]')).toBeVisible();
+  const target = details.getByRole('button', { name: 'Inspeccionar objetivo Lightning Bolt' });
+  await expect(target).toBeVisible();
+  await expectPointerSurface(page, target, 'inspección del objetivo publicado por Phase');
+  if (input === 'touch') await target.scrollIntoViewIfNeeded();
+  const targetObjectId = await target.getAttribute('data-target-object-id');
+  expect(targetObjectId, 'Phase-published target must have a decimal object identity').toMatch(/^\d+$/);
+  await expect(target).toHaveAttribute('data-target-object-id', targetObjectId!);
+  if (input === 'mouse') {
+    await target.click();
+  } else {
+    const box = await target.boundingBox();
+    expect(box, 'el objetivo publicado debe tener área táctil visible').not.toBeNull();
+    await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  }
+  const dialog = page.getByRole('dialog', { name: 'Carta ampliada' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('h2')).toHaveText('Lightning Bolt');
+  await expect(dialog.locator('[data-card-id]').first()).toHaveAttribute(
+    'data-card-id', await target.getAttribute('data-target-object-id') ?? ''
+  );
+  const closeDialog = dialog.getByRole('button', { name: 'Cerrar' });
+  await expectPointerSurface(page, closeDialog, 'cierre de la inspección ampliada');
+  if (input === 'touch') await closeDialog.scrollIntoViewIfNeeded();
+  if (input === 'mouse') {
+    await closeDialog.click();
+  } else {
+    const box = await closeDialog.boundingBox();
+    expect(box).not.toBeNull();
+    await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  }
+  const closeDetails = stackPanel.getByRole('button', { name: 'Cerrar detalles' });
+  await expectPointerSurface(page, closeDetails, 'cierre de los detalles de Counterspell');
+  if (input === 'touch') await closeDetails.scrollIntoViewIfNeeded();
+  if (input === 'mouse') {
+    await closeDetails.click();
+  } else {
+    const box = await closeDetails.boundingBox();
+    expect(box).not.toBeNull();
+    await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  }
+  await expect(responseRow).toHaveAttribute('aria-pressed', 'false');
+  await expect(details).toHaveCount(0);
+  expect(await applied(page)).toBe(before);
+  await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
+  await expect(page.locator('.app')).toHaveAttribute('data-viewer', '1');
+}
+
+async function capturePriorityContext(page: Page) {
+  return page.evaluate(() => {
+    const app = document.querySelector<HTMLElement>('.app');
+    const decision = document.querySelector<HTMLElement>('section[aria-label="Decisión pendiente"]');
+    const stack = document.querySelector<HTMLElement>('section[aria-label="Pila"]');
+    const preference = JSON.parse(localStorage.getItem('mesa:priorityPreferences') ?? '{}');
+    const viewer = Number(app?.dataset.viewer);
+    return {
+      activeSeat: viewer,
+      activePlayer: app?.dataset.activePlayer ?? null,
+      prioritySeat: app?.dataset.priorityPlayer ?? null,
+      priorityMode: document.querySelector<HTMLElement>('[data-advanced-surface]')?.dataset.enginePriorityMode
+        ?? preference[String(viewer)]?.mode ?? null,
+      decision: decision ? {
+        published: decision.dataset.waiting ?? null,
+        controls: Array.from(decision.querySelectorAll<HTMLButtonElement>('button')).filter((button) => !button.disabled).map((button) => ({
+          text: button.innerText.trim().replace(/\s+/g, ' ').slice(0, 100),
+          key: button.dataset.decisionPrimary ?? button.dataset.decisionAction ?? null
+        }))
+      } : null,
+      revision: Number(app?.dataset.actionsApplied ?? -1),
+      automaticPassesAccepted: Number(app?.dataset.autoPasses ?? 0),
+      autoPassPending: app?.dataset.autoPassPending ?? null,
+      priorityPassPending: app?.dataset.priorityPassPending ?? null,
+      handoff: !!document.querySelector('.handoff'),
+      stack: {
+        count: Number(stack?.dataset.count ?? 0),
+        objects: Array.from(stack?.querySelectorAll<HTMLElement>('[data-stack-entry-id]') ?? []).map((row) => ({
+          id: row.dataset.stackEntryId ?? null,
+          label: row.getAttribute('aria-label')
+        }))
+      }
+    };
+  });
+}
+
+/**
+ * Confirms every privacy handoff published right now, one button at a time.
+ *
+ * Phase can publish the next seat's handoff in the same commit that answers the
+ * previous one, so waiting for the node to disappear is a race: the check waits
+ * for the handoff (or the viewer) to actually change, and stops as soon as no
+ * handoff is published.
+ */
+async function confirmHandoffs(page: Page, limit = 4) {
+  const handoffState = () => page.evaluate(() => {
+    const handoff = document.querySelector<HTMLElement>('.handoff');
+    const app = document.querySelector<HTMLElement>('.app');
+    return {
+      handoff: handoff ? (handoff.querySelector('h2')?.textContent ?? '').trim() : null,
+      viewer: app?.dataset.viewer ?? null
+    };
+  });
+  for (let attempt = 0; attempt < limit; attempt++) {
+    const handoff = page.locator('.handoff');
+    if (!(await handoff.isVisible().catch(() => false))) return;
+    const before = await handoffState();
+    await handoff.locator('button').click();
+    await expect.poll(async () => {
+      const now = await handoffState();
+      return now.handoff === null || now.handoff !== before.handoff || now.viewer !== before.viewer;
+    }, { timeout: 15_000, message: `the handoff confirmed for ${JSON.stringify(before)} must publish a new seat` }).toBe(true);
+  }
+}
+
+async function resolveCounterspellAndContinue(page: Page, testInfo?: TestInfo) {
+  const p1Pass = panel(page).locator('[data-decision-primary]');
+  const beforePriority = await capturePriorityContext(page);
+  const manualP1Pass = p1Pass.filter({ hasText: 'Pasar' });
+  if (beforePriority.activeSeat === 1 && beforePriority.prioritySeat === '1' && await manualP1Pass.isVisible().catch(() => false)) {
+    await manualP1Pass.click();
+    await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(beforePriority.revision);
+  } else {
+    // No manual pass was published: the only acceptable alternative is an
+    // advance Phase itself accepted, proven by its own counters.
+    const advancedByPhase = await expect.poll(async () => {
+      const current = await capturePriorityContext(page);
+      return current.prioritySeat === '0'
+        && (current.revision > beforePriority.revision || current.automaticPassesAccepted > beforePriority.automaticPassesAccepted);
+    }, { timeout: 5_000, message: `Phase should either publish P1's pass or advance priority itself; before=${JSON.stringify(beforePriority)} after=${JSON.stringify(await capturePriorityContext(page))}` }).toBe(true).then(() => true).catch(() => false);
+    if (!advancedByPhase) {
+      throw new Error(`No legal manual pass was published and Phase did not prove an accepted automatic pass: ${JSON.stringify({ before: beforePriority, current: await capturePriorityContext(page) })}`);
+    }
+  }
+  const afterP1Pass = await capturePriorityContext(page);
+  expect(afterP1Pass.prioritySeat, `P1 pass must hand priority to P0: ${JSON.stringify(afterP1Pass)}`).toBe('0');
+  const p0Handoff = page.locator('.handoff');
+  await expect(p0Handoff, `the privacy handoff to P0 must remain visible: ${JSON.stringify(afterP1Pass)}`).toBeVisible();
+  await expect(page.locator('.app main[data-board-region]')).toHaveAttribute('aria-hidden', 'true');
+  await p0Handoff.locator('button').click();
+  // Seat 0's window may be answered by Mesa or already filled by Phase's own
+  // pass; confirming whatever handoff Phase publishes next is the only honest
+  // expectation, and no control is clicked on a seat that is not being shown.
+  await confirmHandoffs(page);
+  await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
+
+  // Seat 0 keeps its own Phase preference: with Standard it may pass its window
+  // automatically, which resolves the stack without any Mesa dispatch. Both
+  // outcomes are legal; the test proves whichever Phase publishes instead of
+  // fabricating a manual pass, and never clicks a control that is not there.
+  const beforeResolution = await capturePriorityContext(page);
+  const p0Pass = panel(page).locator('[data-decision-primary]').filter({ hasText: 'Pasar' });
+  const manualWindow = await expect.poll(async () => {
+    const current = await capturePriorityContext(page);
+    if (current.handoff || current.stack.count === 0) return 'automatic';
+    return (await p0Pass.isVisible().catch(() => false)) ? 'manual' : 'waiting';
+  }, { timeout: 30_000, message: `P0 must either publish a pass or have it accepted by Phase; before=${JSON.stringify(beforeResolution)} current=${JSON.stringify(await capturePriorityContext(page))}` })
+    .not.toBe('waiting').then(() => p0Pass.isVisible().catch(() => false)).catch(() => false);
+
+  let manualDispatches = 0;
+  if (manualWindow) {
+    // Phase can close that window (its own pass, or the next handoff) between
+    // the poll and the click. A bounded attempt keeps the expectation without
+    // hanging on a control that no longer exists; the proof below then has to
+    // come from Phase's published counters.
+    const clicked = await p0Pass.click({ timeout: 5_000 }).then(() => true).catch(() => false);
+    if (clicked) {
+      manualDispatches = 1;
+      await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(beforeResolution.revision);
+    }
+  }
+
+  // Resolution is Phase's: the stack drains, then any handoff produced by the
+  // seat change is confirmed before the next legal action is offered.
+  await expect.poll(async () => (await capturePriorityContext(page)).stack.count, { timeout: 30_000 })
+    .toBe(0);
+  await confirmHandoffs(page);
+  await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
+  const afterResolution = await capturePriorityContext(page);
+  // The proof window starts when P1's pass handed priority to P0: seat 0's
+  // window may be answered by Mesa or filled by Phase before the UI settles.
+  const provenAdvance = afterResolution.revision > afterP1Pass.revision
+    || afterResolution.automaticPassesAccepted > afterP1Pass.automaticPassesAccepted;
+  expect(provenAdvance,
+    `The stack drained only through a Phase-accepted advance; afterP1Pass=${JSON.stringify(afterP1Pass)} after=${JSON.stringify(afterResolution)}`).toBe(true);
+  expect(afterResolution.revision - beforeResolution.revision)
+    .toBeGreaterThanOrEqual(manualDispatches);
+  expect(afterResolution.stack.count).toBe(0);
+
+  const history = page.locator('section[aria-label="Registro de la partida"]');
+  await history.locator('details summary').click();
+  await expect(history).toContainText('Lightning Bolt fue contrarrestado.');
+  if (testInfo) await page.screenshot({ path: testInfo.outputPath('stack-counterspell-resolved-1440.png'), animations: 'disabled' });
+  checkpoint('stack response: Phase resolvió Counterspell y retiró Lightning Bolt de la pila');
+
+  const nextAction = panel(page).locator('[data-decision-primary]');
+  await expect(nextAction).toBeVisible();
+  const beforeNextAction = await applied(page);
+  await nextAction.click();
+  await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(beforeNextAction);
+  checkpoint('stack response: la interacción posterior vuelve a ejecutar una acción legal');
+}
+
+test('Resolve All propio no solicita consentimiento compartido', async ({ page }, testInfo) => {
+  test.setTimeout(180_000);
+  const stackPanel = await putCounterspellOnStack(page);
+
+  // Targets are deliberately inspect-on-demand: first inspect the actual
+  // response row, then assert its Phase-published spell target.
+  // Opening a target's card view is read-only: it must not dispatch a game action.
+  const responseEntry = stackPanel.getByRole('button', { name: /Se resolverá primero: Counterspell/ });
+  const beforeInspect = await applied(page);
+  checkpoint('stack inspect: preparar enfoque teclado de la respuesta superior');
+  await responseEntry.focus();
+  checkpoint('stack inspect: respuesta superior recibió foco');
+  await page.keyboard.press('Enter');
+  checkpoint('stack inspect: Enter activó la inspección de la respuesta');
+  await expect(responseEntry).toHaveAttribute('aria-pressed', 'true');
+  checkpoint('stack inspect: la selección accesible quedó marcada');
+  const responseDetails = stackPanel.locator('.inspection[aria-label="Detalles de Counterspell"]');
+  await expect(responseDetails).toBeVisible();
+  await expect(responseDetails.locator('[aria-label="Objetivos publicados por Phase"]')).toBeVisible();
+  await expect(responseEntry).toHaveAttribute('data-stack-entry-id', /^\d+$/);
+  const inspectTarget = responseDetails.getByRole('button', { name: 'Inspeccionar objetivo Lightning Bolt' });
+  await expect(inspectTarget).toBeVisible();
+  await expect(inspectTarget).toHaveAttribute('data-target-object-id', /^\d+$/);
+  await expect(responseDetails.locator('.target')).toHaveCount(1);
+  checkpoint('stack inspect: mostrar el objetivo publicado por Phase dentro de Counterspell');
+  await page.screenshot({ path: testInfo.outputPath('stack-response-selected-1440.png'), animations: 'disabled' });
+  checkpoint('stack inspect: abrir inspección de objetivo sin acción');
+  await inspectTarget.click();
+  const inspection = page.getByRole('dialog', { name: 'Carta ampliada' });
+  await expect(inspection).toBeVisible();
+  await expect(inspection.locator('h2')).toHaveText('Lightning Bolt');
+  await expect(inspection.locator('[data-card-id]').first()).toHaveAttribute(
+    'data-card-id', await inspectTarget.getAttribute('data-target-object-id') ?? ''
+  );
+  checkpoint('stack inspect: validar la identidad publicada del objetivo');
+  await page.screenshot({ path: testInfo.outputPath('stack-target-inspection-1440.png'), animations: 'disabled' });
+  expect(await applied(page)).toBe(beforeInspect);
+  await inspection.getByRole('button', { name: 'Cerrar' }).click();
+  expect(await applied(page)).toBe(beforeInspect);
+  await expect(responseDetails).toBeVisible();
+  await stackPanel.getByRole('button', { name: 'Cerrar detalles' }).click();
+  expect(await applied(page)).toBe(beforeInspect);
+  await expect(responseDetails).toHaveCount(0);
+  await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
+  checkpoint('stack inspect: cerrar detalles sin cambiar decisión ni consumir prioridad');
+  await resolveCounterspellAndContinue(page, testInfo);
+});
+
+for (let repetition = 1; repetition <= 20; repetition += 1) {
+  test(`respuesta Counterspell repetición ${repetition} de 20: lanzar, inspeccionar, resolver y recuperar`, async ({ page }) => {
+    // Each repetition is a whole journey: two real casts, a touch/mouse
+    // inspection with three dialogs and Phase's resolution. Under a sharded
+    // 2-worker Chromium box the default 120 s is not a correctness budget, and
+    // every assertion below keeps its own (much shorter) waits.
+    test.setTimeout(240_000);
+    const stackPanel = await putCounterspellOnStack(page);
+    await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
+    await expect(page.locator('.app')).toHaveAttribute('data-viewer', '1');
+    await expect(stackPanel.locator('ol li')).toHaveCount(2);
+    await expect(stackPanel.locator('ol li').first().getByRole('button'))
+      .toHaveAttribute('aria-label', /Se resolverá primero: Counterspell/);
+    await inspectStackResponse(page, stackPanel, 'mouse');
+    await resolveCounterspellAndContinue(page);
+  });
+}
+
+test.describe('inspección táctil de la respuesta', () => {
+  test.use({ hasTouch: true });
+  test('tap inspecciona Counterspell y su objetivo sin alterar prioridad, luego Phase resuelve', async ({ page }) => {
+    const stackPanel = await putCounterspellOnStack(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const before = await applied(page);
+    await inspectStackResponse(page, stackPanel, 'touch');
+    expect(await applied(page)).toBe(before);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await resolveCounterspellAndContinue(page);
+  });
+});
+
+test('pila activa e hit-testing en la matriz responsive 320–1920 px', async ({ page }, testInfo) => {
+  const stackPanel = await putCounterspellOnStack(page);
+  const viewports = [
+    { width: 320, height: 844 }, { width: 375, height: 812 },
+    { width: 390, height: 844 }, { width: 768, height: 1024 },
+    { width: 1024, height: 768 }, { width: 1280, height: 720 },
+    { width: 1440, height: 900 }, { width: 1920, height: 1080 }
+  ];
+  for (const [index, { width, height }] of viewports.entries()) {
+    const theme = index % 2 === 0 ? 'light' : 'dark';
+    await page.getByRole('button', { name: 'Ajustes' }).click();
+    await page.getByRole('combobox', { name: 'Tema' }).selectOption(theme);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await page.getByRole('button', { name: 'Cerrar' }).click();
+    await page.setViewportSize({ width, height });
+    await expect(stackPanel).toBeVisible();
+    await expect(stackPanel.locator('ol li')).toHaveCount(2);
+    const dimensions = await page.locator('.layout').evaluate((node) => ({ client: node.clientWidth, scroll: node.scrollWidth }));
+    expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.client + 1);
+    await inspectStackResponse(page, stackPanel, 'mouse');
+    await page.screenshot({ path: testInfo.outputPath(`stack-counterspell-${width}.png`), animations: 'disabled' });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await resolveCounterspellAndContinue(page);
+
+  // The extended view is seeded by Phase GameScenario using eleven accepted
+  // real casts. It stresses the same rail's own scrollport without inventing
+  // stack entries or bypassing the engine's legality checks.
+  const longDriver = await openScenario(page, 'priority-long-stack');
+  const longStack = page.locator('section[aria-label="Pila"]');
+  await expect(longStack).toHaveAttribute('data-count', '11');
+  await expect(longStack.locator('ol li')).toHaveCount(3);
+  await longStack.getByRole('button', { name: 'Ver los 11 objetos' }).click();
+  const longRows = longStack.locator('ol li');
+  await expect(longRows).toHaveCount(11);
+  const lastRow = longRows.last().getByRole('button');
+  await expectPointerSurface(page, lastRow, 'última fila de la pila extensa');
+  const rail = await page.locator('.middle').evaluate((node) => ({ client: node.clientHeight, scroll: node.scrollHeight, top: node.scrollTop }));
+  expect(rail.scroll).toBeGreaterThan(rail.client);
+  expect(rail.top).toBeGreaterThan(0);
+  const longName = longRows.filter({ hasText: 'Swords to Plowshares' }).getByRole('button').first();
+  await expect(longName).toContainText('Swords to Plowshares');
+  await expectPointerSurface(page, longName, 'nombre extenso de carta en la pila');
+  const beforeInspection = await applied(page);
+  await longName.click();
+  await expect(longName).toHaveAttribute('aria-pressed', 'true');
+  await expect(longStack.locator('.inspection[aria-label="Detalles de Swords to Plowshares"]')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('stack-long-names-expanded-1440.png'), animations: 'disabled' });
+  await longStack.getByRole('button', { name: 'Cerrar detalles' }).click();
+  expect(await applied(page)).toBe(beforeInspection);
+  expect(await longDriver.app.getAttribute('data-waiting')).toBe('Priority');
 });
 
 test('una pila vacía no se presenta como Resolve All satisfactorio', async ({ page }) => {
