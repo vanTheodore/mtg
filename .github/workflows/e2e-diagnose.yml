@@ -12,6 +12,7 @@ on:
           - custom
           - ward
           - ux-priority
+          - ux-stack
           - ux-decision
           - ux-hand
           - tutorial
@@ -126,6 +127,7 @@ jobs:
             case "$PRESET" in
               ward) SPECS_RAW="tests/e2e/up136-ward.spec.ts" ;;
               ux-priority) SPECS_RAW="tests/e2e/ux-priority.spec.ts"; WORKERS="${INPUT_WORKERS:-2}" ;;
+              ux-stack) SPECS_RAW="tests/e2e/ux-priority.spec.ts tests/e2e/stack-panel.spec.ts"; WORKERS="${INPUT_WORKERS:-2}" ;;
               ux-decision) SPECS_RAW="tests/e2e/ux-decision.spec.ts"; WORKERS="${INPUT_WORKERS:-2}" ;;
               ux-hand) SPECS_RAW="tests/e2e/arena-hand-sheet.spec.ts tests/e2e/hand-overflow-evidence.spec.ts"; WORKERS="${INPUT_WORKERS:-2}" ;;
               tutorial) SPECS_RAW="tests/e2e/tutorial.spec.ts" ;;

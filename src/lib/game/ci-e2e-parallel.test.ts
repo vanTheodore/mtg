@@ -609,7 +609,11 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
       {
         name: 'target_priority_sync',
         specs: ['tests/e2e/ux-priority.spec.ts', 'tests/e2e/up136-ward.spec.ts'],
-        expected: 8
+        // UX-STACK 1.0.5: ux-priority.spec.ts grew from 6 to 28 tests (20
+        // Counterspell repetitions + stack/inspection contracts); the count
+        // is the real catalog size, reconciled with the contractual check
+        // below (every legacy test exists verbatim in the shard catalog).
+        expected: 30
       },
       {
         name: 'target_double_dispatch',
@@ -666,7 +670,7 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
       }
       totalLegacyTests += subItems.length;
     }
-    expect(totalLegacyTests).toBe(26);
+    expect(totalLegacyTests).toBe(48);
 
     // Single authorized Scryfall conditional skip exists in images-live.spec.ts
     const scryfallTest = fullTests.find(
