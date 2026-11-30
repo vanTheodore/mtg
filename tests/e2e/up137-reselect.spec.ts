@@ -56,4 +56,18 @@ test('UP-137.1: CR 508.7 — el cliente reselectiona el objetivo del atacante y 
     (e) => e.kind === 'response' && e.workerId === answers[0].workerId && e.id === answers[0].id
   );
   expect(reply).toMatchObject({ reply: { ok: true, waiting: 'Priority' } });
+
+  // Phase's own combat state confirms the reselection: the single attacker
+  // now attacks Jace, and the defending player follows (CR 508.5 + 508.7a).
+  // This reads the public DTO (state.combat.attackers), not a local
+  // projection: no combat rules are re-implemented in Mesa.
+  const attackers = (reply as { reply?: { attackers?: unknown } }).reply?.attackers;
+  expect(attackers).toEqual([
+    {
+      object_id: expect.any(Number),
+      defending_player: 1,
+      attack_target: { type: 'Planeswalker', data: jaceId },
+      blocked: false
+    }
+  ]);
 });
