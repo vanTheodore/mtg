@@ -89,6 +89,23 @@ test('an empty topology is not a window: the engine seats the attacker alone', (
   expect(entryAttackPrompt(null)).toBeNull();
 });
 
+test('UP-137: an absent purpose is EnterAttacking (CR 508.4, the serde default)', () => {
+  expect(entryAttackPrompt(withWaiting(entry()))!.purpose).toBe('EnterAttacking');
+  expect(entryAttackPrompt(withWaiting(entry({ purpose: { type: 'EnterAttacking' } })))!.purpose).toBe(
+    'EnterAttacking'
+  );
+});
+
+test('UP-137: purpose Reselect (CR 508.7) is carried through, unknown values fall back', () => {
+  const prompt = entryAttackPrompt(withWaiting(entry({ purpose: { type: 'Reselect' } })))!;
+  expect(prompt.purpose).toBe('Reselect');
+  expect(prompt.objectId).toBe(408);
+  expect(entryAttackPrompt(withWaiting(entry({ purpose: { type: 'SomethingElse' } })))!.purpose).toBe(
+    'EnterAttacking'
+  );
+  expect(entryAttackPrompt(withWaiting(entry({ purpose: 'Reselect' })))!.purpose).toBe('EnterAttacking');
+});
+
 test('the seat defaults to the viewer when the engine sends no player', () => {
   const prompt = entryAttackPrompt(withWaiting(entry({ player: undefined }), 2))!;
   expect(prompt.player).toBe(2);

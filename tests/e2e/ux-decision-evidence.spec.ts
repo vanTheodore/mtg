@@ -46,6 +46,10 @@ const OUT = process.env.MESA_EVIDENCE_OUT
   ?? fileURLToPath(new URL(`../../test-results/ux-decision/${VARIANT}/`, import.meta.url));
 const EVIDENCE_DIR = OUT.endsWith('/') ? OUT : `${OUT}/`;
 
+// Acumula mediciones en memoria y escribe `metrics.json` en `afterAll`,
+// por lo que los casos dentro de este archivo deben ejecutarse en serie.
+test.describe.configure({ mode: 'serial' });
+
 const VIEWPORTS = [
   { width: 320, height: 844, slug: '320x844' },
   { width: 375, height: 844, slug: '375x844' },

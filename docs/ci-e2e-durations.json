@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "baselineRunId": "46192348587",
+  "notes": "Historical 1-worker Chromium execution estimates in seconds on ubuntu-latest (Standard_D4ads_v5). Used by scripts/e2e-shard-plan.ts for LPT (Longest Processing Time First) shard load balancing. Unknown specs default to defaultSpecSeconds.",
+  "defaultSpecSeconds": 12,
+  "perTestOverridesSeconds": {
+    "ux-themes.spec.ts": {
+      "los dos temas no pintan lo mismo": 4,
+      "default": 66
+    },
+    "ux-lab.spec.ts": {
+      "default": 2.2
+    }
+  },
+  "specTotalsSeconds": {
+    "accessibility.spec.ts": 14,
+    "arena-card-tools-reachability.spec.ts": 10,
+    "arena-chrome-budget.spec.ts": 9,
+    "arena-hand-sheet.spec.ts": 58,
+    "arena-quality-gate.spec.ts": 28,
+    "arena-scene-evidence.spec.ts": 11,
+    "arena-touch-play.spec.ts": 18,
+    "arena-viewport-matrix.spec.ts": 22,
+    "card-faces.spec.ts": 14,
+    "game.spec.ts": 32,
+    "hand-overflow-evidence.spec.ts": 24,
+    "hud-auto-hide.spec.ts": 10,
+    "images-live.spec.ts": 1,
+    "images-scryfall.spec.ts": 12,
+    "landscape-short.spec.ts": 10,
+    "lesson-07-instant-response.spec.ts": 24,
+    "PhaseLineLayer.spec.ts": 9,
+    "tutorial-cta.spec.ts": 10,
+    "tutorial-rail-scroll.spec.ts": 12,
+    "tutorial.spec.ts": 36,
+    "ui-deck-10e.spec.ts": 22,
+    "ui-game.spec.ts": 30,
+    "up136-ward.spec.ts": 20,
+    "ux-decision.spec.ts": 42,
+    "ux-priority.spec.ts": 22,
+    "visibility.spec.ts": 28
+  }
+}

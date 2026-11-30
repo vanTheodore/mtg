@@ -21,6 +21,9 @@ const MODES: ModeCase[] = [
   { key: 'full-control', label: 'Control completo', engineMode: 'FullControl' }
 ];
 
+// Acumula filas en memoria y escribe `metrics.json` en `afterAll`: mantener en serie.
+test.describe.configure({ mode: 'serial' });
+
 interface RequestTrace {
   kind: 'request'; at: number; id: number; workerId: number; op: number; payload: {
     actor?: number;

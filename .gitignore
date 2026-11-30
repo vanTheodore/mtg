@@ -20,4 +20,5 @@ Cargo.sandbox.lock
 
 target-*/
 vendor/
+.cache/
 # Chromium fetched from npm for Linux E2E (scripts/fetch-chromium.ts).

@@ -9,6 +9,7 @@
 // recursion limit of 128 (a future-incompatibility error on newer toolchains).
 #![recursion_limit = "512"]
 
+mod issue_11393_occurrence_boundaries;
 mod issue_8079_past_in_flames_flashback;
 pub mod support;
 
@@ -203,6 +204,7 @@ mod ivory_gargoyle_temporal_and_skip_tail;
 mod jace_vryns_prodigy_transform;
 mod jace_wielder_empty_library_win;
 mod jagged_lightning_each_of_two_targets;
+mod jasmine_boreal_blocking;
 mod jaws_of_defeat;
 mod jeskai_ascendancy_pump_untap_anaphora_6857;
 mod jev_nine_cards;
@@ -271,6 +273,7 @@ mod lictor_opponent_entered_this_turn;
 mod life_and_limb_sylvan_advocate;
 mod life_at_stake_both_choosers_6965;
 mod life_changed_this_turn_quantity;
+mod life_total_saturation;
 mod lifeblood_hydra_shared_equal_to_quantity;
 mod lightning_dart_disjunctive_color_instead;
 mod liliana_dreadhorde_multi_dies;
@@ -352,6 +355,7 @@ mod mimeoplasm_interactive_exile;
 mod minimus_containment_treasure_grant;
 mod mirror_march_copy_token_exile;
 mod mirror_strike_redirect;
+mod misleading_signpost_reselect_attack_target;
 mod mizzixs_mastery;
 mod modal_enters_becomes_choice;
 mod modal_mode_labels;
@@ -543,6 +547,7 @@ mod purged_source_matches_filter_lki;
 mod put_sticker_class;
 mod put_target_count_entry_counters;
 mod pyromancy_random_discard_cost;
+mod quark_humble_proprietor_cant_sacrifice;
 mod queen_velocity_skip_turns;
 mod queen_velocity_upkeep;
 mod quick_draw_target_opponent;

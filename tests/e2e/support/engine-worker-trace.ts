@@ -24,6 +24,13 @@ export interface WorkerTraceResponse {
     actions_applied?: number;
     waiting?: string;
     phase?: string;
+    /** UP-137.1: Phase's own combat attackers (object, defending player, target). */
+    attackers?: Array<{
+      object_id: number;
+      defending_player: number;
+      attack_target: { type: string; data: number };
+      blocked: boolean;
+    }>;
   };
   error?: string;
 }
@@ -52,6 +59,12 @@ export async function installEngineWorkerTrace(page: Page): Promise<void> {
         actions_applied?: number;
         waiting?: string;
         phase?: string;
+        attackers?: Array<{
+          object_id: number;
+          defending_player: number;
+          attack_target: { type: string; data: number };
+          blocked: boolean;
+        }>;
       };
       error?: string;
     };
@@ -83,7 +96,8 @@ export async function installEngineWorkerTrace(page: Page): Promise<void> {
               viewer: reply.viewer,
               actions_applied: reply.actions_applied,
               waiting: reply.state?.waiting_for?.type,
-              phase: reply.state?.phase
+              phase: reply.state?.phase,
+              attackers: reply.state?.combat?.attackers
             },
             error: message.error
           });
