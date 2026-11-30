@@ -43,6 +43,7 @@ async function main(): Promise<void> {
   git(['fetch', '--depth', '1', 'origin', `refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}`]);
   const manifest = JSON.parse(git(['show', `origin/${BRANCH}:manifest.json`])) as {
     commit: string; run: number; engine_sha256: string;
+    e2e_engine_sha256?: string; scenarios_sha256?: string;
   };
   const wanted = arg('--commit') ?? head;
   if (manifest.commit !== wanted) {
@@ -72,6 +73,53 @@ async function main(): Promise<void> {
   }
   console.log(`Motor Phase instalado desde el puente de CI (run ${manifest.run}, ${head.slice(0, 12)}): ` +
     `${(wasm.length / (1024 * 1024)).toFixed(1)} MiB en static/wasm/.`);
+
+  if (manifest.e2e_engine_sha256) await installE2E(manifest.e2e_engine_sha256);
+  if (manifest.scenarios_sha256) await installScenarios(manifest.scenarios_sha256);
+}
+
+function publishedBlob(name: string): string {
+  return git(['show', `origin/${BRANCH}:${name}`]);
+}
+
+/** E2E engine: the same wasm the `e2e-scenarios` feature builds for Chromium. */
+async function installE2E(expected: string): Promise<void> {
+  const cached = join(root, '.git', 'handoff-e2e.b64');
+  const encoded = await readFile(cached, 'utf8').catch(async () => {
+    const value = publishedBlob('mtg_engine_wasm_e2e.wasm.gz.b64');
+    writeFileSync(cached, value);
+    return value;
+  });
+  const wasm = Bun.gunzipSync(Buffer.from(encoded.trim(), 'base64'));
+  const digest = createHash('sha256').update(wasm).digest('hex');
+  if (digest !== expected) throw new Error(`SHA-256 del motor E2E no coincide (publicado ${expected}, recibido ${digest}).`);
+  const output = join(root, 'static', 'wasm-e2e');
+  rmSync(output, { recursive: true, force: true });
+  mkdirSync(output, { recursive: true });
+  writeFileSync(join(output, 'mtg_engine_wasm_e2e.wasm'), wasm);
+  writeFileSync(join(output, 'mtg_engine_wasm_e2e.wasm.sha256'), `${digest}  mtg_engine_wasm_e2e.wasm\n`);
+  console.log(`Motor E2E instalado desde el puente de CI: ${(wasm.length / (1024 * 1024)).toFixed(1)} MiB en static/wasm-e2e/.`);
+}
+
+/** Real GameScenario fixtures produced by the native generator, never hand-built. */
+async function installScenarios(expected: string): Promise<void> {
+  const cached = join(root, '.git', 'handoff-scenarios.b64');
+  const encoded = await readFile(cached, 'utf8').catch(async () => {
+    const value = publishedBlob('e2e-scenarios.tar.gz.b64');
+    writeFileSync(cached, value);
+    return value;
+  });
+  const tarball = Bun.gunzipSync(Buffer.from(encoded.trim(), 'base64'));
+  const digest = createHash('sha256').update(tarball).digest('hex');
+  if (digest !== expected) throw new Error(`SHA-256 de los escenarios no coincide (publicado ${expected}, recibido ${digest}).`);
+  const output = join(root, 'static', 'e2e-scenarios');
+  rmSync(output, { recursive: true, force: true });
+  mkdirSync(output, { recursive: true });
+  const archive = join(root, '.git', 'handoff-scenarios.tar.gz');
+  writeFileSync(archive, tarball);
+  const untar = Bun.spawnSync(['tar', '-xzf', archive, '-C', join(root, 'static')], { stdout: 'inherit', stderr: 'inherit' });
+  if (untar.exitCode !== 0) throw new Error('No se pudieron extraer los escenarios E2E.');
+  console.log('Escenarios E2E instalados desde el puente de CI en static/e2e-scenarios/.');
 }
 
 if (import.meta.main) {

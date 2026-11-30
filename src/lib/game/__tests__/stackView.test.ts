@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { EngineSnapshot } from '#lib/engine/types.ts';
-import { stackRows, visibleStackRows } from '../stackView.ts';
+import { stackRowLabel, stackRowVisibleText, stackRows, visibleStackRows } from '../stackView.ts';
 
 function fixture(count = 1): EngineSnapshot {
   const stack = Array.from({ length: count }, (_, index) => ({
@@ -76,5 +76,24 @@ describe('Phase stack display projection', () => {
 
   test('an empty stack stays empty', () => {
     expect(stackRows(fixture(0))).toEqual([]);
+  });
+
+  test('the accessible name contains the visible row text verbatim (WCAG 2.5.3)', () => {
+    const rows = stackRows(fixture(2));
+    rows[0].groupCount = 3;
+    // axe `label-content-name-mismatch` requires the visible text tokens to be a
+    // contiguous run of the accessible name: no extra word may sit in between.
+    for (const [index, row] of rows.entries()) {
+      const visible = stackRowVisibleText(row);
+      const label = stackRowLabel(row, index);
+      const words = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+      const visibleWords = words(visible);
+      const labelWords = words(label);
+      const start = labelWords.findIndex((_, i) => visibleWords.every((word, j) => labelWords[i + j] === word));
+      expect(start, `${label} debe contener ${visible} de forma contigua`).toBeGreaterThanOrEqual(0);
+      expect(label.endsWith(visible)).toBe(true);
+    }
+    expect(stackRowLabel(rows[0], 0)).toBe(`Se resolverá primero: ${stackRowVisibleText(rows[0])}`);
+    expect(stackRowLabel(rows[1], 1)).toStartWith('Posición 2: ');
   });
 });

@@ -49,6 +49,25 @@ export function visibleStackRows(rows: StackRow[], expanded: boolean): StackRow[
   return expanded || rows.length <= 3 ? rows : rows.slice(0, 3);
 }
 
+/**
+ * Text a stack row shows on screen: name, kind and controller. The `rank` badge
+ * is decorative (`aria-hidden`), so it is intentionally not part of this run.
+ */
+export function stackRowVisibleText(row: StackRow): string {
+  const group = row.groupCount > 1 ? ` · ×${row.groupCount}` : '';
+  return `${row.name} ${row.kind} · Jugador ${row.controller + 1}${group}`;
+}
+
+/**
+ * Accessible name of a stack row. It starts with `stackRowVisibleText` so the
+ * visible label is a contiguous run of the name (WCAG 2.5.3 / axe
+ * `label-content-name-mismatch`); the resolution position is only a prefix.
+ */
+export function stackRowLabel(row: StackRow, index: number): string {
+  const position = row.isTop ? 'Se resolverá primero' : `Posición ${index + 1}`;
+  return `${position}: ${stackRowVisibleText(row)}`;
+}
+
 export function stackRows(snapshot: EngineSnapshot | null): StackRow[] {
   if (!snapshot) return [];
   const stack = snapshot.state.stack as StackEntry[];

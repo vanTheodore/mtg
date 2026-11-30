@@ -51,20 +51,40 @@ jobs:
           CARGO_TARGET_DIR: target-wasm
           CARGO_LOCKED: "1"
         run: bun run engine:build
+      - name: Build the E2E engine and the real GameScenario fixtures
+        env:
+          CARGO_TARGET_DIR: target-wasm
+          CARGO_LOCKED: "1"
+        run: |
+          set -euo pipefail
+          bun run engine:build-e2e
+          test -s static/wasm-e2e/mtg_engine_wasm_e2e.wasm
+          bun scripts/e2e-scenarios.ts
+          test -s static/e2e-scenarios/priority-resolve-own.json
+          test -s static/e2e-scenarios/priority-long-stack.json
+          test -s static/e2e-scenarios/reselect-attack-target.json
       - name: Package the same files Mesa CI records
         run: |
           set -euo pipefail
           WASM=static/wasm/mtg_engine_wasm.wasm
+          E2E_WASM=static/wasm-e2e/mtg_engine_wasm_e2e.wasm
           test -s "$WASM"
+          test -s "$E2E_WASM"
           mkdir -p /tmp/handoff
           sha256sum "$WASM" > /tmp/handoff/mtg_engine_wasm.wasm.sha256
+          sha256sum "$E2E_WASM" > /tmp/handoff/mtg_engine_wasm_e2e.wasm.sha256
           sha256sum Cargo.lock > /tmp/handoff/Cargo.lock.sha256
           rustc -Vv > /tmp/handoff/rustc-version.txt
           cp "$WASM" /tmp/handoff/mtg_engine_wasm.wasm
           gzip -9 -c /tmp/handoff/mtg_engine_wasm.wasm | base64 -w 0 > /tmp/handoff/mtg_engine_wasm.wasm.gz.b64
-          printf '{\n  "commit": "%s",\n  "run": %s,\n  "engine_sha256": "%s",\n  "workflow": "wasm-handoff"\n}\n' \
+          gzip -9 -c "$E2E_WASM" | base64 -w 0 > /tmp/handoff/mtg_engine_wasm_e2e.wasm.gz.b64
+          tar -C static -czf /tmp/handoff/e2e-scenarios.tar.gz e2e-scenarios
+          gzip -9 -c /tmp/handoff/e2e-scenarios.tar.gz | base64 -w 0 > /tmp/handoff/e2e-scenarios.tar.gz.b64
+          printf '{\n  "commit": "%s",\n  "run": %s,\n  "engine_sha256": "%s",\n  "e2e_engine_sha256": "%s",\n  "scenarios_sha256": "%s",\n  "workflow": "wasm-handoff"\n}\n' \
             "$GITHUB_SHA" "$GITHUB_RUN_ID" \
-            "$(cut -d' ' -f1 /tmp/handoff/mtg_engine_wasm.wasm.sha256)" > /tmp/handoff/manifest.json
+            "$(cut -d' ' -f1 /tmp/handoff/mtg_engine_wasm.wasm.sha256)" \
+            "$(cut -d' ' -f1 /tmp/handoff/mtg_engine_wasm_e2e.wasm.sha256)" \
+            "$(sha256sum /tmp/handoff/e2e-scenarios.tar.gz | cut -d' ' -f1)" > /tmp/handoff/manifest.json
           ls -l /tmp/handoff
       - name: Publish on the disposable ci/wasm-artifacts branch
         env:
@@ -74,7 +94,9 @@ jobs:
           cd /tmp/handoff
           git init -q -b ci/wasm-artifacts publish
           cd publish
-          cp ../manifest.json ../mtg_engine_wasm.wasm.gz.b64 ../mtg_engine_wasm.wasm.sha256 ../Cargo.lock.sha256 ../rustc-version.txt .
+          cp ../manifest.json ../mtg_engine_wasm.wasm.gz.b64 ../mtg_engine_wasm.wasm.sha256 \
+            ../mtg_engine_wasm_e2e.wasm.gz.b64 ../mtg_engine_wasm_e2e.wasm.sha256 \
+            ../e2e-scenarios.tar.gz.b64 ../Cargo.lock.sha256 ../rustc-version.txt .
           git config user.name 'mesa-ci'
           git config user.email 'mesa-ci@users.noreply.github.com'
           git add -A

@@ -2,7 +2,7 @@
   import { session } from '#lib/game/session.svelte.ts';
   import { parseTarget } from '#lib/game/interaction.ts';
   import { seatStatus } from '#lib/ui/phases.ts';
-  import { stackRows, visibleStackRows } from '#lib/game/stackView.ts';
+  import { stackRowLabel, stackRows, visibleStackRows } from '#lib/game/stackView.ts';
   import { isHidden } from '#lib/game/cards.ts';
   import type { GameObject, ObjectId } from '#lib/engine/types.ts';
 
@@ -81,7 +81,7 @@
             class="stack-object"
             type="button"
             aria-pressed={session.selectedStackEntryId === row.id}
-            aria-label={`${row.isTop ? 'Se resolverá primero' : `Posición ${index + 1}`}: ${row.name}, ${row.kind}, controlador Jugador ${row.controller + 1}`}
+            aria-label={stackRowLabel(row, index)}
             data-stack-entry-id={row.id}
             onclick={() => select(row.id)}
           >
@@ -147,10 +147,11 @@
   .stack-list li { min-width: 0; }
   .stack-object { display: flex; align-items: center; gap: .5rem; width: 100%; min-height: 42px; padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 9px; color: var(--ink); background: var(--surface-raised, rgb(255 255 255 / 5%)); text-align: left; cursor: pointer; }
   .stack-object:hover, .stack-object:focus-visible { border-color: var(--accent, #d8a35d); outline: 2px solid transparent; }
-  .stack-list li.top .stack-object { border-inline-start: 3px solid #d8a35d; }
+  .stack-list li.top .stack-object { border-inline-start: 3px solid var(--accent, #d8a35d); }
   .stack-list li.selected .stack-object { box-shadow: 0 0 0 2px rgb(167 139 250 / 45%); }
   .rank { flex: 0 0 auto; min-width: 3.4rem; color: var(--ink-muted); font-size: .61rem; font-weight: 800; letter-spacing: .04em; }
-  .top .rank { color: #d8a35d; }
+  /* Theme token, not the dark-theme gold: #d8a35d on the light surface is 2.21:1. */
+  .top .rank { color: var(--accent, #d8a35d); }
   .object-copy { display: grid; min-width: 0; gap: .08rem; }
   .object-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .82rem; }
   .object-meta { color: var(--ink-muted); font-size: .69rem; }
@@ -160,7 +161,7 @@
   .inspection p { margin: 0; color: var(--ink-muted); line-height: 1.4; }
   .inspection .description { color: var(--ink); white-space: pre-wrap; }
   .inspection-title { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem; }
-  .pending { color: #fbbf24; font-size: .68rem; }
+  .pending { color: var(--accent, #fbbf24); font-size: .68rem; }
   .targets { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem; }
   .target-label { color: var(--ink-muted); }
   .target { border: 1px solid rgb(167 139 250 / 50%); border-radius: 999px; padding: .18rem .45rem; color: var(--ink); background: rgb(167 139 250 / 10%); font: inherit; font-size: .7rem; }
