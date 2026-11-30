@@ -62,9 +62,11 @@ test('UP-137.1: CR 508.7 — el cliente reselectiona el objetivo del atacante y 
   // This reads the public DTO (state.combat.attackers), not a local
   // projection: no combat rules are re-implemented in Mesa.
   const attackers = (reply as { reply?: { attackers?: unknown } }).reply?.attackers;
-  expect(attackers).toEqual([
+  expect(attackers).toHaveLength(1);
+  // toMatchObject: Phase also serializes band_id (null outside bands); the
+  // assertion pins the reselected target, not the whole struct shape.
+  expect(attackers).toMatchObject([
     {
-      object_id: expect.any(Number),
       defending_player: 1,
       attack_target: { type: 'Planeswalker', data: jaceId },
       blocked: false
