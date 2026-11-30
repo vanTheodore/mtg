@@ -1,6 +1,6 @@
 # UX-STACK 1.0 — auditoría y entrega
 
-**Estado:** PR #81 Draft. UX-STACK 1.0.5 (2026-11-30) reconcilió la rama sobre `main` certificado (`6df2f17ba44c803ad2e8fe02758f5ca6aea80bfd`) y corrigió los bloqueos de accesibilidad, hojas fijas y expectativas de pase que quedaban abiertos. Ver «Seguimiento UX-STACK 1.0.5» al final: ahí están la causa raíz medida, la corrección y la evidencia.
+**Estado:** **cerrada y certificada en `main`.** PR #81 se fusionó con merge commit `ed5a534b90b4c8ed3413df342e4d2d857062e389` (padres `6df2f17ba44c803ad2e8fe02758f5ca6aea80bfd` + `f679a2c5992d30aac273d99feba8b6d3cc36cada`), la Mesa CI de push `46498986520` está en verde (14/14 jobs) y la instalación real de WASM en Windows se verificó desde el nuevo HEAD. Ver §7 «Cierre definitivo» al final.
 **Base aprobada:** `6df2f17ba44c803ad2e8fe02758f5ca6aea80bfd` (`main` con TECH-CI 1.0.1 y UP-137). Historia UX-STACK previa: `1c4e6dcb7154a4f78a559b0b8c6248685675beac`.  
 **Phase:** `0.137.0`, pin inmutable `66849f22df02f3d954f82344953726793e6c6680`.  
 **Regla de arquitectura:** Phase sigue siendo la única autoridad. Mesa proyecta el DTO filtrado, envía sólo acciones legales y no predice resultados.
@@ -180,3 +180,91 @@ La certificación exige cero fallos y cero retries, así que se auditó una ines
 Ninguno de los cambios relaja una aserción de producto: el primero elimina una carrera del arnés, el segundo distingue «Phase sigue avanzando» de «no hay panel» y el tercero comprueba el mismo contrato (hoja cerrada) por el nodo que sí es estable en lugar de por el que se desmonta.
 
 Verificación: `arena-touch-play.spec.ts` 16/16 corridas verdes en local, las 9 specs que usan `board-driver` 80/80 (`arena-viewport-matrix`, `game`, `stack-panel`, `ui-deck-10e`, `ui-game`, `ux-decision`, `ux-priority`, `arena-hand-sheet`, `arena-hand-fan`) y el run `46489074732` —14 jobs, `Required CI gate` incluido— en verde sobre `cfa29ce`, sin retries.
+
+## 7. Cierre definitivo — merge autorizado (2026-11-30)
+
+### 7.1 Preflight
+
+| Comprobación | Resultado |
+|---|---|
+| HEAD local y remoto | `f679a2c5992d30aac273d99feba8b6d3cc36cada` en ambos (`git rev-parse HEAD` = `git ls-remote origin refs/heads/arena/eb90889f-mtg`) |
+| Árbol de trabajo | limpio (`git status --porcelain` vacío) |
+| `main` remoto | `6df2f17ba44c803ad2e8fe02758f5ca6aea80bfd`; ancestro de HEAD, 0 commits detrás |
+| PR #81 | `MERGEABLE` / `CLEAN`, sin conflictos, `headRefOid` = HEAD aprobado |
+| Mesa CI del HEAD | run `46490970229`, **14/14 jobs en verde**, `Required CI gate` incluido |
+| Chromium | **359 descubiertas · 358 aprobadas · 1 omitida autorizada · 0 fallidas · 0 con reintentos · 0 inestables · 0 duplicadas entre shards · 0 descubiertas sin ejecutar** |
+| Omisión autorizada | `images-live.spec.ts` (opt-in por `MESA_SCRYFALL_LIVE`, presente en `OPT_IN_SKIP_FILES` de `scripts/e2e-summary.ts`) |
+| UX-PRIORITY evidence | **7/7** (`ux-priority-evidence.spec.ts` aporta los 7 tests del job) |
+| UX-DECISION evidence | 7/7 (`ux-decision-evidence.spec.ts`) |
+| TECH-CI y UP-137 | preservados: `6df2f17` es padre del merge, `docs/TECH-CI-1.0.md` y `tests/e2e/up137-reselect.spec.ts` intactos en el árbol integrado |
+
+La cifra de 359 sale del catálogo real: `--list --grep-invert 'MESA_EVIDENCE_UX_(DECISION|PRIORITY)'` (el mismo filtro que usa `ci.yml`) descubre 359 pruebas sobre 373 totales; las 14 restantes son las 7 de cada spec de evidencia visual, que corren en sus propios jobs. El gate falla si aparece un fallo, un reintento, un inestable, un duplicado entre shards, una omitida no autorizada o una descubierta sin ejecutar, así que su verde equivale a la tabla anterior.
+
+No se abrió otra ronda de refactorización ni se amplió el alcance.
+
+### 7.2 Merge
+
+- PR #81 salió de Draft y se fusionó con **merge commit** `ed5a534b90b4c8ed3413df342e4d2d857062e389`, verificando antes que `headRefOid` seguía siendo `f679a2c`.
+- Padres comprobados: `6df2f17ba44c803ad2e8fe02758f5ca6aea80bfd` y `f679a2c5992d30aac273d99feba8b6d3cc36cada`, en ese orden.
+- Integridad del árbol: el árbol del merge (`c1c7e16e74c1a3a8f266058f6508664be3533880`) es **idéntico** al que produce un `git merge-tree --write-tree` independiente de los dos padres, y `git diff ed5a534 f679a2c` está vacío (no hubo deriva de contenido).
+- Diferencia integrada frente a la base: **416 archivos, +1685 / −110**.
+- Pin de Phase intacto: `docs/PHASE-UPSTREAM-PIN.json` en el merge sigue en `0.137.0` / `66849f22df02f3d954f82344953726793e6c6680`, `sourceSha256` sin cambios. No se actualizó Phase y no se desplegó.
+
+### 7.3 Certificación post-merge (Mesa CI sobre el nuevo `main`)
+
+Run `46498986520` sobre `ed5a534`, 19:47:01 → 20:04:37 UTC (**17m36s**), **14/14 jobs en verde**.
+
+| Job | Duración | Resultado |
+|---|---:|---|
+| `scope` | 14s | success |
+| `static` | 45s | success |
+| `Production WASM (content-addressed)` | 21s | success — **reutilizado** |
+| `E2E WASM (content-addressed)` | 20s | success — **reutilizado** |
+| `GameScenario fixtures (content-addressed)` | 8m36s | success — **reconstruido** |
+| `Native parity and explicit mechanics scenarios` | 46s | success — binarios reutilizados, paridad **ejecutada en fresco** |
+| `browser (1)` | 5m29s | success |
+| `browser (2)` | 5m36s | success |
+| `browser (3)` | 6m10s | success |
+| `browser (4)` | 7m40s | success |
+| `UX-DECISION baseline and result evidence` | 4m25s | success |
+| `UX-PRIORITY evidence (three Phase modes and live responses)` | 59s | success |
+| `Chromium global gate` | 51s | success |
+| `Required CI gate` | 3s | success |
+
+**Reutilización frente a reconstrucción** (lo que dicen los pasos, no una suposición):
+
+- Producción y E2E **reutilizan** sus WASM desde la caché direccionada por contenido: los pasos `Install Rust toolchain`, `Compile & pack … (on cache miss)` y `Save … cache` quedaron **skipped**; sólo corrieron `Restore`, `Check & verify restored …` y la verificación certificada de op5. Las identidades ya se habían compilado y guardado en el run de la PR (`46490970229`), y el contenido del motor no cambió en el merge.
+- Los dos artefactos siguen **separados**: `mtg-engine-wasm` (15.407.014 B) y `mtg-engine-wasm-e2e` (15.473.454 B), cada uno verificado con su propia comprobación de separación/capacidad.
+- Los **fixtures sí se reconstruyeron**: `GameScenario fixtures` fue el único job con *cache miss* (8m36s frente a 14s en el run de la PR) — instaló Rust, generó, empaquetó y guardó una caché nueva. Es el artefacto que realmente cambió en la entrega.
+- Los binarios de validación nativa se reutilizaron (compilación *skipped*), pero `Execute fresh native parity & rules scenarios (never cached)` se ejecutó siempre: la paridad nunca se certifica desde caché.
+- Artefactos subidos por el run: `e2e-scenario-fixtures`, `mtg-engine-wasm`, `mtg-engine-wasm-e2e`, `engine-reports`, `playwright-shard-1..4`, `playwright-results`, `ux-decision-evidence` (56,9 MB), `ux-priority-evidence` (9,7 MB).
+- Fixtures exigidos presentes en el árbol certificado: `static/e2e-scenarios/priority-long-stack.json` y `static/e2e-scenarios/reselect-attack-target.json`, declarados en el conjunto certificado de `scripts/engine-cache.ts` y verificados por el paso `Verify certified GameScenario fixtures`.
+
+### 7.4 Windows: instalación real de WASM desde el nuevo HEAD
+
+El workflow `windows-install-smoke.yml` se dispara solo tras una CI verde en `main`, pero su job de Windows queda omitido si el commit no toca el contrato del instalador. Aquí no lo toca: el run automático `46502161730` marcó `Hosted Windows runner: CLI and installer contracts` como **skipped** (sin contarlo como aprobación), así que se ejecutó de forma explícita.
+
+Run `46502228635` (`workflow_dispatch` sobre `main`, `ed5a534`): **success**, job `Hosted Windows runner: CLI and installer contracts` completo, incluidos `Installer test cases (selection, SHA256 and rejection)`, `Bundled catalog and backgrounds are in checkout` y `Download and hash-verify the real motor from the same main HEAD` (descarga real del WASM, comprobación de que no está versionado y de tamaño > 1 MB).
+
+### 7.5 Evidencia visual disponible
+
+- `docs/evidence/ux-stack-1.0.5/` — cinco JPEG reales de Chromium con Phase 0.137.0: Counterspell e inspección a 320, 390, 768 y 1440 px, más la pila larga.
+- Artefactos de CI de cada run: `ux-decision-evidence` (baseline + resultado y comparación cuantitativa) y `ux-priority-evidence` (tres modos de Phase y respuestas vivas), regenerados en el run post-merge `46498986520`.
+
+### 7.6 Limitaciones residuales
+
+**Del DTO de Phase, no defectos de Mesa.** Mesa proyecta lo que Phase publica y no calcula reglas; estas brechas se cierran en Phase o con una operación nueva del puente, no con UI:
+
+1. **No existe `previewManaPayment` en el ABI.** Mesa ofrece el modo del DTO (`CastPaymentMode::AutoExceptSacrificialMana`) pero no puede mostrar fuentes previstas ni «maná sacrificial evitado» como resultado. Cerrarlo requiere una operación nueva del puente WASM (fuera de esta entrega).
+2. **`combat_damage_suggestion` está disponible y no se consume.** Se detecta su presencia para no construir un predictor paralelo; mostrarla con garantías es trabajo futuro.
+3. **Semántica de copia genérica insuficiente para etiquetar con certeza.** Cualquier etiqueta de copia más rica exige primero una misión de contrato sobre el DTO.
+4. **`Blight.count` con `{type:"AnnouncedX", maximum}`.** La UI dice X y **no** evalúa el máximo; energía y giro se leen como `AbilityCost`, no se convierten en maná.
+5. **Reducciones y legalidad vienen fijadas por Phase** en la zona de anuncio; Mesa no calcula descuentos, asequibilidad ni rutas de pago, así que no puede adelantar un coste antes de que Phase publique la ventana.
+
+**De Mesa, y ninguna abierta sobre la superficie certificada:**
+
+- La inestabilidad de `arena-touch-play.spec.ts` era del arnés, no del producto, y quedó corregida y medida (§6); reproducía también en `origin/main` limpio. No hay defecto de producto conocido en la superficie entregada.
+- `docs/screenshots/*.png` los reescriben las corridas de evidencia: hay que restaurarlos antes de commitear (`git checkout -- docs/screenshots`). Es higiene del repositorio, no un fallo de la app.
+- El job de Windows sólo verifica si el instalador cambió; para certificar instalaciones fuera de ese caso hay que dispararlo a mano, como se hizo aquí.
+
+**UX-STACK 1.0 queda cerrada definitivamente.** La integración está certificada por el run `46498986520` sobre `ed5a534` y por la verificación real en Windows `46502228635`. No se inicia UX-TARGETING en esta rama, no se actualiza Phase y no se despliega.
