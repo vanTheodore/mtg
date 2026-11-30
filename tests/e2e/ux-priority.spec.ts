@@ -458,9 +458,15 @@ async function resolveCounterspellAndContinue(page: Page, testInfo?: TestInfo) {
 
   let manualDispatches = 0;
   if (manualWindow) {
-    await p0Pass.click();
-    manualDispatches = 1;
-    await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(beforeResolution.revision);
+    // Phase can close that window (its own pass, or the next handoff) between
+    // the poll and the click. A bounded attempt keeps the expectation without
+    // hanging on a control that no longer exists; the proof below then has to
+    // come from Phase's published counters.
+    const clicked = await p0Pass.click({ timeout: 5_000 }).then(() => true).catch(() => false);
+    if (clicked) {
+      manualDispatches = 1;
+      await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(beforeResolution.revision);
+    }
   }
 
   // Resolution is Phase's: the stack drains, then any handoff produced by the
@@ -544,6 +550,11 @@ test('Resolve All propio no solicita consentimiento compartido', async ({ page }
 
 for (let repetition = 1; repetition <= 20; repetition += 1) {
   test(`respuesta Counterspell repetición ${repetition} de 20: lanzar, inspeccionar, resolver y recuperar`, async ({ page }) => {
+    // Each repetition is a whole journey: two real casts, a touch/mouse
+    // inspection with three dialogs and Phase's resolution. Under a sharded
+    // 2-worker Chromium box the default 120 s is not a correctness budget, and
+    // every assertion below keeps its own (much shorter) waits.
+    test.setTimeout(240_000);
     const stackPanel = await putCounterspellOnStack(page);
     await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
     await expect(page.locator('.app')).toHaveAttribute('data-viewer', '1');

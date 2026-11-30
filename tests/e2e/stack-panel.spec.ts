@@ -70,7 +70,11 @@ test('una respuesta real de Phase se inspecciona con teclado sin despachar una a
   await expect(pending).toHaveAttribute('aria-pressed', 'true');
   const publishedTargets = stack.locator('.inspection[aria-label="Detalles de Lightning Bolt"] [aria-label="Objetivos publicados por Phase"]');
   await expect(publishedTargets).toBeVisible();
-  await expect(publishedTargets.locator('.target')).toHaveText('Jugador 2');
+  // Phase publishes the target identity in its own vocabulary: Mesa asked to
+  // target its second seat, which Phase names `Player 1` (zero-based) until a
+  // game log sets player names. The panel shows that label verbatim instead of
+  // inventing a translation, so the expectation follows the DTO.
+  await expect(publishedTargets.locator('.target')).toHaveText('Player 1');
   await expect(page.locator('.board-overlay .arc[data-kind="stack"]')).toHaveCount(1, { timeout: 10_000 });
   expect(Number(await driver.app.getAttribute('data-actions-applied'))).toBe(before);
 

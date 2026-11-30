@@ -30,7 +30,7 @@
     "images-scryfall.spec.ts": 12,
     "landscape-short.spec.ts": 10,
     "lesson-07-instant-response.spec.ts": 24,
-    "stack-panel.spec.ts": 12,
+    "stack-panel.spec.ts": 24,
     "tutorial-cta.spec.ts": 10,
     "tutorial-rail-scroll.spec.ts": 12,
     "tutorial.spec.ts": 36,
@@ -38,7 +38,7 @@
     "ui-game.spec.ts": 30,
     "up136-ward.spec.ts": 20,
     "ux-decision.spec.ts": 42,
-    "ux-priority.spec.ts": 90,
+    "ux-priority.spec.ts": 140,
     "visibility.spec.ts": 28
   }
 }
