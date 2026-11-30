@@ -539,7 +539,12 @@ jobs:
       CARGO_TARGET_DIR: target-phase-retained
       CARGO_BUILD_JOBS: '1'
       CARGO_INCREMENTAL: '0'
-      RUSTFLAGS: '-Zcrate-attr=feature(if_let_guard) -Zcrate-attr=feature(let_chains) -Zthreads=1 -Zshare-generics -Zmir-opt-level=0'
+      # `slice_as_chunks` is the one library feature the retained upstream tests
+      # use that this pinned toolchain still gates (`Vec::as_chunks`, stabilised
+      # after nightly-2025-03-02). Enabling it here keeps the upstream test files
+      # byte-identical instead of editing them, exactly like `if_let_guard` and
+      # `let_chains` are already enabled for the productive builds.
+      RUSTFLAGS: '-Zcrate-attr=feature(if_let_guard) -Zcrate-attr=feature(let_chains) -Zcrate-attr=feature(slice_as_chunks) -Zthreads=1 -Zshare-generics -Zmir-opt-level=0'
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
