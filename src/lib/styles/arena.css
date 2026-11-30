@@ -1125,15 +1125,24 @@
        y la ficha vivía en 522…558, así que el panel se la comía entera. */
     bottom: calc(var(--phase-chip-h, 2.6rem) + 4.6rem + env(safe-area-inset-bottom, 0px));
     z-index: 30;
-    max-height: calc(100dvh - 8rem);
+    /* Un panel que llega al borde superior deja de ser una hoja y pasa a ser la
+       pantalla: con «Más opciones» y los controles avanzados desplegados medía
+       716 de 844 px y tapaba la pila entera, así que la fila de Counterspell no
+       se podía ni inspeccionar con el dedo (hit-testing sobre
+       `p.consequence`). El tope deja siempre una banda de mesa por encima; lo
+       que no cabe se desplaza dentro de la propia hoja. */
+    max-height: min(calc(100dvh - 8rem), 62dvh);
     /* El panel no desplaza entero: desplaza su explicación. Los botones con la
        decisión de Phase se quedan siempre a la vista, también cuando la guía
        ocupa cuatro líneas en un teléfono girado (medido: 8 px de scroll
-       interno en 844×390 y el último botón fuera del alcance del puntero). */
+       interno en 844×390 y el último botón fuera del alcance del puntero). El
+       `auto` es la red de seguridad para el contenido desplegado que no es una
+       acción: nunca queda nada inalcanzable. */
     display: flex;
     flex-direction: column;
     gap: .3rem;
-    overflow: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     border-radius: 14px;
     border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
     box-shadow: 0 -10px 26px rgb(0 0 0 / 30%);
@@ -1289,6 +1298,15 @@
     /* La mano ya no está en esta región (M10 la saca a su propia fila), así que
        el HUD se pega al borde inferior del tablero con 8 px de aire. */
     bottom: .5rem;
+    /* Un HUD pegado que crece más que la pantalla deja su parte alta fuera del
+       alcance del puntero: medido a 768×1024 con «Más opciones» y los controles
+       avanzados desplegados, la fila de Counterspell quedaba en y=-51 y
+       `elementFromPoint` devolvía null, así que no se podía inspeccionar. El
+       tope convierte el rail en su propio scrollport, igual que el de
+       escritorio. */
+    max-height: calc(100dvh - 6rem);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
     z-index: 25;
     /* El tablero pasa por detrás: el HUD necesita fondo propio. */
     background: color-mix(in srgb, var(--surface) 94%, transparent);

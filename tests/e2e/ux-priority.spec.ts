@@ -290,7 +290,9 @@ async function inspectStackResponse(page: Page, stackPanel: import('@playwright/
   }
   const selectedEntryId = await responseRow.getAttribute('data-stack-entry-id');
   expect(selectedEntryId, 'Phase stack-entry ID must be a decimal object identity').toMatch(/^\d+$/);
-  const entryIdentities = await stackPanel.locator('[data-stack-entry-id]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-stack-entry-id')));
+  // Rows only: the open inspection section also carries `data-stack-entry-id`
+  // for the same identity, and counting it as a third row is not a duplicate.
+  const entryIdentities = await stackPanel.locator('ol li > button[data-stack-entry-id]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-stack-entry-id')));
   expect(entryIdentities).toHaveLength(2);
   expect(new Set(entryIdentities).size, 'visible stack rows must keep distinct Phase identities').toBe(entryIdentities.length);
   await expect(responseRow).toHaveAttribute('aria-pressed', 'true');
@@ -381,6 +383,35 @@ async function capturePriorityContext(page: Page) {
   });
 }
 
+/**
+ * Confirms every privacy handoff published right now, one button at a time.
+ *
+ * Phase can publish the next seat's handoff in the same commit that answers the
+ * previous one, so waiting for the node to disappear is a race: the check waits
+ * for the handoff (or the viewer) to actually change, and stops as soon as no
+ * handoff is published.
+ */
+async function confirmHandoffs(page: Page, limit = 4) {
+  const handoffState = () => page.evaluate(() => {
+    const handoff = document.querySelector<HTMLElement>('.handoff');
+    const app = document.querySelector<HTMLElement>('.app');
+    return {
+      handoff: handoff ? (handoff.querySelector('h2')?.textContent ?? '').trim() : null,
+      viewer: app?.dataset.viewer ?? null
+    };
+  });
+  for (let attempt = 0; attempt < limit; attempt++) {
+    const handoff = page.locator('.handoff');
+    if (!(await handoff.isVisible().catch(() => false))) return;
+    const before = await handoffState();
+    await handoff.locator('button').click();
+    await expect.poll(async () => {
+      const now = await handoffState();
+      return now.handoff === null || now.handoff !== before.handoff || now.viewer !== before.viewer;
+    }, { timeout: 15_000, message: `the handoff confirmed for ${JSON.stringify(before)} must publish a new seat` }).toBe(true);
+  }
+}
+
 async function resolveCounterspellAndContinue(page: Page, testInfo?: TestInfo) {
   const p1Pass = panel(page).locator('[data-decision-primary]');
   const beforePriority = await capturePriorityContext(page);
@@ -389,6 +420,8 @@ async function resolveCounterspellAndContinue(page: Page, testInfo?: TestInfo) {
     await manualP1Pass.click();
     await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(beforePriority.revision);
   } else {
+    // No manual pass was published: the only acceptable alternative is an
+    // advance Phase itself accepted, proven by its own counters.
     const advancedByPhase = await expect.poll(async () => {
       const current = await capturePriorityContext(page);
       return current.prioritySeat === '0'
@@ -404,17 +437,49 @@ async function resolveCounterspellAndContinue(page: Page, testInfo?: TestInfo) {
   await expect(p0Handoff, `the privacy handoff to P0 must remain visible: ${JSON.stringify(afterP1Pass)}`).toBeVisible();
   await expect(page.locator('.app main[data-board-region]')).toHaveAttribute('aria-hidden', 'true');
   await p0Handoff.locator('button').click();
-  await expect(page.locator('.app')).toHaveAttribute('data-viewer', '0');
+  // Seat 0's window may be answered by Mesa or already filled by Phase's own
+  // pass; confirming whatever handoff Phase publishes next is the only honest
+  // expectation, and no control is clicked on a seat that is not being shown.
+  await confirmHandoffs(page);
   await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
 
-  const p0Pass = panel(page).locator('[data-decision-primary]');
-  await expect(p0Pass).toContainText('Pasar');
-  const beforeCounterspellResolution = await applied(page);
-  await p0Pass.click();
-  await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(beforeCounterspellResolution);
+  // Seat 0 keeps its own Phase preference: with Standard it may pass its window
+  // automatically, which resolves the stack without any Mesa dispatch. Both
+  // outcomes are legal; the test proves whichever Phase publishes instead of
+  // fabricating a manual pass, and never clicks a control that is not there.
+  const beforeResolution = await capturePriorityContext(page);
+  const p0Pass = panel(page).locator('[data-decision-primary]').filter({ hasText: 'Pasar' });
+  const manualWindow = await expect.poll(async () => {
+    const current = await capturePriorityContext(page);
+    if (current.handoff || current.stack.count === 0) return 'automatic';
+    return (await p0Pass.isVisible().catch(() => false)) ? 'manual' : 'waiting';
+  }, { timeout: 30_000, message: `P0 must either publish a pass or have it accepted by Phase; before=${JSON.stringify(beforeResolution)} current=${JSON.stringify(await capturePriorityContext(page))}` })
+    .not.toBe('waiting').then(() => p0Pass.isVisible().catch(() => false)).catch(() => false);
+
+  let manualDispatches = 0;
+  if (manualWindow) {
+    await p0Pass.click();
+    manualDispatches = 1;
+    await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(beforeResolution.revision);
+  }
+
+  // Resolution is Phase's: the stack drains, then any handoff produced by the
+  // seat change is confirmed before the next legal action is offered.
+  await expect.poll(async () => (await capturePriorityContext(page)).stack.count, { timeout: 30_000 })
+    .toBe(0);
+  await confirmHandoffs(page);
   await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
-  await expect(page.locator('.app')).toHaveAttribute('data-viewer', '0');
-  await expect(page.locator('section[aria-label="Pila"] ol li')).toHaveCount(0);
+  const afterResolution = await capturePriorityContext(page);
+  // The proof window starts when P1's pass handed priority to P0: seat 0's
+  // window may be answered by Mesa or filled by Phase before the UI settles.
+  const provenAdvance = afterResolution.revision > afterP1Pass.revision
+    || afterResolution.automaticPassesAccepted > afterP1Pass.automaticPassesAccepted;
+  expect(provenAdvance,
+    `The stack drained only through a Phase-accepted advance; afterP1Pass=${JSON.stringify(afterP1Pass)} after=${JSON.stringify(afterResolution)}`).toBe(true);
+  expect(afterResolution.revision - beforeResolution.revision)
+    .toBeGreaterThanOrEqual(manualDispatches);
+  expect(afterResolution.stack.count).toBe(0);
+
   const history = page.locator('section[aria-label="Registro de la partida"]');
   await history.locator('details summary').click();
   await expect(history).toContainText('Lightning Bolt fue contrarrestado.');
