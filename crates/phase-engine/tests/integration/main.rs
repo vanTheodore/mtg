@@ -9,10 +9,14 @@
 // clippy's 512 KB `large_unopt_stack_frames` default. Test threads run with
 // RUST_MIN_STACK = 16 MiB (.cargo/config.toml) and server runtime threads with 32 MiB.
 #![allow(clippy::large_unopt_stack_frames)]
-#[path = "../../src/source_census.rs"]
 mod gorbag_assault_suit_when_you_do;
 mod mana_spent_to_activate;
 mod polukranos_escape;
+// `source_census` lives in `src/` (it is `#![cfg(test)]`, so it only compiles as
+// part of a test target). The `#[path]` attribute has to sit on the module it
+// describes; this registration carried it one item too high, which only
+// surfaced when UP-138 started compiling the retained tree in CI.
+#[path = "../../src/source_census.rs"]
 mod source_census;
 
 mod abdel_adrian_animate_dead_altar_board;
@@ -243,6 +247,7 @@ mod total_war_attacking_player_scope;
 mod types_ability;
 mod types_statics;
 mod ultimate_spider_man_mass_counter_double;
+mod unpreventable_damage_prevention_effects;
 mod unstoppable_slasher_half_life;
 mod ureni_attack_trigger;
 mod vengeful_ancestor_goaded_attack_trigger;

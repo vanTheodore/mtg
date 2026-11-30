@@ -560,22 +560,29 @@ jobs:
             -o scripts/audit-resolution-face-casting.sh
           test "$(git hash-object scripts/audit-resolution-face-casting.sh)" = \
             "39bd4a9d04bcdf4ca7ea81eb71dad6c21af5e069"
-      - name: Link the rules submodules the retained roots resolve by name
+      - name: Link the paths the retained roots resolve by name
         run: |
           ln -s rules/attractions.rs crates/phase-engine/tests/integration/attractions.rs
           ln -s rules/battle.rs crates/phase-engine/tests/integration/battle.rs
+          # Two retained upstream tests `include_str!` the upstream bridge
+          # (`crates/engine-wasm/src/lib.rs`). Mesa renamed that crate to
+          # `mtg-engine-wasm`, so a link keeps the ORIGINAL upstream path
+          # compiling instead of editing the upstream file.
+          ln -s mtg-engine-wasm crates/engine-wasm
       - name: Compile the retained integration roots without executing them
         run: |
           set -o pipefail
+          failed=0
           for target in integration integration_2 integration_3 integration_4 integration_5; do
             echo "::group::cargo test -p phase-engine --test $target --no-run"
             if ! cargo test --locked -p phase-engine --test "$target" --no-run 2>&1 | tee "/tmp/$target-build.log"; then
-              echo "::endgroup::"
-              # The job log itself is unreachable from some networks; annotations
-              # are plain JSON on api.github.com, so surface the first failure
-              # here instead of only at the end of the loop.
+              # Keep going: a broken module can be shared by several roots, and
+              # one run that reports every failing root is worth five that stop
+              # at the first. The job log itself is unreachable from some
+              # networks, so each failure is annotated from the log we keep.
               bun scripts/rust-annotations.ts "/tmp/$target-build.log"
-              exit 1
+              failed=1
             fi
             echo "::endgroup::"
           done
+          exit "$failed"
