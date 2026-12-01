@@ -306,7 +306,34 @@ la ejecución, no de una tabla escrita a mano:
 
 Viewports: 320×844, 375×812, 768×1024, 1280×720, 1440×900 y 844×390 (horizontal).
 
-<!-- METRICS_PENDING -->
+### 9.1 Medición publicada (run 46622984184, `0c8fc71`)
+
+| Medida | Valor |
+| --- | --- |
+| Escenarios medidos | 4 (`target-cast`, `target-arc-trail`, `target-optional`, `targetAway`) |
+| Mediciones (escenario × viewport) | 24 |
+| Anuncios documentados (`announcementVisible`) | 24 / 24 |
+| Respuestas despachadas (`answerDispatched`) | 18 (las 18 de los tres escenarios de motor; el de laboratorio no despacha) |
+| Lado menor del control tocable más pequeño | 44 px |
+| Desbordamiento horizontal máximo | 0 px |
+| Proporción máxima de pantalla que ocupa el anuncio | 0.628 |
+| `axe` `critical`/`serious` en el anuncio (1440×900) | 0 |
+
+Las 18 respuestas despachadas son el número que importa: cada una es un
+`ChooseTarget` que salió de un control del anuncio y que Phase aceptó, con
+`actions_applied` avanzando en el snapshot. Los 6 restantes son el escenario de
+laboratorio, que por diseño no tiene motor detrás.
+
+El `smallestTapSidePx` de la primera ejecución verde de la tanda fue **36 px**: el
+botón «Sin objetivo» heredaba el recorte a 36 px que el panel de decisión aplica en
+girado (844×390) para que todos los botones quepan en dos filas. El anuncio no
+hereda ese recorte (`arena.css`, regla `[data-target-prompt] .actions > button`), y
+la prueba de evidencia ahora exige ≥ 44 px por escenario y viewport, así que la
+cifra no puede volver a bajar sin que falle el job.
+
+La misma ejecución dejó el resto del gate en verde: 372 de 373 pruebas de Chromium
+(la única omitida es la de red real a Scryfall, que ya se omitía antes), sin
+omisiones inesperadas y sin fallos en las 28 pruebas obligatorias.
 
 ## 10. Decisiones arquitectónicas
 
@@ -334,8 +361,8 @@ Viewports: 320×844, 375×812, 768×1024, 1280×720, 1440×900 y 844×390 (horiz
 **Implementado en esta entrega.** Selección directa en campo/asientos/pila/zonas;
 anuncio semántico con progreso, obligación, clase e intención; omisión de un
 objetivo opcional cuando el motor la publica; guarda por asiento con aviso inerte;
-atajos de teclado y toque; pruebas con motor real para cuatro escenarios nuevos y
-evidencia medida en cinco viewports.
+atajos de teclado y toque; pruebas con motor real para los escenarios de objetivos
+que el pin publica y evidencia medida en seis viewports.
 
 **No disponible en Phase 0.137.0 (no es un defecto de Mesa).**
 - No hay deshacer por ranura ni volver a la anterior: el contrato no lo publica.
