@@ -60,9 +60,10 @@ function represented(): string[] {
 }
 
 test('the engine still declares the variants this port counts against', () => {
-  // UP-136 adds UnlessBlightChoice. A pin bump that changes this number
-  // has to move this constant and the docs' census together.
-  expect(variants().length).toBe(150);
+  // UP-136 added UnlessBlightChoice; UP-139 (Phase 0.138.0) adds
+  // LibraryTopArrangement and ChooseDrawStepOrder. A pin bump that changes this
+  // number has to move this constant and the docs' census together.
+  expect(variants().length).toBe(152);
 });
 
 test('every represented name is a real variant of the pinned engine', () => {

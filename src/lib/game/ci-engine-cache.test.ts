@@ -214,8 +214,8 @@ describe('Content-addressed engine artifacts & mandatory invalidation/corruption
       // 66849f22 to 59cc9f8a within the same declared workspace version
       // (0.137.0, upstream never bumped it), so the commit is what invalidates
       // the 4 content-addressed identities, not a version string.
-      expect(id.phasePinCommit).toBe('59cc9f8a332336f2a5749a6873f3002906ac228f');
-      expect(id.phasePinVersion).toBe('0.137.0');
+      expect(id.phasePinCommit).toBe('caf6fad44aa06b6e6c5f8856f5f437d1d7786d16');
+      expect(id.phasePinVersion).toBe('0.138.0');
     }
     expect(readFileSync('docs/PHASE-UPSTREAM-PIN.json', 'utf8')).toBe(pinBefore);
   });
@@ -292,7 +292,7 @@ describe('Content-addressed engine artifacts & mandatory invalidation/corruption
       'docs/PHASE-UPSTREAM-PIN.json',
       JSON.stringify(
         {
-          version: '0.137.0',
+          version: '0.138.0',
           commit: '93e91574f4bd03974a0e90fdeb0724beb1cb3f9b',
           sourceSha256: 'c'.repeat(64),
           trees: [{ source: 'crates/engine', local: 'crates/phase-engine', sha256: 'd'.repeat(64) }]
