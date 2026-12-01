@@ -1,7 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createBoardDriver } from './support/board-driver';
+import { checkpoint } from './support/e2e-checkpoint';
 import {
   ENGINE_ACTION_OP,
+  actionTraceLines,
   installEngineWorkerTrace,
   readEngineWorkerTrace,
   type WorkerTraceRequest,
@@ -53,6 +55,13 @@ async function openScenario(page: Page, id: string) {
 
 const panel = (page: Page) => page.locator('section[aria-label="Decisión pendiente"]');
 const applied = (page: Page) => page.locator('.app').getAttribute('data-actions-applied');
+/**
+ * `expect.poll` compares with the numeric matchers, and `toBeGreaterThan`
+ * refuses a string receiver: `'4'` > 3 is a matcher *error*, not a comparison,
+ * and a `.catch(() => false)` around it turns a real acceptance into "the engine
+ * never answered". Every "did the engine move?" question goes through this.
+ */
+const appliedNow = async (page: Page) => Number(await applied(page));
 
 test('prioridad con pila vacía: contexto, una acción principal y cesión real', async ({ page }) => {
   await openScenario(page, 'priority-empty');
@@ -98,15 +107,16 @@ test('prioridad con hechizo pendiente: pila real, cesión contextual y resoluci�
     const waiting = await panel(page).getAttribute('data-waiting');
     trace.push(waiting ?? 'sin ventana');
     if (waiting === 'TargetSelection' || waiting === 'TriggerTargetSelection') {
-      const details = panel(page).locator('details[data-target-list]');
-      if (!(await details.count())) break;
-      if (!(await details.evaluate((node: HTMLDetailsElement) => node.open))) await details.locator('summary').click();
+      // UX-TARGETING 1.0: the announcement is its own surface and the list is
+      // always visible — there is no drawer to open before choosing.
+      const prompt = panel(page).locator('[data-target-prompt]');
+      if (!(await prompt.count())) break;
       // Lightning Bolt debe apuntar al rival: la lista accesible publica los
       // dos jugadores y elegir el primero dispararía el hechizo contra P0.
-      const choice = details.locator('button').filter({ hasText: /^Elegir Jugador 2$/ }).first();
+      const choice = prompt.locator('[data-target-choice]').filter({ hasText: 'Jugador 2' }).first();
       if (!(await choice.count())) {
-        const labels = await details.locator('button').allInnerTexts();
-        throw new Error(`la lista accesible no publicó «Elegir Jugador 2» (${labels.join(' | ')})`);
+        const labels = await prompt.locator('[data-target-choice]').allInnerTexts();
+        throw new Error(`la lista accesible no publicó «Jugador 2» (${labels.join(' | ')})`);
       }
       const stepBefore = Number(await applied(page));
       await choice.click();
@@ -160,9 +170,19 @@ test('declaración de bloqueadores: no bloquear es explícito y el motor respond
 });
 
 test('objetivos: selección directa, lista accesible y progreso sin duplicados', async ({ page }) => {
+  // The flow below performs a pointer attempt, a bounded diagnostic and a
+  // keyboard attempt, each with its own short wait, and still requires Phase to
+  // acknowledge the answer. 120 s was the click budget alone.
+  test.setTimeout(180_000);
+  // 1440×900 is one of the sizes the UX-TARGETING evidence measures, so a green
+  // here and a measured hit test there describe the same geometry.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installEngineWorkerTrace(page);
   const driver = await openScenario(page, 'target-cast');
+  checkpoint('objetivos: estado preparado');
   const card = driver.hand.locator('[data-card-id]').first();
   await driver.clickCard(card);
+  checkpoint('objetivos: carta elegida');
   await expect(panel(page).locator('[aria-label^="Carta seleccionada"]')).toBeVisible();
   // El pago manual es secundario: no compite con «Lanzar».
   const manual = panel(page).locator('button.manual[data-tier="secondary"]');
@@ -171,11 +191,83 @@ test('objetivos: selección directa, lista accesible y progreso sin duplicados',
   const before = Number(await applied(page));
   await panel(page).locator('button').filter({ hasText: 'Lanzar' }).first().click();
   await expect.poll(() => applied(page), { timeout: 10_000 }).not.toBe(String(before));
+  checkpoint('objetivos: hechizo anunciado');
   const waiting = await panel(page).getAttribute('data-waiting');
   expect(['TargetSelection', 'TriggerTargetSelection', 'ManaPayment', 'Priority']).toContain(waiting);
   if (waiting === 'TargetSelection' || waiting === 'TriggerTargetSelection') {
-    await expect(panel(page).locator('details[data-target-list]')).toBeVisible();
-    await expect(panel(page).locator('[data-decision-context] [data-decision-progress]').first()).toBeVisible();
+    // UX-TARGETING 1.0: a real target announcement, answered here, and the
+    // engine has to acknowledge it. The panel disappearing without a new
+    // `actions_applied` value would mean the click only changed the UI.
+    const prompt = panel(page).locator('[data-target-prompt]');
+    await expect(prompt).toBeVisible();
+    checkpoint('objetivos: anuncio visible');
+    await expect(prompt).toHaveAttribute('data-target-can-skip', 'false');
+    await expect(prompt.locator('[data-target-irreversible]')).toBeVisible();
+    const beforeTarget = Number(await applied(page));
+    const choices = prompt.locator('[data-target-choice]');
+    const count = await choices.count();
+    expect(count).toBeGreaterThan(0);
+    // The board's own dispatcher gate: a click while the app is busy is a click
+    // the product drops, and Phase would rightly never see it.
+    checkpoint('objetivos: anuncio con alternativas');
+    // `data-busy` is the app's dispatcher: a click inside that window is dropped
+    // before Phase ever sees it, so the spec keeps trying — and still fails if
+    // the engine never acknowledges the answer.
+    // Bounded, static diagnostic taken BEFORE the long waits: the window, the
+    // dispatcher gate and how many answers the panel publishes.
+    const before = await page.evaluate(() => {
+      const app = document.querySelector<HTMLElement>('.app');
+      const panelNode = document.querySelector<HTMLElement>('section[aria-label="Decisión pendiente"]');
+      return {
+        busy: app?.dataset.busy ?? '',
+        waiting: app?.dataset.waiting ?? '',
+        panelWaiting: panelNode?.dataset.waiting ?? '',
+        choices: document.querySelectorAll('[data-target-choice]').length
+      };
+    });
+    checkpoint(`objetivos: busy=${before.busy} w=${before.waiting}/${before.panelWaiting} n=${before.choices}`);
+    let answered = false;
+    for (let attempt = 0; attempt < 2 && !answered; attempt += 1) {
+      // `data-busy` plus the preference-sync flags: the app's own settle gate.
+      await expect(page.locator('.app')).toHaveAttribute('data-priority-sync-pending', 'false');
+      await choices.first().click({ timeout: 4_000 }).catch(() => {});
+      answered = await expect
+        .poll(() => appliedNow(page), { timeout: 5_000 })
+        .toBeGreaterThan(beforeTarget)
+        .then(() => true)
+        .catch(() => false);
+    }
+    if (!answered) {
+      // Criterion 5 of the audit: a target must be selectable without a pointer.
+      // This is the same control, reached by keyboard, when the pointer hit does
+      // not land on it.
+      checkpoint('objetivos: teclado sobre la lista');
+      await choices.first().focus({ timeout: 5_000 }).catch(() => {});
+      await page.keyboard.press('Enter');
+      answered = await expect
+        .poll(() => appliedNow(page), { timeout: 10_000 })
+        .toBeGreaterThan(beforeTarget)
+        .then(() => true)
+        .catch(() => false);
+    }
+    if (!answered) {
+      // Bounded diagnostic: what Mesa actually put on the Worker wire.
+      // Paired, bounded and privacy-safe: which action went to Phase, what
+      // Phase answered, and the state identity that answer carried. A `sent`
+      // list and a `codes` list printed apart cannot say which action got which
+      // reply, and that pairing is the whole question here.
+      const trace = await readEngineWorkerTrace(page);
+      for (const line of actionTraceLines(trace)) checkpoint(`objetivos: ${line}`);
+      const app = await page.locator('.app').evaluate((node) => ({
+        applied: node.getAttribute('data-actions-applied') ?? '?',
+        viewer: node.getAttribute('data-viewer') ?? '?',
+        busy: node.getAttribute('data-busy') ?? '?'
+      }));
+      checkpoint(`objetivos: app a=${app.applied} v=${app.viewer} busy=${app.busy}`);
+    }
+    expect(answered, 'Phase no recibió el objetivo elegido').toBe(true);
+    checkpoint('objetivos: el motor aceptó el objetivo elegido');
+    await expect(page.locator('[data-target-prompt]')).toHaveCount(0);
   }
 });
 

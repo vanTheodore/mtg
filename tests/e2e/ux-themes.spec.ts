@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { checkpoint } from './support/e2e-checkpoint';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
@@ -265,13 +266,25 @@ for (const { theme, slug } of THEMES) {
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         await expect(page.locator('.app')).toHaveAttribute('data-board-style', CHROME.boardStyle);
         await expect(page.locator('.app')).not.toHaveAttribute('data-chrome', 'arena');
+        checkpoint(`temas: ${scene} montada`);
         const prompt = page.locator(block).first();
         await expect(prompt, `la escena ${scene} no muestra su bloque`).toBeVisible();
+        checkpoint(`temas: ${scene} publica su bloque`);
 
         const audit = await new AxeBuilder({ page }).analyze();
         const serious = audit.violations.filter((violation) =>
           ['critical', 'serious'].includes(violation.impact ?? '')
         );
+        // Bounded diagnostic: the scene and the rule ids reach the CI
+        // annotation, so a failure names what broke instead of only where.
+        if (serious.length) {
+          const detail = serious.slice(0, 3).map((violation) => {
+            const first = violation.nodes?.[0] as { target?: string[] } | undefined;
+            const node = (first?.target ?? []).join(' > ').replace(/\s+/g, ' ');
+            return `${violation.id}@${node.slice(0, 60)}`;
+          }).join(' | ');
+          checkpoint(`axe ${scene} (${slug}): ${detail}`.slice(0, 120));
+        }
         expect(serious, `axe en ${scene} (${slug}): ${serious.map((v) => v.id).join(', ')}`).toEqual([]);
 
         // La captura tiene que enseñar el bloque: con el cromo clásico el panel

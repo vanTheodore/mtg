@@ -474,9 +474,7 @@ async function castBoltAtP1(page: Page) {
     const diagnostic = await priorityDiagnostic(page);
     throw new Error(`CastSpell did not open TargetSelection: ${JSON.stringify(diagnostic)}; ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`);
   }
-  const targets = panel(page).locator('details[data-target-list]');
-  if (!(await targets.evaluate((node: HTMLDetailsElement) => node.open))) await targets.locator('summary').click();
-  const opponent = targets.locator('button').filter({ hasText: /^Elegir Jugador 2$/ }).first();
+  const opponent = panel(page).locator('[data-target-choice]').filter({ hasText: 'Jugador 2' }).first();
   await expect(opponent).toBeVisible();
   await opponent.click();
   await expect(page.locator('section[aria-label="Pila"] ol li')).toHaveCount(1);
@@ -590,9 +588,7 @@ for (const mode of MODES) {
         return waiting === 'TargetSelection' || (waiting === 'Priority' && stackCount === 2);
       }, { timeout: 15_000 }).toBe(true);
       if (await app(page).getAttribute('data-waiting') === 'TargetSelection') {
-        const targets = panel(page).locator('details[data-target-list]');
-        if (!(await targets.evaluate((node: HTMLDetailsElement) => node.open))) await targets.locator('summary').click();
-        const bolt = targets.locator('button').filter({ hasText: /Elegir Lightning Bolt/ }).first();
+        const bolt = panel(page).locator('[data-target-choice]').filter({ hasText: 'Lightning Bolt' }).first();
         await expect(bolt).toBeVisible();
         await bolt.click();
       }

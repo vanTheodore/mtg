@@ -8,10 +8,15 @@
 //! cancellation and hotseat privacy). No turn is played through and no shuffle
 //! is involved: `GameScenario` places the cards, and the windows are set by
 //! patching the serialized `GameState`; the window itself is validated by
-//! round-tripping `WaitingFor` through the engine's own `Deserialize`. `GameState`
-//! derives `Serialize` only, so it is deliberately never deserialized here.
+//! round-tripping `WaitingFor` through the engine's own `Deserialize`.
 //! A window that Phase would not accept fails
 //! here, in the Rust fixture job, instead of silently drifting into the browser.
+//! UX-TARGETING 1.1 adds one fixture (`target-away-real`) that ships a state
+//! Phase produced *mid-announcement* — the caster's own `TargetSelection`. It is
+//! a whole `GameState`, so it is round-tripped through
+//! `serde_json::from_value::<GameState>` before it is written: if the decode ever
+//! stops reproducing the window, the fixture job fails instead of shipping a
+//! state the browser cannot restore.
 //! Two fixtures (declare-blockers, reselect-attack-target) go further: they
 //! drive real engine actions through `GameRunner` (a real attack declaration;
 //! a real Flash cast resolved to the engine-published reselection window) and
@@ -23,7 +28,9 @@ use engine::game::scenario::{GameScenario, GameRunner, P0, P1};
 use engine::game::scenario_db::GameScenarioDbExt;
 use engine::types::ability::TargetRef;
 use engine::types::actions::GameAction;
-use engine::types::game_state::{AttackTargetChoicePurpose, AutoPassMode, TurnBoundary, WaitingFor};
+use engine::types::game_state::{
+    AttackTargetChoicePurpose, AutoPassMode, CastPaymentMode, GameState, TurnBoundary, WaitingFor,
+};
 use engine::types::mana::{ManaType, ManaUnit};
 use engine::types::phase::Phase;
 use engine::types::identifiers::ObjectId;
@@ -508,6 +515,331 @@ fn main() {
         "fixture reselect-attack-target: Phase never published the reselection window"
     );
     write_runner_fixture(out, "reselect-attack-target", runner);
+
+    // ---- UX-TARGETING 1.0 -------------------------------------------------
+    // The browser performs the cast in each of these; the fixture only fixes the
+    // table one action before the announcement Phase will publish.
+    let target_fixture_db = CardDatabase::from_integration_fixture_cached()
+        .expect("Phase integration fixture database");
+    write_counter_target_fixture(out, &db);
+    write_graveyard_target_fixture(out, &db, &target_fixture_db);
+    write_exile_target_fixture(out, &db, &target_fixture_db);
+    write_optional_target_fixture(out, &db, &target_fixture_db);
+    write_restricted_targets_fixture(out, &db, &target_fixture_db);
+    write_away_target_fixture(out, &db);
+}
+
+/// UX-TARGETING 1.0/1.1: does the cast the browser performs actually ask for a
+/// target in this fixture — and can it ask at all?
+///
+/// The guard runs on the runner AFTER its state was serialized, so the fixture
+/// that ships still stops one action before the cast. A browser job cannot tell
+/// "Phase never opened the window" from "the UI dropped it" — and finding out
+/// costs a Playwright run and a screenshot. Here it costs a log line, republished
+/// as a check-run annotation by the Actions runner.
+///
+/// UX-TARGETING 1.1 · why a fixture needs TWO legal targets, not one:
+///
+/// `casting` asks `auto_select_targets_for_ability` before publishing anything
+/// (`game/ability_utils.rs`), which enumerates at most two legal target
+/// assignments and returns `Some(targets)` when there is exactly one. So a
+/// mandatory slot whose legal set holds a single object is filled by Phase
+/// itself and the spell is cast with no announcement at all — CR 601.2c's
+/// "the player announces the target" collapsed into the only answer. That is
+/// correct engine behaviour, and it is precisely what made the 1.0 fixtures for
+/// `Counterspell` and `Raise Dead` look like unimplemented targeting: one Bolt on
+/// the stack, one creature in the graveyard. This guard now fails the fixture job
+/// when a mandatory slot has fewer than two legal targets, so the trap cannot come
+/// back silently.
+fn report_cast_target_window(id: &str, runner: &mut GameRunner, spell: ObjectId) {
+    let card_id = runner.state().objects[&spell].card_id;
+    let cast = runner.act(GameAction::CastSpell {
+        object_id: spell,
+        card_id,
+        targets: vec![],
+        payment_mode: CastPaymentMode::Auto,
+    });
+    if let Err(error) = cast {
+        println!(
+            "::error file=crates/mtg-engine-wasm/src/bin/e2e_scenarios.rs::UX-TARGETING fixture {id}: Phase rejected the cast the browser performs: {error:?}"
+        );
+        return;
+    }
+    match &runner.state().waiting_for {
+        WaitingFor::TargetSelection { target_slots, .. } if !target_slots.is_empty() => {
+            let published: Vec<String> = target_slots
+                .iter()
+                .map(|slot| {
+                    format!(
+                        "{} legal{}{}",
+                        slot.legal_targets.len(),
+                        if slot.optional { " optional" } else { "" },
+                        if slot.chooser.is_some() { " chooser" } else { "" }
+                    )
+                })
+                .collect();
+            println!(
+                "::notice file=crates/mtg-engine-wasm/src/bin/e2e_scenarios.rs::UX-TARGETING fixture {id}: Phase published {} slot(s) [{}]",
+                target_slots.len(),
+                published.join(", ")
+            );
+            // CR 601.2c + `auto_select_targets_for_ability`: a single legal
+            // assignment is committed by the engine, so a slot with fewer than
+            // two legal targets either is optional (the skip IS the second
+            // assignment) or cannot produce a decision at all.
+            for (index, slot) in target_slots.iter().enumerate() {
+                if !slot.optional && slot.chooser.is_none() && slot.legal_targets.len() < 2 {
+                    println!(
+                        "::error file=crates/mtg-engine-wasm/src/bin/e2e_scenarios.rs::UX-TARGETING fixture {id}: slot {} offers a single legal target, so Phase auto-selects it and no announcement reaches the browser (CR 601.2c); give the fixture a second legal target",
+                        index + 1
+                    );
+                }
+            }
+        }
+        other => println!(
+            "::error file=crates/mtg-engine-wasm/src/bin/e2e_scenarios.rs::UX-TARGETING fixture {id}: the cast did not ask for a target (window {other:?})"
+        ),
+    }
+}
+
+/// Write a fixture that stops one action before a real target announcement, and
+/// report whether that one action reaches the window it is named after.
+fn write_target_fixture(out: &Path, id: &str, board: GameScenario, spell: ObjectId) {
+    write_target_runner_fixture(out, id, board.build(), spell);
+}
+
+fn write_target_runner_fixture(out: &Path, id: &str, mut runner: GameRunner, spell: ObjectId) {
+    // Serialize first: the browser performs the cast, so the shipped state is
+    // the one BEFORE it.
+    let state = serde_json::to_value(runner.state()).expect("serialize GameState");
+    report_cast_target_window(id, &mut runner, spell);
+    let fixture = json!({ "id": id, "seed": SEED, "state": state });
+    let path = out.join(format!("{id}.json"));
+    fs::write(&path, serde_json::to_vec_pretty(&fixture).unwrap())
+        .unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
+    println!("prepared {}", path.display());
+}
+
+/// UX-TARGETING 1.0/1.1 · fixtures that stop ONE action before a real target
+/// announcement.
+///
+/// The browser performs the cast, so Phase itself builds the announcement, its
+/// slots, its `optional` flag and its legal set; nothing here fabricates a
+/// `WaitingFor` window. What the fixture fixes is the table: who holds which
+/// card, what is on the stack, what sits in each graveyard and exile, and what
+/// the mana pool contains.
+///
+/// CR 601.2c + `auto_select_targets_for_ability`: a cast whose slots admit a
+/// SINGLE legal assignment is committed by the engine without asking anybody, so
+/// every fixture below deliberately leaves at least two legal targets per
+/// mandatory slot (see `report_cast_target_window`). The 1.0 versions of
+/// `target-counter-spell` and `target-graveyard` left one of each, which is why
+/// Phase answered `Priority` and both families looked unimplemented.
+///
+/// `target-counter-spell` — CR 115.1: a spell on the stack is a target. P1 has
+/// two Bolts and casts both; P0 holds the Counterspell, so the browser casts it
+/// against a stack that offers two spells and Phase publishes the choice.
+fn write_counter_target_fixture(out: &Path, db: &CardDatabase) {
+    // The opponent's spells are on the stack and the SEAT THAT LOOKS (P0) holds
+    // the counterspell, so the fixture needs no seat handoff at all: the browser
+    // loads P0's view and casts from there.
+    let mut board = scenario();
+    let counter = board.add_real_card(P0, "Counterspell", Zone::Hand, db);
+    board.with_mana_pool(
+        P0,
+        vec![
+            ManaUnit::new(ManaType::Blue, ObjectId(0), false, vec![]),
+            ManaUnit::new(ManaType::Blue, ObjectId(0), false, vec![]),
+        ],
+    );
+    let first_bolt = board.add_real_card(P1, "Lightning Bolt", Zone::Hand, db);
+    let second_bolt = board.add_real_card(P1, "Lightning Bolt", Zone::Hand, db);
+    board.with_mana_pool(
+        P1,
+        vec![
+            ManaUnit::new(ManaType::Red, ObjectId(0), false, vec![]),
+            ManaUnit::new(ManaType::Red, ObjectId(0), false, vec![]),
+        ],
+    );
+    let mut runner = board.build();
+    // P0 has priority first (it is P0's turn); P1 casts both Bolts, then passes
+    // back. Every step is a real action; nothing is patched.
+    runner
+        .act(GameAction::PassPriority)
+        .expect("fixture target-counter-spell: P0 could not pass priority");
+    assert!(
+        matches!(&runner.state().waiting_for, WaitingFor::Priority { player } if *player == P1),
+        "fixture target-counter-spell: P1 did not receive priority"
+    );
+    runner.cast(first_bolt).target_player(P0).commit();
+    runner.cast(second_bolt).target_player(P0).commit();
+    let mut p0_priority = false;
+    for _ in 0..8 {
+        match &runner.state().waiting_for {
+            WaitingFor::Priority { player } if *player == P0 => {
+                p0_priority = true;
+                break;
+            }
+            WaitingFor::Priority { .. } => {
+                runner
+                    .act(GameAction::PassPriority)
+                    .expect("fixture target-counter-spell: P1 passes back");
+            }
+            other => panic!("fixture target-counter-spell: unexpected window {other:?}"),
+        }
+    }
+    assert!(p0_priority, "fixture target-counter-spell: P0 never regained priority");
+    assert_eq!(
+        runner.state().stack.len(),
+        2,
+        "fixture target-counter-spell: both Bolts must still be on the stack"
+    );
+    write_target_runner_fixture(out, "target-counter-spell", runner, counter);
+}
+
+/// `target-graveyard` — CR 115.1: a card in a graveyard is a target, and its
+/// only representation is the zone viewer.
+///
+/// Two creature cards, because a single one is auto-selected (1.0 shipped one
+/// Savannah Lions and Phase never asked).
+fn write_graveyard_target_fixture(out: &Path, db: &CardDatabase, fixture_db: &CardDatabase) {
+    let mut board = scenario();
+    let spell = board.add_real_card(P0, "Raise Dead", Zone::Hand, fixture_db);
+    board.add_real_card(P0, "Savannah Lions", Zone::Graveyard, db);
+    board.add_real_card(P0, "Grizzly Bears", Zone::Graveyard, db);
+    board.with_mana_pool(
+        P0,
+        vec![ManaUnit::new(ManaType::Black, ObjectId(0), false, vec![])],
+    );
+    write_target_fixture(out, "target-graveyard", board, spell);
+}
+
+/// `target-exile` — CR 115.1 again, in the one zone the board shows only behind
+/// a viewer: `Pull from Eternity` ("Put target face-up exiled card into its
+/// owner's graveyard") is the pin's own card for it — 11 of the fixture card
+/// pool's 8677 cards aim at a card in exile, and this is the one whose effect is
+/// the whole spell rather than a rider.
+///
+/// Two exiled cards, same reason as above.
+fn write_exile_target_fixture(out: &Path, db: &CardDatabase, fixture_db: &CardDatabase) {
+    let mut board = scenario();
+    let spell = board.add_real_card(P0, "Pull from Eternity", Zone::Hand, fixture_db);
+    board.add_real_card(P0, "Savannah Lions", Zone::Exile, db);
+    board.add_real_card(P0, "Grizzly Bears", Zone::Exile, db);
+    board.with_mana_pool(
+        P0,
+        vec![ManaUnit::new(ManaType::White, ObjectId(0), false, vec![])],
+    );
+    write_target_fixture(out, "target-exile", board, spell);
+}
+
+/// `target-away-real` — the privacy fixture, from the engine side.
+///
+/// P0 passes, P1 casts its own Bolt and Phase publishes P1's announcement. The
+/// state is serialized *inside* that window and projected for **P0** (`viewer:
+/// 0`), which is the one thing a correct engine never produces on its own
+/// (`current_viewer` is the authorized submitter). The browser test therefore
+/// exercises the real board against a real Phase window that does not belong to
+/// the seat looking at it: no candidate, no skip, no affordance, and no sentence
+/// claiming this seat may choose.
+fn write_away_target_fixture(out: &Path, db: &CardDatabase) {
+    let mut board = scenario();
+    let bolt = board.add_real_card(P1, "Lightning Bolt", Zone::Hand, db);
+    board.with_mana_pool(
+        P1,
+        vec![ManaUnit::new(ManaType::Red, ObjectId(0), false, vec![])],
+    );
+    let mut runner = board.build();
+    runner
+        .act(GameAction::PassPriority)
+        .expect("fixture target-away-real: P0 could not pass priority");
+    assert!(
+        matches!(&runner.state().waiting_for, WaitingFor::Priority { player } if *player == P1),
+        "fixture target-away-real: P1 did not receive priority"
+    );
+    let card_id = runner.state().objects[&bolt].card_id;
+    runner
+        .act(GameAction::CastSpell {
+            object_id: bolt,
+            card_id,
+            targets: vec![],
+            payment_mode: CastPaymentMode::Auto,
+        })
+        .expect("fixture target-away-real: Phase rejected P1's Bolt");
+    let (slots, player) = match &runner.state().waiting_for {
+        WaitingFor::TargetSelection { player, target_slots, .. } => (target_slots.clone(), player),
+        other => panic!("fixture target-away-real: expected P1's announcement, got {other:?}"),
+    };
+    assert_eq!(*player, P1, "fixture target-away-real: the window belongs to the wrong seat");
+    assert_eq!(slots.len(), 1, "fixture target-away-real: the Bolt has one slot");
+    assert!(
+        slots[0].legal_targets.len() >= 2,
+        "fixture target-away-real: the slot must offer the two seats"
+    );
+    let state = serde_json::to_value(runner.state()).expect("serialize GameState");
+    // The fixture ships a MID-ANNOUNCEMENT state, so prove the decode reproduces
+    // it before writing anything: same window, same slot, same legal set.
+    let restored: GameState =
+        serde_json::from_value(state.clone()).expect("fixture target-away-real: Phase rejected its own state");
+    assert_eq!(
+        serde_json::to_value(&restored.waiting_for).expect("window json"),
+        serde_json::to_value(&runner.state().waiting_for).expect("window json"),
+        "fixture target-away-real: decoding the state changed the window"
+    );
+    // Two files, one state. `target-away-own` keeps Phase's own viewer (the
+    // authorized submitter, P1): the pair proves the window is real and that the
+    // only difference between "sees the whole announcement" and "sees no
+    // control" is the seat the snapshot is projected for.
+    for (id, pin) in [("target-away-own", false), ("target-away-real", true)] {
+        let fixture = if pin {
+            json!({ "id": id, "seed": SEED, "state": state.clone(), "viewer": P0.0 })
+        } else {
+            json!({ "id": id, "seed": SEED, "state": state.clone() })
+        };
+        let path = out.join(format!("{id}.json"));
+        fs::write(&path, serde_json::to_vec_pretty(&fixture).unwrap())
+            .unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
+        println!(
+            "prepared {} ({})",
+            path.display(),
+            if pin { "projected for P0, window belongs to P1" } else { "Phase's own viewer (P1)" }
+        );
+    }
+}
+
+/// `target-optional` — CR 115.6 / CR 608.2d: "up to one target creature" is a
+/// slot that may be left empty. Phase publishes `ChooseTarget { target: null }`
+/// for it, which is the ONLY thing that makes the skip button legal.
+fn write_optional_target_fixture(out: &Path, db: &CardDatabase, fixture_db: &CardDatabase) {
+    let mut board = scenario();
+    let spell = board.add_real_card(P0, "Gold Rush", Zone::Hand, fixture_db);
+    board.add_real_card(P0, "Savannah Lions", Zone::Battlefield, db);
+    board.with_mana_pool(
+        P0,
+        vec![
+            ManaUnit::new(ManaType::Green, ObjectId(0), false, vec![]),
+            ManaUnit::new(ManaType::Green, ObjectId(0), false, vec![]),
+        ],
+    );
+    write_target_fixture(out, "target-optional", board, spell);
+}
+
+/// `target-arc-trail` — CR 115.3: "any target and any OTHER target". The second
+/// slot excludes the first, which is exactly the constraint family UP-138's pin
+/// reworked (`FilterProp::OtherThanEarlierTargets`).
+fn write_restricted_targets_fixture(out: &Path, db: &CardDatabase, fixture_db: &CardDatabase) {
+    let mut board = scenario();
+    let spell = board.add_real_card(P0, "Arc Trail", Zone::Hand, fixture_db);
+    board.add_real_card(P0, "Grizzly Bears", Zone::Battlefield, db);
+    board.add_real_card(P1, "Savannah Lions", Zone::Battlefield, db);
+    board.with_mana_pool(
+        P0,
+        vec![
+            ManaUnit::new(ManaType::Red, ObjectId(0), false, vec![]),
+            ManaUnit::new(ManaType::Red, ObjectId(0), false, vec![]),
+        ],
+    );
+    write_target_fixture(out, "target-arc-trail", board, spell);
 }
 
 /// Same guard as `with_window`, but starting from an already-built runner whose

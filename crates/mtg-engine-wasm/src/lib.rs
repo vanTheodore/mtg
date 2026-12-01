@@ -37,6 +37,16 @@ struct Session {
     state: GameState,
     seed: u64,
     actions: u64,
+    /// UX-TARGETING 1.1 · evidence-only seat override (`e2e-scenarios` builds).
+    ///
+    /// Phase's viewer is the authorized submitter, so a fixture that stops on
+    /// another seat's announcement is always projected for THAT seat. The privacy
+    /// regression needs the opposite: the same real window, seen by a seat it
+    /// does not belong to. It has to last for the whole session, not one reply —
+    /// the app's first preference sync is already a round-trip, and a one-shot pin
+    /// would silently turn the viewer into the authorized seat mid-test. Never set
+    /// outside the `e2e-scenarios` initializer.
+    viewer_override: Option<PlayerId>,
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -95,6 +105,16 @@ struct ScenarioInitRequest {
     id: String,
     seed: u64,
     state: GameState,
+    /// UX-TARGETING 1.1 · evidence-only seat override.
+    ///
+    /// Phase's own viewer is the authorized submitter (`current_viewer`), so a
+    /// fixture that stops on another seat's announcement is always projected for
+    /// THAT seat. The privacy regression needs the opposite: the same real
+    /// window, seen by a seat it does not belong to. This field pins the seat for
+    /// the whole session (see `Session::viewer_override`), and it exists only in
+    /// the `e2e-scenarios` build, never on the production ABI.
+    #[serde(default)]
+    viewer: Option<u8>,
 }
 
 #[cfg(feature = "e2e-scenarios")]
@@ -106,9 +126,25 @@ fn initialize_scenario(input: &[u8]) -> Vec<u8> {
     if req.state.players.len() != 2 {
         return err(format!("scenario {} must contain exactly two players", req.id));
     }
+    let viewer = match req.viewer {
+        Some(seat) if usize::from(seat) < req.state.players.len() => Some(PlayerId(seat)),
+        Some(seat) => {
+            return err(format!(
+                "scenario {}: viewer {seat} is not one of the {} seats",
+                req.id,
+                req.state.players.len()
+            ))
+        }
+        None => None,
+    };
     let waiting = req.state.waiting_for.clone();
     SESSION.with(|session| {
-        *session.borrow_mut() = Some(Session { state: req.state, seed: req.seed, actions: 0 });
+        *session.borrow_mut() = Some(Session {
+            state: req.state,
+            seed: req.seed,
+            actions: 0,
+            viewer_override: viewer,
+        });
     });
     snapshot_reply(ActionResult::applied(vec![], waiting), 0.0, 0.0)
 }
@@ -142,7 +178,7 @@ fn initialize(input: &[u8]) -> Vec<u8> {
     load_and_hydrate_decks(&mut state, &payload, Some(&db));
     let first = PlayerId(req.first_player.unwrap_or(0));
     let result = start_game_with_starting_player(&mut state, first);
-    let session = Session { state, seed: req.seed, actions: 0 };
+    let session = Session { state, seed: req.seed, actions: 0, viewer_override: None };
     SESSION.with(|s| *s.borrow_mut() = Some(session));
     snapshot_reply(result, 0.0, 0.0)
 }
@@ -201,7 +237,11 @@ fn snapshot_reply(result: ActionResult, engine_ms: f64, _serialize_ms: f64) -> V
     SESSION.with(|s| {
         let borrow = s.borrow();
         let session = borrow.as_ref().expect("session");
-        let viewer = current_viewer(&session.state);
+        // A pinned seat (evidence builds only) wins over Phase's own answer; with
+        // no pin this is exactly `current_viewer`.
+        let viewer = session
+            .viewer_override
+            .unwrap_or_else(|| current_viewer(&session.state));
         let legal_started = now_ms();
         let (actions, spell_costs, by_object) =
             engine::ai_support::legal_actions_for_viewer(&session.state, viewer);

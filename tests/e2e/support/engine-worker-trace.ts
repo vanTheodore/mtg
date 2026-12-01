@@ -120,6 +120,36 @@ export async function installEngineWorkerTrace(page: Page): Promise<void> {
   });
 }
 
+/**
+ * What Mesa asked Phase and what Phase answered, paired by Worker message id.
+ *
+ * Ids and machine codes only — never a card name, a hand or a private zone. The
+ * caller emits one `checkpoint` per line because the CI annotator bounds each
+ * description, so the pairing has to survive being printed line by line.
+ */
+export function actionTraceLines(trace: WorkerTraceEntry[], limit = 5): string[] {
+  const replies = new Map<number, WorkerTraceResponse>();
+  for (const entry of trace) {
+    if (entry.kind === 'response') replies.set(entry.id, entry);
+  }
+  const lines: string[] = [];
+  for (const entry of trace) {
+    if (entry.kind !== 'request' || entry.op !== ENGINE_ACTION_OP) continue;
+    const payload = entry.payload as
+      | { action?: { type?: string; data?: Record<string, unknown> }; expected_revision?: number }
+      | undefined;
+    const type = payload?.action?.type ?? '?';
+    const data = payload?.action?.data ?? {};
+    const subject = data.object_id ?? data.card_id ?? (data.target ? JSON.stringify(data.target) : '');
+    const reply = replies.get(entry.id)?.reply;
+    const code = reply ? (reply.ok ? 'ok' : reply.code ?? (reply.error ? 'error' : 'not-ok')) : 'sin respuesta';
+    lines.push(
+      `${type}(${subject})->${code} a=${reply?.actions_applied ?? '?'} w=${reply?.waiting ?? '?'} v=${reply?.viewer ?? '?'} rev=${reply?.revision ?? '?'}`
+    );
+  }
+  return lines.slice(-limit);
+}
+
 export async function readEngineWorkerTrace(page: Page): Promise<WorkerTraceEntry[]> {
   return page.evaluate(() => {
     type TraceEntry = WorkerTraceEntry;
