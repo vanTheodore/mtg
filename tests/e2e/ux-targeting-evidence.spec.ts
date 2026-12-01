@@ -41,7 +41,9 @@ const OUT = process.env.MESA_EVIDENCE_OUT
   ?? fileURLToPath(new URL('../../test-results/ux-targeting/', import.meta.url));
 const EVIDENCE_DIR = OUT.endsWith('/') ? OUT : `${OUT}/`;
 
-test.describe.configure({ mode: 'serial' });
+// Sequential, but not serial: a capture that fails must not skip the five
+// scenarios after it. The report is worth exactly the scenarios it measured.
+test.describe.configure({ mode: 'default' });
 
 const VIEWPORTS = [
   { width: 320, height: 844, slug: '320x844' },

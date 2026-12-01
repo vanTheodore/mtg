@@ -23,7 +23,9 @@ use engine::game::scenario::{GameScenario, GameRunner, P0, P1};
 use engine::game::scenario_db::GameScenarioDbExt;
 use engine::types::ability::TargetRef;
 use engine::types::actions::GameAction;
-use engine::types::game_state::{AttackTargetChoicePurpose, AutoPassMode, TurnBoundary, WaitingFor};
+use engine::types::game_state::{
+    AttackTargetChoicePurpose, AutoPassMode, CastPaymentMode, TurnBoundary, WaitingFor,
+};
 use engine::types::mana::{ManaType, ManaUnit};
 use engine::types::phase::Phase;
 use engine::types::identifiers::ObjectId;
@@ -520,6 +522,54 @@ fn main() {
     write_restricted_targets_fixture(out, &db, &target_fixture_db);
 }
 
+/// UX-TARGETING 1.0: does the cast the browser performs actually ask for a
+/// target in this fixture?
+///
+/// The guard runs on the runner AFTER its state was serialized, so the fixture
+/// that ships still stops one action before the cast. A browser job cannot tell
+/// "Phase never opened the window" from "the UI dropped it" — and finding out
+/// costs a Playwright run and a screenshot. Here it costs a log line, republished
+/// as a check-run annotation by the Actions runner.
+fn report_cast_target_window(id: &str, runner: &mut GameRunner, spell: ObjectId) {
+    let card_id = runner.state().objects[&spell].card_id;
+    let cast = runner.act(GameAction::CastSpell {
+        object_id: spell,
+        card_id,
+        targets: vec![],
+        payment_mode: CastPaymentMode::Auto,
+    });
+    if let Err(error) = cast {
+        println!(
+            "::error file=crates/mtg-engine-wasm/src/bin/e2e_scenarios.rs::UX-TARGETING fixture {id}: Phase rejected the cast the browser performs: {error:?}"
+        );
+        return;
+    }
+    match &runner.state().waiting_for {
+        WaitingFor::TargetSelection { target_slots, .. } if !target_slots.is_empty() => {}
+        other => println!(
+            "::error file=crates/mtg-engine-wasm/src/bin/e2e_scenarios.rs::UX-TARGETING fixture {id}: the cast did not ask for a target (window {other:?})"
+        ),
+    }
+}
+
+/// Write a fixture that stops one action before a real target announcement, and
+/// report whether that one action reaches the window it is named after.
+fn write_target_fixture(out: &Path, id: &str, board: GameScenario, spell: ObjectId) {
+    write_target_runner_fixture(out, id, board.build(), spell);
+}
+
+fn write_target_runner_fixture(out: &Path, id: &str, mut runner: GameRunner, spell: ObjectId) {
+    // Serialize first: the browser performs the cast, so the shipped state is
+    // the one BEFORE it.
+    let state = serde_json::to_value(runner.state()).expect("serialize GameState");
+    report_cast_target_window(id, &mut runner, spell);
+    let fixture = json!({ "id": id, "seed": SEED, "state": state });
+    let path = out.join(format!("{id}.json"));
+    fs::write(&path, serde_json::to_vec_pretty(&fixture).unwrap())
+        .unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
+    println!("prepared {}", path.display());
+}
+
 /// UX-TARGETING 1.0 · fixtures that stop ONE action before a real target
 /// announcement.
 ///
@@ -536,7 +586,7 @@ fn write_counter_target_fixture(out: &Path, db: &CardDatabase) {
     // counterspell, so the fixture needs no seat handoff at all: the browser
     // loads P0's view and casts from there.
     let mut board = scenario();
-    board.add_real_card(P0, "Counterspell", Zone::Hand, db);
+    let counter = board.add_real_card(P0, "Counterspell", Zone::Hand, db);
     board.with_mana_pool(
         P0,
         vec![
@@ -581,20 +631,20 @@ fn write_counter_target_fixture(out: &Path, db: &CardDatabase) {
         1,
         "fixture target-counter-spell: the Bolt must still be on the stack"
     );
-    write_runner_fixture(out, "target-counter-spell", runner);
+    write_target_runner_fixture(out, "target-counter-spell", runner, counter);
 }
 
 /// `target-graveyard` — CR 115.1: a card in a graveyard is a target, and its
 /// only representation is the zone viewer.
 fn write_graveyard_target_fixture(out: &Path, db: &CardDatabase, fixture_db: &CardDatabase) {
     let mut board = scenario();
-    board.add_real_card(P0, "Raise Dead", Zone::Hand, fixture_db);
+    let spell = board.add_real_card(P0, "Raise Dead", Zone::Hand, fixture_db);
     board.add_real_card(P0, "Savannah Lions", Zone::Graveyard, db);
     board.with_mana_pool(
         P0,
         vec![ManaUnit::new(ManaType::Black, ObjectId(0), false, vec![])],
     );
-    write_fixture(out, "target-graveyard", board);
+    write_target_fixture(out, "target-graveyard", board, spell);
 }
 
 /// `target-optional` — CR 115.6 / CR 608.2d: "up to one target creature" is a
@@ -602,7 +652,7 @@ fn write_graveyard_target_fixture(out: &Path, db: &CardDatabase, fixture_db: &Ca
 /// for it, which is the ONLY thing that makes the skip button legal.
 fn write_optional_target_fixture(out: &Path, db: &CardDatabase, fixture_db: &CardDatabase) {
     let mut board = scenario();
-    board.add_real_card(P0, "Gold Rush", Zone::Hand, fixture_db);
+    let spell = board.add_real_card(P0, "Gold Rush", Zone::Hand, fixture_db);
     board.add_real_card(P0, "Savannah Lions", Zone::Battlefield, db);
     board.with_mana_pool(
         P0,
@@ -611,7 +661,7 @@ fn write_optional_target_fixture(out: &Path, db: &CardDatabase, fixture_db: &Car
             ManaUnit::new(ManaType::Green, ObjectId(0), false, vec![]),
         ],
     );
-    write_fixture(out, "target-optional", board);
+    write_target_fixture(out, "target-optional", board, spell);
 }
 
 /// `target-arc-trail` — CR 115.3: "any target and any OTHER target". The second
@@ -619,7 +669,7 @@ fn write_optional_target_fixture(out: &Path, db: &CardDatabase, fixture_db: &Car
 /// reworked (`FilterProp::OtherThanEarlierTargets`).
 fn write_restricted_targets_fixture(out: &Path, db: &CardDatabase, fixture_db: &CardDatabase) {
     let mut board = scenario();
-    board.add_real_card(P0, "Arc Trail", Zone::Hand, fixture_db);
+    let spell = board.add_real_card(P0, "Arc Trail", Zone::Hand, fixture_db);
     board.add_real_card(P0, "Grizzly Bears", Zone::Battlefield, db);
     board.add_real_card(P1, "Savannah Lions", Zone::Battlefield, db);
     board.with_mana_pool(
@@ -629,7 +679,7 @@ fn write_restricted_targets_fixture(out: &Path, db: &CardDatabase, fixture_db: &
             ManaUnit::new(ManaType::Red, ObjectId(0), false, vec![]),
         ],
     );
-    write_fixture(out, "target-arc-trail", board);
+    write_target_fixture(out, "target-arc-trail", board, spell);
 }
 
 /// Same guard as `with_window`, but starting from an already-built runner whose

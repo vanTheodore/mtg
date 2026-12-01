@@ -55,6 +55,13 @@ async function openScenario(page: Page, id: string) {
 
 const panel = (page: Page) => page.locator('section[aria-label="Decisión pendiente"]');
 const applied = (page: Page) => page.locator('.app').getAttribute('data-actions-applied');
+/**
+ * `expect.poll` compares with the numeric matchers, and `toBeGreaterThan`
+ * refuses a string receiver: `'4'` > 3 is a matcher *error*, not a comparison,
+ * and a `.catch(() => false)` around it turns a real acceptance into "the engine
+ * never answered". Every "did the engine move?" question goes through this.
+ */
+const appliedNow = async (page: Page) => Number(await applied(page));
 
 test('prioridad con pila vacía: contexto, una acción principal y cesión real', async ({ page }) => {
   await openScenario(page, 'priority-empty');
@@ -225,7 +232,7 @@ test('objetivos: selección directa, lista accesible y progreso sin duplicados',
       await expect(page.locator('.app')).toHaveAttribute('data-priority-sync-pending', 'false');
       await choices.first().click({ timeout: 4_000 }).catch(() => {});
       answered = await expect
-        .poll(() => applied(page), { timeout: 5_000 })
+        .poll(() => appliedNow(page), { timeout: 5_000 })
         .toBeGreaterThan(beforeTarget)
         .then(() => true)
         .catch(() => false);
@@ -238,7 +245,7 @@ test('objetivos: selección directa, lista accesible y progreso sin duplicados',
       await choices.first().focus({ timeout: 5_000 }).catch(() => {});
       await page.keyboard.press('Enter');
       answered = await expect
-        .poll(() => applied(page), { timeout: 10_000 })
+        .poll(() => appliedNow(page), { timeout: 10_000 })
         .toBeGreaterThan(beforeTarget)
         .then(() => true)
         .catch(() => false);
