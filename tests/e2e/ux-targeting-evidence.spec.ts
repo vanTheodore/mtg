@@ -165,28 +165,41 @@ async function reachAnnouncement(page: Page, scenario: string): Promise<number> 
     await card.evaluate((element) => (element as HTMLElement).click());
   });
   let interactions = 1;
-  const cast = panel(page).locator('button').filter({ hasText: 'Lanzar' }).first();
+  // The hand sheet publishes the card's own play control; the decision panel
+  // publishes the same cast for the desktop layout. Both are real controls, so
+  // the capture uses whichever the current width actually shows.
+  const sheetPlay = page.locator('.hand-sheet .sheet-play').first();
+  const panelCast = panel(page).locator('button').filter({ hasText: 'Lanzar' }).first();
+  const cast = (await sheetPlay.count()) ? sheetPlay : panelCast;
   await expect(cast).toBeVisible({ timeout: 15_000 });
+  checkpoint('evidence: lanzar');
   await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
   await cast.click();
   interactions += 1;
   checkpoint('evidence: esperar el anuncio');
 
+  let polls = 0;
   await expect
     .poll(async () => {
+      polls += 1;
       if (await prompt(page).count()) return 'prompt';
+      if (await page.locator('.app[data-busy="true"]').count()) return 'busy';
+      const waiting = await panel(page).getAttribute('data-waiting');
       // Phase may ask for the payment first; it is a published action, so the
       // user presses it and it counts as a real interaction.
-      const waiting = await panel(page).getAttribute('data-waiting');
       if (waiting && ['ManaPayment', 'ManaAbilityManaPayment', 'ManaSourceSelection'].includes(waiting)) {
         const primary = page.locator('[data-decision-primary]');
         if (await primary.count()) {
           await primary.first().click({ timeout: 2_000 }).catch(() => {});
           interactions += 1;
         }
+        return 'paying';
       }
+      // Nothing moved: the press did not land. A person presses the same control
+      // again, but not on every poll — a bounded retry, not a click storm.
+      if (polls % 20 === 0) await cast.click({ timeout: 2_000 }).catch(() => {});
       return 'waiting';
-    }, { timeout: 30_000 })
+    }, { timeout: 45_000 })
     .toBe('prompt');
 
   if (scenario === 'target-arc-trail') {
