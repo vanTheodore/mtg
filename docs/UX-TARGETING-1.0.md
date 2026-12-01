@@ -430,6 +430,15 @@ que el pin publica y evidencia medida en seis viewports.
   inexistente sin ventana sigue comprobada en `target-away-real`.
 
 **Defectos propios corregidos durante la misión (no del motor).**
+- **`targetAction`/`canSelectObject` no comprobaban de quién era la ventana**
+  (encontrado por el fixture de privacidad de 1.1 sobre la mesa real). El panel sí
+  (`targetingPrompt().authorized`), pero la tarjeta del campo, la fila de la pila y
+  el asiento preguntaban por el `ChooseTarget` del snapshot sin comparar
+  `waiting_for.data.player` con el `viewer`; con un snapshot proyectado a otro
+  asiento habrían marcado cosas como seleccionables. La regla vive ahora una sola
+  vez (`targetWindowPlayer` en `interaction.ts`), la usan `targetActionFor` y
+  `targetAction`, y hay una prueba unitaria que la fija
+  («una ventana de otro asiento no deja seleccionar nada»).
 - El panel de objetivos no comprobaba `player === viewer` (G3): corregido en
   `targeting.ts` y probado.
 - La lista de candidatos vivía en un `<details>` cerrado (G1): eliminada.
@@ -542,6 +551,7 @@ Mesa**.
 | Objetivo opcional omitido desde una acción publicada | Certificado | `target-optional` (`ChooseTarget { target: null }`) |
 | Dos ranuras con restricción «otro objetivo» | Certificado | `target-arc-trail` (CR 115.3) |
 | Guarda por asiento sobre la mesa real | Certificado | `target-away-own` / `target-away-real` |
+| Guarda por asiento en cada superficie (tarjeta, pila, asiento, visor) | Certificado | la misma pareja de fixtures + unitario «una ventana de otro asiento no deja seleccionar nada» |
 | Elección con teclado y con toque (≥ 44 px) | Certificado | suites de teclado/táctil + evidencia medida |
 | `MultiTargetSelection` (ventana `min`/`max`, sólo objetos) | Implementado sin certificar | unitario y laboratorio `multiTarget`; el pin no expone hoy un caso de motor en el pack de Mesa |
 | `target_sequence_projection` / `ViewerInteraction` | Defecto pendiente de Mesa (no consumidos) | §11: el puente no los transporta; traerlos pide su propia medición |

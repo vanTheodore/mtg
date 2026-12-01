@@ -26,7 +26,7 @@ import type {
   TargetRef,
   TargetSelectionSlot
 } from '#lib/engine/types.ts';
-import { parseTarget, targetKey, targetLabel } from './interaction.ts';
+import { parseTarget, targetKey, targetLabel, targetWindowPlayer } from './interaction.ts';
 
 export const TARGET_PROMPT_KINDS = ['TargetSelection', 'TriggerTargetSelection'] as const;
 
@@ -304,7 +304,9 @@ export function targetingPrompt(snapshot: EngineSnapshot | null): TargetingPromp
   const slots = Array.isArray(data.target_slots) ? data.target_slots : [];
   const slotIndex = typeof selection?.current_slot === 'number' ? selection.current_slot : 0;
   const slot = slots[slotIndex] ?? null;
-  const player = typeof data.player === 'number' ? data.player : snapshot.viewer;
+  // The seat that owns the window comes from `interaction.ts`, the one place
+  // that reads it; `authorized` is that same fact compared with the viewer.
+  const player = targetWindowPlayer(snapshot) ?? snapshot.viewer;
   const objects = snapshot.state.objects ?? {};
 
   const rawChosen = Array.isArray(selection?.selected_slots) ? selection.selected_slots : [];

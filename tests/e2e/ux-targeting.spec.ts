@@ -506,6 +506,9 @@ test('privacidad: la mesa real no ofrece ningún control del asiento que no deci
     '[data-player-target="true"]',
     '[data-targetable="true"]'
   ]) {
+    // The selector itself is static text, so it is safe in a checkpoint — and it
+    // is the fastest way for a future failure to say *which* surface leaked.
+    checkpoint(`privacidad: ${selector} debe estar vacío`);
     await expect(page.locator(selector), `${selector} no puede existir para un asiento sin autoridad`).toHaveCount(0);
   }
   checkpoint('privacidad: cero controles de objetivo');

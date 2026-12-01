@@ -27,6 +27,33 @@ test('targets are matched through the externally tagged Phase wire shape', () =>
   expect(blockTargets(blockers, 20)).toEqual([10]);
   expect(blockTargets({ ...blockers, state: { ...blockers.state, waiting_for: { type: 'DeclareBlockers', data: {} } } } as EngineSnapshot, 20)).toEqual([]);
 });
+test('una ventana de otro asiento no deja seleccionar nada (CR 601.2c)', () => {
+  // The seat that looks is 0; Phase named 1. `legal.actions` still carries the
+  // other seat's `ChooseTarget` because the DTO is the engine's, not ours — the
+  // surface must not turn it into a click.
+  const slot = { legal_targets: [{ Object: 10 }], effect_kind: 'Destroy' };
+  const away = {
+    ...snapshot,
+    viewer: 0,
+    legal: { ...snapshot.legal, actions: [{ type: 'ChooseTarget', data: { target: { Object: 10 } } }] },
+    state: {
+      ...snapshot.state,
+      battlefield: [10],
+      objects: { '10': object },
+      waiting_for: { type: 'TargetSelection', data: { player: 1, target_slots: [slot] } }
+    }
+  } as unknown as EngineSnapshot;
+  expect(targetAction(away, { Object: 10 })).toBeUndefined();
+  expect(canSelectObject(away, 10)).toBe(false);
+  // The same window, seen by the seat Phase named, answers normally.
+  const mine = {
+    ...away,
+    state: { ...away.state, waiting_for: { type: 'TargetSelection', data: { player: 0, target_slots: [slot] } } }
+  } as unknown as EngineSnapshot;
+  expect(targetAction(mine, { Object: 10 })?.type).toBe('ChooseTarget');
+  expect(canSelectObject(mine, 10)).toBe(true);
+});
+
 test('manual payment preserves the engine-authored action and only changes preference', () => {
   const action = { type: 'CastSpell', data: { object_id: 10, card_id: 10, targets: [], payment_mode: { type: 'Auto' } } };
   expect(manualCast(action).data).toMatchObject({ object_id: 10, payment_mode: { type: 'Manual' } });

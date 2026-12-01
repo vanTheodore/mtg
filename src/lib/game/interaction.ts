@@ -18,6 +18,22 @@ export const sameTarget = (a: unknown, b: unknown): boolean => {
 export const objectTarget = (id: ObjectId): TargetRef => ({ Object: id });
 export const playerTarget = (id: PlayerId): TargetRef => ({ Player: id });
 export const isTargetPrompt = (s: EngineSnapshot | null) => s?.state.waiting_for.type === 'TargetSelection' || s?.state.waiting_for.type === 'TriggerTargetSelection';
+/**
+ * UX-TARGETING 1.1 · CR 601.2c + CR 115.1: the seat that owns the announcement.
+ *
+ * Phase publishes `waiting_for.data.player` on every target window; when the
+ * field is missing the engine's own viewer is the only seat the snapshot belongs
+ * to. This is the single implementation of that rule: `targeting.ts` derives its
+ * `authorized` flag from it, and so does every surface that asks
+ * `targetAction`/`canSelectObject` whether a card, a stack row or a seat may be
+ * clicked right now.
+ */
+export function targetWindowPlayer(s: EngineSnapshot | null): PlayerId | null {
+  const waiting = s?.state.waiting_for;
+  if (!s || !waiting || !isTargetPrompt(s)) return null;
+  const player = (waiting.data as { player?: unknown } | undefined)?.player;
+  return typeof player === 'number' ? player : s.viewer;
+}
 export const isManaPrompt = (s: EngineSnapshot | null) => ['ManaPayment', 'ManaAbilityManaPayment', 'ManaSourceSelection', 'UnlessPayment'].includes(s?.state.waiting_for.type ?? '');
 export const isManaAction = (a: GameAction) => ['TapLandForMana', 'ActivateManaSource', 'ActivateAbility'].includes(a.type);
 export function actionObjectId(a: GameAction): ObjectId | undefined {
@@ -43,6 +59,10 @@ export function manaActions(s: EngineSnapshot | null, id?: ObjectId): GameAction
 }
 export function targetAction(s: EngineSnapshot | null, target: TargetRef): GameAction | undefined {
   if (!isTargetPrompt(s)) return undefined;
+  // A window belongs to the seat Phase named. Without this gate a snapshot
+  // projected for another seat would mark its cards, stack rows and life totals
+  // as selectable — the surface would offer a choice the engine would reject.
+  if (targetWindowPlayer(s) !== s!.viewer) return undefined;
   return s!.legal.actions.find((a) => a.type === 'ChooseTarget' && sameTarget(a.data?.target, target));
 }
 export function attackTargets(s: EngineSnapshot | null, id: ObjectId): AttackTarget[] {
