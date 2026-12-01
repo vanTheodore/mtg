@@ -297,6 +297,13 @@ ventana real y se proyecta para el asiento que no decide mediante el campo
 `e2e-scenarios`). Es la única forma de que un motor correcto enseñe a un asiento
 la ventana de otro sin dejar de ser el motor el que publicó la ventana.
 
+El pin dura **toda la sesión**, no un snapshot: la primera sincronización de
+preferencias que la aplicación envía al motor ya es un viaje de ida y vuelta, y un
+pin de un solo uso convertiría al asiento que mira en el asiento autorizado a mitad
+de la prueba — que es exactamente lo que la prueba tiene que impedir. Fuera de
+`e2e-scenarios` el campo no existe: la ABI de producción sigue contestando
+`current_viewer` sin excepciones.
+
 `MultiTargetSelection` (la ventana con `min`/`max`) ya tenía cobertura propia en
 `MultiTargetPrompt` y en el laboratorio (`multiTarget`, `multiTargetExact`); no se
 reescribe en esta entrega porque su contrato es otro (sólo objetos) y sus pruebas
