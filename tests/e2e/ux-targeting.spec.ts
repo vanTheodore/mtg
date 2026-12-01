@@ -249,53 +249,65 @@ test('teclado: Tab y Enter eligen un objetivo real', async ({ page }) => {
   await expectEngineTookTarget(page, before);
 });
 
-test('contrarrestar: el objeto de la pila se elige directamente, sin abrir ninguna lista', async ({ page }) => {
-  test.setTimeout(180_000);
-  const driver = await openScenario(page, 'target-counter-spell');
-  // The seat that looks is the seat that answers: the fixture is built so P0
-  // holds the counterspell while P1's Bolt waits on the stack.
-  await expect(page.locator('.app')).toHaveAttribute('data-viewer', '0');
-  await expect(page.locator('section[aria-label="Pila"]')).toHaveAttribute('data-empty', 'false');
+/**
+ * The two scenarios whose cards the pinned engine cannot aim (see
+ * `docs/UX-TARGETING-1.0.md` §Limitaciones). Phase applies the cast and answers
+ * `Priority`: it never publishes a target slot, so there is nothing for an
+ * announcement to be *about*.
+ *
+ * What the interface must do then is the audit's own rule — publish nothing it
+ * cannot source — so that is what is asserted: no prompt, no candidate, and no
+ * phantom target affordance on the stack row or in the zone viewer. The fixture
+ * generator asserts the engine side on every run (`report_cast_target_window`),
+ * so when the pin starts publishing these windows the annotation disappears and
+ * the full scenario belongs back here.
+ */
+for (const gap of [
+  {
+    scenario: 'target-counter-spell',
+    card: 'Counterspell',
+    surface: 'section[aria-label="Pila"]',
+    attribute: 'data-empty',
+    expected: 'false',
+    affordances: ['[data-stack-target-id]']
+  },
+  {
+    scenario: 'target-graveyard',
+    card: 'Raise Dead',
+    surface: '.player-bar[data-player-id="0"] [data-zone-pile="graveyard"]',
+    attribute: 'data-count',
+    expected: '1',
+    affordances: ['[data-zone-targets]', '[data-zone-viewer] [data-targetable="true"]']
+  }
+]) {
+  test(`${gap.card}: sin ventana de Phase no se anuncia ningún objetivo`, async ({ page }) => {
+    test.setTimeout(180_000);
+    const driver = await openScenario(page, gap.scenario);
+    await expect(page.locator('.app')).toHaveAttribute('data-viewer', '0');
+    // The target the spell would aim at is on the table; what is missing is
+    // Phase's window, and that is the point.
+    await expect(page.locator(gap.surface)).toHaveAttribute(gap.attribute, gap.expected);
 
-  await castAndReachTargets(page, driver, 'Counterspell');
+    const cards = driver.hand.locator('[data-card-id]');
+    await driver.clickCard(cards.filter({ hasText: gap.card }).first());
+    const cast = panel(page).locator('button').filter({ hasText: new RegExp(`^Lanzar ${gap.card}`) }).first();
+    await expect(cast, 'la carta elegida no ofrece «Lanzar»').toBeVisible({ timeout: 15_000 });
+    const before = await appliedNumber(page);
+    await cast.click();
+    // Phase answered: the cast is applied, and it did not ask for a target.
+    await expect.poll(() => appliedNumber(page), { timeout: 20_000 }).toBeGreaterThan(before);
+    await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
+    checkpoint(`${gap.scenario}: Phase aplicó el lanzamiento sin ventana`);
 
-  // La fila de la pila ES el objetivo: un único botón, sin desplegable.
-  const stackTargets = page.locator('[data-stack-target-id]');
-  await expect(stackTargets).toHaveCount(1);
-  await expect(stackTargets).toHaveAttribute('aria-label', /como objetivo/);
-  await expect(prompt(page)).toHaveAttribute('data-target-count', '1');
-  await expect(prompt(page).locator('[data-target-choice]')).toHaveCount(1);
-
-  const before = await appliedNumber(page);
-  checkpoint('targeting: fila de la pila');
-  await answerWith(page, stackTargets, 'pila');
-  await expectEngineTookTarget(page, before);
-  // Phase recibió el objetivo: el contador de la pila ya no es el mismo.
-  await expect(page.locator('.app')).toHaveAttribute('data-waiting', /Priority|TargetSelection/);
-});
-
-test('cementerio: la carta de otra zona se elige desde su visor', async ({ page }) => {
-  test.setTimeout(180_000);
-  const driver = await openScenario(page, 'target-graveyard');
-  await castAndReachTargets(page, driver, 'Raise Dead');
-
-  await expect(prompt(page)).toHaveCount(1);
-  // El cementerio es el del asiento que lanza: la pila vive en su barra.
-  const pile = page.locator('.player-bar[data-player-id="0"] [data-zone-pile="graveyard"]');
-  await expect(pile).toHaveAttribute('data-count', '1');
-  await pile.click();
-
-  const viewer = page.locator('[data-zone-viewer="graveyard"]');
-  await expect(viewer).toBeVisible();
-  await expect(viewer).toHaveAttribute('data-zone-targets', '1');
-  const card = viewer.locator('[data-targetable="true"]').first();
-  await expect(card).toBeVisible();
-
-  const before = await appliedNumber(page);
-  checkpoint('targeting: carta del cementerio');
-  await answerWith(page, card, 'cementerio');
-  await expectEngineTookTarget(page, before);
-});
+    await expect(prompt(page)).toHaveCount(0);
+    await expect(page.locator('[data-target-choice]')).toHaveCount(0);
+    await expect(page.locator('[data-target-other-seat]')).toHaveCount(0);
+    await expect(page.locator('[data-target-skip]')).toHaveCount(0);
+    for (const selector of gap.affordances) {
+      await expect(page.locator(selector), `${selector} no puede existir sin ventana`).toHaveCount(0);
+    }
+  });
+}
 
 test('objetivo opcional: «Sin objetivo» existe porque Phase lo publica, no porque la UI lo decida', async ({ page }) => {
   test.setTimeout(180_000);

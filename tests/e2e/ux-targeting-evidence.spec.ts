@@ -65,6 +65,18 @@ interface ScenarioSpec {
   answer?: string;
 }
 
+/**
+ * UX-TARGETING 1.0 · what the capture measures.
+ *
+ * `target-counter-spell` and `target-graveyard` are **not** here, and the reason
+ * is Phase's, not the interface's: casting a Counterspell or a Raise Dead in the
+ * pinned engine applies the cast and returns `Priority` — it never publishes a
+ * target slot, so there is no announcement for a surface to render. The fixture
+ * generator asserts exactly that on every run (`report_cast_target_window` in
+ * `e2e_scenarios.rs` republishes it as a check-run annotation), so the moment
+ * the pin starts publishing those windows the annotation disappears and the two
+ * scenarios can come back. See `docs/UX-TARGETING-1.0.md` §Limitaciones.
+ */
 const SCENARIOS: ScenarioSpec[] = [
   {
     id: 'target-cast',
@@ -72,13 +84,6 @@ const SCENARIOS: ScenarioSpec[] = [
     layer: 'engine',
     intent: 'hechizo sobre objeto: campo de batalla y asientos resaltados, lista completa',
     answer: '[data-target-choice]'
-  },
-  {
-    id: 'target-counter-spell',
-    card: 'Counterspell',
-    layer: 'engine',
-    intent: 'contrarrestar: la fila de la pila es el objetivo directo',
-    answer: '[data-stack-target-id]'
   },
   {
     id: 'target-arc-trail',
@@ -93,13 +98,6 @@ const SCENARIOS: ScenarioSpec[] = [
     layer: 'engine',
     intent: 'objetivo opcional: «Sin objetivo» visible y separada de cancelar',
     answer: '[data-target-skip]'
-  },
-  {
-    id: 'target-graveyard',
-    card: 'Raise Dead',
-    layer: 'engine',
-    intent: 'zona distinta del campo: carta del cementerio marcada como objetivo',
-    answer: '[data-zone-viewer="graveyard"] [data-targetable="true"]'
   },
   {
     id: 'targetAway',
@@ -418,7 +416,10 @@ for (const spec of SCENARIOS) {
     await installEngineWorkerTrace(page);
     for (const viewport of VIEWPORTS) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
-      await openScenario(page, spec.id);
+      // A lab scenario is a UI fixture: `reachAnnouncement` navigates to `/ux`
+      // itself, and loading an engine fixture first would leave the start screen
+      // behind it.
+      if (spec.layer === 'engine') await openScenario(page, spec.id);
       const interactions = await reachAnnouncement(page, spec);
       const measurement = await measure(page, spec, viewport.slug);
       measurement.interactionsToAnnouncement = interactions;
