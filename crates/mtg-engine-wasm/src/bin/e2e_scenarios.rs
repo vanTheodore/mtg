@@ -508,6 +508,107 @@ fn main() {
         "fixture reselect-attack-target: Phase never published the reselection window"
     );
     write_runner_fixture(out, "reselect-attack-target", runner);
+
+    // ---- UX-TARGETING 1.0 -------------------------------------------------
+    // The browser performs the cast in each of these; the fixture only fixes the
+    // table one action before the announcement Phase will publish.
+    let target_fixture_db = CardDatabase::from_integration_fixture_cached()
+        .expect("Phase integration fixture database");
+    write_counter_target_fixture(out, &db);
+    write_graveyard_target_fixture(out, &db, &target_fixture_db);
+    write_optional_target_fixture(out, &db, &target_fixture_db);
+    write_restricted_targets_fixture(out, &db, &target_fixture_db);
+}
+
+/// UX-TARGETING 1.0 · fixtures that stop ONE action before a real target
+/// announcement.
+///
+/// The browser performs the cast, so Phase itself builds the announcement, its
+/// slots, its `optional` flag and its legal set; nothing here fabricates a
+/// `WaitingFor` window. What the fixture fixes is the table: who holds which
+/// card, what is on the stack and what the mana pool contains.
+///
+/// `target-counter-spell` — CR 115.1: a spell on the stack is a target. P1 holds
+/// the counterspell while P0's Bolt is already on the stack, so the browser can
+/// cast it and aim at a stack object instead of at a folded list.
+fn write_counter_target_fixture(out: &Path, db: &CardDatabase) {
+    let mut board = scenario();
+    let bolt = board.add_real_card(P0, "Lightning Bolt", Zone::Hand, db);
+    board.with_mana_pool(
+        P0,
+        vec![ManaUnit::new(ManaType::Red, ObjectId(0), false, vec![])],
+    );
+    board.add_real_card(P1, "Counterspell", Zone::Hand, db);
+    board.with_mana_pool(
+        P1,
+        vec![
+            ManaUnit::new(ManaType::Blue, ObjectId(0), false, vec![]),
+            ManaUnit::new(ManaType::Blue, ObjectId(0), false, vec![]),
+        ],
+    );
+    let mut runner = board.build();
+    runner.cast(bolt).target_player(P1).commit();
+    runner
+        .act(GameAction::PassPriority)
+        .expect("fixture target-counter-spell: P0 could not pass priority");
+    assert!(
+        matches!(&runner.state().waiting_for, WaitingFor::Priority { player } if *player == P1),
+        "fixture target-counter-spell: P1 did not receive priority with the Bolt on the stack"
+    );
+    assert_eq!(
+        runner.state().stack.len(),
+        1,
+        "fixture target-counter-spell: the Bolt must still be on the stack"
+    );
+    write_runner_fixture(out, "target-counter-spell", runner);
+}
+
+/// `target-graveyard` — CR 115.1: a card in a graveyard is a target, and its
+/// only representation is the zone viewer.
+fn write_graveyard_target_fixture(out: &Path, db: &CardDatabase, fixture_db: &CardDatabase) {
+    let mut board = scenario();
+    board.add_real_card(P0, "Raise Dead", Zone::Hand, fixture_db);
+    board.add_real_card(P0, "Savannah Lions", Zone::Graveyard, db);
+    board.with_mana_pool(
+        P0,
+        vec![ManaUnit::new(ManaType::Black, ObjectId(0), false, vec![])],
+    );
+    write_fixture(out, "target-graveyard", board);
+}
+
+/// `target-optional` — CR 115.6 / CR 608.2d: "up to one target creature" is a
+/// slot that may be left empty. Phase publishes `ChooseTarget { target: null }`
+/// for it, which is the ONLY thing that makes the skip button legal.
+fn write_optional_target_fixture(out: &Path, db: &CardDatabase, fixture_db: &CardDatabase) {
+    let mut board = scenario();
+    board.add_real_card(P0, "Gold Rush", Zone::Hand, fixture_db);
+    board.add_real_card(P0, "Savannah Lions", Zone::Battlefield, db);
+    board.with_mana_pool(
+        P0,
+        vec![
+            ManaUnit::new(ManaType::Green, ObjectId(0), false, vec![]),
+            ManaUnit::new(ManaType::Green, ObjectId(0), false, vec![]),
+        ],
+    );
+    write_fixture(out, "target-optional", board);
+}
+
+/// `target-arc-trail` — CR 115.3: "any target and any OTHER target". The second
+/// slot excludes the first, which is exactly the constraint family UP-138's pin
+/// reworked (`FilterProp::OtherThanEarlierTargets`).
+fn write_restricted_targets_fixture(out: &Path, db: &CardDatabase, fixture_db: &CardDatabase) {
+    let mut board = scenario();
+    board.add_real_card(P0, "Arc Trail", Zone::Hand, fixture_db);
+    board.add_real_card(P0, "Grizzly Bears", Zone::Battlefield, db);
+    board.add_real_card(P1, "Savannah Lions", Zone::Battlefield, db);
+    board.with_mana_pool(
+        P0,
+        vec![
+            ManaUnit::new(ManaType::Red, ObjectId(0), false, vec![]),
+            ManaUnit::new(ManaType::Red, ObjectId(0), false, vec![]),
+        ],
+    );
+    write_fixture(out, "target-arc-trail", board);
 }
 
 /// Same guard as `with_window`, but starting from an already-built runner whose

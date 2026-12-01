@@ -1,0 +1,304 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { createBoardDriver } from './support/board-driver';
+
+/**
+ * UX-TARGETING 1.0 · evidencia medida, no declarada.
+ *
+ * Cada número de `metrics.json` sale de la ejecución de este archivo contra el
+ * WASM E2E y los fixtures de `GameScenario`: no hay constantes escritas a mano.
+ * Lo que se mide por escenario y viewport:
+ *
+ *   - `interactionsToAnnouncement` — clics realmente hechos hasta que Phase
+ *     publica el anuncio de objetivos (mano, «Lanzar» y, si Phase lo pide, el
+ *     pago manual publicado).
+ *   - `announcementVisible` / `choices` / `skipVisible` — el anuncio existe, y
+ *     cuántas alternativas publica la lista.
+ *   - `minTapSidePx` — el lado menor del control tocable más pequeño del
+ *     anuncio (objetivo táctil de 44 px, medido sobre el DOM).
+ *   - `overflowPx` — desbordamiento horizontal real de la página.
+ *   - `promptHeightRatio` — qué parte de la pantalla ocupa el anuncio (que
+ *     nunca tape la mesa ni desplace el tablero).
+ *   - `answerDispatched` — la elección se envía y `actions_applied` avanza: la
+ *     captura documenta un flujo que el motor aceptó.
+ *   - `axeSerious` — violaciones axe `critical`/`serious` del anuncio.
+ *
+ * `layer` distingue lo que viene del motor (`engine`) de un fixture de interfaz
+ * (`lab`, la guarda de otro asiento, que el motor correcto no produce).
+ */
+const URL_BASE = process.env.MESA_EVIDENCE_URL ?? 'http://127.0.0.1:5173';
+const HEAD_SHA = process.env.MESA_EVIDENCE_SHA ?? 'local';
+const OUT = process.env.MESA_EVIDENCE_OUT
+  ?? fileURLToPath(new URL('../../test-results/ux-targeting/', import.meta.url));
+const EVIDENCE_DIR = OUT.endsWith('/') ? OUT : `${OUT}/`;
+
+test.describe.configure({ mode: 'serial' });
+
+const VIEWPORTS = [
+  { width: 320, height: 844, slug: '320x844' },
+  { width: 375, height: 812, slug: '375x812' },
+  { width: 768, height: 1024, slug: '768x1024' },
+  { width: 1440, height: 900, slug: '1440x900' },
+  { width: 844, height: 390, slug: '844x390' }
+] as const;
+
+interface ScenarioSpec {
+  id: string;
+  layer: 'engine' | 'lab';
+  /** What the capture is supposed to show. */
+  intent: string;
+  /** Answer the announcement after the screenshot, by clicking this selector. */
+  answer?: string;
+}
+
+const SCENARIOS: ScenarioSpec[] = [
+  {
+    id: 'target-cast',
+    layer: 'engine',
+    intent: 'hechizo sobre objeto: campo de batalla y asientos resaltados, lista completa',
+    answer: '[data-target-choice]'
+  },
+  {
+    id: 'target-counter-spell',
+    layer: 'engine',
+    intent: 'contrarrestar: la fila de la pila es el objetivo directo',
+    answer: '[data-stack-target-id]'
+  },
+  {
+    id: 'target-arc-trail',
+    layer: 'engine',
+    intent: 'dos objetivos: progreso de ranura, primer objetivo elegido y lista restringida',
+    answer: '[data-target-choice]'
+  },
+  {
+    id: 'target-optional',
+    layer: 'engine',
+    intent: 'objetivo opcional: «Sin objetivo» visible y separada de cancelar',
+    answer: '[data-target-skip]'
+  },
+  {
+    id: 'target-graveyard',
+    layer: 'engine',
+    intent: 'zona distinta del campo: carta del cementerio marcada como objetivo',
+    answer: '[data-zone-viewer="graveyard"] [data-targetable="true"]'
+  },
+  {
+    id: 'targetAway',
+    layer: 'lab',
+    intent: 'otro asiento: el anuncio no ofrece ningún control',
+    answer: undefined
+  }
+];
+
+interface Measurement {
+  sha: string;
+  scenario: string;
+  layer: string;
+  intent: string;
+  viewport: string;
+  announcementVisible: boolean;
+  choices: number;
+  skipVisible: boolean;
+  minTapSidePx: number | null;
+  overflowPx: number;
+  promptHeightRatio: number | null;
+  interactionsToAnnouncement: number;
+  answerDispatched: boolean;
+  axeSerious: number | null;
+}
+
+const MEASUREMENTS: Measurement[] = [];
+
+const panel = (page: Page) => page.locator('section[aria-label="Decisión pendiente"]');
+const prompt = (page: Page) => page.locator('[data-target-prompt]');
+const appliedNumber = async (page: Page) => Number(await page.locator('.app').getAttribute('data-actions-applied'));
+
+async function openScenario(page: Page, id: string) {
+  await page.addInitScript(() => {
+    localStorage.setItem('mesa:autoPass', 'off');
+    localStorage.setItem('mesa:handoffMode', 'turn');
+  });
+  await page.route('**/api.scryfall.com/**', (route) => route.abort());
+  await page.goto(`/?e2e-scenario=${id}`);
+  await expect
+    .poll(async () => {
+      const waiting = await page.locator('.app').getAttribute('data-waiting');
+      return waiting && waiting !== 'none' ? waiting : null;
+    }, { timeout: 30_000 })
+    .not.toBeNull();
+}
+
+/**
+ * The user's own path to the announcement. Returns the number of interactions
+ * actually performed — every one of them is a click on a control Phase
+ * published.
+ */
+async function reachAnnouncement(page: Page, scenario: string): Promise<number> {
+  if (scenario === 'targetAway') {
+    await page.goto('/ux?scene=targetAway');
+    await expect(page.locator('[data-target-other-seat]')).toBeVisible();
+    return 0;
+  }
+  const driver = createBoardDriver(page);
+  const cards = driver.hand.locator('[data-card-id]');
+  await driver.clickCard(cards.first());
+  let interactions = 1;
+  const cast = panel(page).locator('button').filter({ hasText: 'Lanzar' }).first();
+  await expect(cast).toBeVisible({ timeout: 15_000 });
+  await cast.click();
+  interactions += 1;
+
+  await expect
+    .poll(async () => {
+      if (await prompt(page).count()) return 'prompt';
+      // Phase may ask for the payment first; it is a published action, so the
+      // user presses it and it counts as a real interaction.
+      const waiting = await panel(page).getAttribute('data-waiting');
+      if (waiting && ['ManaPayment', 'ManaAbilityManaPayment', 'ManaSourceSelection'].includes(waiting)) {
+        const primary = page.locator('[data-decision-primary]');
+        if (await primary.count()) {
+          await primary.first().click({ timeout: 2_000 }).catch(() => {});
+          interactions += 1;
+        }
+      }
+      return 'waiting';
+    }, { timeout: 30_000 })
+    .toBe('prompt');
+
+  if (scenario === 'target-arc-trail') {
+    // First slot answered by a real click, so the capture documents the second
+    // slot: progress, the chosen list and the narrowed candidate set.
+    const rival = prompt(page).locator('[data-target-choice]').filter({ hasText: 'Jugador 2' }).first();
+    const before = await appliedNumber(page);
+    await rival.click();
+    await expect.poll(() => appliedNumber(page), { timeout: 15_000 }).toBeGreaterThan(before);
+    interactions += 1;
+    await expect(prompt(page)).toHaveAttribute('data-target-slot', '2/2');
+  }
+  if (scenario === 'target-graveyard') {
+    await page.locator('.player-bar[data-player-id="0"] [data-zone-pile="graveyard"]').click();
+    interactions += 1;
+    await expect(page.locator('[data-zone-viewer="graveyard"]')).toBeVisible();
+  }
+  await expect(prompt(page)).toBeVisible();
+  return interactions;
+}
+
+async function measure(page: Page, spec: ScenarioSpec, viewport: string): Promise<Measurement> {
+  const announcementVisible = (await prompt(page).count()) > 0;
+  const otherSeatVisible = (await page.locator('[data-target-other-seat]').count()) > 0;
+  const choices = await prompt(page).locator('[data-target-choice]').count();
+  const skipVisible = (await prompt(page).locator('[data-target-skip]').count()) > 0;
+
+  const scope = spec.layer === 'lab' ? '[data-target-other-seat]' : '[data-target-prompt]';
+  const sides = await page.evaluate((selector) => {
+    const buttons = Array.from(document.querySelectorAll<HTMLElement>(`${selector} button, ${selector} [data-target-choice]`));
+    const all = Array.from(new Set(buttons));
+    return all
+      .filter((button) => button.checkVisibility())
+      .map((button) => {
+        const box = button.getBoundingClientRect();
+        return Math.min(box.width, box.height);
+      });
+  }, scope);
+  const minTapSidePx = spec.layer === 'lab' ? null : (sides.length ? Math.min(...sides) : null);
+
+  const overflowPx = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const promptHeightRatio = spec.layer === 'lab'
+    ? null
+    : await page.evaluate(() => {
+        const node = document.querySelector('[data-target-prompt]');
+        if (!node) return null;
+        return Math.round((node.getBoundingClientRect().height / window.innerHeight) * 1000) / 1000;
+      });
+
+  await page.screenshot({ path: `${EVIDENCE_DIR}${spec.id}-${viewport}.png`, fullPage: false });
+
+  let answerDispatched = false;
+  if (spec.answer) {
+    const before = await appliedNumber(page);
+    await page.locator(spec.answer).first().click();
+    await expect.poll(() => appliedNumber(page), { timeout: 15_000 }).toBeGreaterThan(before);
+    answerDispatched = true;
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: `${EVIDENCE_DIR}${spec.id}-${viewport}-answered.png`, fullPage: false });
+  }
+
+  return {
+    sha: HEAD_SHA,
+    scenario: spec.id,
+    layer: spec.layer,
+    intent: spec.intent,
+    viewport,
+    announcementVisible: spec.layer === 'lab' ? otherSeatVisible : announcementVisible,
+    choices,
+    skipVisible,
+    minTapSidePx,
+    overflowPx,
+    promptHeightRatio,
+    interactionsToAnnouncement: 0,
+    answerDispatched,
+    axeSerious: null
+  };
+}
+
+test.beforeAll(async () => {
+  await mkdir(EVIDENCE_DIR, { recursive: true });
+});
+
+test.afterAll(async () => {
+  const summary = {
+    sha: HEAD_SHA,
+    url: URL_BASE,
+    generatedAt: new Date().toISOString(),
+    viewports: VIEWPORTS.map((entry) => `${entry.width}x${entry.height}`),
+    measurements: MEASUREMENTS,
+    totals: {
+      scenarios: SCENARIOS.length,
+      measurements: MEASUREMENTS.length,
+      announcementsDocumented: MEASUREMENTS.filter((entry) => entry.announcementVisible).length,
+      answersDispatched: MEASUREMENTS.filter((entry) => entry.answerDispatched).length,
+      smallestTapSidePx: Math.min(
+        ...MEASUREMENTS.map((entry) => entry.minTapSidePx ?? Number.POSITIVE_INFINITY)
+      ),
+      maxOverflowPx: Math.max(...MEASUREMENTS.map((entry) => entry.overflowPx)),
+      maxPromptHeightRatio: Math.max(
+        ...MEASUREMENTS.map((entry) => entry.promptHeightRatio ?? 0)
+      )
+    }
+  };
+  await writeFile(`${EVIDENCE_DIR}metrics.json`, `${JSON.stringify(summary, null, 2)}\n`);
+});
+
+for (const spec of SCENARIOS) {
+  test(`MESA_EVIDENCE_UX_TARGETING ${spec.id}: ${spec.intent}`, async ({ page }) => {
+    test.setTimeout(300_000);
+    for (const viewport of VIEWPORTS) {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await openScenario(page, spec.id);
+      const interactions = await reachAnnouncement(page, spec.id);
+      const measurement = await measure(page, spec, viewport.slug);
+      measurement.interactionsToAnnouncement = interactions;
+      if (viewport.slug === '1440x900') {
+        const axe = await new AxeBuilder({ page }).include(
+          spec.layer === 'lab' ? '[data-target-other-seat]' : '[data-target-prompt]'
+        ).analyze();
+        measurement.axeSerious = axe.violations.filter((violation) =>
+          ['critical', 'serious'].includes(violation.impact ?? '')
+        ).length;
+      }
+      MEASUREMENTS.push(measurement);
+      expect(measurement.announcementVisible, `${spec.id} @ ${viewport.slug}`).toBe(true);
+      if (spec.layer === 'engine') {
+        expect(measurement.overflowPx, `desbordamiento en ${spec.id} @ ${viewport.slug}`).toBeLessThanOrEqual(1);
+        expect(measurement.choices, `${spec.id} sin alternativas @ ${viewport.slug}`).toBeGreaterThan(0);
+        expect(measurement.answerDispatched, `${spec.id} no llegó al motor @ ${viewport.slug}`).toBe(true);
+      }
+      if (viewport.slug === '1440x900' && measurement.axeSerious !== null) {
+        expect(measurement.axeSerious, `axe serio en ${spec.id}`).toBe(0);
+      }
+    }
+  });
+}

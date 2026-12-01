@@ -1,0 +1,280 @@
+import { expect, test, type Page } from '@playwright/test';
+import { createBoardDriver, type BoardDriver } from './support/board-driver';
+import {
+  ENGINE_ACTION_OP,
+  installEngineWorkerTrace,
+  readEngineWorkerTrace,
+  type WorkerTraceRequest
+} from './support/engine-worker-trace';
+
+/**
+ * UX-TARGETING 1.0 · la selección de objetivos, con el motor real.
+ *
+ * Capa: **motor real**. Cada fixture lo produce `GameScenario` (job
+ * `native-integration`) y lo restaura el WASM E2E aislado. Los cuatro fixtures
+ * nuevos paran la mesa **una acción antes** del anuncio: el test pulsa «Lanzar»
+ * y es Phase quien publica `TargetSelection`, sus ranuras, su `optional` y su
+ * conjunto legal. Nada de este archivo escribe un DTO ni una acción legal.
+ *
+ * Regla de oro del archivo: un test sólo aprueba si `actions_applied` avanza
+ * (el motor recibió la acción) **y** el anuncio desaparece. Una prueba que sólo
+ * compruebe que un botón existe aprobaría con la implementación borrada.
+ */
+async function openScenario(page: Page, id: string) {
+  await page.addInitScript(() => {
+    localStorage.setItem('mesa:autoPass', 'off');
+    localStorage.setItem('mesa:handoffMode', 'turn');
+  });
+  await page.route('**/api.scryfall.com/**', (route) => route.abort());
+  await page.goto(`/?e2e-scenario=${id}`);
+  const app = page.locator('.app');
+  await expect
+    .poll(
+      async () => {
+        const waiting = await app.getAttribute('data-waiting');
+        return waiting && waiting !== 'none' ? waiting : null;
+      },
+      { timeout: 30_000 }
+    )
+    .not.toBeNull();
+  await expect(page.locator('section[aria-label="Decisión pendiente"]')).toBeVisible();
+  return createBoardDriver(page);
+}
+
+const panel = (page: Page) => page.locator('section[aria-label="Decisión pendiente"]');
+const prompt = (page: Page) => page.locator('[data-target-prompt]');
+const applied = (page: Page) => page.locator('.app').getAttribute('data-actions-applied');
+const appliedNumber = async (page: Page) => Number(await applied(page));
+
+/**
+ * Lanza la carta de la mano por la interfaz y llega al anuncio de objetivos que
+ * publique Phase. Si Phase pide pago manual primero, se paga con la acción
+ * principal publicada — nunca con una acción inventada.
+ */
+async function castAndReachTargets(page: Page, driver: BoardDriver, handText?: RegExp) {
+  const cards = driver.hand.locator('[data-card-id]');
+  const card = handText ? cards.filter({ hasText: handText }).first() : cards.first();
+  await driver.clickCard(card);
+  const cast = panel(page).locator('button').filter({ hasText: 'Lanzar' }).first();
+  await expect(cast, 'la carta elegida no ofrece «Lanzar»').toBeVisible({ timeout: 15_000 });
+  const before = await appliedNumber(page);
+  await cast.click();
+  await expect.poll(() => appliedNumber(page), { timeout: 15_000 }).toBeGreaterThan(before);
+
+  await expect
+    .poll(
+      async () => {
+        if (await prompt(page).count()) return 'prompt';
+        const waiting = await panel(page).getAttribute('data-waiting');
+        if (waiting && ['ManaPayment', 'ManaAbilityManaPayment', 'ManaSourceSelection'].includes(waiting)) {
+          const primary = page.locator('[data-decision-primary]');
+          if (await primary.count()) await primary.first().click({ timeout: 2_000 }).catch(() => {});
+        }
+        return 'waiting';
+      },
+      { timeout: 30_000 }
+    )
+    .toBe('prompt');
+}
+
+/** Confirma que el motor aplicó la elección y que el anuncio se cerró. */
+async function expectEngineTookTarget(page: Page, before: number) {
+  await expect.poll(() => appliedNumber(page), { timeout: 15_000 }).toBeGreaterThan(before);
+  await expect(prompt(page)).toHaveCount(0);
+  await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
+}
+
+test('hechizo sobre permanente: el campo de batalla es el mecanismo primario y la lista lo refleja', async ({ page }) => {
+  test.setTimeout(180_000);
+  const driver = await openScenario(page, 'target-cast');
+  await castAndReachTargets(page, driver, /Rayo|Lightning Bolt/);
+
+  // 1. El anuncio dice qué se apunta, a qué clase de cosa y con qué obligación.
+  await expect(prompt(page)).toHaveAttribute('data-target-slot', '1/1');
+  await expect(prompt(page)).toHaveAttribute('data-target-can-skip', 'false');
+  await expect(prompt(page).locator('[data-target-irreversible]')).toBeVisible();
+  await expect(prompt(page).locator('[data-target-obligation]')).toHaveAttribute('data-target-obligation', 'mandatory');
+
+  // 2. Las entidades legales se marcan en sus superficies: asientos y campo.
+  const targetablePlayers = page.locator('[data-player-target="true"]');
+  await expect(targetablePlayers).toHaveCount(2);
+  const count = Number(await prompt(page).getAttribute('data-target-count'));
+  expect(count).toBeGreaterThan(0);
+
+  // 3. Un toque en el asiento del rival es una selección, no una inspección.
+  const before = await appliedNumber(page);
+  await page.locator('[data-player-target-button="true"]').nth(1).click();
+  await expectEngineTookTarget(page, before);
+});
+
+test('la lista accesible elige el mismo objetivo que la superficie, y no duplica el despacho', async ({ page }) => {
+  test.setTimeout(180_000);
+  await installEngineWorkerTrace(page);
+  const driver = await openScenario(page, 'target-cast');
+  await castAndReachTargets(page, driver, /Rayo|Lightning Bolt/);
+
+  const choices = prompt(page).locator('[data-target-choice]');
+  expect(await choices.count()).toBeGreaterThan(1);
+  // La lista publica los dos jugadores: elegir el primero dispararía el Rayo
+  // contra su propio controlador, así que el test elige «Jugador 2».
+  const rival = choices.filter({ hasText: 'Jugador 2' }).first();
+  await expect(rival).toHaveAttribute('aria-label', 'Elegir Jugador 2 como objetivo');
+
+  const before = await appliedNumber(page);
+  const traceStart = (await readEngineWorkerTrace(page)).length;
+  // Doble pulso: `session.busy` debe dejar pasar exactamente una acción.
+  await Promise.all([rival.click({ force: true }), rival.click({ force: true }).catch(() => {})]);
+  await expectEngineTookTarget(page, before);
+
+  const trace = (await readEngineWorkerTrace(page)).slice(traceStart);
+  const chooses = trace.filter(
+    (entry): entry is WorkerTraceRequest =>
+      entry.kind === 'request' &&
+      entry.op === ENGINE_ACTION_OP &&
+      (entry.payload as { action?: { type?: string } } | undefined)?.action?.type === 'ChooseTarget'
+  );
+  expect(chooses, 'el doble pulso no debe enviar dos ChooseTarget al Worker').toHaveLength(1);
+});
+
+test('teclado: Tab y Enter eligen un objetivo real', async ({ page }) => {
+  test.setTimeout(180_000);
+  const driver = await openScenario(page, 'target-cast');
+  await castAndReachTargets(page, driver, /Rayo|Lightning Bolt/);
+
+  const first = prompt(page).locator('[data-target-choice]').first();
+  await first.focus();
+  await expect(first).toBeFocused();
+  const before = await appliedNumber(page);
+  await page.keyboard.press('Enter');
+  await expectEngineTookTarget(page, before);
+});
+
+test('contrarrestar: el objeto de la pila se elige directamente, sin abrir ninguna lista', async ({ page }) => {
+  test.setTimeout(180_000);
+  const driver = await openScenario(page, 'target-counter-spell');
+  expect(await page.locator('.app').getAttribute('data-viewer')).toBe('1');
+  await expect(page.locator('section[aria-label="Pila"]')).toHaveAttribute('data-empty', 'false');
+
+  await castAndReachTargets(page, driver);
+
+  // La fila de la pila ES el objetivo: un único botón, sin desplegable.
+  const stackTargets = page.locator('[data-stack-target-id]');
+  await expect(stackTargets).toHaveCount(1);
+  await expect(stackTargets).toHaveAttribute('aria-label', /como objetivo/);
+  await expect(prompt(page)).toHaveAttribute('data-target-count', '1');
+  await expect(prompt(page).locator('[data-target-choice]')).toHaveCount(1);
+
+  const before = await appliedNumber(page);
+  await stackTargets.click();
+  await expectEngineTookTarget(page, before);
+  // Phase recibió el objetivo: el contador de la pila ya no es el mismo.
+  await expect(page.locator('.app')).toHaveAttribute('data-waiting', /Priority|TargetSelection/);
+});
+
+test('cementerio: la carta de otra zona se elige desde su visor', async ({ page }) => {
+  test.setTimeout(180_000);
+  const driver = await openScenario(page, 'target-graveyard');
+  await castAndReachTargets(page, driver);
+
+  await expect(prompt(page)).toHaveCount(1);
+  // El cementerio es el del asiento que lanza: la pila vive en su barra.
+  const pile = page.locator('.player-bar[data-player-id="0"] [data-zone-pile="graveyard"]');
+  await expect(pile).toHaveAttribute('data-count', '1');
+  await pile.click();
+
+  const viewer = page.locator('[data-zone-viewer="graveyard"]');
+  await expect(viewer).toBeVisible();
+  await expect(viewer).toHaveAttribute('data-zone-targets', '1');
+  const card = viewer.locator('[data-targetable="true"]').first();
+  await expect(card).toBeVisible();
+
+  const before = await appliedNumber(page);
+  await card.click();
+  await expectEngineTookTarget(page, before);
+});
+
+test('objetivo opcional: «Sin objetivo» existe porque Phase lo publica, no porque la UI lo decida', async ({ page }) => {
+  test.setTimeout(180_000);
+  const driver = await openScenario(page, 'target-optional');
+  await castAndReachTargets(page, driver);
+
+  await expect(prompt(page)).toHaveAttribute('data-target-optional', 'true');
+  await expect(prompt(page)).toHaveAttribute('data-target-can-skip', 'true');
+  const skip = prompt(page).locator('[data-target-skip]');
+  await expect(skip).toBeVisible();
+  await expect(skip).toContainText('omitir');
+  // Omitir no es cancelar: no hay ningún control de cancelación en el anuncio.
+  await expect(prompt(page)).not.toContainText(/Cancelar lanzamiento/);
+
+  const before = await appliedNumber(page);
+  await skip.click();
+  await expectEngineTookTarget(page, before);
+});
+
+test('dos objetivos con restricción: la segunda ranura excluye la primera', async ({ page }) => {
+  test.setTimeout(180_000);
+  const driver = await openScenario(page, 'target-arc-trail');
+  await castAndReachTargets(page, driver);
+
+  await expect(prompt(page)).toHaveAttribute('data-target-slot', '1/2');
+  const firstChoices = prompt(page).locator('[data-target-choice]');
+  const firstCount = await firstChoices.count();
+  expect(firstCount).toBeGreaterThan(1);
+
+  const beforeFirst = await appliedNumber(page);
+  await firstChoices.filter({ hasText: 'Jugador 2' }).first().click();
+  await expect.poll(() => appliedNumber(page), { timeout: 15_000 }).toBeGreaterThan(beforeFirst);
+
+  // Segunda ranura: sigue abierta, ya nombra el primer objetivo y no lo repite.
+  await expect(prompt(page)).toHaveAttribute('data-target-slot', '2/2');
+  await expect(prompt(page).locator('[data-target-chosen]')).toContainText('Jugador 2');
+  const secondChoices = prompt(page).locator('[data-target-choice]');
+  await expect(secondChoices.filter({ hasText: 'Jugador 2' })).toHaveCount(0);
+  expect(await secondChoices.count()).toBe(firstCount - 1);
+
+  const beforeSecond = await appliedNumber(page);
+  await secondChoices.first().click();
+  await expectEngineTookTarget(page, beforeSecond);
+});
+
+test.describe('táctil', () => {
+  test.use({ hasTouch: true, viewport: { width: 375, height: 812 } });
+
+  test('un toque en el asiento elige el objetivo y no hace falta abrir la lista', async ({ page }) => {
+    test.setTimeout(180_000);
+    const driver = await openScenario(page, 'target-cast');
+    await castAndReachTargets(page, driver, /Rayo|Lightning Bolt/);
+    await expect(prompt(page)).toBeVisible();
+    const button = page.locator('[data-player-target-button="true"]').nth(1);
+    const box = await button.boundingBox();
+    expect(box, 'el asiento del rival no tiene geometría').not.toBeNull();
+    // Objetivo táctil real: lado menor ≥ 44 px.
+    expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
+
+    const before = await appliedNumber(page);
+    await button.tap();
+    await expectEngineTookTarget(page, before);
+  });
+});
+
+test('privacidad: un anuncio de otro asiento no ofrece ningún control', async ({ page }) => {
+  // El laboratorio es un fixture de *interfaz*: sirve para probar la guarda que
+  // el motor correcto no produce (una ventana dirigida a otro asiento).
+  await page.goto('/ux?scene=targetAway');
+  const away = page.locator('[data-target-other-seat]');
+  await expect(away).toBeVisible();
+  await expect(away).toHaveAttribute('data-target-chooser', '1');
+  await expect(page.locator('[data-target-prompt]')).toHaveCount(0);
+  await expect(page.locator('[data-target-choice]')).toHaveCount(0);
+  await expect(page.locator('[data-target-skip]')).toHaveCount(0);
+  await expect(away.locator('button')).toHaveCount(0);
+});
+
+test('privacidad con motor real: sin ventana de objetivos no se anuncia nada', async ({ page }) => {
+  test.setTimeout(180_000);
+  await openScenario(page, 'target-counter-spell');
+  await expect(page.locator('.app')).toHaveAttribute('data-viewer', '1');
+  await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
+  await expect(prompt(page)).toHaveCount(0);
+  await expect(page.locator('[data-target-other-seat]')).toHaveCount(0);
+});
