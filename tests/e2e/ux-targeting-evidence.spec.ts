@@ -50,6 +50,8 @@ const VIEWPORTS = [
 interface ScenarioSpec {
   id: string;
   layer: 'engine' | 'lab';
+  /** The card the capture casts, by Phase's own name. */
+  card?: string;
   /** What the capture is supposed to show. */
   intent: string;
   /** Answer the announcement after the screenshot, by clicking this selector. */
@@ -59,30 +61,35 @@ interface ScenarioSpec {
 const SCENARIOS: ScenarioSpec[] = [
   {
     id: 'target-cast',
+    card: 'Lightning Bolt',
     layer: 'engine',
     intent: 'hechizo sobre objeto: campo de batalla y asientos resaltados, lista completa',
     answer: '[data-target-choice]'
   },
   {
     id: 'target-counter-spell',
+    card: 'Counterspell',
     layer: 'engine',
     intent: 'contrarrestar: la fila de la pila es el objetivo directo',
     answer: '[data-stack-target-id]'
   },
   {
     id: 'target-arc-trail',
+    card: 'Arc Trail',
     layer: 'engine',
     intent: 'dos objetivos: progreso de ranura, primer objetivo elegido y lista restringida',
     answer: '[data-target-choice]'
   },
   {
     id: 'target-optional',
+    card: 'Gold Rush',
     layer: 'engine',
     intent: 'objetivo opcional: «Sin objetivo» visible y separada de cancelar',
     answer: '[data-target-skip]'
   },
   {
     id: 'target-graveyard',
+    card: 'Raise Dead',
     layer: 'engine',
     intent: 'zona distinta del campo: carta del cementerio marcada como objetivo',
     answer: '[data-zone-viewer="graveyard"] [data-targetable="true"]'
@@ -140,7 +147,8 @@ async function openScenario(page: Page, id: string) {
  * actually performed — every one of them is a click on a control Phase
  * published.
  */
-async function reachAnnouncement(page: Page, scenario: string): Promise<number> {
+async function reachAnnouncement(page: Page, spec: ScenarioSpec): Promise<number> {
+  const scenario = spec.id;
   if (scenario === 'targetAway') {
     await page.goto('/ux?scene=targetAway');
     await expect(page.locator('[data-target-other-seat]')).toBeVisible();
@@ -169,8 +177,11 @@ async function reachAnnouncement(page: Page, scenario: string): Promise<number> 
   // it also covers the decision panel. Press that control where it exists;
   // otherwise close the sheet first so the panel's cast is the control the
   // pointer actually reaches. Both are the product's own controls.
+  const namedCast = spec.card
+    ? panel(page).locator('button').filter({ hasText: new RegExp(`^Lanzar ${spec.card}`) }).first()
+    : panel(page).locator('button').filter({ hasText: /^Lanzar / }).first();
   const sheetPlay = page.locator('.hand-sheet .sheet-play').first();
-  const panelCast = panel(page).locator('button').filter({ hasText: 'Lanzar' }).first();
+  const panelCast = namedCast;
   let cast = sheetPlay;
   if (await sheetPlay.count()) {
     checkpoint('evidence: lanzar desde la hoja');
@@ -387,7 +398,7 @@ for (const spec of SCENARIOS) {
     for (const viewport of VIEWPORTS) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await openScenario(page, spec.id);
-      const interactions = await reachAnnouncement(page, spec.id);
+      const interactions = await reachAnnouncement(page, spec);
       const measurement = await measure(page, spec, viewport.slug);
       measurement.interactionsToAnnouncement = interactions;
       MEASUREMENTS.push(measurement);

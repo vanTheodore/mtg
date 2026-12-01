@@ -251,8 +251,13 @@ test('objetivos: selección directa, lista accesible y progreso sin duplicados',
         .filter(Boolean)
         .slice(-6)
         .join(',');
-      const replies = trace.filter((entry) => entry.kind === 'response').length;
-      checkpoint(`objetivos: enviado ${sent} · respuestas ${replies}`.slice(0, 120));
+      const responses = trace.filter((entry): entry is WorkerTraceResponse => entry.kind === 'response');
+      // Only machine codes: no card names, no hands.
+      const codes = responses
+        .map((entry) => entry.reply?.code ?? (entry.reply?.ok === false ? 'not-ok' : 'ok'))
+        .slice(-4)
+        .join(',');
+      checkpoint(`objetivos: enviado ${sent} · respuestas ${responses.length} · ${codes}`.slice(0, 120));
     }
     expect(answered, 'Phase no recibió el objetivo elegido').toBe(true);
     checkpoint('objetivos: el motor aceptó el objetivo elegido');

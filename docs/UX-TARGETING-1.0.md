@@ -201,3 +201,163 @@ sobre `static/data/cards.json`, ejecutado en el WASM E2E por el opcode 5 y condu
 3. **Multijugador**: la guarda por asiento (G3) hay que probarla, no deducirla.
 4. **Rendimiento**: `target_sequence_projection` recalcula por snapshot; cualquier propuesta que lo
    traiga al puente debe medir el coste antes de adoptarlo.
+
+---
+
+## 6. Resultados de la implementación
+
+Lo que sigue documenta la rama `arena/7fa86d3d-mtg` (PR borrador independiente sobre
+`1ee6163`). El motor no se toca: `git diff` contra `main` no contiene nada bajo
+`crates/phase-*`, y los cinco árboles vendorizados siguen intactos.
+
+### 6.1 Una sola traducción: `src/lib/game/targeting.ts`
+
+| Contrato de Phase | Dónde se lee | Qué produce |
+| --- | --- | --- |
+| `waiting_for.data.player` | `targetingPrompt().player` | `authorized = player === viewer`; sin eso no se construye ninguna acción |
+| `data.selection.current_slot` | `slotIndex` | «Objetivo n de m» |
+| `data.target_slots[i]` | `slot` | `optional`, `chooser`, `effect_kind`, `effect_detail` |
+| `data.target_slots[i].optional` | `optional` / `obligation` | chip «Opcional»/«Obligatorio» (una omisión sólo es legal si además se publica la acción) |
+| `ChooseTarget { target: null }` | `skipAction` / `canSkip` | botón «Sin objetivo · omitir este objetivo»: existe porque el motor lo publica, no porque la interfaz lo decida |
+| `data.selection.selected_slots` | `chosen` | lista de ya elegidos |
+| `data.mode_labels` | `modeLabel` | modalidad del slot |
+| `derived.current_target_kind` | `kindLabel` | clase de la oferta *viva* (CR 115.1 / 109.1), no el filtro de la carta |
+| `effect_kind` + `effect_detail` | `intentLabel` | verbo («Hará daño», «Destruirá», «+2/+2»…) o silencio |
+| `legal.actions` (sólo `ChooseTarget`) | `choices` | destinos clicables, en el orden de Phase y filtrados por `current_legal_targets` |
+
+Trece pruebas unitarias (`src/lib/game/__tests__/targeting.test.ts`) fijan esas
+reglas, incluida la que impide actuar por otro asiento y la que exige que cada
+destino clicable corresponda a una acción publicada.
+
+### 6.2 Una superficie: `TargetPrompt.svelte`
+
+Anuncia qué se apunta, a qué clase de cosa, qué le hará, cuántos objetivos hay y
+cuál se está eligiendo; muestra los ya elegidos; publica la lista completa
+**siempre visible** (sin `<details>`); da al «sin objetivo» el rango de botón
+primario cuando es legal y, cuando no lo es, dice en su lugar que el anuncio no se
+puede deshacer; y cuando la ventana pertenece a otro asiento (`player !== viewer`)
+muestra un aviso inerte, sin un solo control.
+
+### 6.3 Selección directa en las superficies del juego
+
+| Superficie | Cómo se elige | Cómo se inspecciona |
+| --- | --- | --- |
+| Campo de batalla | `CardView` marcado `data-targetable` + `◎`, `aria-label` «nombre. Elegir… como objetivo» | Shift+clic / botón de inspección (sin cambios) |
+| Asientos | botón de vida `data-player-target-button` con «Elegir Jugador n como objetivo m vidas» | la barra no cambia |
+| Pila | la fila **es** el objetivo (`data-stack-target-id`) mientras dure el anuncio | `⋯` / `data-stack-details`, un control distinto |
+| Cementerio, exilio, otras zonas | `ZoneViewer` marca las cartas legales y cuenta «N carta(s) de esta zona son objetivos legales» | «Ampliar» como siempre |
+
+En cualquier otra ventana la fila de la pila vuelve a ser el botón de inspección
+de siempre: elegir y mirar nunca son el mismo gesto.
+
+## 7. Matriz de criterios de aceptación
+
+| # | Criterio (auditoría §4) | Estado | Dónde se comprueba |
+| --- | --- | --- | --- |
+| C1 | `optional=false` ⇒ ninguna acción «sin objetivo»; `optional=true` ⇒ visible sin desplegar y despacha `ChooseTarget { target: null }` | Cumplido | unitario `targeting.test.ts`; E2E `target-optional` (botón visible, motor avanza, anuncio se cierra) |
+| C2 | Con `current_target_kind` se muestra su categoría; sin él no se inventa nada | Cumplido | unitario (categorías y ausencia); chip `data-target-kind-label` |
+| C3 | `effect_kind`/`effect_detail` nombran la intención; `None` ⇒ silencio | Cumplido | unitario (`targetIntentLabel` + detalles); chip `data-target-intent-label` |
+| C4 | Ningún anuncio se renderiza para un `viewer` distinto del `player`, y `chooser` distinto se dice | Cumplido | unitario (`authorized`, `targetActionFor`), E2E laboratorio `targetAway` (sin controles) y E2E con motor real (sin ventana ⇒ sin anuncio) |
+| C5 | Elección con teclado, sin puntero; foco estable al avanzar de slot; cubierto por la auditoría | Cumplido | E2E «teclado: Tab y Enter», evidencia axe por escenario |
+| C6 | Cada destino clicable es una acción legal del motor; una prueba falla si la interfaz ofreciera otro | Cumplido | unitario (`targetActionFor` devuelve `undefined` sin acción publicada) + E2E contrarrestar (el único destino es el objeto de la pila) |
+| C7 | La prueba de `ux-decision.spec.ts` deja de aceptar `ManaPayment`/`Priority` como respuesta a una pulsación de objetivo | Cumplido | `ux-decision.spec.ts`: elige un objetivo real y exige que `actions_applied` avance y el anuncio se cierre |
+| C8 | Sin cambios de motor; sólo `src/`, `tests/e2e/`, generador de fixtures y CI | Cumplido | `git diff --stat main` |
+
+## 8. Escenarios reproducibles: lo planificado y lo entregado
+
+| Escenario | Mecanismo real | Qué demuestra |
+| --- | --- | --- |
+| `target-cast` (existente, endurecido) | `Lightning Bolt` en mano | elección directa desde el asiento y desde la lista; el motor avanza y el anuncio se cierra |
+| `target-counter-spell` (nuevo) | Bolt de P0 en la pila; P1 con Counterspell y dos manás azules | CR 115.1: contrarrestar elige la fila de la pila, sin abrir ninguna lista |
+| `target-graveyard` (nuevo) | Raise Dead en mano + criatura en el cementerio propio | el objetivo vive en otra zona y se elige en su visor |
+| `target-optional` (nuevo) | Gold Rush («hasta una criatura objetivo») con criatura disponible | «Sin objetivo» existe porque Phase lo publica; omitir no es cancelar |
+| `target-arc-trail` (nuevo) | Arc Trail («cualquier objetivo y cualquier OTRO objetivo») | CR 115.3: la segunda ranura excluye la primera y lo dice |
+| `targetAway` (nuevo, laboratorio) | instantánea de interfaz con `player = 1` y `viewer = 0` | la guarda por asiento: aviso inerte, cero controles |
+
+Los cuatro fixtures nuevos de `GameScenario` **no fabrican la ventana**: paran la
+mesa una acción antes y es el navegador quien lanza, de modo que las ranuras, su
+`optional` y el conjunto legal los publica Phase durante la prueba.
+
+`MultiTargetSelection` (la ventana con `min`/`max`) ya tenía cobertura propia en
+`MultiTargetPrompt` y en el laboratorio (`multiTarget`, `multiTargetExact`); no se
+reescribe en esta entrega porque su contrato es otro (sólo objetos) y sus pruebas
+siguen verdes.
+
+## 9. Evidencia medida
+
+La evidencia se produce en el job `ux-evidence` (Chromium, WASM E2E aislado,
+fixtures de `GameScenario`): un fichero `metrics.json` por ejecución y capturas en
+`evidence/ux-targeting/`, más avisos acotados en el check-run. Cada número sale de
+la ejecución, no de una tabla escrita a mano:
+
+- `interactionsToAnnouncement` — clics reales (mano, «Lanzar», pago publicado) hasta
+  que Phase publica el anuncio.
+- `choices` y `skipVisible` — lo que el anuncio ofrece.
+- `minTapSidePx` — el lado menor del control tocable más pequeño (objetivo 44 px).
+- `overflowPx` — desbordamiento horizontal real.
+- `promptHeightRatio` — proporción de la pantalla que ocupa el anuncio.
+- `answerDispatched` — la elección llegó al motor y `actions_applied` avanzó.
+- `axeSerious` — violaciones `critical`/`serious` del anuncio.
+
+Viewports: 320×844, 375×812, 768×1024, 1440×900 y 844×390 (horizontal).
+
+<!-- METRICS_PENDING -->
+
+## 10. Decisiones arquitectónicas
+
+1. **La traducción vive en un módulo, no en el componente.** `targeting.ts` es la
+   única puerta entre el DTO de Phase y la interfaz; las cuatro superficies
+   (campo, asientos, pila, zonas) y el panel consultan el mismo objeto. Así una
+   superficie no puede ensanchar la autoridad que el panel respeta.
+2. **`authorized` es parte del valor, no una comprobación del llamador.** Un panel
+   que renderizara controles para `waiting_for.data.player` ajeno estaría
+   ampliando la autoridad del asiento; ahora es imposible hacerlo por descuido,
+   porque `targetActionFor` devuelve `undefined` para el asiento equivocado.
+3. **La lista deja de ser un desplegable y pasa a ser una alternativa.** El
+   `<details>` cerrado era el defecto G1: escondía la única acción legal en
+   escenarios donde la superficie no existe (pila, zonas). Ahora convive con la
+   selección directa, siempre visible.
+4. **Inspeccionar y elegir son controles distintos.** En la pila, la fila elige
+   sólo durante el anuncio y `⋯` abre detalles; en el campo, el nombre accesible
+   incluye la acción y la inspección sigue siendo su propio gesto.
+5. **Silencio antes que invención.** Sin `effect_kind`, sin `current_target_kind` o
+   sin `mode_labels`, el panel omite la línea. Un texto genérico verdadero es
+   preferible a una regla de Magic reimplementada en TypeScript.
+
+## 11. Limitaciones, separadas por causa
+
+**Implementado en esta entrega.** Selección directa en campo/asientos/pila/zonas;
+anuncio semántico con progreso, obligación, clase e intención; omisión de un
+objetivo opcional cuando el motor la publica; guarda por asiento con aviso inerte;
+atajos de teclado y toque; pruebas con motor real para cuatro escenarios nuevos y
+evidencia medida en cinco viewports.
+
+**No disponible en Phase 0.137.0 (no es un defecto de Mesa).**
+- No hay deshacer por ranura ni volver a la anterior: el contrato no lo publica.
+- `CancelCast` se acepta en el reductor pero se suprime de `legal_actions` durante
+  `TargetSelection`, así que la interfaz no puede ofrecer cancelar el anuncio; lo
+  que sí hace es decir que el anuncio ya no se puede deshacer.
+- `MultiTargetSelection` sólo admite objetos (`legal_targets: Vec<ObjectId>`): una
+  ventana «hasta dos jugadores» no se puede expresar y cae en slots.
+- `target_sequence_projection` y `ViewerInteraction` no viajan en el snapshot de
+  Mesa; traerlos sería un cambio de puente con su propia medición.
+- La clase de la oferta (`current_target_kind`) describe el conjunto vivo; cuando
+  el motor no la envía, el panel no la deduce.
+
+**Defectos propios corregidos durante la misión (no del motor).**
+- El panel de objetivos no comprobaba `player === viewer` (G3): corregido en
+  `targeting.ts` y probado.
+- La lista de candidatos vivía en un `<details>` cerrado (G1): eliminada.
+- Un objeto de la pila no tenía superficie de selección (G6): la fila lo es.
+- El mismo texto accesible se publicaba en el asiento y en la lista, lo que hacía
+  ambiguo cualquier localizador por nombre: la lista pasó a ser `group` y el
+  asiento conserva su nombre; las pruebas que existen para probar el tablero se
+  acotan al tablero.
+- La lista de candidatos publicaba dentro del botón una etiqueta de clase que su
+  nombre accesible no contenía (axe `label-content-name-mismatch`): la clase se
+  anuncia una vez, en la cabecera.
+
+**Límites del entorno de prueba.** El sandbox de esta sesión no tiene toolchain de
+Rust ni navegador: la compilación, los fixtures y toda la evidencia de Chromium
+proceden de CI. El host de artefactos de Actions no es accesible desde el sandbox,
+así que las medidas se publican además como avisos acotados del check-run.

@@ -69,12 +69,16 @@ const appliedNumber = async (page: Page) => Number(await applied(page));
  * publique Phase. Si Phase pide pago manual primero, se paga con la acción
  * principal publicada — nunca con una acción inventada.
  */
-async function castAndReachTargets(page: Page, driver: BoardDriver, handText?: RegExp) {
+async function castAndReachTargets(page: Page, driver: BoardDriver, cardName?: string) {
   checkpoint('targeting: elegir la carta de la mano');
   const cards = driver.hand.locator('[data-card-id]');
-  const card = handText ? cards.filter({ hasText: handText }).first() : cards.first();
+  const card = cardName ? cards.filter({ hasText: cardName }).first() : cards.first();
   await driver.clickCard(card);
-  const cast = panel(page).locator('button').filter({ hasText: 'Lanzar' }).first();
+  // Named, so the manual-payment entry ("Lanzar … eligiendo el maná
+  // manualmente") can never be mistaken for the cast itself.
+  const cast = cardName
+    ? panel(page).locator('button').filter({ hasText: new RegExp(`^Lanzar ${cardName}`) }).first()
+    : panel(page).locator('button').filter({ hasText: /^Lanzar / }).first();
   await expect(cast, 'la carta elegida no ofrece «Lanzar»').toBeVisible({ timeout: 15_000 });
   // `data-busy` is the app's own dispatcher gate: pressing while it is true is a
   // click the product ignores, not a target Phase rejected.
@@ -159,7 +163,7 @@ async function expectEngineTookTarget(page: Page, before: number) {
 test('hechizo sobre permanente: el campo de batalla es el mecanismo primario y la lista lo refleja', async ({ page }) => {
   test.setTimeout(180_000);
   const driver = await openScenario(page, 'target-cast');
-  await castAndReachTargets(page, driver, /Rayo|Lightning Bolt/);
+  await castAndReachTargets(page, driver, 'Lightning Bolt');
 
   // 1. El anuncio dice qué se apunta, a qué clase de cosa y con qué obligación.
   await expect(prompt(page)).toHaveAttribute('data-target-slot', '1/1');
@@ -184,7 +188,7 @@ test('la lista accesible elige el mismo objetivo que la superficie, y no duplica
   test.setTimeout(180_000);
   await installEngineWorkerTrace(page);
   const driver = await openScenario(page, 'target-cast');
-  await castAndReachTargets(page, driver, /Rayo|Lightning Bolt/);
+  await castAndReachTargets(page, driver, 'Lightning Bolt');
 
   const choices = prompt(page).locator('[data-target-choice]');
   expect(await choices.count()).toBeGreaterThan(1);
@@ -213,7 +217,7 @@ test('la lista accesible elige el mismo objetivo que la superficie, y no duplica
 test('teclado: Tab y Enter eligen un objetivo real', async ({ page }) => {
   test.setTimeout(180_000);
   const driver = await openScenario(page, 'target-cast');
-  await castAndReachTargets(page, driver, /Rayo|Lightning Bolt/);
+  await castAndReachTargets(page, driver, 'Lightning Bolt');
 
   const first = prompt(page).locator('[data-target-choice]').first();
   await first.focus();
@@ -241,7 +245,7 @@ test('contrarrestar: el objeto de la pila se elige directamente, sin abrir ningu
   await expect(page.locator('.app')).toHaveAttribute('data-viewer', '0');
   await expect(page.locator('section[aria-label="Pila"]')).toHaveAttribute('data-empty', 'false');
 
-  await castAndReachTargets(page, driver);
+  await castAndReachTargets(page, driver, 'Counterspell');
 
   // La fila de la pila ES el objetivo: un único botón, sin desplegable.
   const stackTargets = page.locator('[data-stack-target-id]');
@@ -261,7 +265,7 @@ test('contrarrestar: el objeto de la pila se elige directamente, sin abrir ningu
 test('cementerio: la carta de otra zona se elige desde su visor', async ({ page }) => {
   test.setTimeout(180_000);
   const driver = await openScenario(page, 'target-graveyard');
-  await castAndReachTargets(page, driver);
+  await castAndReachTargets(page, driver, 'Raise Dead');
 
   await expect(prompt(page)).toHaveCount(1);
   // El cementerio es el del asiento que lanza: la pila vive en su barra.
@@ -284,7 +288,7 @@ test('cementerio: la carta de otra zona se elige desde su visor', async ({ page 
 test('objetivo opcional: «Sin objetivo» existe porque Phase lo publica, no porque la UI lo decida', async ({ page }) => {
   test.setTimeout(180_000);
   const driver = await openScenario(page, 'target-optional');
-  await castAndReachTargets(page, driver);
+  await castAndReachTargets(page, driver, 'Gold Rush');
 
   await expect(prompt(page)).toHaveAttribute('data-target-optional', 'true');
   await expect(prompt(page)).toHaveAttribute('data-target-can-skip', 'true');
@@ -303,7 +307,7 @@ test('objetivo opcional: «Sin objetivo» existe porque Phase lo publica, no por
 test('dos objetivos con restricción: la segunda ranura excluye la primera', async ({ page }) => {
   test.setTimeout(180_000);
   const driver = await openScenario(page, 'target-arc-trail');
-  await castAndReachTargets(page, driver);
+  await castAndReachTargets(page, driver, 'Arc Trail');
 
   await expect(prompt(page)).toHaveAttribute('data-target-slot', '1/2');
   const firstChoices = prompt(page).locator('[data-target-choice]');
