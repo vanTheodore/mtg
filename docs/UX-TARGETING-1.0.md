@@ -660,3 +660,57 @@ cancelar del anuncio son las tres deudas conocidas; ninguna bloquea las decision
 de objetivo que el pin publica hoy.
 
 Sin merge y sin despliegue: el PR sigue en Draft y la decisión es del usuario.
+
+## 16. Cierre certificado: merge de PR #88 y `main`
+
+### 16.1 Preflight definitivo (antes del merge)
+
+| Comprobación | Resultado |
+| --- | --- |
+| HEAD exacto auditado | `9680560e64a876dc4c9bc3576e6e281d132e1393` = `origin/arena/7fa86d3d-mtg` |
+| Árbol de trabajo | limpio (`git status --porcelain` vacío) |
+| `main` actualizado | `origin/main` = `1ee6163`; rama `0` commits por detrás / `22` por delante |
+| PR #88 | `MERGEABLE` / `CLEAN`, todavía en Draft |
+| Checks del HEAD auditado | **15 jobs de Mesa CI, todos en `success`** (12 claves de `ci.yml`, una de ellas matriz de cuatro `browser`), incluidos `Chromium global gate` y `Required CI gate` |
+| Provenance de Phase | `bun scripts/verify-engine.ts` → `ok: true`, **5/5** árboles (505 / 34 / 5 / 404 / 3 archivos) |
+| Inventario de pruebas de retención | 34 ficheros / 392 pruebas; UX-STACK se apoya en `stack-panel.spec.ts` (2) y `up136-ward.spec.ts` (2) según [`UX-STACK.md`](UX-STACK.md) |
+
+Todo coincidió con lo declarado en §15: no hubo que reabrir ninguna comprobación.
+
+### 16.2 Merge
+
+PR #88 salió de Draft y se fusionó con **merge commit** (sin squash ni rebase):
+
+- commit de merge: **`12d0616ad8db1c39275c520ab9940fe04c284233`**, 2026-12-01T21:46:17Z;
+- `git diff 9680560 12d0616` **vacío**: `main` transporta exactamente los bytes certificados, ni una línea más;
+- sin despliegue.
+
+### 16.3 CI sobre el nuevo `main`
+
+Run **46752553509** (`push` sobre `12d0616`): **15/15 jobs en `success`** — `scope`,
+`static`, `Production WASM`, `E2E WASM`, `Native parity and explicit mechanics
+scenarios`, `GameScenario fixtures`, `Retained Phase integration tree compiles
+(UP-138)`, `UX-PRIORITY evidence`, `UX-DECISION evidence`, `browser (1..4)`,
+`Chromium global gate` y `Required CI gate`. Provenance re-verificada en el árbol
+de `main`: **5/5**.
+
+### 16.4 Windows smoke
+
+El workflow `windows-install-smoke.yml` no forma parte de los 15 jobs de Mesa CI y
+sólo ejecuta el runner Windows real cuando el instalador cambió. La ejecución
+automática posterior al merge (`workflow_run` **46756216443**, `12d0616`) dejó el
+job `Hosted Windows runner` **omitido a propósito** por esa condición. Por eso se
+lanzó de forma **explícita** sobre `main` (`workflow_dispatch`):
+
+- run **46757054951**, `head_sha` **`12d0616`**, evento `workflow_dispatch`;
+- job `Hosted Windows runner: CLI and installer contracts`: **`success`** en
+  `windows-latest`, incluido el paso *«Download and hash-verify the real motor
+  from the same main HEAD»*, que descarga el WASM del artifact del mismo HEAD y
+  comprueba su SHA-256 y su tamaño.
+
+### 16.5 Estado final de la fase
+
+`main` queda certificado con la evidencia de esta sección: HEAD limpio, CI
+completo, provenance 5/5, paridad nativa y las dos WASM separadas, cuatro
+especímenes UX completos, Windows real y **ningún despliegue**. Con esto se cierra
+UX-TARGETING 1.1 y queda habilitado el arranque de UP-139 desde este `main`.
