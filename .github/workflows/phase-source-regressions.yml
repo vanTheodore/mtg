@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   targeted-rust:
-    name: Original Phase Rust regressions (base, UP-131, UP-133, UP-134, UP-136, UP-137)
+    name: Original Phase Rust regressions (base, UP-131, UP-133, UP-134, UP-136, UP-137, UP-138)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -454,6 +454,60 @@ jobs:
           }
           bun scripts/phase-source-run.ts mesa_phase_up137 "${modules[@]/%/::}" \
             2>&1 | tee /tmp/up137-exec.log
+      # UP-138: the 20 ORIGINAL upstream modules the 59cc9f8a pin adds, copied
+      # verbatim from the pinned tarball (same names, same fixtures, no
+      # re-implementation). They need `support`; `split_card_alternative_life_cost`
+      # also reaches `super::rules::run_combat`, and the two `rules/` submodule
+      # links the earlier steps create already live in this job's workspace.
+      - name: Assemble and execute the UP-138 selection
+        run: |
+          set -euo pipefail
+          modules=(
+            assimilate_linked_ability_pair benthic_anomaly_summed_copy borg_cube_assimilate
+            caught_in_a_parallel_universe_departure census_release_next_turn_prohibition
+            damage_compound_optional_second_target issue_11393_discard_occurrences
+            issue_11393_reveal_resume_observers issue_11470_scute_scaling_yield_loop_shortcut
+            issue_7639_pregame_color_identity issue_778_amped_raptor_energy_cast
+            issue_964_pest_rescuer_token_life linked_exile_single_cast_budget linked_pile_live_read
+            linked_pile_scan_work peace_in_our_time protection_ring_bearers_object_colors
+            shared_budget_pile_election_gap split_card_alternative_life_cost
+            untargeted_opponent_pile_assimilate_gap
+          )
+          for m in support rules "${modules[@]}"; do
+            printf '#[path = "integration/%s.rs"]\nmod %s;\n' "$m" "$m"
+          done > crates/phase-engine/tests/mesa_phase_up138.rs
+          set -o pipefail
+          cargo test --locked -p phase-engine --test mesa_phase_up138 -- --list 2>&1 \
+            | tee /tmp/up138-list.log > /tmp/up138-list.txt
+          # One nominal name per area the mission asked to audit, so a silently
+          # empty module cannot pass as coverage.
+          for name in \
+            a_granted_exile_latched_before_attack_is_not_assimilated \
+            a_pest_rescuer_pest_gains_two_life_when_it_dies \
+            drawing_on_your_own_turn_stops_your_attack_and_skips_the_declaration \
+            raptor_offers_the_energy_cast_while_its_trigger_resolves \
+            doubled_mysterious_limousine_returns_the_first_instances_card_only \
+            an_opponents_ring_bearer_cannot_block_a_wraith_but_another_creature_can \
+            benthic_anomaly_copies_one_chosen_creature_with_the_chosen_creatures_total_pt; do
+            grep -Fq "$name: test" /tmp/up138-list.txt || {
+              echo "Missing required UP-138 test: $name" >&2
+              exit 1
+            }
+          done
+          for module in "${modules[@]}"; do
+            grep -qE "^ *$module::" /tmp/up138-list.txt || {
+              echo "UP-138 module $module registered no tests" >&2
+              exit 1
+            }
+          done
+          registered=$(grep -c ': test' /tmp/up138-list.txt || true)
+          echo "registered: $registered tests"
+          test "$registered" -ge 60 || {
+            echo "UP-138 registered only $registered tests, expected at least 60" >&2
+            exit 1
+          }
+          bun scripts/phase-source-run.ts mesa_phase_up138 "${modules[@]/%/::}" \
+            2>&1 | tee /tmp/up138-exec.log
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -464,6 +518,9 @@ jobs:
       - name: Annotate Rust errors
         if: failure()
         run: |
-          for log in /tmp/{phase-tests,pin-mechanics,up133-list,up134-list,up136-exec,up137-list,up137-exec}.log; do
-            if test -s "$log" && grep -qE '^error(\[|:)' "$log"; then bun scripts/rust-annotations.ts "$log"; fi
+          for log in /tmp/{phase-tests,pin-mechanics,up133-list,up134-list,up136-exec,up137-list,up137-exec,up138-list,up138-exec}.log; do
+            # No `grep` gate: a failed assertion or an assertion-only failure has
+            # no `error[...]` line, and the script's tail fallback is what makes
+            # those visible. A non-empty log always yields one annotation.
+            if test -s "$log"; then bun scripts/rust-annotations.ts "$log"; fi
           done

@@ -399,6 +399,79 @@ jobs:
             docs/scenarios-report.json
           if-no-files-found: error
           retention-days: 14
+  # UP-138: Mesa retains a pruned copy of Phase's integration suite and only
+  # executes selections. Until this job existed the retained tree was never
+  # built, so a registration pointing at a pruned helper could rot unnoticed
+  # (three such rot points were found when it was introduced). It compiles the
+  # five roots with `--no-run`: it proves the vendored suite still builds
+  # against the pinned engine and it runs nothing from it, so it can never be
+  # mistaken for test coverage.
+  retained-tree:
+    name: Retained Phase integration tree compiles (UP-138)
+    needs: [scope]
+    if: needs.scope.outputs.heavy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      CARGO_TARGET_DIR: target-phase-retained
+      CARGO_BUILD_JOBS: '1'
+      CARGO_INCREMENTAL: '0'
+      # `slice_as_chunks` is the only library feature the retained upstream
+      # tests use that this pinned toolchain still gates (`Vec::as_chunks` was
+      # stabilised later). It is scoped to THIS job: the productive WASM and
+      # native builds keep the two crate attributes they already had.
+      RUSTFLAGS: '-Zcrate-attr=feature(if_let_guard) -Zcrate-attr=feature(let_chains) -Zcrate-attr=feature(slice_as_chunks) -Zthreads=1 -Zshare-generics -Zmir-opt-level=0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: '. -> target-phase-retained'
+          shared-key: mesa-phase-retained
+      - name: Supply the original pinned audit script required by a test binary
+        run: |
+          # Cargo also compiles Phase's auxiliary bins for a test target, and one
+          # of them `include_bytes!`s this wrapper. The script is never executed
+          # or committed; its exact upstream blob is hash-checked.
+          pin=$(jq -r .commit docs/PHASE-UPSTREAM-PIN.json)
+          curl --fail --location --retry 3 --proto '=https' --tlsv1.2 \
+            "https://raw.githubusercontent.com/phase-rs/phase/$pin/scripts/audit-resolution-face-casting.sh" \
+            -o scripts/audit-resolution-face-casting.sh
+          test "$(git hash-object scripts/audit-resolution-face-casting.sh)" = \
+            "39bd4a9d04bcdf4ca7ea81eb71dad6c21af5e069"
+      - name: Link the paths the retained roots resolve by name
+        run: |
+          # `rules.rs` declares two submodules without `#[path]`, and two
+          # retained tests `include_str!` the upstream bridge path. Links keep
+          # the upstream files byte-identical instead of editing them; the
+          # workspace members are explicit, so `crates/engine-wasm` is an
+          # include path only and never becomes a second crate target.
+          ln -s rules/attractions.rs crates/phase-engine/tests/integration/attractions.rs
+          ln -s rules/battle.rs crates/phase-engine/tests/integration/battle.rs
+          ln -s mtg-engine-wasm crates/engine-wasm
+      - name: Compile the retained integration roots without executing them
+        run: |
+          set -o pipefail
+          failed=0
+          for target in integration integration_2 integration_3 integration_4 integration_5; do
+            echo "::group::cargo test -p phase-engine --test $target --no-run"
+            if ! cargo test --locked -p phase-engine --test "$target" --no-run 2>&1 | tee "/tmp/$target-build.log"; then
+              # Keep going: a broken module can be shared by several roots, and
+              # one run that reports every failing root is worth five that stop
+              # at the first. Annotations are the only channel that survives a
+              # blocked blob download.
+              bun scripts/rust-annotations.ts "/tmp/$target-build.log"
+              failed=1
+            fi
+            echo "::endgroup::"
+          done
+          exit "$failed"
+
   browser:
     needs: [scope, static, wasm, wasm-e2e, scenario-fixtures]
     if: needs.scope.outputs.heavy == 'true'
@@ -760,6 +833,7 @@ jobs:
       - native-integration
       - browser
       - browser-gate
+      - retained-tree
       - ux-evidence
       - ux-priority-evidence
     if: always()
@@ -776,6 +850,7 @@ jobs:
       NATIVE: ${{ needs.native-integration.result }}
       BROWSER: ${{ needs.browser.result }}
       BROWSER_GATE: ${{ needs.browser-gate.result }}
+      RETAINED_TREE: ${{ needs.retained-tree.result }}
       UX_DECISION: ${{ needs.ux-evidence.result }}
       UX_PRIORITY: ${{ needs.ux-priority-evidence.result }}
     steps:
@@ -796,6 +871,7 @@ jobs:
             echo "| Native integration (fresh run) | \`$NATIVE\` |"
             echo "| Chromium shards | \`$BROWSER\` |"
             echo "| Chromium global gate | \`$BROWSER_GATE\` |"
+            echo "| Retained Phase integration tree compiles | \`$RETAINED_TREE\` |"
             echo "| UX decision evidence | \`$UX_DECISION\` |"
             echo "| UX priority evidence | \`$UX_PRIORITY\` |"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -823,6 +899,7 @@ jobs:
               "native-integration:$NATIVE" \
               "browser:$BROWSER" \
               "browser-gate:$BROWSER_GATE" \
+              "retained-tree:$RETAINED_TREE" \
               "ux-evidence:$UX_DECISION" \
               "ux-priority-evidence:$UX_PRIORITY"; do
               name="${pair%%:*}"
@@ -840,6 +917,7 @@ jobs:
               "native-integration:$NATIVE" \
               "browser:$BROWSER" \
               "browser-gate:$BROWSER_GATE" \
+              "retained-tree:$RETAINED_TREE" \
               "ux-evidence:$UX_DECISION" \
               "ux-priority-evidence:$UX_PRIORITY"; do
               name="${pair%%:*}"

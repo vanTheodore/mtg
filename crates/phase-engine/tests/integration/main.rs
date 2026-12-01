@@ -9,10 +9,14 @@
 // clippy's 512 KB `large_unopt_stack_frames` default. Test threads run with
 // RUST_MIN_STACK = 16 MiB (.cargo/config.toml) and server runtime threads with 32 MiB.
 #![allow(clippy::large_unopt_stack_frames)]
-#[path = "../../src/source_census.rs"]
 mod gorbag_assault_suit_when_you_do;
 mod mana_spent_to_activate;
 mod polukranos_escape;
+// `source_census` lives in `src/` (it is `#![cfg(test)]`, so it only compiles as
+// part of a test target). The `#[path]` attribute has to sit on the module it
+// describes; this registration carried it one item too high, which only
+// surfaced when UP-138 started compiling the retained tree in CI.
+#[path = "../../src/source_census.rs"]
 mod source_census;
 
 mod abdel_adrian_animate_dead_altar_board;
@@ -59,6 +63,7 @@ mod curse_of_hospitality_9213;
 mod curse_of_predation_attacks_enchanted_player_4744;
 mod cybership_combat_damage_manifest;
 mod dalkovan_encampment_attack_trigger;
+mod damage_substitution_replacements;
 mod dandan_custom_pile;
 mod dandan_filter_owner_axis;
 mod dandan_hand_entry_ownership;
@@ -226,6 +231,7 @@ mod self_exile_cast_permission;
 mod sliver_static_grants;
 mod smaug_noncombat_damage_treasure;
 mod sovereign_okinec_ahau;
+mod split_card_alternative_life_cost;
 mod sprout_inalla_realistic_offer;
 mod std_counters_grammar_axes;
 mod std_dynqty_a_damage_mod_runtime;
@@ -242,6 +248,7 @@ mod total_war_attacking_player_scope;
 mod types_ability;
 mod types_statics;
 mod ultimate_spider_man_mass_counter_double;
+mod unpreventable_damage_prevention_effects;
 mod unstoppable_slasher_half_life;
 mod ureni_attack_trigger;
 mod vengeful_ancestor_goaded_attack_trigger;

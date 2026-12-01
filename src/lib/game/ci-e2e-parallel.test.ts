@@ -495,6 +495,7 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
         NATIVE: 'success',
         BROWSER: 'success',
         BROWSER_GATE: 'success',
+        RETAINED_TREE: 'success',
         UX_DECISION: 'success',
         UX_PRIORITY: 'success'
       }).status
@@ -510,6 +511,7 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
         NATIVE: 'success',
         BROWSER: 'skipped',
         BROWSER_GATE: 'skipped',
+        RETAINED_TREE: 'success',
         UX_DECISION: 'success',
         UX_PRIORITY: 'success'
       }).status
@@ -525,6 +527,7 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
         NATIVE: 'skipped',
         BROWSER: 'skipped',
         BROWSER_GATE: 'skipped',
+        RETAINED_TREE: 'skipped',
         UX_DECISION: 'skipped',
         UX_PRIORITY: 'skipped'
       }).status
@@ -541,8 +544,41 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
         NATIVE: 'skipped',
         BROWSER: 'skipped',
         BROWSER_GATE: 'skipped',
+        RETAINED_TREE: 'skipped',
         UX_DECISION: 'skipped',
         UX_PRIORITY: 'skipped'
+      }).status
+    ).toBe(1);
+
+    // 4b. UP-138: heavy=true and the retained-tree job not executed (deleted,
+    // renamed, or its workflow never triggered) must fail closed. A compile gate
+    // that can be skipped silently is not a gate.
+    expect(
+      runGate({
+        HEAVY: 'true',
+        WASM: 'success',
+        WASM_E2E: 'success',
+        FIXTURES: 'success',
+        NATIVE: 'success',
+        BROWSER: 'success',
+        BROWSER_GATE: 'success',
+        RETAINED_TREE: 'skipped',
+        UX_DECISION: 'success',
+        UX_PRIORITY: 'success'
+      }).status
+    ).toBe(1);
+    expect(
+      runGate({
+        HEAVY: 'true',
+        WASM: 'success',
+        WASM_E2E: 'success',
+        FIXTURES: 'success',
+        NATIVE: 'success',
+        BROWSER: 'success',
+        BROWSER_GATE: 'success',
+        RETAINED_TREE: '',
+        UX_DECISION: 'success',
+        UX_PRIORITY: 'success'
       }).status
     ).toBe(1);
 
