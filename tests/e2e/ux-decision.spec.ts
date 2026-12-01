@@ -3,6 +3,7 @@ import { createBoardDriver } from './support/board-driver';
 import { checkpoint } from './support/e2e-checkpoint';
 import {
   ENGINE_ACTION_OP,
+  actionTraceLines,
   installEngineWorkerTrace,
   readEngineWorkerTrace,
   type WorkerTraceRequest,
@@ -244,20 +245,18 @@ test('objetivos: selección directa, lista accesible y progreso sin duplicados',
     }
     if (!answered) {
       // Bounded diagnostic: what Mesa actually put on the Worker wire.
+      // Paired, bounded and privacy-safe: which action went to Phase, what
+      // Phase answered, and the state identity that answer carried. A `sent`
+      // list and a `codes` list printed apart cannot say which action got which
+      // reply, and that pairing is the whole question here.
       const trace = await readEngineWorkerTrace(page);
-      const sent = trace
-        .filter((entry): entry is WorkerTraceRequest => entry.kind === 'request')
-        .map((entry) => (entry.payload as { action?: { type?: string } } | undefined)?.action?.type ?? '')
-        .filter(Boolean)
-        .slice(-6)
-        .join(',');
-      const responses = trace.filter((entry): entry is WorkerTraceResponse => entry.kind === 'response');
-      // Only machine codes: no card names, no hands.
-      const codes = responses
-        .map((entry) => entry.reply?.code ?? (entry.reply?.ok === false ? 'not-ok' : 'ok'))
-        .slice(-4)
-        .join(',');
-      checkpoint(`objetivos: enviado ${sent} · respuestas ${responses.length} · ${codes}`.slice(0, 120));
+      for (const line of actionTraceLines(trace)) checkpoint(`objetivos: ${line}`);
+      const app = await page.locator('.app').evaluate((node) => ({
+        applied: node.getAttribute('data-actions-applied') ?? '?',
+        viewer: node.getAttribute('data-viewer') ?? '?',
+        busy: node.getAttribute('data-busy') ?? '?'
+      }));
+      checkpoint(`objetivos: app a=${app.applied} v=${app.viewer} busy=${app.busy}`);
     }
     expect(answered, 'Phase no recibió el objetivo elegido').toBe(true);
     checkpoint('objetivos: el motor aceptó el objetivo elegido');

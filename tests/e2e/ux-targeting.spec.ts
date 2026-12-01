@@ -4,6 +4,7 @@ import { checkpoint } from './support/e2e-checkpoint';
 import { logBoardFailureDiagnostics } from './support/failure-diagnostics.ts';
 import {
   ENGINE_ACTION_OP,
+  actionTraceLines,
   installEngineWorkerTrace,
   readEngineWorkerTrace,
   type WorkerTraceRequest
@@ -104,9 +105,20 @@ async function castAndReachTargets(page: Page, driver: BoardDriver, cardName?: s
     )
     .toBe('prompt')
     .catch(async (error) => {
+      const app = page.locator('.app');
       const waiting = await panel(page).getAttribute('data-waiting');
       const buttons = await panel(page).locator('button').count();
-      checkpoint(`targeting: sin anuncio, ventana=${waiting ?? '?'} botones=${buttons}`.slice(0, 120));
+      const state = await app.evaluate((node) => ({
+        applied: node.getAttribute('data-actions-applied') ?? '?',
+        viewer: node.getAttribute('data-viewer') ?? '?',
+        phase: node.getAttribute('data-phase') ?? '?',
+        syncFailed: node.getAttribute('data-priority-sync-failed') ?? '?'
+      }));
+      checkpoint(`targeting: sin anuncio, ventana=${waiting ?? '?'} botones=${buttons}`);
+      checkpoint(`targeting: a=${state.applied} v=${state.viewer} fase=${state.phase} sync=${state.syncFailed}`);
+      for (const line of actionTraceLines(await readEngineWorkerTrace(page))) {
+        checkpoint(`targeting: ${line}`);
+      }
       throw error;
     });
 }

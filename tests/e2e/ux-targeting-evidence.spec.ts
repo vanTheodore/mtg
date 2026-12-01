@@ -5,6 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { createBoardDriver } from './support/board-driver';
 import { checkpoint } from './support/e2e-checkpoint';
 import { logBoardFailureDiagnostics } from './support/failure-diagnostics.ts';
+import {
+  actionTraceLines,
+  installEngineWorkerTrace,
+  readEngineWorkerTrace
+} from './support/engine-worker-trace';
 
 /**
  * UX-TARGETING 1.0 · evidencia medida, no declarada.
@@ -203,7 +208,8 @@ async function reachAnnouncement(page: Page, spec: ScenarioSpec): Promise<number
   checkpoint('evidence: esperar el anuncio');
 
   let polls = 0;
-  await expect
+  try {
+    await expect
     .poll(async () => {
       polls += 1;
       if (await prompt(page).count()) return 'prompt';
@@ -225,6 +231,16 @@ async function reachAnnouncement(page: Page, spec: ScenarioSpec): Promise<number
       return 'waiting';
     }, { timeout: 45_000 })
     .toBe('prompt');
+  } catch (error) {
+    const waiting = await panel(page).getAttribute('data-waiting');
+    const buttons = await panel(page).locator('button').count();
+    checkpoint(`evidence: sin anuncio, ventana=${waiting ?? '?'} botones=${buttons}`);
+    // Paired: which action Mesa sent and what Phase answered to that same id.
+    for (const line of actionTraceLines(await readEngineWorkerTrace(page))) {
+      checkpoint(`evidence: ${line}`);
+    }
+    throw error;
+  }
 
   if (scenario === 'target-arc-trail') {
     // First slot answered by a real click, so the capture documents the second
@@ -395,6 +411,9 @@ test.afterAll(async () => {
 for (const spec of SCENARIOS) {
   test(`MESA_EVIDENCE_UX_TARGETING ${spec.id}: ${spec.intent}`, async ({ page }) => {
     test.setTimeout(300_000);
+    // The Worker wire must be recorded from the first navigation: a failing
+    // capture has to be able to say what Mesa asked and what Phase answered.
+    await installEngineWorkerTrace(page);
     for (const viewport of VIEWPORTS) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await openScenario(page, spec.id);

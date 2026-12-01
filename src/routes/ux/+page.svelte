@@ -45,6 +45,7 @@
   import TapPowerPrompt from '#lib/components/TapPowerPrompt.svelte';
   import EquipPrompt from '#lib/components/EquipPrompt.svelte';
   import StationPrompt from '#lib/components/StationPrompt.svelte';
+  import TargetPrompt from '#lib/components/TargetPrompt.svelte';
   import MultiTargetPrompt from '#lib/components/MultiTargetPrompt.svelte';
   import DistributePrompt from '#lib/components/DistributePrompt.svelte';
   import MoveCountersPrompt from '#lib/components/MoveCountersPrompt.svelte';
@@ -3527,6 +3528,12 @@
 
     <div class="middle">
       <div class="center">
+        <!-- UX-TARGETING 1.0: the announcement is the product's own surface, so
+             the lab renders it instead of describing it. The `targetAway` scene
+             is the one place a *UI* fixture can show the guard Phase's correct
+             window never produces: a target window that belongs to the other
+             seat, where this component must offer no control at all. -->
+        {#if scene === 'targets' || scene === 'targetAway'}<TargetPrompt />{/if}
         {#if scene === 'damage'}<DamageAssignment />{/if}
         {#if scene === 'cleanup' || scene === 'discard' || scene === 'discardUpTo'}<DiscardPrompt />{/if}
         {#if scene === 'chooseX'}<ChooseXPrompt />{/if}
