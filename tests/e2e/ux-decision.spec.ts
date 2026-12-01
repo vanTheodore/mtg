@@ -162,6 +162,10 @@ test('declaración de bloqueadores: no bloquear es explícito y el motor respond
 });
 
 test('objetivos: selección directa, lista accesible y progreso sin duplicados', async ({ page }) => {
+  // The flow below performs a pointer attempt, a bounded diagnostic and a
+  // keyboard attempt, each with its own short wait, and still requires Phase to
+  // acknowledge the answer. 120 s was the click budget alone.
+  test.setTimeout(180_000);
   // 1440×900 is one of the sizes the UX-TARGETING evidence measures, so a green
   // here and a measured hit test there describe the same geometry.
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -201,8 +205,21 @@ test('objetivos: selección directa, lista accesible y progreso sin duplicados',
     // `data-busy` is the app's dispatcher: a click inside that window is dropped
     // before Phase ever sees it, so the spec keeps trying — and still fails if
     // the engine never acknowledges the answer.
+    // Bounded, static diagnostic taken BEFORE the long waits: the window, the
+    // dispatcher gate and how many answers the panel publishes.
+    const before = await page.evaluate(() => {
+      const app = document.querySelector<HTMLElement>('.app');
+      const panelNode = document.querySelector<HTMLElement>('section[aria-label="Decisión pendiente"]');
+      return {
+        busy: app?.dataset.busy ?? '',
+        waiting: app?.dataset.waiting ?? '',
+        panelWaiting: panelNode?.dataset.waiting ?? '',
+        choices: document.querySelectorAll('[data-target-choice]').length
+      };
+    });
+    checkpoint(`objetivos: busy=${before.busy} w=${before.waiting}/${before.panelWaiting} n=${before.choices}`);
     let answered = false;
-    for (let attempt = 0; attempt < 3 && !answered; attempt += 1) {
+    for (let attempt = 0; attempt < 2 && !answered; attempt += 1) {
       await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
       await choices.first().click({ timeout: 4_000 }).catch(() => {});
       answered = await expect
@@ -216,7 +233,7 @@ test('objetivos: selección directa, lista accesible y progreso sin duplicados',
       // This is the same control, reached by keyboard, when the pointer hit does
       // not land on it.
       checkpoint('objetivos: teclado sobre la lista');
-      await choices.first().focus();
+      await choices.first().focus({ timeout: 5_000 }).catch(() => {});
       await page.keyboard.press('Enter');
       answered = await expect
         .poll(() => applied(page), { timeout: 10_000 })

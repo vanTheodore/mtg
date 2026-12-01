@@ -165,16 +165,25 @@ async function reachAnnouncement(page: Page, scenario: string): Promise<number> 
     await card.evaluate((element) => (element as HTMLElement).click());
   });
   let interactions = 1;
-  // The hand sheet publishes the card's own play control; the decision panel
-  // publishes the same cast for the desktop layout. Both are real controls, so
-  // the capture uses whichever the current width actually shows.
+  // The hand sheet publishes the card's own play control and, at phone widths,
+  // it also covers the decision panel. Press that control where it exists;
+  // otherwise close the sheet first so the panel's cast is the control the
+  // pointer actually reaches. Both are the product's own controls.
   const sheetPlay = page.locator('.hand-sheet .sheet-play').first();
   const panelCast = panel(page).locator('button').filter({ hasText: 'Lanzar' }).first();
-  const cast = (await sheetPlay.count()) ? sheetPlay : panelCast;
+  let cast = sheetPlay;
+  if (await sheetPlay.count()) {
+    checkpoint('evidence: lanzar desde la hoja');
+  } else {
+    const close = page.locator('.hand-sheet button[aria-label^="Cerrar"]').first();
+    if (await close.count()) await close.click({ timeout: 3_000 }).catch(() => {});
+    else await page.keyboard.press('Escape').catch(() => {});
+    cast = panelCast;
+    checkpoint('evidence: lanzar desde el panel');
+  }
   await expect(cast).toBeVisible({ timeout: 15_000 });
-  checkpoint('evidence: lanzar');
   await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
-  await cast.click();
+  await cast.click({ timeout: 8_000 }).catch(() => {});
   interactions += 1;
   checkpoint('evidence: esperar el anuncio');
 
