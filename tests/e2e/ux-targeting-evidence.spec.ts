@@ -426,6 +426,11 @@ for (const spec of SCENARIOS) {
       MEASUREMENTS.push(measurement);
       expect(measurement.announcementVisible, `${spec.id} @ ${viewport.slug}`).toBe(true);
       if (spec.layer === 'engine') {
+        // 44 px is the audit's own thumb minimum, and landscape is where the
+        // decision panel's own rules shrink a button. Measured, not assumed:
+        // run 46620896856 measured 36 px on the skip control at 844×390.
+        expect(measurement.minTapSidePx ?? 0, `control tocable < 44 px en ${spec.id} @ ${viewport.slug}`)
+          .toBeGreaterThanOrEqual(44);
         expect(measurement.overflowPx, `desbordamiento en ${spec.id} @ ${viewport.slug}`).toBeLessThanOrEqual(1);
         expect(measurement.choices, `${spec.id} sin alternativas @ ${viewport.slug}`).toBeGreaterThan(0);
         expect(measurement.answerDispatched, `${spec.id} no llegó al motor @ ${viewport.slug}`).toBe(true);

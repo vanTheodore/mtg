@@ -259,7 +259,7 @@ de siempre: elegir y mirar nunca son el mismo gesto.
 | C3 | `effect_kind`/`effect_detail` nombran la intención; `None` ⇒ silencio | Cumplido | unitario (`targetIntentLabel` + detalles); chip `data-target-intent-label` |
 | C4 | Ningún anuncio se renderiza para un `viewer` distinto del `player`, y `chooser` distinto se dice | Cumplido | unitario (`authorized`, `targetActionFor`), E2E laboratorio `targetAway` (sin controles) y E2E con motor real (sin ventana ⇒ sin anuncio) |
 | C5 | Elección con teclado, sin puntero; foco estable al avanzar de slot; cubierto por la auditoría | Cumplido | E2E «teclado: Tab y Enter», evidencia axe por escenario |
-| C6 | Cada destino clicable es una acción legal del motor; una prueba falla si la interfaz ofreciera otro | Cumplido | unitario (`targetActionFor` devuelve `undefined` sin acción publicada) + E2E contrarrestar (el único destino es el objeto de la pila) |
+| C6 | Cada destino clicable es una acción legal del motor; una prueba falla si la interfaz ofreciera otro | Cumplido | unitario (`targetActionFor` devuelve `undefined` sin acción publicada) + E2E `target-cast`/`target-arc-trail` (sólo se despacha lo que Phase publicó) + E2E «sin ventana no se anuncia ningún objetivo» (cero controles inventados cuando el pin no publica ranura) |
 | C7 | La prueba de `ux-decision.spec.ts` deja de aceptar `ManaPayment`/`Priority` como respuesta a una pulsación de objetivo | Cumplido | `ux-decision.spec.ts`: elige un objetivo real y exige que `actions_applied` avance y el anuncio se cierre |
 | C8 | Sin cambios de motor; sólo `src/`, `tests/e2e/`, generador de fixtures y CI | Cumplido | `git diff --stat main` |
 
@@ -268,15 +268,20 @@ de siempre: elegir y mirar nunca son el mismo gesto.
 | Escenario | Mecanismo real | Qué demuestra |
 | --- | --- | --- |
 | `target-cast` (existente, endurecido) | `Lightning Bolt` en mano | elección directa desde el asiento y desde la lista; el motor avanza y el anuncio se cierra |
-| `target-counter-spell` (nuevo) | Bolt de P0 en la pila; P1 con Counterspell y dos manás azules | CR 115.1: contrarrestar elige la fila de la pila, sin abrir ninguna lista |
-| `target-graveyard` (nuevo) | Raise Dead en mano + criatura en el cementerio propio | el objetivo vive en otra zona y se elige en su visor |
+| `target-counter-spell` (fixture nuevo, **sin anuncio en este pin**) | Bolt de P1 en la pila; P0 con Counterspell y dos manás azules | el lanzamiento se aplica y Phase responde `Priority`: no publica ranura, así que la prueba exige que la interfaz **no anuncie nada** (§11) |
+| `target-graveyard` (fixture nuevo, **sin anuncio en este pin**) | Raise Dead en mano + criatura en el cementerio propio | igual: sin ranura publicada no hay visor «marcado como objetivo» que inventar (§11) |
 | `target-optional` (nuevo) | Gold Rush («hasta una criatura objetivo») con criatura disponible | «Sin objetivo» existe porque Phase lo publica; omitir no es cancelar |
 | `target-arc-trail` (nuevo) | Arc Trail («cualquier objetivo y cualquier OTRO objetivo») | CR 115.3: la segunda ranura excluye la primera y lo dice |
 | `targetAway` (nuevo, laboratorio) | instantánea de interfaz con `player = 1` y `viewer = 0` | la guarda por asiento: aviso inerte, cero controles |
 
-Los cuatro fixtures nuevos de `GameScenario` **no fabrican la ventana**: paran la
-mesa una acción antes y es el navegador quien lanza, de modo que las ranuras, su
-`optional` y el conjunto legal los publica Phase durante la prueba.
+Los fixtures nuevos de `GameScenario` **no fabrican la ventana**: paran la mesa una
+acción antes y es el navegador quien lanza, de modo que las ranuras, su `optional`
+y el conjunto legal los publica Phase durante la prueba. El generador comprueba en
+cada ejecución que ese lanzamiento llega de verdad a una ventana de objetivos
+(`report_cast_target_window` en `e2e_scenarios.rs`): si no, publica una anotación
+en el check-run del job de fixtures en lugar de dejar que lo descubra un job de
+navegador veinte minutos después. Hoy esa anotación la producen exactamente los
+dos escenarios marcados arriba.
 
 `MultiTargetSelection` (la ventana con `min`/`max`) ya tenía cobertura propia en
 `MultiTargetPrompt` y en el laboratorio (`multiTarget`, `multiTargetExact`); no se
@@ -299,7 +304,7 @@ la ejecución, no de una tabla escrita a mano:
 - `answerDispatched` — la elección llegó al motor y `actions_applied` avanzó.
 - `axeSerious` — violaciones `critical`/`serious` del anuncio.
 
-Viewports: 320×844, 375×812, 768×1024, 1440×900 y 844×390 (horizontal).
+Viewports: 320×844, 375×812, 768×1024, 1280×720, 1440×900 y 844×390 (horizontal).
 
 <!-- METRICS_PENDING -->
 
@@ -343,6 +348,15 @@ evidencia medida en cinco viewports.
   Mesa; traerlos sería un cambio de puente con su propia medición.
 - La clase de la oferta (`current_target_kind`) describe el conjunto vivo; cuando
   el motor no la envía, el panel no la deduce.
+- **Un hechizo cuyo efecto el pin no implementa se lanza sin pedir objetivo.**
+  `CastSpell` de `Counterspell` o de `Raise Dead` se aplica y la respuesta es
+  `Priority { player }`, sin `TargetSelection`: Phase no publica ranura y, por
+  tanto, no hay anuncio que mostrar. Comprobado en el propio job de fixtures (la
+  anotación `UX-TARGETING fixture …: the cast did not ask for a target`), no
+  inferido desde el navegador. Con el pin actual quedan sin escenario de extremo a
+  extremo las superficies «fila de la pila» y «carta en el cementerio»; las pruebas
+  que existen exigen, en su lugar, que la interfaz no publique ninguna afordancia
+  de objetivo en ese estado, que es la regla que la auditoría puede exigir.
 
 **Defectos propios corregidos durante la misión (no del motor).**
 - El panel de objetivos no comprobaba `player === viewer` (G3): corregido en

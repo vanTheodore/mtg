@@ -1243,6 +1243,13 @@
     padding: .35rem .5rem;
     font-size: .8rem;
   }
+  /* UX-TARGETING 1.0: the target announcement's own controls keep the thumb
+     minimum in landscape too. The 36 px above exists so every decision button
+     fits in two rows; a target control is measured (44 px, evidence job) and is
+     the control a thumb aims at, so it is the one exception. */
+  .app.app[data-board-style="arena"] > .layout > .middle > .decision [data-target-prompt] .actions > button {
+    min-height: 44px;
+  }
   /* UX-DECISION: en girado el panel fijo mide ~218 px. La superficie nueva
      añade una fila de «Más opciones» y el prompt heredado de Mulligan seguía
      llevando una explicación que DecisionContext ya publica en dos líneas:
