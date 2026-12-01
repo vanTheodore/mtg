@@ -40,10 +40,14 @@ async function openScenario(page: Page, id: string) {
     )
     .not.toBeNull();
   const driver = createBoardDriver(page);
-  // The fixture may hand the device to the seat that must act (the counter-spell
-  // scenario starts on P1's priority), and Phase's hot-seat boundary is a real
-  // dialog the player confirms. Without this the surface stays inert.
-  await driver.settleSeat();
+  // Phase's hot-seat boundary is a real dialog the player confirms; until then
+  // the surface is inert. Confirm it as often as it is published.
+  checkpoint('targeting: confirmar el asiento si Phase lo pide');
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    await driver.settleSeat();
+    if (!(await page.locator('.handoff').isVisible().catch(() => false))) break;
+  }
+  checkpoint('targeting: panel de decisión visible');
   await expect(page.locator('section[aria-label="Decisión pendiente"]')).toBeVisible();
   return driver;
 }
@@ -310,16 +314,23 @@ test.describe('táctil', () => {
 
   test('un toque en el asiento elige el objetivo y no hace falta abrir la lista', async ({ page }) => {
     test.setTimeout(180_000);
-    const driver = await openScenario(page, 'target-cast');
-    // At 375×812 the hand lives behind its own sheet; open it the way a thumb
-    // does, then hand over to the shared cast flow.
+    await openScenario(page, 'target-cast');
+    // At 375×812 the hand lives behind its own sheet: the thumb opens it and
+    // presses the card's own play control, which is the path the hand sheet
+    // exposes. Nothing here reaches into the session directly.
+    checkpoint('targeting: abrir la hoja de mano');
     const trigger = page.locator('.hand-trigger');
-    if (await trigger.count()) {
-      checkpoint('targeting: abrir la hoja de mano');
-      await trigger.tap();
-    }
-    await castAndReachTargets(page, driver, /Rayo|Lightning Bolt/);
-    await expect(prompt(page)).toBeVisible();
+    await expect(trigger).toBeVisible({ timeout: 30_000 });
+    if (!(await page.locator('.hand-sheet').count())) await trigger.tap();
+    await expect(page.locator('.hand-sheet')).toBeVisible();
+    const cell = page.locator('.hand-sheet .sheet-cell').filter({ hasText: 'Lightning Bolt' }).first();
+    const play = cell.locator('.sheet-play');
+    await expect(play, 'Phase no publicó el lanzamiento').toHaveCount(1);
+    const beforeCast = await appliedNumber(page);
+    checkpoint('targeting: lanzar desde la hoja');
+    await play.tap();
+    await expect.poll(() => appliedNumber(page), { timeout: 20_000 }).toBeGreaterThan(beforeCast);
+    await expect(prompt(page)).toBeVisible({ timeout: 30_000 });
     const button = page.locator('section[aria-label="Jugador 2"] [data-player-target-button="true"]');
     const box = await button.boundingBox();
     expect(box, 'el asiento del rival no tiene geometría').not.toBeNull();
@@ -346,7 +357,10 @@ test('privacidad: un anuncio de otro asiento no ofrece ningún control', async (
   // El laboratorio es un fixture de *interfaz*: sirve para probar la guarda que
   // el motor correcto no produce (una ventana dirigida a otro asiento).
   await page.goto('/ux?scene=targetAway');
+  checkpoint('privacidad: laboratorio cargado');
   const away = page.locator('[data-target-other-seat]');
+  await expect(away).toHaveCount(1);
+  checkpoint('privacidad: aviso de otro asiento publicado');
   await expect(away).toBeVisible();
   await expect(away).toHaveAttribute('data-target-chooser', '1');
   await expect(page.locator('[data-target-prompt]')).toHaveCount(0);

@@ -162,6 +162,10 @@ test('declaración de bloqueadores: no bloquear es explícito y el motor respond
 });
 
 test('objetivos: selección directa, lista accesible y progreso sin duplicados', async ({ page }) => {
+  // 1440×900 is one of the sizes the UX-TARGETING evidence measures, so a green
+  // here and a measured hit test there describe the same geometry.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installEngineWorkerTrace(page);
   const driver = await openScenario(page, 'target-cast');
   checkpoint('objetivos: estado preparado');
   const card = driver.hand.locator('[data-card-id]').first();
@@ -219,6 +223,18 @@ test('objetivos: selección directa, lista accesible y progreso sin duplicados',
         .toBeGreaterThan(beforeTarget)
         .then(() => true)
         .catch(() => false);
+    }
+    if (!answered) {
+      // Bounded diagnostic: what Mesa actually put on the Worker wire.
+      const trace = await readEngineWorkerTrace(page);
+      const sent = trace
+        .filter((entry): entry is WorkerTraceRequest => entry.kind === 'request')
+        .map((entry) => (entry.payload as { action?: { type?: string } } | undefined)?.action?.type ?? '')
+        .filter(Boolean)
+        .slice(-6)
+        .join(',');
+      const replies = trace.filter((entry) => entry.kind === 'response').length;
+      checkpoint(`objetivos: enviado ${sent} · respuestas ${replies}`.slice(0, 120));
     }
     expect(answered, 'Phase no recibió el objetivo elegido').toBe(true);
     checkpoint('objetivos: el motor aceptó el objetivo elegido');

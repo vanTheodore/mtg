@@ -532,29 +532,50 @@ fn main() {
 /// the counterspell while P0's Bolt is already on the stack, so the browser can
 /// cast it and aim at a stack object instead of at a folded list.
 fn write_counter_target_fixture(out: &Path, db: &CardDatabase) {
+    // The opponent's Bolt is on the stack and the SEAT THAT LOOKS (P0) holds the
+    // counterspell, so the fixture needs no seat handoff at all: the browser
+    // loads P0's view and casts from there.
     let mut board = scenario();
-    let bolt = board.add_real_card(P0, "Lightning Bolt", Zone::Hand, db);
+    board.add_real_card(P0, "Counterspell", Zone::Hand, db);
     board.with_mana_pool(
         P0,
-        vec![ManaUnit::new(ManaType::Red, ObjectId(0), false, vec![])],
-    );
-    board.add_real_card(P1, "Counterspell", Zone::Hand, db);
-    board.with_mana_pool(
-        P1,
         vec![
             ManaUnit::new(ManaType::Blue, ObjectId(0), false, vec![]),
             ManaUnit::new(ManaType::Blue, ObjectId(0), false, vec![]),
         ],
     );
+    let bolt = board.add_real_card(P1, "Lightning Bolt", Zone::Hand, db);
+    board.with_mana_pool(
+        P1,
+        vec![ManaUnit::new(ManaType::Red, ObjectId(0), false, vec![])],
+    );
     let mut runner = board.build();
-    runner.cast(bolt).target_player(P1).commit();
+    // P0 has priority first (it is P0's turn); P1 casts the Bolt, then passes
+    // back. Every step is a real action; nothing is patched.
     runner
         .act(GameAction::PassPriority)
         .expect("fixture target-counter-spell: P0 could not pass priority");
     assert!(
         matches!(&runner.state().waiting_for, WaitingFor::Priority { player } if *player == P1),
-        "fixture target-counter-spell: P1 did not receive priority with the Bolt on the stack"
+        "fixture target-counter-spell: P1 did not receive priority"
     );
+    runner.cast(bolt).target_player(P0).commit();
+    let mut p0_priority = false;
+    for _ in 0..8 {
+        match &runner.state().waiting_for {
+            WaitingFor::Priority { player } if *player == P0 => {
+                p0_priority = true;
+                break;
+            }
+            WaitingFor::Priority { .. } => {
+                runner
+                    .act(GameAction::PassPriority)
+                    .expect("fixture target-counter-spell: P1 passes back");
+            }
+            other => panic!("fixture target-counter-spell: unexpected window {other:?}"),
+        }
+    }
+    assert!(p0_priority, "fixture target-counter-spell: P0 never regained priority");
     assert_eq!(
         runner.state().stack.len(),
         1,
