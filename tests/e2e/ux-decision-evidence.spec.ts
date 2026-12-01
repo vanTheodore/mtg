@@ -329,12 +329,21 @@ async function executeFlow(page: Page, scenario: string): Promise<number> {
     for (let step = 0; step < 6; step += 1) {
       const waiting = await page.locator('.app').getAttribute('data-waiting');
       if (waiting === 'TargetSelection' || waiting === 'TriggerTargetSelection') {
-        const details = panel.locator('details[data-target-list]');
-        if (!(await details.count())) break;
-        if (!(await details.evaluate((d: HTMLDetailsElement) => d.open))) {
-          await click(details.locator('summary'));
+        // UX-TARGETING 1.0 moved the announcement out of the drawer, so this
+        // spec — which also runs against the fixed baseline worktree — reads the
+        // new surface when it exists and falls back to the old `details` one.
+        const announcement = panel.locator('[data-target-prompt]');
+        let choice: import('@playwright/test').Locator;
+        if (await announcement.count()) {
+          choice = announcement.locator('[data-target-choice]').filter({ hasText: 'Jugador 2' }).first();
+        } else {
+          const details = panel.locator('details[data-target-list]');
+          if (!(await details.count())) break;
+          if (!(await details.evaluate((d: HTMLDetailsElement) => d.open))) {
+            await click(details.locator('summary'));
+          }
+          choice = details.locator('button').filter({ hasText: /^Elegir Jugador 2$/ }).first();
         }
-        const choice = details.locator('button').filter({ hasText: /^Elegir Jugador 2$/ }).first();
         if (!(await choice.count())) break;
         await click(choice);
         continue;

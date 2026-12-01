@@ -53,9 +53,8 @@ test('una respuesta real de Phase se inspecciona con teclado sin despachar una a
   const decision = page.locator('section[aria-label="Decisión pendiente"]');
   await decision.locator('button').filter({ hasText: 'Lanzar Lightning Bolt' }).first().click();
   await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'TargetSelection');
-  const targetList = decision.locator('details[data-target-list]');
-  if (!(await targetList.evaluate((node: HTMLDetailsElement) => node.open))) await targetList.locator('summary').click();
-  await targetList.getByRole('button', { name: /^Elegir Jugador 2$/ }).click();
+  // UX-TARGETING 1.0: the announcement is always visible — no drawer to open.
+  await decision.locator('[data-target-choice]').filter({ hasText: 'Jugador 2' }).first().click();
   await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
 
   const stack = page.locator('section[aria-label="Pila"]');

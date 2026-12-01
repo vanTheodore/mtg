@@ -103,7 +103,7 @@ test('hechizo sobre permanente: el campo de batalla es el mecanismo primario y l
 
   // 3. Un toque en el asiento del rival es una selección, no una inspección.
   const before = await appliedNumber(page);
-  await page.locator('[data-player-target-button="true"]').nth(1).click();
+  await page.locator('section[aria-label="Jugador 2"] [data-player-target-button="true"]').click();
   await expectEngineTookTarget(page, before);
 });
 
@@ -245,7 +245,7 @@ test.describe('táctil', () => {
     const driver = await openScenario(page, 'target-cast');
     await castAndReachTargets(page, driver, /Rayo|Lightning Bolt/);
     await expect(prompt(page)).toBeVisible();
-    const button = page.locator('[data-player-target-button="true"]').nth(1);
+    const button = page.locator('section[aria-label="Jugador 2"] [data-player-target-button="true"]');
     const box = await button.boundingBox();
     expect(box, 'el asiento del rival no tiene geometría').not.toBeNull();
     // Objetivo táctil real: lado menor ≥ 44 px.

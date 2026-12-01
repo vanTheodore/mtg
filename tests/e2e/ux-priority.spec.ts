@@ -197,9 +197,8 @@ async function putCounterspellOnStack(page: Page) {
   await expect(cast).toBeVisible();
   await cast.click();
   await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'TargetSelection');
-  const targets = panel(page).locator('details[data-target-list]');
-  if (!(await targets.evaluate((node: HTMLDetailsElement) => node.open))) await targets.locator('summary').click();
-  const opponent = targets.locator('button').filter({ hasText: /^Elegir Jugador 2$/ }).first();
+  // UX-TARGETING 1.0: no drawer; the candidate list is part of the announcement.
+  const opponent = panel(page).locator('[data-target-choice]').filter({ hasText: 'Jugador 2' }).first();
   await expect(opponent).toBeVisible();
   await opponent.click();
   await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(beforeCast);
@@ -239,9 +238,7 @@ async function putCounterspellOnStack(page: Page) {
     return waiting === 'TargetSelection' || (waiting === 'Priority' && stackCount === 2);
   }, { timeout: 15_000 }).toBe(true);
   if (await page.locator('.app').getAttribute('data-waiting') === 'TargetSelection') {
-    const responseTargets = panel(page).locator('details[data-target-list]');
-    if (!(await responseTargets.evaluate((node: HTMLDetailsElement) => node.open))) await responseTargets.locator('summary').click();
-    const boltOnStack = responseTargets.locator('button').filter({ hasText: /Elegir Lightning Bolt/ }).first();
+    const boltOnStack = panel(page).locator('[data-target-choice]').filter({ hasText: 'Lightning Bolt' }).first();
     await expect(boltOnStack).toBeVisible();
     await boltOnStack.click();
   }

@@ -96,24 +96,28 @@
       {#each visibleRows as row, index (row.id)}
         {@const stackTarget = targetFor(row.id)}
         <li class:top={row.isTop} class:selected={session.selectedStackEntryId === row.id} class:targetable={!!stackTarget}>
-          <div class="row-wrap">
-            <button
-              class="stack-object"
-              class:targetable={!!stackTarget}
-              type="button"
-              aria-pressed={!stackTarget && session.selectedStackEntryId === row.id}
-              aria-label={stackTarget ? `Elegir ${row.name} como objetivo` : stackRowLabel(row, index)}
-              data-stack-entry-id={row.id}
-              data-stack-target-id={stackTarget ? row.id : undefined}
-              onclick={() => (stackTarget ? chooseTarget(row.id) : select(row.id))}
-            >
-              <span class="rank" aria-hidden="true">{row.isTop ? 'PRIMERO' : `#${index + 1}`}</span>
-              <span class="object-copy">
-                <strong>{row.name}</strong>
-                <span class="object-meta">{row.kind} · Jugador {row.controller + 1}{row.groupCount > 1 ? ` · ×${row.groupCount}` : ''}</span>
-              </span>
-              <span class="inspect-mark" aria-hidden="true">{stackTarget ? '◎' : session.selectedStackEntryId === row.id ? '−' : '+'}</span>
-            </button>
+          <button
+            class="stack-object"
+            class:targetable={!!stackTarget}
+            type="button"
+            aria-pressed={!stackTarget && session.selectedStackEntryId === row.id}
+            aria-label={stackTarget ? `Elegir ${row.name} como objetivo` : stackRowLabel(row, index)}
+            data-stack-entry-id={row.id}
+            data-stack-target-id={stackTarget ? row.id : undefined}
+            onclick={() => (stackTarget ? chooseTarget(row.id) : select(row.id))}
+          >
+            <span class="rank" aria-hidden="true">{row.isTop ? 'PRIMERO' : `#${index + 1}`}</span>
+            <span class="object-copy">
+              <strong>{row.name}</strong>
+              <span class="object-meta">{row.kind} · Jugador {row.controller + 1}{row.groupCount > 1 ? ` · ×${row.groupCount}` : ''}</span>
+            </span>
+            <span class="inspect-mark" aria-hidden="true">{stackTarget ? '◎' : session.selectedStackEntryId === row.id ? '−' : '+'}</span>
+          </button>
+          {#if stackTarget}
+            <!-- Selecting is the row itself; inspection stays a *separate* control
+                 so a click can never be mistaken for the other. It only exists
+                 while Phase is asking for a stack target — otherwise the row is
+                 the inspection button, as it has always been. -->
             <button
               class="details-toggle"
               type="button"
@@ -122,7 +126,7 @@
               aria-pressed={session.selectedStackEntryId === row.id}
               onclick={() => select(row.id)}
             >⋯</button>
-          </div>
+          {/if}
         </li>
       {/each}
     </ol>
@@ -175,9 +179,8 @@
   .stack-context strong { color: var(--ink); }
   .stack-context[data-tone='mine'] strong { color: var(--accent, #d8a35d); }
   .stack-list { display: grid; gap: .25rem; list-style: none; margin: 0; padding: 0; }
-  .stack-list li { min-width: 0; }
-  .row-wrap { display: flex; align-items: stretch; gap: .25rem; }
-  .row-wrap .stack-object { flex: 1; }
+  .stack-list li { display: flex; align-items: stretch; gap: .25rem; min-width: 0; }
+  .stack-list li > .stack-object { flex: 1; min-width: 0; }
   .details-toggle { border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-muted); border-radius: 8px; padding: 0 .45rem; cursor: pointer; font: inherit; }
   .details-toggle:hover, .details-toggle:focus-visible { outline: 2px solid var(--focus); }
   li.targetable .stack-object { border-color: var(--ok); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 22%, transparent); }
