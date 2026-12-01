@@ -66,16 +66,16 @@ interface ScenarioSpec {
 }
 
 /**
- * UX-TARGETING 1.0 · what the capture measures.
+ * UX-TARGETING 1.0/1.1 · what the capture measures.
  *
- * `target-counter-spell` and `target-graveyard` are **not** here, and the reason
- * is Phase's, not the interface's: casting a Counterspell or a Raise Dead in the
- * pinned engine applies the cast and returns `Priority` — it never publishes a
- * target slot, so there is no announcement for a surface to render. The fixture
- * generator asserts exactly that on every run (`report_cast_target_window` in
- * `e2e_scenarios.rs` republishes it as a check-run annotation), so the moment
- * the pin starts publishing those windows the annotation disappears and the two
- * scenarios can come back. See `docs/UX-TARGETING-1.0.md` §Limitaciones.
+ * `target-counter-spell` was **not** here in 1.0, and the reason turned out to be
+ * the fixture, not the engine: with a single Bolt on the stack the cast admitted
+ * exactly one legal assignment and Phase committed it in
+ * `auto_select_targets_for_ability` without asking (CR 601.2c), so there was no
+ * announcement to render. 1.1 gives every fixture at least two legal targets per
+ * mandatory slot (enforced by `report_cast_target_window` in `e2e_scenarios.rs`)
+ * and the three families — stack, graveyard, exile — are measured here with a
+ * real Phase window. See `docs/UX-TARGETING-1.0.md` §9.1 and §12.
  */
 const SCENARIOS: ScenarioSpec[] = [
   {
@@ -98,6 +98,27 @@ const SCENARIOS: ScenarioSpec[] = [
     layer: 'engine',
     intent: 'objetivo opcional: «Sin objetivo» visible y separada de cancelar',
     answer: '[data-target-skip]'
+  },
+  {
+    id: 'target-counter-spell',
+    card: 'Counterspell',
+    layer: 'engine',
+    intent: 'pila: dos hechizos del rival son objetivos y la pila los marca',
+    answer: '[data-target-choice]'
+  },
+  {
+    id: 'target-graveyard',
+    card: 'Raise Dead',
+    layer: 'engine',
+    intent: 'cementerio: el visor de zona marca las dos cartas objetivo',
+    answer: '[data-zone-viewer="graveyard"] [data-targetable="true"]'
+  },
+  {
+    id: 'target-exile',
+    card: 'Pull from Eternity',
+    layer: 'engine',
+    intent: 'exilio: el visor de zona marca las dos cartas objetivo',
+    answer: '[data-zone-viewer="exile"] [data-targetable="true"]'
   },
   {
     id: 'targetAway',
@@ -255,10 +276,13 @@ async function reachAnnouncement(page: Page, spec: ScenarioSpec): Promise<number
     interactions += 1;
     await expect(prompt(page)).toHaveAttribute('data-target-slot', '2/2');
   }
-  if (scenario === 'target-graveyard') {
-    await page.locator('.player-bar[data-player-id="0"] [data-zone-pile="graveyard"]').click();
+  if (scenario === 'target-graveyard' || scenario === 'target-exile') {
+    // The zone is the surface: the capture opens it the way a person does and the
+    // measured announcement is the one over the real viewer.
+    const zone = scenario === 'target-graveyard' ? 'graveyard' : 'exile';
+    await page.locator(`.player-bar[data-player-id="0"] [data-zone-pile="${zone}"]`).click();
     interactions += 1;
-    await expect(page.locator('[data-zone-viewer="graveyard"]')).toBeVisible();
+    await expect(page.locator(`[data-zone-viewer="${zone}"]`)).toBeVisible();
   }
   await expect(prompt(page)).toBeVisible();
   return interactions;

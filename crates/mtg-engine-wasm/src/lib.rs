@@ -95,6 +95,17 @@ struct ScenarioInitRequest {
     id: String,
     seed: u64,
     state: GameState,
+    /// UX-TARGETING 1.1 · evidence-only seat override.
+    ///
+    /// Phase's own viewer is the authorized submitter (`current_viewer`), so a
+    /// fixture that stops on another seat's announcement is always projected for
+    /// THAT seat. The privacy regression needs the opposite: the same real
+    /// window, seen by a seat it does not belong to. This field pins the seat of
+    /// the FIRST snapshot only — every later reply goes back through
+    /// `current_viewer` — and it exists only in the `e2e-scenarios` build, never
+    /// on the production ABI.
+    #[serde(default)]
+    viewer: Option<u8>,
 }
 
 #[cfg(feature = "e2e-scenarios")]
@@ -106,11 +117,22 @@ fn initialize_scenario(input: &[u8]) -> Vec<u8> {
     if req.state.players.len() != 2 {
         return err(format!("scenario {} must contain exactly two players", req.id));
     }
+    let viewer = match req.viewer {
+        Some(seat) if usize::from(seat) < req.state.players.len() => Some(PlayerId(seat)),
+        Some(seat) => {
+            return err(format!(
+                "scenario {}: viewer {seat} is not one of the {} seats",
+                req.id,
+                req.state.players.len()
+            ))
+        }
+        None => None,
+    };
     let waiting = req.state.waiting_for.clone();
     SESSION.with(|session| {
         *session.borrow_mut() = Some(Session { state: req.state, seed: req.seed, actions: 0 });
     });
-    snapshot_reply(ActionResult::applied(vec![], waiting), 0.0, 0.0)
+    snapshot_reply_as(viewer, ActionResult::applied(vec![], waiting), 0.0, 0.0)
 }
 
 fn initialize(input: &[u8]) -> Vec<u8> {
@@ -197,11 +219,22 @@ fn current_viewer(state: &GameState) -> PlayerId {
     turn_control::authorized_submitter(state).unwrap_or(state.priority_player)
 }
 
-fn snapshot_reply(result: ActionResult, engine_ms: f64, _serialize_ms: f64) -> Vec<u8> {
+fn snapshot_reply(result: ActionResult, engine_ms: f64, serialize_ms: f64) -> Vec<u8> {
+    snapshot_reply_as(None, result, engine_ms, serialize_ms)
+}
+
+/// Same reply, with the viewer forced (evidence builds only). `None` keeps
+/// Phase's own answer: the authorized submitter, else the priority holder.
+fn snapshot_reply_as(
+    viewer_override: Option<PlayerId>,
+    result: ActionResult,
+    engine_ms: f64,
+    _serialize_ms: f64,
+) -> Vec<u8> {
     SESSION.with(|s| {
         let borrow = s.borrow();
         let session = borrow.as_ref().expect("session");
-        let viewer = current_viewer(&session.state);
+        let viewer = viewer_override.unwrap_or_else(|| current_viewer(&session.state));
         let legal_started = now_ms();
         let (actions, spell_costs, by_object) =
             engine::ai_support::legal_actions_for_viewer(&session.state, viewer);

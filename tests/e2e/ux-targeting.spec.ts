@@ -14,10 +14,15 @@ import {
  * UX-TARGETING 1.0 · la selección de objetivos, con el motor real.
  *
  * Capa: **motor real**. Cada fixture lo produce `GameScenario` (job
- * `native-integration`) y lo restaura el WASM E2E aislado. Los cuatro fixtures
- * nuevos paran la mesa **una acción antes** del anuncio: el test pulsa «Lanzar»
- * y es Phase quien publica `TargetSelection`, sus ranuras, su `optional` y su
- * conjunto legal. Nada de este archivo escribe un DTO ni una acción legal.
+ * `native-integration`) y lo restaura el WASM E2E aislado. Los fixtures de
+ * objetivo paran la mesa **una acción antes** del anuncio: el test pulsa
+ * «Lanzar» y es Phase quien publica `TargetSelection`, sus ranuras, su
+ * `optional` y su conjunto legal. Nada de este archivo escribe un DTO ni una
+ * acción legal.
+ *
+ * UX-TARGETING 1.1: la pila, el cementerio y el exilio se certifican en positivo
+ * (dos objetivos legales por ranura, exigido por el generador), y los dos
+ * fixtures `target-away-*` enseñan la misma ventana real a los dos asientos.
  *
  * Regla de oro del archivo: un test sólo aprueba si `actions_applied` avanza
  * (el motor recibió la acción) **y** el anuncio desaparece. Una prueba que sólo
@@ -250,64 +255,90 @@ test('teclado: Tab y Enter eligen un objetivo real', async ({ page }) => {
 });
 
 /**
- * The two scenarios whose cards the pinned engine cannot aim (see
- * `docs/UX-TARGETING-1.0.md` §Limitaciones). Phase applies the cast and answers
- * `Priority`: it never publishes a target slot, so there is nothing for an
- * announcement to be *about*.
+ * UX-TARGETING 1.1 · las tres familias de objetivo que 1.0 no pudo demostrar.
  *
- * What the interface must do then is the audit's own rule — publish nothing it
- * cannot source — so that is what is asserted: no prompt, no candidate, and no
- * phantom target affordance on the stack row or in the zone viewer. The fixture
- * generator asserts the engine side on every run (`report_cast_target_window`),
- * so when the pin starts publishing these windows the annotation disappears and
- * the full scenario belongs back here.
+ * 1.0 cerró estos escenarios con una aserción *negativa* («no hay anuncio»)
+ * porque el fixture dejaba **un solo objetivo legal** y Phase ejecutaba el
+ * lanzamiento sin preguntar: `auto_select_targets_for_ability` devuelve
+ * `Some(targets)` cuando el conjunto legal admite una única asignación
+ * (`game/ability_utils.rs`, CR 601.2c). No era una familia sin implementar; era
+ * una mesa sin decisión. El generador de fixtures ahora exige dos objetivos
+ * legales por ranura obligatoria (`report_cast_target_window`) y estos tres tests
+ * son la certificación **positiva**: el anuncio sale de Phase, la superficie del
+ * objetivo es la del juego (pila, visor del cementerio, visor del exilio) y la
+ * elección vuelve al motor.
  */
-for (const gap of [
-  {
-    scenario: 'target-counter-spell',
-    card: 'Counterspell',
-    surface: 'section[aria-label="Pila"]',
-    attribute: 'data-empty',
-    expected: 'false',
-    affordances: ['[data-stack-target-id]']
-  },
-  {
-    scenario: 'target-graveyard',
-    card: 'Raise Dead',
-    surface: '.player-bar[data-player-id="0"] [data-zone-pile="graveyard"]',
-    attribute: 'data-count',
-    expected: '1',
-    affordances: ['[data-zone-targets]', '[data-zone-viewer] [data-targetable="true"]']
-  }
-]) {
-  test(`${gap.card}: sin ventana de Phase no se anuncia ningún objetivo`, async ({ page }) => {
-    test.setTimeout(180_000);
-    const driver = await openScenario(page, gap.scenario);
-    await expect(page.locator('.app')).toHaveAttribute('data-viewer', '0');
-    // The target the spell would aim at is on the table; what is missing is
-    // Phase's window, and that is the point.
-    await expect(page.locator(gap.surface)).toHaveAttribute(gap.attribute, gap.expected);
+test('pila: una carta en la pila es un objetivo y Phase pregunta cuál', async ({ page }) => {
+  test.setTimeout(180_000);
+  const driver = await openScenario(page, 'target-counter-spell');
+  // El objetivo existe antes del anuncio: dos hechizos del rival en la pila.
+  await expect(page.locator('section[aria-label="Pila"] [data-stack-entry-id]')).toHaveCount(2);
+  await castAndReachTargets(page, driver, 'Counterspell');
 
-    const cards = driver.hand.locator('[data-card-id]');
-    await driver.clickCard(cards.filter({ hasText: gap.card }).first());
-    const cast = panel(page).locator('button').filter({ hasText: new RegExp(`^Lanzar ${gap.card}`) }).first();
-    await expect(cast, 'la carta elegida no ofrece «Lanzar»').toBeVisible({ timeout: 15_000 });
-    const before = await appliedNumber(page);
-    await cast.click();
-    // Phase answered: the cast is applied, and it did not ask for a target.
-    await expect.poll(() => appliedNumber(page), { timeout: 20_000 }).toBeGreaterThan(before);
-    await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
-    checkpoint(`${gap.scenario}: Phase aplicó el lanzamiento sin ventana`);
+  await expect(prompt(page)).toHaveAttribute('data-target-slot', '1/1');
+  await expect(prompt(page)).toHaveAttribute('data-target-can-skip', 'false');
+  await expect(prompt(page).locator('[data-target-obligation]')).toHaveAttribute('data-target-obligation', 'mandatory');
+  // La pila es la superficie: exactamente las dos cartas legales se ofrecen.
+  await expect(page.locator('[data-stack-target-id]')).toHaveCount(2);
+  // Y la lista accesible publica esas mismas dos, ni una más.
+  const choices = prompt(page).locator('[data-target-choice]');
+  await expect(choices).toHaveCount(2);
 
-    await expect(prompt(page)).toHaveCount(0);
-    await expect(page.locator('[data-target-choice]')).toHaveCount(0);
-    await expect(page.locator('[data-target-other-seat]')).toHaveCount(0);
-    await expect(page.locator('[data-target-skip]')).toHaveCount(0);
-    for (const selector of gap.affordances) {
-      await expect(page.locator(selector), `${selector} no puede existir sin ventana`).toHaveCount(0);
-    }
-  });
-}
+  const before = await appliedNumber(page);
+  checkpoint('targeting: contrarrestar desde la lista');
+  await answerWith(page, choices.first(), 'pila');
+  await expectEngineTookTarget(page, before);
+});
+
+test('cementerio: una carta del cementerio se elige en su visor y vuelve al motor', async ({ page }) => {
+  test.setTimeout(180_000);
+  const driver = await openScenario(page, 'target-graveyard');
+  const pile = page.locator('.player-bar[data-player-id="0"] [data-zone-pile="graveyard"]');
+  await expect(pile).toHaveAttribute('data-count', '2');
+  await castAndReachTargets(page, driver, 'Raise Dead');
+
+  await expect(prompt(page)).toHaveAttribute('data-target-can-skip', 'false');
+  const choices = prompt(page).locator('[data-target-choice]');
+  await expect(choices).toHaveCount(2);
+
+  // La superficie del cementerio es su visor: dos cartas marcadas como objetivo.
+  checkpoint('targeting: abrir el cementerio');
+  await pile.click();
+  const viewer = page.locator('[data-zone-viewer="graveyard"]');
+  await expect(viewer).toBeVisible();
+  await expect(viewer).toHaveAttribute('data-zone-targets', '2');
+  const cards = viewer.locator('[data-targetable="true"]');
+  await expect(cards).toHaveCount(2);
+
+  const before = await appliedNumber(page);
+  checkpoint('targeting: elegir la carta del cementerio');
+  await answerWith(page, cards.first(), 'cementerio');
+  await expectEngineTookTarget(page, before);
+});
+
+test('exilio: una carta del exilio se elige en su visor y vuelve al motor', async ({ page }) => {
+  test.setTimeout(180_000);
+  const driver = await openScenario(page, 'target-exile');
+  const pile = page.locator('.player-bar[data-player-id="0"] [data-zone-pile="exile"]');
+  await expect(pile).toHaveAttribute('data-count', '2');
+  await castAndReachTargets(page, driver, 'Pull from Eternity');
+
+  await expect(prompt(page)).toHaveAttribute('data-target-can-skip', 'false');
+  await expect(prompt(page).locator('[data-target-choice]')).toHaveCount(2);
+
+  checkpoint('targeting: abrir el exilio');
+  await pile.click();
+  const viewer = page.locator('[data-zone-viewer="exile"]');
+  await expect(viewer).toBeVisible();
+  await expect(viewer).toHaveAttribute('data-zone-targets', '2');
+  const cards = viewer.locator('[data-targetable="true"]');
+  await expect(cards).toHaveCount(2);
+
+  const before = await appliedNumber(page);
+  checkpoint('targeting: elegir la carta del exilio');
+  await answerWith(page, cards.first(), 'exilio');
+  await expectEngineTookTarget(page, before);
+});
 
 test('objetivo opcional: «Sin objetivo» existe porque Phase lo publica, no porque la UI lo decida', async ({ page }) => {
   test.setTimeout(180_000);
@@ -416,11 +447,63 @@ test('privacidad: un anuncio de otro asiento no ofrece ningún control', async (
   await expect(away.locator('button')).toHaveCount(0);
 });
 
-test('privacidad con motor real: sin ventana de objetivos no se anuncia nada', async ({ page }) => {
+/**
+ * UX-TARGETING 1.1 · privacidad y autoridad sobre la mesa **real**.
+ *
+ * `target-away-real` es un estado de Phase que se serializa *dentro* del anuncio
+ * de P1 (P1 lanza su Rayo) y se proyecta para P0 con `viewer: 0` — la única cosa
+ * que `current_viewer` nunca produce sola. El par de fixtures fija las dos
+ * mitades del contrato: con el asiento autorizado la ventana existe y se puede
+ * responder (`target-away-own`), y con el otro asiento la misma ventana no ofrece
+ * ni un control (`target-away-real`).
+ */
+test('privacidad: el asiento autorizado sí recibe la ventana real completa', async ({ page }) => {
   test.setTimeout(180_000);
-  await openScenario(page, 'target-counter-spell');
-  await expect(page.locator('.app')).toHaveAttribute('data-viewer', '0');
-  await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
-  await expect(prompt(page)).toHaveCount(0);
+  const driver = await openScenario(page, 'target-away-own');
+  await expect(page.locator('.app')).toHaveAttribute('data-viewer', '1');
+  await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'TargetSelection');
+  // Ningún aviso de «otro asiento»: la ventana es de quien mira.
   await expect(page.locator('[data-target-other-seat]')).toHaveCount(0);
+  await expect(prompt(page)).toBeVisible();
+  const choices = prompt(page).locator('[data-target-choice]');
+  await expect(choices).toHaveCount(2);
+
+  const before = await appliedNumber(page);
+  checkpoint('privacidad: el asiento autorizado responde');
+  await answerWith(page, choices.first(), 'asiento autorizado');
+  await expectEngineTookTarget(page, before);
+  void driver;
+});
+
+test('privacidad: la mesa real no ofrece ningún control del asiento que no decide', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.addInitScript(() => {
+    localStorage.setItem('mesa:autoPass', 'off');
+    localStorage.setItem('mesa:handoffMode', 'turn');
+  });
+  await page.route('**/api.scryfall.com/**', (route) => route.abort());
+  await page.goto('/?e2e-scenario=target-away-real');
+  const app = page.locator('.app');
+  await expect(app).toHaveAttribute('data-waiting', 'TargetSelection', { timeout: 30_000 });
+  await expect(app).toHaveAttribute('data-viewer', '0');
+
+  // 1. El aviso nombra al asiento que decide y no contiene ni un botón.
+  const away = page.locator('[data-target-other-seat]');
+  await expect(away).toHaveCount(1);
+  await expect(away).toHaveAttribute('data-target-chooser', '1');
+  await expect(away.locator('button')).toHaveCount(0);
+
+  // 2. Ninguna superficie publica candidatos ni objetivos: ni lista, ni omitir,
+  //    ni pila, ni asiento, ni campo, ni visores de zona.
+  await expect(page.locator('[data-target-prompt]')).toHaveCount(0);
+  await expect(page.locator('[data-target-choice]')).toHaveCount(0);
+  await expect(page.locator('[data-target-skip]')).toHaveCount(0);
+  await expect(page.locator('[data-stack-target-id]')).toHaveCount(0);
+  await expect(page.locator('[data-player-target="true"]')).toHaveCount(0);
+  await expect(page.locator('[data-targetable="true"]')).toHaveCount(0);
+
+  // 3. La mano del asiento que decide no aparece en esta vista.
+  const hand = page.locator('section[aria-label^="Tu mano"]');
+  await expect(hand.locator('[data-card-id]')).toHaveCount(0);
+  await expect(page.locator('.app')).toHaveAttribute('data-actions-applied', '0');
 });
