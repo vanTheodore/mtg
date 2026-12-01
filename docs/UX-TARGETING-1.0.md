@@ -349,6 +349,38 @@ La misma ejecución dejó el resto del gate en verde: 372 de 373 pruebas de Chro
 (la única omitida es la de red real a Scryfall, que ya se omitía antes), sin
 omisiones inesperadas y sin fallos en las 28 pruebas obligatorias.
 
+### 9.2 Medición publicada de 1.1 (run 46714583638, `c8d6709`)
+
+| Medida | 1.0 (`0c8fc71`) | 1.1 (`c8d6709`) |
+| --- | --- | --- |
+| Escenarios medidos | 4 | **7** (`target-cast`, `target-arc-trail`, `target-optional`, `target-counter-spell`, `target-graveyard`, `target-exile`, `targetAway`) |
+| Mediciones (escenario × viewport) | 24 | **42** |
+| Anuncios documentados | 24 / 24 | **42 / 42** |
+| Respuestas despachadas al motor | 18 | **36** (las 36 de los seis escenarios de motor; el de laboratorio no despacha) |
+| Lado menor del control tocable | 44 px | **44 px** |
+| Desbordamiento horizontal máximo | 0 px | **0 px** |
+| Proporción máxima de pantalla del anuncio | 0.628 | **0.628** |
+| `axe` `critical`/`serious` (1440×900) | 0 | **0** |
+
+Las tres familias nuevas se midieron **en positivo**: `target-counter-spell` publica
+2 alternativas en los seis viewports (sin omitir), `target-graveyard` y
+`target-exile` publican 2 dentro del visor de su zona, y en las 36 mediciones de
+motor la respuesta salió de un control del anuncio y Phase la aceptó
+(`answerDispatched`). El guardián de fixtures publicó, en la misma ejecución y para
+cada caso, el número de objetivos legales que Phase ofrece:
+
+```
+target-counter-spell: 1 slot, 2 legal      target-graveyard: 1 slot, 2 legal
+target-exile:         1 slot, 2 legal      target-optional: 1 slot, 1 legal optional
+target-arc-trail:     2 slots, 4 legal + 4 legal
+```
+
+`pointerReachable` se sigue **registrando** (¿el `elementFromPoint` del primer
+candidato devuelve el propio botón?) pero no se exige: es un hit-test de tiempo
+real y sin animaciones garantizadas, y cambia entre ejecuciones sin que cambie el
+layout. Lo que sí se exige —y se cumplió en las 36 mediciones de motor— es que la
+respuesta despachada llegue al motor.
+
 ## 10. Decisiones arquitectónicas
 
 1. **La traducción vive en un módulo, no en el componente.** `targeting.ts` es la

@@ -484,26 +484,47 @@ test('privacidad: la mesa real no ofrece ningún control del asiento que no deci
   await page.route('**/api.scryfall.com/**', (route) => route.abort());
   await page.goto('/?e2e-scenario=target-away-real');
   const app = page.locator('.app');
+  checkpoint('privacidad: cargar la mesa');
   await expect(app).toHaveAttribute('data-waiting', 'TargetSelection', { timeout: 30_000 });
   await expect(app).toHaveAttribute('data-viewer', '0');
+  checkpoint('privacidad: la ventana es de otro asiento');
 
   // 1. El aviso nombra al asiento que decide y no contiene ni un botón.
   const away = page.locator('[data-target-other-seat]');
   await expect(away).toHaveCount(1);
   await expect(away).toHaveAttribute('data-target-chooser', '1');
   await expect(away.locator('button')).toHaveCount(0);
+  checkpoint('privacidad: aviso inerte');
 
   // 2. Ninguna superficie publica candidatos ni objetivos: ni lista, ni omitir,
   //    ni pila, ni asiento, ni campo, ni visores de zona.
-  await expect(page.locator('[data-target-prompt]')).toHaveCount(0);
-  await expect(page.locator('[data-target-choice]')).toHaveCount(0);
-  await expect(page.locator('[data-target-skip]')).toHaveCount(0);
-  await expect(page.locator('[data-stack-target-id]')).toHaveCount(0);
-  await expect(page.locator('[data-player-target="true"]')).toHaveCount(0);
-  await expect(page.locator('[data-targetable="true"]')).toHaveCount(0);
+  for (const selector of [
+    '[data-target-prompt]',
+    '[data-target-choice]',
+    '[data-target-skip]',
+    '[data-stack-target-id]',
+    '[data-player-target="true"]',
+    '[data-targetable="true"]'
+  ]) {
+    await expect(page.locator(selector), `${selector} no puede existir para un asiento sin autoridad`).toHaveCount(0);
+  }
+  checkpoint('privacidad: cero controles de objetivo');
 
   // 3. La mano del asiento que decide no aparece en esta vista.
-  const hand = page.locator('section[aria-label^="Tu mano"]');
-  await expect(hand.locator('[data-card-id]')).toHaveCount(0);
-  await expect(page.locator('.app')).toHaveAttribute('data-actions-applied', '0');
+  await expect(page.locator('section[aria-label^="Tu mano"] [data-card-id]')).toHaveCount(0);
+
+  // 4. La mesa no avanza: la ventana sigue siendo del otro asiento y este
+  //    asiento no tiene nada que despachar.
+  //
+  //    Deliberadamente NO se usa `data-actions-applied` como prueba de
+  //    autoridad: el arranque envía al motor la sincronización de preferencias
+  //    (`SetPriorityPassingMode`, `SetPhaseStops`, auto-pass), que son acciones
+  //    aplicadas y avanzan ese contador sin que este asiento haya decidido nada.
+  //    Lo que se mide es la ventana y los controles, que es lo que importa.
+  await page.waitForTimeout(1_000);
+  await expect(app).toHaveAttribute('data-waiting', 'TargetSelection');
+  await expect(app).toHaveAttribute('data-viewer', '0');
+  await expect(app).toHaveAttribute('data-busy', 'false');
+  await expect(page.locator('[data-target-choice]')).toHaveCount(0);
+  checkpoint('privacidad: sin controles ni avance tras 1 s');
 });
