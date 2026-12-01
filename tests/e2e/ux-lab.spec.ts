@@ -1,5 +1,23 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { checkpoint } from './support/e2e-checkpoint';
+
+/**
+ * Report the serious axe violations of an audit, then assert there are none.
+ *
+ * When CI fails on one of these, the check annotation must name the rule (and
+ * the scene), not only the fact that something failed: `checkpoint` publishes a
+ * bounded, static label and nothing about the page's content.
+ */
+function reportSeriousAxe(audit: { violations: { id: string; impact?: string | null }[] }): { id: string }[] {
+  const serious = audit.violations.filter((violation) =>
+    ['critical', 'serious'].includes(violation.impact ?? '')
+  );
+  if (serious.length) {
+    checkpoint(`axe ${test.info().title.slice(0, 60)}: ${serious.map((violation) => violation.id).slice(0, 6).join(',')}`);
+  }
+  return serious;
+}
 
 /**
  * The UX lab is the only route that exercises the Phase line layer and the
@@ -104,6 +122,11 @@ test('el laboratorio y su visor no tienen violaciones axe críticas o serias', a
 
   const board = await new AxeBuilder({ page }).analyze();
   const seriousBoard = board.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''));
+  // Bounded, privacy-safe diagnostic: the rule ids, so a CI annotation names the
+  // violation instead of only saying that there was one.
+  if (seriousBoard.length) {
+    checkpoint(`axe laboratorio: ${seriousBoard.map((violation) => violation.id).slice(0, 6).join(',')}`);
+  }
   expect(seriousBoard).toEqual([]);
 
   await page.getByRole('button', { name: /Cementerio 1 · Cementerio de Jugador 2/ }).click();
@@ -112,6 +135,9 @@ test('el laboratorio y su visor no tienen violaciones axe críticas o serias', a
   // Native dialog: the rest of the page is inert while it is modal.
   const modal = await new AxeBuilder({ page }).analyze();
   const seriousModal = modal.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''));
+  if (seriousModal.length) {
+    checkpoint(`axe visor: ${seriousModal.map((violation) => violation.id).slice(0, 6).join(',')}`);
+  }
   expect(seriousModal).toEqual([]);
 });
 
@@ -338,7 +364,7 @@ test('lo que no se queda arriba va al fondo en scry y al cementerio en surveil',
   await expect(surveil.getByRole('button', { name: /^Confirmar/ })).toHaveText('Confirmar: todo va al cementerio');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('tripular y montar suman la aportación que publica el motor, no el poder impreso', async ({ page }) => {
@@ -378,7 +404,7 @@ test('tripular y montar suman la aportación que publica el motor, no el poder i
   await expect(saddle.locator('[data-tap-total]')).toContainText('Sumas 0 de 2');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('mover contadores no puede sacar del origen más de los que hay', async ({ page }) => {
@@ -413,7 +439,7 @@ test('mover contadores no puede sacar del origen más de los que hay', async ({ 
   await expect(block.getByRole('button', { name: 'Añadir un +1/+1 a Grizzly Bears (Jugador 2)' })).toBeEnabled();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('cambiar los objetivos de un hechizo: cada posición con su pozo', async ({ page }) => {
@@ -452,7 +478,7 @@ test('cambiar los objetivos de un hechizo: cada posición con su pozo', async ({
   await expect(second.getByRole('button', { name: 'Elvish Mystic' })).toHaveAttribute('aria-pressed', 'true');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('cambiar «el» objetivo: una elección, y no puedes dejarlo igual', async ({ page }) => {
@@ -480,7 +506,7 @@ test('cambiar «el» objetivo: una elección, y no puedes dejarlo igual', async 
   await expect(block.locator('button[aria-pressed="true"]')).toHaveCount(1);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('elegir permanentes: el conjunto es «esos», y no elegir también es respuesta', async ({ page }) => {
@@ -517,7 +543,7 @@ test('elegir permanentes: el conjunto es «esos», y no elegir también es respu
   await expect(confirm).toHaveText('Confirmar 2 elegidos');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el receptor del daño: una elección que puede ser un jugador, y no es un objetivo', async ({ page }) => {
@@ -551,7 +577,7 @@ test('el receptor del daño: una elección que puede ser un jugador, y no es un 
   await expect(block.getByRole('button', { name: /^Jugador 1/ })).toBeEnabled();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('proliferar: cualquiera que ya lleve contadores, y ninguno también vale', async ({ page }) => {
@@ -581,7 +607,7 @@ test('proliferar: cualquiera que ya lleve contadores, y ninguno también vale', 
   await expect(confirm).toHaveText('Confirmar sin proliferar nada');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('viaje en el tiempo: la misma lista, primero quitar y después poner', async ({ page }) => {
@@ -617,7 +643,7 @@ test('viaje en el tiempo: la misma lista, primero quitar y después poner', asyn
   await expect(add.getByRole('button', { name: /^Lotus Bloom/ }).locator('.tick')).toHaveText('+');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('conservar uno de cada tipo: una ranura por categoría, y vacía si no hay candidatos', async ({ page }) => {
@@ -659,7 +685,7 @@ test('conservar uno de cada tipo: una ranura por categoría, y vacía si no hay 
   await expect(confirm).toBeDisabled();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('conservar por todos: el mismo bloque elige de la mesa del rival', async ({ page }) => {
@@ -685,7 +711,7 @@ test('conservar por todos: el mismo bloque elige de la mesa del rival', async ({
   await expect(confirm).toHaveText('Conservar 3 y sacrificar el resto');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('copiar la elegida: el orden es la regla, y se ve en la lista', async ({ page }) => {
@@ -729,7 +755,7 @@ test('copiar la elegida: el orden es la regla, y se ve en la lista', async ({ pa
   await expect(confirm).toHaveText('Copiar 1 criatura');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('copiar del vecino: el pozo es su mesa y la elección espera a todos', async ({ page }) => {
@@ -750,7 +776,7 @@ test('copiar del vecino: el pozo es su mesa y la elección espera a todos', asyn
   await expect(block.locator('button.primary')).toHaveText('Copiar 1 criatura');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('conservar por fuerza: lo que se mide es la suma, no cuántas', async ({ page }) => {
@@ -784,7 +810,7 @@ test('conservar por fuerza: lo que se mide es la suma, no cuántas', async ({ pa
   await expect(total).toHaveText('Fuerza elegida 3 de 4 · quedan 1');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('conservar por fuerza para todos: el tope se aplica a la mesa del rival', async ({ page }) => {
@@ -805,7 +831,7 @@ test('conservar por fuerza para todos: el tope se aplica a la mesa del rival', a
   await expect(block.locator('button.primary')).toHaveText('Conservar 1 criatura (suma 2) y sacrificar el resto');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('conservar exactos: el número es del motor y bloquea el candidato de más', async ({ page }) => {
@@ -849,7 +875,7 @@ test('conservar exactos: el número es del motor y bloquea el candidato de más'
   await expect(block.locator('[data-keep-exact-object="340"]')).toBeEnabled();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('conservar exactos con voto: el contador se anuncia antes del sacrificio', async ({ page }) => {
@@ -874,7 +900,7 @@ test('conservar exactos con voto: el contador se anuncia antes del sacrificio', 
   await expect(block.locator('[data-keep-exact-object="100"]')).toBeDisabled();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('v0.133.0: un guardián "hasta N" admite cero y conserva el techo', async ({ page }) => {
@@ -905,7 +931,7 @@ test('v0.133.0: un guardián "hasta N" admite cero y conserva el techo', async (
   await expect(block.locator('[data-keep-exact-object="340"]')).toBeDisabled();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('quitar contadores: sin tope, el único límite es lo que hay de cada tipo', async ({ page }) => {
@@ -945,7 +971,7 @@ test('quitar contadores: sin tope, el único límite es lo que hay de cada tipo'
   await expect(more('+1/+1')).toBeEnabled();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('quitar contadores con tope: el presupuesto es uno y lo comparten todos los tipos', async ({ page }) => {
@@ -974,7 +1000,7 @@ test('quitar contadores con tope: el presupuesto es uno y lo comparten todos los
   await expect(block.locator('button.primary')).toHaveText('Quitar 2 contadores: 1 +1/+1 · 1 carga');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('objetivos de la copia: la ranura actual admite objetivo nuevo o dejarlo como está', async ({ page }) => {
@@ -1003,7 +1029,7 @@ test('objetivos de la copia: la ranura actual admite objetivo nuevo o dejarlo co
   await expect(block.locator('[data-copy-decline]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('la copia anuncia: nada que conservar, la ranura opcional se declina y lo elegido se ve', async ({ page }) => {
@@ -1030,7 +1056,7 @@ test('la copia anuncia: nada que conservar, la ranura opcional se declina y lo e
   await expect(block.locator('[data-copy-keep-rest]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('votación: el voto con nombre se emite en una sesión, no en una pregunta suelta', async ({ page }) => {
@@ -1053,7 +1079,7 @@ test('votación: el voto con nombre se emite en una sesión, no en una pregunta 
   await expect(block.locator('[data-vote-secret]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('votación sobre permanentes: el recuento va por índice y se ve quién votó qué', async ({ page }) => {
@@ -1072,7 +1098,7 @@ test('votación sobre permanentes: el recuento va por índice y se ve quién vot
   await expect(block.locator('[data-vote-ballots] li')).toHaveText('Jugador 2: Grizzly Bears');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('quién explora: el orden lo elige el jugador, un permanente por paso', async ({ page }) => {
@@ -1094,7 +1120,7 @@ test('quién explora: el orden lo elige el jugador, un permanente por paso', asy
   await expect(block.locator('[data-explore-others]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('explorar entre dos jugadores: la cola es más larga que lo que puedes elegir', async ({ page }) => {
@@ -1114,7 +1140,7 @@ test('explorar entre dos jugadores: la cola es más larga que lo que puedes eleg
   );
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('separar en dos montones: sólo se elige el A, y el B es lo que queda', async ({ page }) => {
@@ -1152,7 +1178,7 @@ test('separar en dos montones: sólo se elige el A, y el B es lo que queda', asy
   );
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('elegir un montón: el que se queda con el efecto, con lo que hay en cada uno', async ({ page }) => {
@@ -1173,7 +1199,7 @@ test('elegir un montón: el que se queda con el efecto, con lo que hay en cada u
   await expect(block.locator('[data-pile-object]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('milagro: la primera carta del turno se revela, y revelarla no la lanza', async ({ page }) => {
@@ -1196,7 +1222,7 @@ test('milagro: la primera carta del turno se revela, y revelarla no la lanza', a
   await expect(block.locator('[data-miracle-decline-hint]')).toContainText('la oferta se gasta');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('lanzar: la oferta de milagro es el lanzamiento, no la revelación', async ({ page }) => {
@@ -1214,7 +1240,7 @@ test('lanzar: la oferta de milagro es el lanzamiento, no la revelación', async 
   await expect(block.locator('[data-cast-decline-hint]')).toContainText('el disparo de milagro se gasta');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('lanzar: en cascada, el declinar manda la carta y las falladas al fondo', async ({ page }) => {
@@ -1232,7 +1258,7 @@ test('lanzar: en cascada, el declinar manda la carta y las falladas al fondo', a
   );
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('lanzar: la ventana gratuita lista candidatas, su presupuesto y cómo cerrarla', async ({ page }) => {
@@ -1249,7 +1275,7 @@ test('lanzar: la ventana gratuita lista candidatas, su presupuesto y cómo cerra
   await expect(block.locator('button.ghost')).toHaveText('Terminar la ventana');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('fusionar: se elige la copia concreta, no el nombre de la carta', async ({ page }) => {
@@ -1276,7 +1302,7 @@ test('fusionar: se elige la copia concreta, no el nombre de la carta', async ({ 
   await expect(block.locator('[data-meld-attacking]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('la fusión entra atacando: se elige el destino entre los que publica Phase', async ({ page }) => {
@@ -1295,7 +1321,7 @@ test('la fusión entra atacando: se elige el destino entre los que publica Phase
   await expect(block.locator('[data-meld-attack-stale]')).toContainText('CR 508.4a');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('«resolver todo» pide el consentimiento del asiento y no promete lo que no ve', async ({ page }) => {
@@ -1316,7 +1342,7 @@ test('«resolver todo» pide el consentimiento del asiento y no promete lo que n
   await expect(block.locator('[data-resolve-all-epoch-note]')).toContainText('Época 3');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('una propuesta que ya no admite respuestas no ofrece botones', async ({ page }) => {
@@ -1330,7 +1356,7 @@ test('una propuesta que ya no admite respuestas no ofrece botones', async ({ pag
   await expect(block.locator('[data-resolve-all-waiting]')).toContainText('época 3');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('un paso de enderezar guardado por una versión anterior dice que se reanuda desde el principio', async ({ page }) => {
@@ -1346,7 +1372,7 @@ test('un paso de enderezar guardado por una versión anterior dice que se reanud
   await expect(block.locator('[data-untap-choice-so-far]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('«no enderezar» se pregunta permanente a permanente y recuerda lo ya dejado girado', async ({ page }) => {
@@ -1367,7 +1393,7 @@ test('«no enderezar» se pregunta permanente a permanente y recuerda lo ya deja
   await expect(block.locator('[data-untap-choice-no]')).toHaveText('Dejarlo girado');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('un tope de enderezar exige elegir cuáles y no deja pasar del tope', async ({ page }) => {
@@ -1394,7 +1420,7 @@ test('un tope de enderezar exige elegir cuáles y no deja pasar del tope', async
   await expect(confirmButton).toHaveText('Enderezar Forest');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('exertar se decide criatura a criatura y la respuesta no nombra la habilidad', async ({ page }) => {
@@ -1415,7 +1441,7 @@ test('exertar se decide criatura a criatura y la respuesta no nombra la habilida
   await expect(block.locator('[data-exert-decline]')).toHaveText('No exertar');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('alistar ofrece el conjunto del motor con su fuerza y deja rechazar', async ({ page }) => {
@@ -1439,7 +1465,7 @@ test('alistar ofrece el conjunto del motor con su fuerza y deja rechazar', async
   await expect(block.locator('[data-enlist-decline]')).toHaveText('No alistar');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('un coste de sacrificar pide exactamente lo que publica y no deja confirmar antes', async ({ page }) => {
@@ -1469,7 +1495,7 @@ test('un coste de sacrificar pide exactamente lo que publica y no deja confirmar
   await expect(options.nth(1)).toBeDisabled();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('CR 400.2: el coste del rival llega sin candidatos y con marcadores', async ({ page }) => {
@@ -1486,7 +1512,7 @@ test('CR 400.2: el coste del rival llega sin candidatos y con marcadores', async
   await expect(block.locator('button')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('un coste por fuerza total apaga el botón hasta que la suma llega al umbral', async ({ page }) => {
@@ -1512,7 +1538,7 @@ test('un coste por fuerza total apaga el botón hasta que la suma llega al umbra
   await expect(confirmButton).toBeEnabled();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el maná frigio se responde símbolo a símbolo y sólo cierra con todos', async ({ page }) => {
@@ -1543,7 +1569,7 @@ test('el maná frigio se responde símbolo a símbolo y sólo cierra con todos',
   await expect(block.locator('[data-phyrexian-total]')).toHaveText('Pagas 2 vidas y el resto con maná.');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el impuesto de ataque muestra el precio fijado, la banda y las dos respuestas', async ({ page }) => {
@@ -1578,7 +1604,7 @@ test('el impuesto de ataque muestra el precio fijado, la banda y las dos respues
   await expect(block.locator('[data-combat-tax-other]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el impuesto de bloqueo ajeno se ve y no se puede tocar', async ({ page }) => {
@@ -1603,7 +1629,7 @@ test('el impuesto de bloqueo ajeno se ve y no se puede tocar', async ({ page }) 
   await expect(block.locator('button')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('potenciar muestra el coste vivo, las dos respuestas y la cancelación', async ({ page }) => {
@@ -1628,7 +1654,7 @@ test('potenciar muestra el coste vivo, las dos respuestas y la cancelación', as
   await expect(block.locator('[data-optional-cost-other]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el multikicker ya pagado dice cuántas veces y que puede volver a preguntar', async ({ page }) => {
@@ -1645,7 +1671,7 @@ test('el multikicker ya pagado dice cuántas veces y que puede volver a pregunta
   await expect(block.locator('[data-optional-cost-decline]')).toHaveCount(1);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('elegir un coste no ofrece rechazarlos todos, y cada botón es su índice', async ({ page }) => {
@@ -1670,7 +1696,7 @@ test('elegir un coste no ofrece rechazarlos todos, y cada botón es su índice',
   await expect(block.locator('[data-optional-cost-cancel]')).toHaveCount(1);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el coste alternativo ofrece {0} y el coste impreso, sin botón de no pagar', async ({ page }) => {
@@ -1688,7 +1714,7 @@ test('el coste alternativo ofrece {0} y el coste impreso, sin botón de no pagar
   await expect(options.nth(1)).toHaveAttribute('data-optional-cost-option', '1');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el regalo se promete, no se paga como maná, y nombra la carta', async ({ page }) => {
@@ -1706,7 +1732,7 @@ test('el regalo se promete, no se paga como maná, y nombra la carta', async ({ 
   await expect(block.locator('[data-optional-cost-pay]')).toHaveAttribute('data-optional-cost-pay', '0');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el coste adicional ajeno se ve y no se puede tocar', async ({ page }) => {
@@ -1723,7 +1749,7 @@ test('el coste adicional ajeno se ve y no se puede tocar', async ({ page }) => {
   await expect(block.locator('[data-optional-cost-live] .pip')).toHaveText('R');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el descuento de Defiler muestra las vidas, el maná y el límite de color', async ({ page }) => {
@@ -1745,7 +1771,7 @@ test('el descuento de Defiler muestra las vidas, el maná y el límite de color'
   await expect(block.locator('[data-defiler-other]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el descuento ajeno, con el alcance omitido, se ve y no se toca', async ({ page }) => {
@@ -1765,7 +1791,7 @@ test('el descuento ajeno, con el alcance omitido, se ve y no se toca', async ({ 
   await expect(block.locator('button')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('elegir de una zona pide exactamente una y no deja confirmar antes', async ({ page }) => {
@@ -1785,7 +1811,7 @@ test('elegir de una zona pide exactamente una y no deja confirmar antes', async 
   await expect(block.locator('[data-zone-choice-other]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('los tipos distintos apagan el confirmar cuando la asignación no cabe', async ({ page }) => {
@@ -1807,7 +1833,7 @@ test('los tipos distintos apagan el confirmar cuando la asignación no cabe', as
   await expect(block.locator('[data-zone-choice-confirm]')).toHaveText('Confirmar (2/2)');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('la zona ajena se ve redactada y no se puede tocar', async ({ page }) => {
@@ -1824,7 +1850,7 @@ test('la zona ajena se ve redactada y no se puede tocar', async ({ page }) => {
   await expect(block.locator('button')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('elegir una cara sólo ofrece las acciones que publicó el motor', async ({ page }) => {
@@ -1843,7 +1869,7 @@ test('elegir una cara sólo ofrece las acciones que publicó el motor', async ({
   await expect(block.locator('[data-modal-face-other]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('una resolución ofrece la cara publicada, el coste añadido y cancelar', async ({ page }) => {
@@ -1859,7 +1885,7 @@ test('una resolución ofrece la cara publicada, el coste añadido y cancelar', a
   await expect(block.locator('[data-modal-face-cancel]')).toHaveText('Cancelar');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('la cara ajena se nombra como jugar y no ofrece botones', async ({ page }) => {
@@ -1875,7 +1901,7 @@ test('la cara ajena se nombra como jugar y no ofrece botones', async ({ page }) 
   await expect(block.locator('button')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('la sobrecarga ofrece las dos vías publicadas y no inventa cancelar', async ({ page }) => {
@@ -1891,7 +1917,7 @@ test('la sobrecarga ofrece las dos vías publicadas y no inventa cancelar', asyn
   await expect(block.locator('[data-alt-cast-other]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('emerger nombra el sacrificio que publicó el motor, no un filtro', async ({ page }) => {
@@ -1907,7 +1933,7 @@ test('emerger nombra el sacrificio que publicó el motor, no un filtro', async (
   await expect(block.locator('[data-alt-cast-normal]')).toBeVisible();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('una vía que el motor no publicó no se reconstruye', async ({ page }) => {
@@ -1921,7 +1947,7 @@ test('una vía que el motor no publicó no se reconstruye', async ({ page }) => 
   await expect(block.locator('[data-alt-cast-cancel]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el coste alternativo ajeno se ve y no se toca', async ({ page }) => {
@@ -1933,7 +1959,7 @@ test('el coste alternativo ajeno se ve y no se toca', async ({ page }) => {
   await expect(block.locator('button')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('una variante cuyo índice no está publicado no es un botón', async ({ page }) => {
@@ -1948,7 +1974,7 @@ test('una variante cuyo índice no está publicado no es un botón', async ({ pa
   await expect(block.locator('[data-cast-variant-cancel]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el permiso de cementerio nombra la fuente y el coste añadido', async ({ page }) => {
@@ -1963,7 +1989,7 @@ test('el permiso de cementerio nombra la fuente y el coste añadido', async ({ p
   await expect(block.locator('[data-cast-variant-option="1"] [data-cast-variant-authority]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('la variante ajena se nombra y no ofrece botones', async ({ page }) => {
@@ -1977,7 +2003,7 @@ test('la variante ajena se nombra y no ofrece botones', async ({ page }) => {
   await expect(block.locator('button')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('un tipo que la carta tiene y el motor no publicó no es un botón', async ({ page }) => {
@@ -1993,7 +2019,7 @@ test('un tipo que la carta tiene y el motor no publicó no es un botón', async 
   await expect(block.locator('[data-type-slot-land]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('jugar una tierra no trae un permiso de cementerio', async ({ page }) => {
@@ -2006,7 +2032,7 @@ test('jugar una tierra no trae un permiso de cementerio', async ({ page }) => {
   await expect(block.locator('[data-type-slot-option="Creature"]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('la ranura ajena se nombra y no ofrece botones', async ({ page }) => {
@@ -2019,7 +2045,7 @@ test('la ranura ajena se nombra y no ofrece botones', async ({ page }) => {
   await expect(block.locator('button')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('empalmar ofrece las cartas publicadas y el no empalmar publicado', async ({ page }) => {
@@ -2033,7 +2059,7 @@ test('empalmar ofrece las cartas publicadas y el no empalmar publicado', async (
   await expect(block.locator('[data-splice-decline]')).toContainText('No empalmar');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('una carta oculta no se empalma y el declinar ausente no es un botón', async ({ page }) => {
@@ -2047,7 +2073,7 @@ test('una carta oculta no se empalma y el declinar ausente no es un botón', asy
   await expect(block.locator('[data-splice-decline]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el empalme ajeno se nombra y no ofrece botones', async ({ page }) => {
@@ -2060,7 +2086,7 @@ test('el empalme ajeno se nombra y no ofrece botones', async ({ page }) => {
   await expect(block.locator('button')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('los dos lados publicados de una mutación son botones, y nombran quién pone el nombre', async ({ page }) => {
@@ -2075,7 +2101,7 @@ test('los dos lados publicados de una mutación son botones, y nombran quién po
   await expect(block.locator('[data-mutate-note="Bottom"]')).toContainText('el nombre lo conserva Llanowar Elves');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('un lado que el motor no publicó no es un botón', async ({ page }) => {
@@ -2088,7 +2114,7 @@ test('un lado que el motor no publicó no es un botón', async ({ page }) => {
   await expect(block.locator('[data-mutate-note="Bottom"]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('la mutación ajena se nombra y no ofrece botones', async ({ page }) => {
@@ -2102,7 +2128,7 @@ test('la mutación ajena se nombra y no ofrece botones', async ({ page }) => {
   await expect(block.locator('button')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('cifrar ofrece los anfitriones publicados y el no cifrar publicado', async ({ page }) => {
@@ -2117,7 +2143,7 @@ test('cifrar ofrece los anfitriones publicados y el no cifrar publicado', async 
   await expect(block.locator('[data-cipher-decline-note]')).toContainText('cementerio de su propietario');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('una criatura oculta no se cifra y el declinar ausente no es un botón', async ({ page }) => {
@@ -2132,7 +2158,7 @@ test('una criatura oculta no se cifra y el declinar ausente no es un botón', as
   await expect(block.locator('[data-cipher-decline-note]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el cifrado ajeno se nombra y no ofrece botones', async ({ page }) => {
@@ -2145,7 +2171,7 @@ test('el cifrado ajeno se nombra y no ofrece botones', async ({ page }) => {
   await expect(block.locator('button')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('un total de reducción es botón sólo si el motor publicó esa elección', async ({ page }) => {
@@ -2164,7 +2190,7 @@ test('un total de reducción es botón sólo si el motor publicó esa elección'
   await expect(block.locator('[data-cost-order-cancel]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('un total que el motor no publicó no es un botón', async ({ page }) => {
@@ -2178,7 +2204,7 @@ test('un total que el motor no publicó no es un botón', async ({ page }) => {
   await expect(block.locator('[data-cost-order-cancel]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('la orden ajena se nombra y no ofrece botones', async ({ page }) => {
@@ -2191,7 +2217,7 @@ test('la orden ajena se nombra y no ofrece botones', async ({ page }) => {
   await expect(block.locator('button')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el pago al resolver conserva el índice del motor y el no pagar publicado', async ({ page }) => {
@@ -2207,7 +2233,7 @@ test('el pago al resolver conserva el índice del motor y el no pagar publicado'
   await expect(block.locator('[data-res-pay-decline-note]')).toContainText('sin esa rama');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('un índice no publicado no es botón y el declinar ausente tampoco', async ({ page }) => {
@@ -2220,7 +2246,7 @@ test('un índice no publicado no es botón y el declinar ausente tampoco', async
   await expect(block.locator('[data-res-pay-decline-note]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el pago ajeno se nombra y no ofrece botones', async ({ page }) => {
@@ -2233,7 +2259,7 @@ test('el pago ajeno se nombra y no ofrece botones', async ({ page }) => {
   await expect(block.locator('button')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el destinatario es un oponente publicado, y el orden no se reordena', async ({ page }) => {
@@ -2253,7 +2279,7 @@ test('el destinatario es un oponente publicado, y el orden no se reordena', asyn
   await expect(block.locator('[data-gift-recipient-cancel]')).toContainText('Cancelar lanzamiento');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('un oponente no publicado no es botón y el cancelar ausente tampoco', async ({ page }) => {
@@ -2266,7 +2292,7 @@ test('un oponente no publicado no es botón y el cancelar ausente tampoco', asyn
   await expect(block.locator('[data-gift-recipient-cancel]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el coste de efecto nombra las vidas y no inventa un regalo', async ({ page }) => {
@@ -2281,7 +2307,7 @@ test('el coste de efecto nombra las vidas y no inventa un regalo', async ({ page
   await expect(block.locator('[data-gift-recipient-option]')).toHaveCount(2);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el regalo ajeno se nombra y no ofrece botones', async ({ page }) => {
@@ -2294,7 +2320,7 @@ test('el regalo ajeno se nombra y no ofrece botones', async ({ page }) => {
   await expect(block.locator('button')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('arriba o abajo son los booleanos que publicó el motor', async ({ page }) => {
@@ -2308,7 +2334,7 @@ test('arriba o abajo son los booleanos que publicó el motor', async ({ page }) 
   await expect(block.locator('[data-top-bottom-bottom]')).toContainText('Abajo de la biblioteca');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('la segunda desde arriba no se relabela como la cima', async ({ page }) => {
@@ -2321,7 +2347,7 @@ test('la segunda desde arriba no se relabela como la cima', async ({ page }) => 
   await expect(block.locator('[data-top-bottom-bottom]')).toHaveCount(1);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el fondo no publicado no es botón', async ({ page }) => {
@@ -2332,7 +2358,7 @@ test('el fondo no publicado no es botón', async ({ page }) => {
   await expect(block.locator('[data-top-bottom-bottom]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('la posición ajena se nombra y no ofrece botones', async ({ page }) => {
@@ -2345,7 +2371,7 @@ test('la posición ajena se nombra y no ofrece botones', async ({ page }) => {
   await expect(block.locator('button')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el oponente del choque es un jugador publicado, y el orden no se reordena', async ({ page }) => {
@@ -2363,7 +2389,7 @@ test('el oponente del choque es un jugador publicado, y el orden no se reordena'
   await expect(block.locator('button')).toHaveCount(2);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('un oponente del choque no publicado no es botón', async ({ page }) => {
@@ -2375,7 +2401,7 @@ test('un oponente del choque no publicado no es botón', async ({ page }) => {
   await expect(block.locator('[data-clash-option="1"]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el choque ajeno se nombra y no ofrece botones', async ({ page }) => {
@@ -2388,7 +2414,7 @@ test('el choque ajeno se nombra y no ofrece botones', async ({ page }) => {
   await expect(block.locator('button')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('la carta del choque se coloca con los mismos booleanos de la biblioteca', async ({ page }) => {
@@ -2402,7 +2428,7 @@ test('la carta del choque se coloca con los mismos booleanos de la biblioteca', 
   await expect(block.locator('[data-clash-placement-bottom]')).toContainText('Abajo de la biblioteca');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('una carta oculta del choque no se nombra y el booleano ausente no es botón', async ({ page }) => {
@@ -2415,7 +2441,7 @@ test('una carta oculta del choque no se nombra y el booleano ausente no es botó
   await expect(block.locator('[data-clash-placement-top]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('la colocación ajena del choque se nombra y no ofrece botones', async ({ page }) => {
@@ -2427,7 +2453,7 @@ test('la colocación ajena del choque se nombra y no ofrece botones', async ({ p
   await expect(block.locator('button')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el ajuste entre partidas imprime el suelo y el tope que publicó el motor', async ({ page }) => {
@@ -2447,7 +2473,7 @@ test('el ajuste entre partidas imprime el suelo y el tope que publicó el motor'
   await expect(block.locator('[data-sideboard-submit]')).toContainText('Entregar este mazo');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('un formato sin banquillo lo dice y no pide un cambio uno a uno', async ({ page }) => {
@@ -2460,7 +2486,7 @@ test('un formato sin banquillo lo dice y no pide un cambio uno a uno', async ({ 
   await expect(block.locator('[data-sideboard-submit]')).toHaveCount(1);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el ajuste ajeno se nombra y no ofrece botones', async ({ page }) => {
@@ -2471,7 +2497,7 @@ test('el ajuste ajeno se nombra y no ofrece botones', async ({ page }) => {
   await expect(block.locator('button')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('jugar o robar son los booleanos que publicó el motor', async ({ page }) => {
@@ -2484,7 +2510,7 @@ test('jugar o robar son los booleanos que publicó el motor', async ({ page }) =
   await expect(block.locator('[data-play-draw-draw]')).toContainText('Robar primero');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('robar no reconstruye el jugar que el cable no publicó', async ({ page }) => {
@@ -2495,7 +2521,7 @@ test('robar no reconstruye el jugar que el cable no publicó', async ({ page }) 
   await expect(block.locator('[data-play-draw-play]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('la elección ajena de jugar o robar se nombra y no ofrece botones', async ({ page }) => {
@@ -2507,7 +2533,7 @@ test('la elección ajena de jugar o robar se nombra y no ofrece botones', async 
   await expect(block.locator('button')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el fondo del estruendo empieza en el orden del motor y se puede mover', async ({ page }) => {
@@ -2535,7 +2561,7 @@ test('el fondo del estruendo empieza en el orden del motor y se puede mover', as
   await expect(block.locator('[data-bottom-order-earlier="532"]')).toBeDisabled();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('las otras dos ventanas de fondo conservan su propio motivo', async ({ page }) => {
@@ -2553,7 +2579,7 @@ test('las otras dos ventanas de fondo conservan su propio motivo', async ({ page
   await expect(block.locator('[data-bottom-order-rule]')).toContainText('CR 701.20e');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('una pila vacía no inventa cartas ni deja enviar', async ({ page }) => {
@@ -2565,7 +2591,7 @@ test('una pila vacía no inventa cartas ni deja enviar', async ({ page }) => {
   await expect(block.locator('[data-bottom-order-submit]')).toBeDisabled();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el orden ajeno se nombra y no ofrece botones', async ({ page }) => {
@@ -2578,7 +2604,7 @@ test('el orden ajeno se nombra y no ofrece botones', async ({ page }) => {
   await expect(block.locator('button')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('una copia elige entre los permanentes que publica Phase, con su techo de maná', async ({ page }) => {
@@ -2606,7 +2632,7 @@ test('una copia elige entre los permanentes que publica Phase, con su techo de m
   await expect(block.locator('[data-copy-target-option="100"]')).toContainText('{1}{G}');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('las fichas copian a un permanente y no se anuncia un techo que la carta no imprime', async ({ page }) => {
@@ -2623,7 +2649,7 @@ test('las fichas copian a un permanente y no se anuncia un techo que la carta no
   await expect(block.locator('[data-copy-target-option="101"]')).toBeVisible();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('los reemplazos que escriben el mismo dato se eligen uno por paso', async ({ page }) => {
@@ -2644,7 +2670,7 @@ test('los reemplazos que escriben el mismo dato se eligen uno por paso', async (
   await expect(block.locator('[data-replacement-option="1"]')).toContainText('Rest in Peace');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 
   // The same window with composing effects must not name a winner.
   await page.goto('/ux?scene=replacementCompose');
@@ -2668,7 +2694,7 @@ test('un reemplazo opcional es una rama, no un orden que se arrastre', async ({ 
   await expect(block.locator('[data-replacement-again]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el permanente que entra atacando nombra sus tres tipos de destino', async ({ page }) => {
@@ -2693,7 +2719,7 @@ test('el permanente que entra atacando nombra sus tres tipos de destino', async 
   await expect(block.locator('[data-entry-attack-stale]')).toContainText('CR 508.4a');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('revelar cualquier número admite un conjunto y también ninguna carta', async ({ page }) => {
@@ -2718,7 +2744,7 @@ test('revelar cualquier número admite un conjunto y también ninguna carta', as
   await expect(confirm).toHaveText('Revelar 1 carta');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el mantenimiento acumulativo cobra la instrucción una vez por contador', async ({ page }) => {
@@ -2731,7 +2757,7 @@ test('el mantenimiento acumulativo cobra la instrucción una vez por contador', 
   await expect(block.getByRole('button', { name: 'Pagar {1} × 3' })).toBeVisible();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el reparto no puede sobrar, faltar ni dejar un objetivo anunciado con nada', async ({ page }) => {
@@ -2781,7 +2807,7 @@ test('el reparto no puede sobrar, faltar ni dejar un objetivo anunciado con nada
   await expect(all).toBeEnabled();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('los objetivos múltiples respetan la ventana del motor', async ({ page }) => {
@@ -2831,7 +2857,7 @@ test('los objetivos múltiples respetan la ventana del motor', async ({ page }) 
   await expect(fixed).toHaveText('Confirmar 2 objetivos: Llanowar Elves + Grizzly Bears');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('la estación gira una criatura, no suma varias, y deja cancelar', async ({ page }) => {
@@ -2852,7 +2878,7 @@ test('la estación gira una criatura, no suma varias, y deja cancelar', async ({
   await expect(station).toContainText('CR 602.2b');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('equipar ofrece exactamente los permanentes que acepta Phase', async ({ page }) => {
@@ -2868,7 +2894,7 @@ test('equipar ofrece exactamente los permanentes que acepta Phase', async ({ pag
   await expect(equip.getByRole('button', { name: 'Grizzly Bears' })).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('la tirada elige quién decide, no quién empieza', async ({ page }) => {
@@ -2884,7 +2910,7 @@ test('la tirada elige quién decide, no quién empieza', async ({ page }) => {
   await expect(prompt.getByRole('button', { name: 'Empieza Jugador 2' })).toBeVisible();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('la guardia pide el permanente, no pregunta otra vez si se paga', async ({ page }) => {
@@ -2910,7 +2936,7 @@ test('la guardia pide el permanente, no pregunta otra vez si se paga', async ({ 
   await expect(threshold.getByRole('button', { name: /^Grizzly Bears \+ Elvish Mystic/ })).toContainText('poder total 3');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el tributo lo decide un oponente, y las dos respuestas se distinguen', async ({ page }) => {
@@ -2931,7 +2957,7 @@ test('el tributo lo decide un oponente, y las dos respuestas se distinguen', asy
   await expect(prompt.locator('[data-tribute-decline-hint]')).toContainText('CR 702.104b');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el coste disyuntivo pregunta cuál se paga, y deja no pagar', async ({ page }) => {
@@ -2952,7 +2978,7 @@ test('el coste disyuntivo pregunta cuál se paga, y deja no pagar', async ({ pag
   await expect(prompt.getByRole('button', { name: 'No pagar' })).toBeEnabled();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('la ficha elige destinatario entre las criaturas que entraron', async ({ page }) => {
@@ -2973,7 +2999,7 @@ test('la ficha elige destinatario entre las criaturas que entraron', async ({ pa
   await expect(prompt.getByRole('button', { name: 'Savannah Lions' })).toHaveAttribute('aria-pressed', 'false');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('emparejar ofrece pareja y también no emparejar', async ({ page }) => {
@@ -3001,7 +3027,7 @@ test('emparejar ofrece pareja y también no emparejar', async ({ page }) => {
   await expect(confirm).toBeDisabled();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('un «a menos que pagues» dice el coste y lo que pasa si no pagas', async ({ page }) => {
@@ -3019,7 +3045,7 @@ test('un «a menos que pagues» dice el coste y lo que pasa si no pagas', async 
   await expect(prompt.getByRole('button', { name: 'No pagar' })).toBeEnabled();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('revelar es una carta sola y la negativa tiene su propio botón', async ({ page }) => {
@@ -3049,7 +3075,7 @@ test('revelar es una carta sola y la negativa tiene su propio botón', async ({ 
   await expect(confirm).toBeDisabled();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('un «puedes» de otro jugador dice de quién es la fuente y a quién le toca', async ({ page }) => {
@@ -3070,7 +3096,7 @@ test('un «puedes» de otro jugador dice de quién es la fuente y a quién le to
   await expect(prompt.getByRole('button', { name: 'No' })).toBeEnabled();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('una cantidad se escribe dentro de la ventana del motor y no se recorta', async ({ page }) => {
@@ -3104,7 +3130,7 @@ test('una cantidad se escribe dentro de la ventana del motor y no se recorta', a
   await commit.click();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('un «puedes» pregunta una vez y puede dejar de preguntar', async ({ page }) => {
@@ -3134,7 +3160,7 @@ test('un «puedes» pregunta una vez y puede dejar de preguntar', async ({ page 
   await expect(sameCard).not.toBeChecked();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('mirar cartas dice qué se guarda y adónde va el resto', async ({ page }) => {
@@ -3169,7 +3195,7 @@ test('mirar cartas dice qué se guarda y adónde va el resto', async ({ page }) 
   await expect(confirm).toBeDisabled();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('una búsqueda ofrece las cartas que publica el motor y no otras', async ({ page }) => {
@@ -3209,7 +3235,7 @@ test('una búsqueda ofrece las cartas que publica el motor y no otras', async ({
   await expect(prompt).toContainText('se revelan');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('un hechizo modal elige sus modos dentro de la ventana del motor', async ({ page }) => {
@@ -3252,7 +3278,7 @@ test('un hechizo modal elige sus modos dentro de la ventana del motor', async ({
   await expect(prompt.getByRole('button', { name: 'Cancelar' })).toBeVisible();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('los disparos simultáneos se ordenan del último al primero', async ({ page }) => {
@@ -3289,7 +3315,7 @@ test('los disparos simultáneos se ordenan del último al primero', async ({ pag
   await expect(prompt.getByRole('button', { name: 'Bajar Soul Warden' })).toBeDisabled();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('la X se anuncia dentro de la ventana que publica el motor', async ({ page }) => {
@@ -3324,7 +3350,7 @@ test('la X se anuncia dentro de la ventana que publica el motor', async ({ page 
   // alone would not announce anything, and an unlabelled number box would be a
   // serious violation in its own right.
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 
   // Typing a multi-digit entry is not clamped keystroke by keystroke.
   await field.fill('1');
@@ -3493,7 +3519,7 @@ test('el portador del Anillo se elige entre los candidatos publicados, en su ord
   await expect(options.nth(1)).toHaveAttribute('data-exact-candidate-option', '334');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('un candidato que legal.actions no publicó no es un botón', async ({ page }) => {
@@ -3513,7 +3539,7 @@ test('el portador ajeno se nombra y no ofrece botones', async ({ page }) => {
   await expect(block.locator('button')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('la regla de leyendas nombra el legendario con el nombre que vino del cable', async ({ page }) => {
@@ -3527,7 +3553,7 @@ test('la regla de leyendas nombra el legendario con el nombre que vino del cable
   await expect(options.nth(0)).toContainText('Gisela, the Broken Blade');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('la leyenda ajena la resuelve su controlador y no se pulsa desde aquí', async ({ page }) => {
@@ -3550,7 +3576,7 @@ test('el protector de la batalla es un asiento publicado, y la batalla se nombra
   await expect(options.nth(1)).toContainText('Jugador 2');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('un protector no publicado no es un botón, y el ajeno no se pulsa', async ({ page }) => {
@@ -3583,7 +3609,7 @@ test('la dungeon se elige con el nombre que el motor imprimió, sin tabla propia
   await expect(options.nth(0)).toContainText('Cave Entrance');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('una dungeon no publicada no es un botón, y la ajena no se pulsa', async ({ page }) => {
@@ -3612,7 +3638,7 @@ test('la habitación de la dungeon se elige por el índice que publicó el motor
   await expect(options.nth(1)).toHaveAttribute('data-dungeon-room', '2');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('una habitación no publicada no es un botón, y la ajena no se pulsa', async ({ page }) => {
@@ -3643,7 +3669,7 @@ test('behold elige exactamente uno del conjunto mixto, en el orden del cable', a
   await expect(options.nth(1)).toHaveAttribute('data-pick-one-option', '1001');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('behold no ofrece ni cero ni varios, y lo no publicado no es botón', async ({ page }) => {
@@ -3674,7 +3700,7 @@ test('poblar despacha un objetivo, y la ventana es la suya', async ({ page }) =>
   await expect(options.nth(0)).toHaveAttribute('data-pick-one-option', '100');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('especializar nombra los colores que el motor publicó', async ({ page }) => {
@@ -3690,7 +3716,7 @@ test('especializar nombra los colores que el motor publicó', async ({ page }) =
   await expect(options.nth(1)).toHaveText('Negro');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('la puerta de la Room se elige entre los pares publicados, no en producto cartesiano', async ({ page }) => {
@@ -3708,7 +3734,7 @@ test('la puerta de la Room se elige entre los pares publicados, no en producto c
   await expect(block.locator('[data-room-door-option="Lock-Left"]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('un solo par de puerta publicado deja un solo botón', async ({ page }) => {
@@ -3752,7 +3778,7 @@ test('blight pone sus contadores en una sola criatura, y las cuenta el motor', a
   await expect(block.locator('[data-pick-exactly-one-decline]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('blight con una sola criatura elegible dibuja un solo botón', async ({ page }) => {
@@ -3778,7 +3804,7 @@ test('armonizar gira una criatura y despacha HarmonizeTap, no SelectCards', asyn
   await expect(block.locator('[data-pick-exactly-one-decline]')).toHaveText('No reducir el coste');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('sin la acción nula en el cable, armonizar no ofrece «no reducir»', async ({ page }) => {
@@ -3805,7 +3831,7 @@ test('«a menos que» devuelve uno de los permanentes publicados, con el recuent
   await expect(block.locator('[data-pick-exactly-one-decline]')).toHaveCount(0);
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('un solo permanente publicado deja un botón y ningún recuento que anunciar', async ({ page }) => {
@@ -3856,7 +3882,7 @@ test('el sacrificio lista lo que el motor publicó y exige exactamente una', asy
   await expect(confirm).toContainText('Confirmar (1/1)');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('un solo candidato de sacrificio sigue siendo una pregunta, no una elección hecha', async ({ page }) => {
@@ -3895,7 +3921,7 @@ test('el evento de héroe pinta cuántas pide y de qué evento', async ({ page }
   await expect(block.locator('[data-select-from-list-confirm]')).toBeEnabled();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('el evento con mínimo de contribución no acepta cero', async ({ page }) => {
@@ -3920,7 +3946,7 @@ test('lo robado este turno enseña la ventana y el coste en vida del cable', asy
   await expect(block.locator('[data-select-from-list-confirm]')).toBeEnabled();
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('sin vida que pagar, lo robado obliga a mandar todas arriba', async ({ page }) => {
@@ -3947,7 +3973,7 @@ test('el reparto de búsqueda es exactamente primary_count y nombra las dos zona
   await expect(block.locator('[data-select-from-list-confirm]')).toContainText('Confirmar (1/1)');
 
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
+  expect(reportSeriousAxe(audit)).toEqual([]);
 });
 
 test('un reparto con una sola carta encontrada obliga a nombrarla', async ({ page }) => {

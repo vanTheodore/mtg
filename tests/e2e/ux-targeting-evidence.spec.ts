@@ -230,6 +230,20 @@ async function measure(page: Page, spec: ScenarioSpec, viewport: string): Promis
 
   await page.screenshot({ path: `${EVIDENCE_DIR}${spec.id}-${viewport}.png`, fullPage: false });
 
+  // The audit runs HERE, while the announcement is on screen: answering first
+  // would remove the surface the evidence claims to audit.
+  let axeSerious: number | null = null;
+  if (viewport === '1440x900') {
+    const target = spec.layer === 'lab' ? '[data-target-other-seat]' : '[data-target-prompt]';
+    const axe = await new AxeBuilder({ page }).include(target).analyze();
+    axeSerious = axe.violations.filter((violation) =>
+      ['critical', 'serious'].includes(violation.impact ?? '')
+    ).length;
+    if (axeSerious) {
+      checkpoint(`evidence ${spec.id} axe: ${axe.violations.map((v) => v.id).slice(0, 6).join(',')}`);
+    }
+  }
+
   let answerDispatched = false;
   if (spec.answer) {
     await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
@@ -255,7 +269,7 @@ async function measure(page: Page, spec: ScenarioSpec, viewport: string): Promis
     promptHeightRatio,
     interactionsToAnnouncement: 0,
     answerDispatched,
-    axeSerious: null
+    axeSerious
   };
 }
 
@@ -289,6 +303,26 @@ test.afterAll(async () => {
     }
   };
   await writeFile(`${EVIDENCE_DIR}metrics.json`, `${JSON.stringify(summary, null, 2)}\n`);
+  // The Actions artifact host is not always reachable from every consumer, so
+  // the measured totals are also published as bounded check-run notices, the
+  // same channel `ux-decision-compare.ts` uses. Counts, pixels and ratios only:
+  // no card names, no hands, no seat-private state.
+  const notice = (label: string, value: unknown) =>
+    console.log(`::notice title=UX-TARGETING ${label}::${JSON.stringify(value)}`);
+  notice('SHA', { sha: summary.sha, viewports: summary.viewports, scenarios: SCENARIOS.map((entry) => entry.id) });
+  notice('totals', summary.totals);
+  notice('perScenario', MEASUREMENTS.map((entry) => ({
+    scenario: entry.scenario,
+    viewport: entry.viewport,
+    choices: entry.choices,
+    skip: entry.skipVisible,
+    minTap: entry.minTapSidePx,
+    overflow: entry.overflowPx,
+    height: entry.promptHeightRatio,
+    clicks: entry.interactionsToAnnouncement,
+    dispatched: entry.answerDispatched,
+    axe: entry.axeSerious
+  })));
 });
 
 for (const spec of SCENARIOS) {
@@ -300,14 +334,6 @@ for (const spec of SCENARIOS) {
       const interactions = await reachAnnouncement(page, spec.id);
       const measurement = await measure(page, spec, viewport.slug);
       measurement.interactionsToAnnouncement = interactions;
-      if (viewport.slug === '1440x900') {
-        const axe = await new AxeBuilder({ page }).include(
-          spec.layer === 'lab' ? '[data-target-other-seat]' : '[data-target-prompt]'
-        ).analyze();
-        measurement.axeSerious = axe.violations.filter((violation) =>
-          ['critical', 'serious'].includes(violation.impact ?? '')
-        ).length;
-      }
       MEASUREMENTS.push(measurement);
       expect(measurement.announcementVisible, `${spec.id} @ ${viewport.slug}`).toBe(true);
       if (spec.layer === 'engine') {

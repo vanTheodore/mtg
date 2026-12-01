@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createBoardDriver } from './support/board-driver';
+import { checkpoint } from './support/e2e-checkpoint';
 import {
   ENGINE_ACTION_OP,
   installEngineWorkerTrace,
@@ -162,8 +163,10 @@ test('declaración de bloqueadores: no bloquear es explícito y el motor respond
 
 test('objetivos: selección directa, lista accesible y progreso sin duplicados', async ({ page }) => {
   const driver = await openScenario(page, 'target-cast');
+  checkpoint('objetivos: estado preparado');
   const card = driver.hand.locator('[data-card-id]').first();
   await driver.clickCard(card);
+  checkpoint('objetivos: carta elegida');
   await expect(panel(page).locator('[aria-label^="Carta seleccionada"]')).toBeVisible();
   // El pago manual es secundario: no compite con «Lanzar».
   const manual = panel(page).locator('button.manual[data-tier="secondary"]');
@@ -172,6 +175,7 @@ test('objetivos: selección directa, lista accesible y progreso sin duplicados',
   const before = Number(await applied(page));
   await panel(page).locator('button').filter({ hasText: 'Lanzar' }).first().click();
   await expect.poll(() => applied(page), { timeout: 10_000 }).not.toBe(String(before));
+  checkpoint('objetivos: hechizo anunciado');
   const waiting = await panel(page).getAttribute('data-waiting');
   expect(['TargetSelection', 'TriggerTargetSelection', 'ManaPayment', 'Priority']).toContain(waiting);
   if (waiting === 'TargetSelection' || waiting === 'TriggerTargetSelection') {
@@ -180,6 +184,7 @@ test('objetivos: selección directa, lista accesible y progreso sin duplicados',
     // `actions_applied` value would mean the click only changed the UI.
     const prompt = panel(page).locator('[data-target-prompt]');
     await expect(prompt).toBeVisible();
+    checkpoint('objetivos: anuncio visible');
     await expect(prompt).toHaveAttribute('data-target-can-skip', 'false');
     await expect(prompt.locator('[data-target-irreversible]')).toBeVisible();
     const beforeTarget = Number(await applied(page));
@@ -189,8 +194,10 @@ test('objetivos: selección directa, lista accesible y progreso sin duplicados',
     // The board's own dispatcher gate: a click while the app is busy is a click
     // the product drops, and Phase would rightly never see it.
     await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
+    checkpoint('objetivos: anuncio con alternativas');
     await choices.first().click();
     await expect.poll(() => applied(page), { timeout: 10_000 }).toBeGreaterThan(beforeTarget);
+    checkpoint('objetivos: el motor aceptó el objetivo elegido');
     await expect(page.locator('[data-target-prompt]')).toHaveCount(0);
   }
 });
