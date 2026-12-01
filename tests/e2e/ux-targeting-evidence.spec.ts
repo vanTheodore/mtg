@@ -42,6 +42,7 @@ const VIEWPORTS = [
   { width: 320, height: 844, slug: '320x844' },
   { width: 375, height: 812, slug: '375x812' },
   { width: 768, height: 1024, slug: '768x1024' },
+  { width: 1280, height: 720, slug: '1280x720' },
   { width: 1440, height: 900, slug: '1440x900' },
   { width: 844, height: 390, slug: '844x390' }
 ] as const;
@@ -108,6 +109,8 @@ interface Measurement {
   promptHeightRatio: number | null;
   interactionsToAnnouncement: number;
   answerDispatched: boolean;
+  /** The first candidate is what `elementFromPoint` really returns. */
+  pointerReachable: boolean | null;
   axeSerious: number | null;
 }
 
@@ -146,7 +149,10 @@ async function reachAnnouncement(page: Page, scenario: string): Promise<number> 
   const driver = createBoardDriver(page);
   // Phase may start on the seat that has to act; the hot-seat boundary is a real
   // dialog and the player confirms it before the surface becomes usable.
-  await driver.settleSeat().catch(() => {});
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    await driver.settleSeat();
+    if (!(await page.locator('.handoff').isVisible().catch(() => false))) break;
+  }
   checkpoint('evidence: elegir carta de la mano');
   // At phone widths the hand lives behind its sheet. The evidence covers
   // 320/375/844 px on purpose, so the card is activated the way the hand sheet
@@ -235,6 +241,18 @@ async function measure(page: Page, spec: ScenarioSpec, viewport: string): Promis
 
   await page.screenshot({ path: `${EVIDENCE_DIR}${spec.id}-${viewport}.png`, fullPage: false });
 
+  // Hit-test the first candidate the way a finger would: is the control that
+  // receives the pointer the control that was drawn? Recorded, not assumed.
+  const pointerReachable = spec.layer === 'lab'
+    ? null
+    : await page.evaluate(() => {
+        const button = document.querySelector<HTMLElement>('[data-target-choice]');
+        if (!button) return null;
+        const rect = button.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        return hit === button || button.contains(hit);
+      });
+
   // The audit runs HERE, while the announcement is on screen: answering first
   // would remove the surface the evidence claims to audit.
   let axeSerious: number | null = null;
@@ -279,6 +297,7 @@ async function measure(page: Page, spec: ScenarioSpec, viewport: string): Promis
     promptHeightRatio,
     interactionsToAnnouncement: 0,
     answerDispatched,
+    pointerReachable,
     axeSerious
   };
 }
@@ -331,6 +350,7 @@ test.afterAll(async () => {
     height: entry.promptHeightRatio,
     clicks: entry.interactionsToAnnouncement,
     dispatched: entry.answerDispatched,
+    reachable: entry.pointerReachable,
     axe: entry.axeSerious
   })));
 });

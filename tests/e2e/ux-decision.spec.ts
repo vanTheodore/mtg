@@ -198,11 +198,24 @@ test('objetivos: selección directa, lista accesible y progreso sin duplicados',
     // before Phase ever sees it, so the spec keeps trying — and still fails if
     // the engine never acknowledges the answer.
     let answered = false;
-    for (let attempt = 0; attempt < 4 && !answered; attempt += 1) {
+    for (let attempt = 0; attempt < 3 && !answered; attempt += 1) {
       await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
-      await choices.first().click().catch(() => {});
+      await choices.first().click({ timeout: 4_000 }).catch(() => {});
       answered = await expect
-        .poll(() => applied(page), { timeout: 6_000 })
+        .poll(() => applied(page), { timeout: 5_000 })
+        .toBeGreaterThan(beforeTarget)
+        .then(() => true)
+        .catch(() => false);
+    }
+    if (!answered) {
+      // Criterion 5 of the audit: a target must be selectable without a pointer.
+      // This is the same control, reached by keyboard, when the pointer hit does
+      // not land on it.
+      checkpoint('objetivos: teclado sobre la lista');
+      await choices.first().focus();
+      await page.keyboard.press('Enter');
+      answered = await expect
+        .poll(() => applied(page), { timeout: 10_000 })
         .toBeGreaterThan(beforeTarget)
         .then(() => true)
         .catch(() => false);

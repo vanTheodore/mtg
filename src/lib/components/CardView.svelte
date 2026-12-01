@@ -49,14 +49,15 @@
   const rulesDescriptionId = $props.id();
   const states = $derived([...permanentStates(object, combat), ...(copy ? ['Copia'] : []), ...keywords.map(keywordLabel)]);
   /**
-   * UX-TARGETING 1.0 · the accessible name keeps the visible card name (axe's
-   * `label-content-name-mismatch`) and adds what the card answers for right now:
-   * a screen reader hears "Savannah Lions. Elegir como objetivo" instead of just
-   * the name and having to guess why the card is highlighted.
+   * UX-TARGETING 1.0 · a card that answers something right now says WHAT it
+   * answers — inside its own content, never as an `aria-label`.
+   *
+   * The face is the label (name, cost, type, P/T, badges). An `aria-label` that
+   * only repeated the name plus the action would not contain that visible text
+   * and would trip axe `label-content-name-mismatch`, so the action is appended
+   * as hidden text and becomes part of the name the content already builds.
    */
-  const interactiveName = $derived(
-    hidden ? 'Carta oculta' : selectLabel ? `${object.name || meta?.name || 'Carta'}. ${selectLabel}` : undefined
-  );
+  const actionHint = $derived(!hidden && selectLabel ? selectLabel : null);
   // The printed face itself supplies the accessible name. It stays in sync
   // as illustrations and statuses change; hidden cards retain their own safe
   // explicit label without exposing unknown faces.
@@ -122,7 +123,7 @@
     role="button"
     tabindex="0"
     data-image-state={imageState}
-    aria-label={interactiveName}
+    aria-label={hidden ? 'Carta oculta' : undefined}
     aria-describedby={!hidden && rulesText ? rulesDescriptionId : undefined}
     aria-pressed={selected}
     aria-current={highlight ? 'step' : undefined}
@@ -175,6 +176,7 @@
         {#each states as state (state)}<span class="badge" class:combat-badge={state === 'Atacando' || state === 'Bloqueando'}>{state}</span>{/each}
       </div>
     {/if}
+    {#if actionHint}<span class="action-hint">{actionHint}</span>{/if}
   </div>
   {#if !hidden && rulesText}
     <!-- Outside the button: the name follows visible compact fields while
@@ -200,6 +202,7 @@
 
 <style>
   .card-shell { position: relative; width: var(--card-w); flex: 0 0 auto; }
+  .action-hint { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .rules-description { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .card-shell.compact { width: calc(var(--card-w) * .78); }
   .card {
