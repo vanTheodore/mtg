@@ -356,9 +356,9 @@ La misma ejecución dejó el resto del gate en verde: 372 de 373 pruebas de Chro
 (la única omitida es la de red real a Scryfall, que ya se omitía antes), sin
 omisiones inesperadas y sin fallos en las 28 pruebas obligatorias.
 
-### 9.2 Medición publicada de 1.1 (run 46714583638, `c8d6709`)
+### 9.2 Medición publicada de 1.1 (run 46741126357, `819b17d`)
 
-| Medida | 1.0 (`0c8fc71`) | 1.1 (`c8d6709`) |
+| Medida | 1.0 (`0c8fc71`) | 1.1 (`819b17d`) |
 | --- | --- | --- |
 | Escenarios medidos | 4 | **7** (`target-cast`, `target-arc-trail`, `target-optional`, `target-counter-spell`, `target-graveyard`, `target-exile`, `targetAway`) |
 | Mediciones (escenario × viewport) | 24 | **42** |
@@ -622,3 +622,41 @@ fixtures pasa de «hay ventana» a «la ventana tiene al menos dos objetivos».
 falsa, y en su lugar quedan tres pruebas positivas más una de privacidad sobre la
 mesa real. El número de escenarios medidos sube de 4 a 7 y el de mediciones de 24
 a 42.
+
+## 15. Puerta final de 1.1 y veredicto
+
+Run **46741126357** sobre `819b17d` (PR #88, en Draft): **14 de 14 jobs en verde**.
+
+| Job | Resultado |
+| --- | --- |
+| `scope` (provenance de Phase + alcance) | verde — provenance **5/5**, árbol vendorizado sin cambios |
+| `static` (tipos y unitarias) | verde — 0 errores de `svelte-check`, **907** unitarias |
+| `Production WASM` / `E2E WASM` | verde |
+| `Native parity and explicit mechanics scenarios` | verde |
+| `GameScenario fixtures` | verde — 5 anotaciones de ranura (`counter-spell`, `graveyard`, `exile`: 2 legales; `optional`: 1 opcional; `arc-trail`: 4 + 4), **ningún `::error`** |
+| `Retained Phase integration tree compiles (UP-138)` | verde |
+| `UX-PRIORITY evidence` / `UX-DECISION evidence` | verde |
+| `browser (1..4)` + `Chromium global gate` | **378** pruebas · 377 pasadas · **0** fallidas · 0 reintentos · 0 flaky · 28/28 obligatorias · única omisión la de Scryfall que ya existía · pared máxima 457 s |
+| `Required CI gate` | verde (14/14) |
+
+Evidencia de la misma ejecución: **42/42** anuncios documentados, **36/36**
+respuestas despachadas, control tocable más pequeño **44 px**, desbordamiento
+máximo **0 px**, altura máxima del anuncio **0.628**, `axe` serio **0** a 1440×900.
+
+### Veredicto
+
+**1.1 cierra la pregunta que abrió**: la pila, el cementerio y el exilio se
+certifican en positivo contra el motor real, la causa raíz de 1.0 era un fixture
+con un único objetivo legal (auto-selección de CR 601.2c) y no una carencia del
+pin, y la privacidad y la autoridad quedan medidas sobre la mesa real, no sobre el
+laboratorio. En el camino apareció y se corrigió un defecto propio: la guarda por
+asiento vivía sólo en el panel, no en las superficies que preguntaban por el
+`ChooseTarget` del snapshot.
+
+Lo que **no** está certificado sigue en la matriz de §13 con su causa, y nada de
+esa lista se apoya en una aserción negativa. `MultiTargetSelection` (sólo objetos),
+las proyecciones de secuencia que el puente aún no transporta y el deshacer /
+cancelar del anuncio son las tres deudas conocidas; ninguna bloquea las decisiones
+de objetivo que el pin publica hoy.
+
+Sin merge y sin despliegue: el PR sigue en Draft y la decisión es del usuario.
