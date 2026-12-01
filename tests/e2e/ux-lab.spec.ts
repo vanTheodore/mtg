@@ -9,12 +9,18 @@ import { checkpoint } from './support/e2e-checkpoint';
  * the scene), not only the fact that something failed: `checkpoint` publishes a
  * bounded, static label and nothing about the page's content.
  */
-function reportSeriousAxe(audit: { violations: { id: string; impact?: string | null }[] }): { id: string }[] {
+function reportSeriousAxe(audit: { violations: { id: string; impact?: string | null; nodes?: unknown[] }[] }):
+  { id: string; impact?: string | null; nodes?: unknown[] }[] {
   const serious = audit.violations.filter((violation) =>
     ['critical', 'serious'].includes(violation.impact ?? '')
   );
   if (serious.length) {
-    checkpoint(`axe ${test.info().title.slice(0, 60)}: ${serious.map((violation) => violation.id).slice(0, 6).join(',')}`);
+    const detail = serious.slice(0, 3).map((violation) => {
+      const first = violation.nodes?.[0] as { target?: string[] } | undefined;
+      const node = (first?.target ?? []).join(' > ').replace(/\s+/g, ' ');
+      return `${violation.id}@${node.slice(0, 70)}`;
+    }).join(' | ');
+    checkpoint(`axe ${test.info().title.slice(0, 40)}: ${detail}`.slice(0, 120));
   }
   return serious;
 }

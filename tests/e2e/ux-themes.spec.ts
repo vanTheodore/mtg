@@ -278,7 +278,12 @@ for (const { theme, slug } of THEMES) {
         // Bounded diagnostic: the scene and the rule ids reach the CI
         // annotation, so a failure names what broke instead of only where.
         if (serious.length) {
-          checkpoint(`axe ${scene} (${slug}): ${serious.map((violation) => violation.id).slice(0, 6).join(',')}`);
+          const detail = serious.slice(0, 3).map((violation) => {
+            const first = violation.nodes?.[0] as { target?: string[] } | undefined;
+            const node = (first?.target ?? []).join(' > ').replace(/\s+/g, ' ');
+            return `${violation.id}@${node.slice(0, 60)}`;
+          }).join(' | ');
+          checkpoint(`axe ${scene} (${slug}): ${detail}`.slice(0, 120));
         }
         expect(serious, `axe en ${scene} (${slug}): ${serious.map((v) => v.id).join(', ')}`).toEqual([]);
 

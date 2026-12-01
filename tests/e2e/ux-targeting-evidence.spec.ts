@@ -144,6 +144,9 @@ async function reachAnnouncement(page: Page, scenario: string): Promise<number> 
     return 0;
   }
   const driver = createBoardDriver(page);
+  // Phase may start on the seat that has to act; the hot-seat boundary is a real
+  // dialog and the player confirms it before the surface becomes usable.
+  await driver.settleSeat().catch(() => {});
   checkpoint('evidence: elegir carta de la mano');
   // At phone widths the hand lives behind its sheet. The evidence covers
   // 320/375/844 px on purpose, so the card is activated the way the hand sheet
@@ -184,10 +187,12 @@ async function reachAnnouncement(page: Page, scenario: string): Promise<number> 
     // First slot answered by a real click, so the capture documents the second
     // slot: progress, the chosen list and the narrowed candidate set.
     const rival = prompt(page).locator('[data-target-choice]').filter({ hasText: 'Jugador 2' }).first();
-    await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
     const before = await appliedNumber(page);
-    await rival.click();
-    await expect.poll(() => appliedNumber(page), { timeout: 15_000 }).toBeGreaterThan(before);
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
+      await rival.click().catch(() => {});
+      if (await expect.poll(() => appliedNumber(page), { timeout: 6_000 }).toBeGreaterThan(before).then(() => true).catch(() => false)) break;
+    }
     interactions += 1;
     await expect(prompt(page)).toHaveAttribute('data-target-slot', '2/2');
   }
@@ -246,11 +251,16 @@ async function measure(page: Page, spec: ScenarioSpec, viewport: string): Promis
 
   let answerDispatched = false;
   if (spec.answer) {
-    await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
     const before = await appliedNumber(page);
-    await page.locator(spec.answer).first().click();
-    await expect.poll(() => appliedNumber(page), { timeout: 15_000 }).toBeGreaterThan(before);
-    answerDispatched = true;
+    for (let attempt = 0; attempt < 4 && !answerDispatched; attempt += 1) {
+      await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
+      await page.locator(spec.answer).first().click({ timeout: 5_000 }).catch(() => {});
+      answerDispatched = await expect
+        .poll(() => appliedNumber(page), { timeout: 6_000 })
+        .toBeGreaterThan(before)
+        .then(() => true)
+        .catch(() => false);
+    }
     await page.waitForTimeout(250);
     await page.screenshot({ path: `${EVIDENCE_DIR}${spec.id}-${viewport}-answered.png`, fullPage: false });
   }

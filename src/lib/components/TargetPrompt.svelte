@@ -174,6 +174,7 @@
   .irreversible { border-left: 2px solid var(--line); padding-left: .5rem; }
   .actions { display: flex; flex-wrap: wrap; gap: .4rem; }
   button.primary.skip {
+    min-height: 44px;
     border: 1px solid var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent);
     color: var(--ink); border-radius: 8px; padding: .45rem .8rem; font: inherit; font-weight: 650; cursor: pointer;
   }
@@ -183,6 +184,9 @@
   }
   button.candidate {
     display: flex; align-items: center; gap: .4rem; text-align: left;
+    /* Measured touch target: the vertical screen's thumb needs 44 px, and the
+       candidate row is the control a thumb actually hits. */
+    min-height: 44px;
     border: 1px solid var(--line); background: var(--surface-2); color: var(--ink);
     border-radius: 8px; padding: .4rem .55rem; font: inherit; cursor: pointer;
   }

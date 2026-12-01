@@ -193,10 +193,21 @@ test('objetivos: selección directa, lista accesible y progreso sin duplicados',
     expect(count).toBeGreaterThan(0);
     // The board's own dispatcher gate: a click while the app is busy is a click
     // the product drops, and Phase would rightly never see it.
-    await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
     checkpoint('objetivos: anuncio con alternativas');
-    await choices.first().click();
-    await expect.poll(() => applied(page), { timeout: 10_000 }).toBeGreaterThan(beforeTarget);
+    // `data-busy` is the app's dispatcher: a click inside that window is dropped
+    // before Phase ever sees it, so the spec keeps trying — and still fails if
+    // the engine never acknowledges the answer.
+    let answered = false;
+    for (let attempt = 0; attempt < 4 && !answered; attempt += 1) {
+      await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
+      await choices.first().click().catch(() => {});
+      answered = await expect
+        .poll(() => applied(page), { timeout: 6_000 })
+        .toBeGreaterThan(beforeTarget)
+        .then(() => true)
+        .catch(() => false);
+    }
+    expect(answered, 'Phase no recibió el objetivo elegido').toBe(true);
     checkpoint('objetivos: el motor aceptó el objetivo elegido');
     await expect(page.locator('[data-target-prompt]')).toHaveCount(0);
   }

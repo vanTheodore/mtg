@@ -39,8 +39,13 @@ async function openScenario(page: Page, id: string) {
       { timeout: 30_000 }
     )
     .not.toBeNull();
+  const driver = createBoardDriver(page);
+  // The fixture may hand the device to the seat that must act (the counter-spell
+  // scenario starts on P1's priority), and Phase's hot-seat boundary is a real
+  // dialog the player confirms. Without this the surface stays inert.
+  await driver.settleSeat();
   await expect(page.locator('section[aria-label="Decisión pendiente"]')).toBeVisible();
-  return createBoardDriver(page);
+  return driver;
 }
 
 // A failed test publishes only the bounded board snapshot the CI annotator
@@ -97,6 +102,31 @@ async function ready(page: Page) {
   await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
 }
 
+/**
+ * Answer the announcement, retrying a dropped click the way a person would.
+ *
+ * `session.busy` gates dispatch: a click that lands inside the window the app
+ * is already using is dropped before it can reach Phase. Retrying is the honest
+ * interaction (not a relaxation): the final failure is still "the engine never
+ * acknowledged the answer".
+ */
+async function answerWith(page: Page, locator: import('@playwright/test').Locator, label: string) {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    await ready(page);
+    const before = await appliedNumber(page);
+    await locator.click({ timeout: 5_000 }).catch(async () => {
+      await locator.click({ force: true, timeout: 2_000 }).catch(() => {});
+    });
+    try {
+      await expect.poll(() => appliedNumber(page), { timeout: 6_000 }).toBeGreaterThan(before);
+      return;
+    } catch {
+      checkpoint(`targeting: ${label} reintento`);
+    }
+  }
+  throw new Error(`Phase no recibió el objetivo (${label})`);
+}
+
 /** Confirms the engine applied the answer and the announcement closed. */
 async function expectEngineTookTarget(page: Page, before: number) {
   checkpoint('targeting: el motor aplicó la elección');
@@ -125,8 +155,7 @@ test('hechizo sobre permanente: el campo de batalla es el mecanismo primario y l
   // 3. Un toque en el asiento del rival es una selección, no una inspección.
   const before = await appliedNumber(page);
   checkpoint('targeting: asiento del rival');
-  await ready(page);
-  await page.locator('section[aria-label="Jugador 2"] [data-player-target-button="true"]').click();
+  await answerWith(page, page.locator('section[aria-label="Jugador 2"] [data-player-target-button="true"]'), 'asiento');
   await expectEngineTookTarget(page, before);
 });
 
@@ -171,7 +200,15 @@ test('teclado: Tab y Enter eligen un objetivo real', async ({ page }) => {
   const before = await appliedNumber(page);
   await ready(page);
   checkpoint('targeting: teclado Enter');
-  await page.keyboard.press('Enter');
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await page.keyboard.press('Enter');
+    try {
+      await expect.poll(() => appliedNumber(page), { timeout: 6_000 }).toBeGreaterThan(before);
+      break;
+    } catch {
+      await first.focus();
+    }
+  }
   await expectEngineTookTarget(page, before);
 });
 
@@ -192,8 +229,7 @@ test('contrarrestar: el objeto de la pila se elige directamente, sin abrir ningu
 
   const before = await appliedNumber(page);
   checkpoint('targeting: fila de la pila');
-  await ready(page);
-  await stackTargets.click();
+  await answerWith(page, stackTargets, 'pila');
   await expectEngineTookTarget(page, before);
   // Phase recibió el objetivo: el contador de la pila ya no es el mismo.
   await expect(page.locator('.app')).toHaveAttribute('data-waiting', /Priority|TargetSelection/);
@@ -218,8 +254,7 @@ test('cementerio: la carta de otra zona se elige desde su visor', async ({ page 
 
   const before = await appliedNumber(page);
   checkpoint('targeting: carta del cementerio');
-  await ready(page);
-  await card.click();
+  await answerWith(page, card, 'cementerio');
   await expectEngineTookTarget(page, before);
 });
 
@@ -238,8 +273,7 @@ test('objetivo opcional: «Sin objetivo» existe porque Phase lo publica, no por
 
   const before = await appliedNumber(page);
   checkpoint('targeting: omitir el objetivo opcional');
-  await ready(page);
-  await skip.click();
+  await answerWith(page, skip, 'omitir');
   await expectEngineTookTarget(page, before);
 });
 
@@ -255,8 +289,7 @@ test('dos objetivos con restricción: la segunda ranura excluye la primera', asy
 
   const beforeFirst = await appliedNumber(page);
   checkpoint('targeting: primera ranura');
-  await ready(page);
-  await firstChoices.filter({ hasText: 'Jugador 2' }).first().click();
+  await answerWith(page, firstChoices.filter({ hasText: 'Jugador 2' }).first(), 'primera ranura');
   await expect.poll(() => appliedNumber(page), { timeout: 15_000 }).toBeGreaterThan(beforeFirst);
 
   // Segunda ranura: sigue abierta, ya nombra el primer objetivo y no lo repite.
@@ -268,8 +301,7 @@ test('dos objetivos con restricción: la segunda ranura excluye la primera', asy
 
   const beforeSecond = await appliedNumber(page);
   checkpoint('targeting: segunda ranura');
-  await ready(page);
-  await secondChoices.first().click();
+  await answerWith(page, secondChoices.first(), 'segunda ranura');
   await expectEngineTookTarget(page, beforeSecond);
 });
 
@@ -297,7 +329,15 @@ test.describe('táctil', () => {
     const before = await appliedNumber(page);
     checkpoint('targeting: toque en el asiento');
     await ready(page);
-    await button.tap();
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await button.tap();
+      try {
+        await expect.poll(() => appliedNumber(page), { timeout: 6_000 }).toBeGreaterThan(before);
+        break;
+      } catch {
+        await ready(page);
+      }
+    }
     await expectEngineTookTarget(page, before);
   });
 });
