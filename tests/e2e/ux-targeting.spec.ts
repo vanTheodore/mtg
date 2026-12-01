@@ -98,12 +98,29 @@ async function castAndReachTargets(page: Page, driver: BoardDriver, handText?: R
       },
       { timeout: 30_000 }
     )
-    .toBe('prompt');
+    .toBe('prompt')
+    .catch(async (error) => {
+      const waiting = await panel(page).getAttribute('data-waiting');
+      const buttons = await panel(page).locator('button').count();
+      checkpoint(`targeting: sin anuncio, ventana=${waiting ?? '?'} botones=${buttons}`.slice(0, 120));
+      throw error;
+    });
 }
 
-/** The board's own dispatcher gate: a click while busy is a click the product drops. */
+/**
+ * The product's own settle gate — the same facts the board driver waits for.
+ *
+ * `data-busy` alone is not enough: Mesa's priority-preference sync
+ * (`SetPriorityPassingMode`, `SetPhaseStops`) advances Phase's revision a moment
+ * later, and an action captured before that sync is rejected as stale. These
+ * four attributes are the app telling us no sync is in flight.
+ */
 async function ready(page: Page) {
-  await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
+  const app = page.locator('.app');
+  await expect(app).toHaveAttribute('data-busy', 'false');
+  await expect(app).toHaveAttribute('data-priority-sync-pending', 'false');
+  await expect(app).toHaveAttribute('data-priority-sync-failed', 'false');
+  await expect(app).toHaveAttribute('data-auto-pass-pending', 'false');
 }
 
 /**
@@ -219,7 +236,9 @@ test('teclado: Tab y Enter eligen un objetivo real', async ({ page }) => {
 test('contrarrestar: el objeto de la pila se elige directamente, sin abrir ninguna lista', async ({ page }) => {
   test.setTimeout(180_000);
   const driver = await openScenario(page, 'target-counter-spell');
-  expect(await page.locator('.app').getAttribute('data-viewer')).toBe('1');
+  // The seat that looks is the seat that answers: the fixture is built so P0
+  // holds the counterspell while P1's Bolt waits on the stack.
+  await expect(page.locator('.app')).toHaveAttribute('data-viewer', '0');
   await expect(page.locator('section[aria-label="Pila"]')).toHaveAttribute('data-empty', 'false');
 
   await castAndReachTargets(page, driver);
@@ -372,7 +391,7 @@ test('privacidad: un anuncio de otro asiento no ofrece ningún control', async (
 test('privacidad con motor real: sin ventana de objetivos no se anuncia nada', async ({ page }) => {
   test.setTimeout(180_000);
   await openScenario(page, 'target-counter-spell');
-  await expect(page.locator('.app')).toHaveAttribute('data-viewer', '1');
+  await expect(page.locator('.app')).toHaveAttribute('data-viewer', '0');
   await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
   await expect(prompt(page)).toHaveCount(0);
   await expect(page.locator('[data-target-other-seat]')).toHaveCount(0);

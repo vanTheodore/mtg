@@ -182,7 +182,11 @@ async function reachAnnouncement(page: Page, scenario: string): Promise<number> 
     checkpoint('evidence: lanzar desde el panel');
   }
   await expect(cast).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
+  // The app's own settle gate: no dispatch in flight and no preference sync
+  // pending, which is when a captured action is still Phase's current one.
+  const app = page.locator('.app');
+  await expect(app).toHaveAttribute('data-busy', 'false');
+  await expect(app).toHaveAttribute('data-priority-sync-pending', 'false');
   await cast.click({ timeout: 8_000 }).catch(() => {});
   interactions += 1;
   checkpoint('evidence: esperar el anuncio');
@@ -217,7 +221,7 @@ async function reachAnnouncement(page: Page, scenario: string): Promise<number> 
     const rival = prompt(page).locator('[data-target-choice]').filter({ hasText: 'Jugador 2' }).first();
     const before = await appliedNumber(page);
     for (let attempt = 0; attempt < 4; attempt += 1) {
-      await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
+      await expect(page.locator('.app')).toHaveAttribute('data-priority-sync-pending', 'false');
       await rival.click().catch(() => {});
       if (await expect.poll(() => appliedNumber(page), { timeout: 6_000 }).toBeGreaterThan(before).then(() => true).catch(() => false)) break;
     }
@@ -293,7 +297,7 @@ async function measure(page: Page, spec: ScenarioSpec, viewport: string): Promis
   if (spec.answer) {
     const before = await appliedNumber(page);
     for (let attempt = 0; attempt < 4 && !answerDispatched; attempt += 1) {
-      await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
+      await expect(page.locator('.app')).toHaveAttribute('data-priority-sync-pending', 'false');
       await page.locator(spec.answer).first().click({ timeout: 5_000 }).catch(() => {});
       answerDispatched = await expect
         .poll(() => appliedNumber(page), { timeout: 6_000 })

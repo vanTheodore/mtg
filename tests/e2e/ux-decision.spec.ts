@@ -220,7 +220,8 @@ test('objetivos: selección directa, lista accesible y progreso sin duplicados',
     checkpoint(`objetivos: busy=${before.busy} w=${before.waiting}/${before.panelWaiting} n=${before.choices}`);
     let answered = false;
     for (let attempt = 0; attempt < 2 && !answered; attempt += 1) {
-      await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
+      // `data-busy` plus the preference-sync flags: the app's own settle gate.
+      await expect(page.locator('.app')).toHaveAttribute('data-priority-sync-pending', 'false');
       await choices.first().click({ timeout: 4_000 }).catch(() => {});
       answered = await expect
         .poll(() => applied(page), { timeout: 5_000 })

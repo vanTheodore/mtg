@@ -25,16 +25,38 @@
    */
   import { session } from '#lib/game/session.svelte.ts';
   import { targetingPrompt } from '#lib/game/targeting.ts';
-  import type { GameAction } from '#lib/engine/types.ts';
+  import { parseTarget } from '#lib/game/interaction.ts';
+  import type { GameAction, TargetRef } from '#lib/engine/types.ts';
 
   const prompt = $derived(targetingPrompt(session.snapshot));
   const mine = $derived(prompt !== null && prompt.authorized);
   const objects = $derived(session.snapshot?.state.objects ?? {});
   let list = $state<HTMLElement | null>(null);
 
-  function send(action: GameAction | null) {
-    if (!action || session.busy) return;
-    void session.dispatch(action);
+  /**
+   * Answer by TARGET, not by the action object this render captured.
+   *
+   * `legal.actions` belongs to the snapshot that produced it, and Mesa's own
+   * preference sync (`SetPriorityPassingMode`, `SetPhaseStops`) advances the
+   * engine revision between renders. Dispatching a captured action then loses the
+   * race and Phase rejects it as stale. Every other surface (board, seat bar,
+   * zone viewer) already re-resolves the action from the live snapshot — the
+   * announcement does the same through those same entry points, so the answer is
+   * always Phase's current one.
+   */
+  function sendTarget(target: TargetRef) {
+    if (session.busy) return;
+    const parsed = parseTarget(target);
+    if (!parsed) return;
+    if (parsed.kind === 'player') session.selectPlayer(parsed.id);
+    else session.selectObject(parsed.id);
+  }
+
+  /** The empty answer is re-read from the live snapshot for the same reason. */
+  function sendSkip() {
+    if (session.busy) return;
+    const action: GameAction | null = targetingPrompt(session.snapshot)?.skipAction ?? null;
+    if (action) void session.dispatch(action);
   }
 
   const slotText = $derived.by(() => {
@@ -106,7 +128,7 @@
          published it. It is a first-class button, never buried in a drawer. -->
     {#if prompt.canSkip}
       <div class="actions">
-        <button type="button" class="primary skip" data-target-skip disabled={session.busy} onclick={() => send(prompt.skipAction)}>
+        <button type="button" class="primary skip" data-target-skip disabled={session.busy} onclick={sendSkip}>
           Sin objetivo · omitir este objetivo
         </button>
       </div>
@@ -134,7 +156,7 @@
             data-target-choice
             disabled={session.busy}
             aria-label={`Elegir ${choice.label} como objetivo`}
-            onclick={() => send(choice.action)}
+            onclick={() => sendTarget(choice.target)}
           >
             <span class="mark" aria-hidden="true">◎</span>
             <span class="name">{choice.label}</span>
