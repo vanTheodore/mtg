@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createBoardDriver, type BoardDriver } from './support/board-driver';
+import { checkpoint } from './support/e2e-checkpoint';
+import { logBoardFailureDiagnostics } from './support/failure-diagnostics.ts';
 import {
   ENGINE_ACTION_OP,
   installEngineWorkerTrace,
@@ -41,6 +43,13 @@ async function openScenario(page: Page, id: string) {
   return createBoardDriver(page);
 }
 
+// A failed test publishes only the bounded board snapshot the CI annotator
+// whitelists (waiting window, panel visibility, button count) — enough to tell a
+// missing announcement from a stuck one without leaking private state.
+test.afterEach(async ({ page }, info) => {
+  await logBoardFailureDiagnostics(page, info);
+});
+
 const panel = (page: Page) => page.locator('section[aria-label="Decisión pendiente"]');
 const prompt = (page: Page) => page.locator('[data-target-prompt]');
 const applied = (page: Page) => page.locator('.app').getAttribute('data-actions-applied');
@@ -52,14 +61,20 @@ const appliedNumber = async (page: Page) => Number(await applied(page));
  * principal publicada — nunca con una acción inventada.
  */
 async function castAndReachTargets(page: Page, driver: BoardDriver, handText?: RegExp) {
+  checkpoint('targeting: elegir la carta de la mano');
   const cards = driver.hand.locator('[data-card-id]');
   const card = handText ? cards.filter({ hasText: handText }).first() : cards.first();
   await driver.clickCard(card);
   const cast = panel(page).locator('button').filter({ hasText: 'Lanzar' }).first();
   await expect(cast, 'la carta elegida no ofrece «Lanzar»').toBeVisible({ timeout: 15_000 });
+  // `data-busy` is the app's own dispatcher gate: pressing while it is true is a
+  // click the product ignores, not a target Phase rejected.
+  await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
   const before = await appliedNumber(page);
+  checkpoint('targeting: lanzar');
   await cast.click();
   await expect.poll(() => appliedNumber(page), { timeout: 15_000 }).toBeGreaterThan(before);
+  checkpoint('targeting: esperar el anuncio de Phase');
 
   await expect
     .poll(
@@ -77,8 +92,14 @@ async function castAndReachTargets(page: Page, driver: BoardDriver, handText?: R
     .toBe('prompt');
 }
 
-/** Confirma que el motor aplicó la elección y que el anuncio se cerró. */
+/** The board's own dispatcher gate: a click while busy is a click the product drops. */
+async function ready(page: Page) {
+  await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
+}
+
+/** Confirms the engine applied the answer and the announcement closed. */
 async function expectEngineTookTarget(page: Page, before: number) {
+  checkpoint('targeting: el motor aplicó la elección');
   await expect.poll(() => appliedNumber(page), { timeout: 15_000 }).toBeGreaterThan(before);
   await expect(prompt(page)).toHaveCount(0);
   await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
@@ -103,6 +124,8 @@ test('hechizo sobre permanente: el campo de batalla es el mecanismo primario y l
 
   // 3. Un toque en el asiento del rival es una selección, no una inspección.
   const before = await appliedNumber(page);
+  checkpoint('targeting: asiento del rival');
+  await ready(page);
   await page.locator('section[aria-label="Jugador 2"] [data-player-target-button="true"]').click();
   await expectEngineTookTarget(page, before);
 });
@@ -121,6 +144,7 @@ test('la lista accesible elige el mismo objetivo que la superficie, y no duplica
   await expect(rival).toHaveAttribute('aria-label', 'Elegir Jugador 2 como objetivo');
 
   const before = await appliedNumber(page);
+  await ready(page);
   const traceStart = (await readEngineWorkerTrace(page)).length;
   // Doble pulso: `session.busy` debe dejar pasar exactamente una acción.
   await Promise.all([rival.click({ force: true }), rival.click({ force: true }).catch(() => {})]);
@@ -145,6 +169,8 @@ test('teclado: Tab y Enter eligen un objetivo real', async ({ page }) => {
   await first.focus();
   await expect(first).toBeFocused();
   const before = await appliedNumber(page);
+  await ready(page);
+  checkpoint('targeting: teclado Enter');
   await page.keyboard.press('Enter');
   await expectEngineTookTarget(page, before);
 });
@@ -165,6 +191,8 @@ test('contrarrestar: el objeto de la pila se elige directamente, sin abrir ningu
   await expect(prompt(page).locator('[data-target-choice]')).toHaveCount(1);
 
   const before = await appliedNumber(page);
+  checkpoint('targeting: fila de la pila');
+  await ready(page);
   await stackTargets.click();
   await expectEngineTookTarget(page, before);
   // Phase recibió el objetivo: el contador de la pila ya no es el mismo.
@@ -189,6 +217,8 @@ test('cementerio: la carta de otra zona se elige desde su visor', async ({ page 
   await expect(card).toBeVisible();
 
   const before = await appliedNumber(page);
+  checkpoint('targeting: carta del cementerio');
+  await ready(page);
   await card.click();
   await expectEngineTookTarget(page, before);
 });
@@ -207,6 +237,8 @@ test('objetivo opcional: «Sin objetivo» existe porque Phase lo publica, no por
   await expect(prompt(page)).not.toContainText(/Cancelar lanzamiento/);
 
   const before = await appliedNumber(page);
+  checkpoint('targeting: omitir el objetivo opcional');
+  await ready(page);
   await skip.click();
   await expectEngineTookTarget(page, before);
 });
@@ -222,6 +254,8 @@ test('dos objetivos con restricción: la segunda ranura excluye la primera', asy
   expect(firstCount).toBeGreaterThan(1);
 
   const beforeFirst = await appliedNumber(page);
+  checkpoint('targeting: primera ranura');
+  await ready(page);
   await firstChoices.filter({ hasText: 'Jugador 2' }).first().click();
   await expect.poll(() => appliedNumber(page), { timeout: 15_000 }).toBeGreaterThan(beforeFirst);
 
@@ -233,6 +267,8 @@ test('dos objetivos con restricción: la segunda ranura excluye la primera', asy
   expect(await secondChoices.count()).toBe(firstCount - 1);
 
   const beforeSecond = await appliedNumber(page);
+  checkpoint('targeting: segunda ranura');
+  await ready(page);
   await secondChoices.first().click();
   await expectEngineTookTarget(page, beforeSecond);
 });
@@ -243,6 +279,13 @@ test.describe('táctil', () => {
   test('un toque en el asiento elige el objetivo y no hace falta abrir la lista', async ({ page }) => {
     test.setTimeout(180_000);
     const driver = await openScenario(page, 'target-cast');
+    // At 375×812 the hand lives behind its own sheet; open it the way a thumb
+    // does, then hand over to the shared cast flow.
+    const trigger = page.locator('.hand-trigger');
+    if (await trigger.count()) {
+      checkpoint('targeting: abrir la hoja de mano');
+      await trigger.tap();
+    }
     await castAndReachTargets(page, driver, /Rayo|Lightning Bolt/);
     await expect(prompt(page)).toBeVisible();
     const button = page.locator('section[aria-label="Jugador 2"] [data-player-target-button="true"]');
@@ -252,6 +295,8 @@ test.describe('táctil', () => {
     expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
 
     const before = await appliedNumber(page);
+    checkpoint('targeting: toque en el asiento');
+    await ready(page);
     await button.tap();
     await expectEngineTookTarget(page, before);
   });

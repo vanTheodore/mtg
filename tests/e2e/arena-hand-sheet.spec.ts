@@ -423,9 +423,17 @@ async function passSeat(page: Page) {
   }
 }
 
-/** Select a real player target directly from the board, avoiding a collapsed list. */
+/**
+ * Select a real player target directly from the seat bar.
+ *
+ * UX-TARGETING 1.0 also publishes the same sentence inside the announcement's
+ * candidate list, so the locator is scoped to the seat: this helper exists to
+ * prove the *board* path works, not the list.
+ */
 async function choosePlayerTarget(page: Page, playerNumber: number) {
-  const target = page.getByRole('button', { name: new RegExp(`Elegir Jugador ${playerNumber} como objetivo`) });
+  const target = page.locator(
+    `section[aria-label="Jugador ${playerNumber}"] button.targetable`
+  );
   await expect(target, `Phase no publicó al Jugador ${playerNumber} como objetivo`).toBeVisible();
   await target.tap();
 }

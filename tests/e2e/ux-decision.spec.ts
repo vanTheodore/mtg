@@ -186,6 +186,9 @@ test('objetivos: selección directa, lista accesible y progreso sin duplicados',
     const choices = prompt.locator('[data-target-choice]');
     const count = await choices.count();
     expect(count).toBeGreaterThan(0);
+    // The board's own dispatcher gate: a click while the app is busy is a click
+    // the product drops, and Phase would rightly never see it.
+    await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
     await choices.first().click();
     await expect.poll(() => applied(page), { timeout: 10_000 }).toBeGreaterThan(beforeTarget);
     await expect(page.locator('[data-target-prompt]')).toHaveCount(0);

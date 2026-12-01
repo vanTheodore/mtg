@@ -116,7 +116,16 @@
       </p>
     {/if}
 
-    <section class="candidates" data-target-list aria-label={`Objetivos legales (${prompt.choices.length})`} bind:this={list}>
+    <!-- `group` (not `region`) keeps the panel a single landmark; the buttons
+         inside are the keyboard stops for the list, so the scroll box itself
+         never needs to be focusable (axe `scrollable-region-focusable`). -->
+    <section
+      class="candidates"
+      data-target-list
+      role="group"
+      aria-label={`Objetivos legales (${prompt.choices.length})`}
+      bind:this={list}
+    >
       {#if prompt.choices.length}
         {#each prompt.choices as choice, index (choice.label + index)}
           <button
@@ -129,7 +138,6 @@
           >
             <span class="mark" aria-hidden="true">◎</span>
             <span class="name">{choice.label}</span>
-            {#if prompt.kindLabel}<span class="kind">{prompt.kindLabel}</span>{/if}
           </button>
         {/each}
       {:else}
@@ -182,7 +190,6 @@
   button.candidate:disabled { opacity: .6; cursor: not-allowed; }
   .candidate .mark { color: var(--ok); font-weight: 800; }
   .candidate .name { flex: 1; }
-  .candidate .kind { font-size: .7rem; color: var(--ink-muted); }
   .empty { margin: 0; font-size: .82rem; color: var(--ink-muted); }
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .other-seat { display: grid; gap: .2rem; }

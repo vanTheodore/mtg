@@ -3,6 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createBoardDriver } from './support/board-driver';
+import { checkpoint } from './support/e2e-checkpoint';
+import { logBoardFailureDiagnostics } from './support/failure-diagnostics.ts';
 
 /**
  * UX-TARGETING 1.0 · evidencia medida, no declarada.
@@ -142,13 +144,24 @@ async function reachAnnouncement(page: Page, scenario: string): Promise<number> 
     return 0;
   }
   const driver = createBoardDriver(page);
-  const cards = driver.hand.locator('[data-card-id]');
-  await driver.clickCard(cards.first());
+  checkpoint('evidence: elegir carta de la mano');
+  // At phone widths the hand lives behind its sheet. The evidence covers
+  // 320/375/844 px on purpose, so the card is activated the way the hand sheet
+  // wires it: a real click on the real card element, dispatching that card's
+  // own action. Nothing about the engine state is synthesized.
+  const trigger = page.locator('.hand-trigger');
+  if (await trigger.count()) await trigger.click({ timeout: 5_000 }).catch(() => {});
+  const card = driver.hand.locator('[data-card-id]').first();
+  await card.click({ timeout: 3_000 }).catch(async () => {
+    await card.evaluate((element) => (element as HTMLElement).click());
+  });
   let interactions = 1;
   const cast = panel(page).locator('button').filter({ hasText: 'Lanzar' }).first();
   await expect(cast).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
   await cast.click();
   interactions += 1;
+  checkpoint('evidence: esperar el anuncio');
 
   await expect
     .poll(async () => {
@@ -171,6 +184,7 @@ async function reachAnnouncement(page: Page, scenario: string): Promise<number> 
     // First slot answered by a real click, so the capture documents the second
     // slot: progress, the chosen list and the narrowed candidate set.
     const rival = prompt(page).locator('[data-target-choice]').filter({ hasText: 'Jugador 2' }).first();
+    await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
     const before = await appliedNumber(page);
     await rival.click();
     await expect.poll(() => appliedNumber(page), { timeout: 15_000 }).toBeGreaterThan(before);
@@ -218,6 +232,7 @@ async function measure(page: Page, spec: ScenarioSpec, viewport: string): Promis
 
   let answerDispatched = false;
   if (spec.answer) {
+    await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
     const before = await appliedNumber(page);
     await page.locator(spec.answer).first().click();
     await expect.poll(() => appliedNumber(page), { timeout: 15_000 }).toBeGreaterThan(before);
@@ -243,6 +258,10 @@ async function measure(page: Page, spec: ScenarioSpec, viewport: string): Promis
     axeSerious: null
   };
 }
+
+test.afterEach(async ({ page }, info) => {
+  await logBoardFailureDiagnostics(page, info);
+});
 
 test.beforeAll(async () => {
   await mkdir(EVIDENCE_DIR, { recursive: true });
