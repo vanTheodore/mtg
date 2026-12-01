@@ -2,6 +2,7 @@
   import { session } from '#lib/game/session.svelte.ts';
   import { actionPriority, actionsForObject, decisionGuide, describeAction, isKeepHand } from '#lib/game/actions.ts';
   import DamageAssignment from './DamageAssignment.svelte';
+  import TargetPrompt from './TargetPrompt.svelte';
   import DiscardPrompt from './DiscardPrompt.svelte';
   import ChooseXPrompt from './ChooseXPrompt.svelte';
   import TriggerOrderPrompt from './TriggerOrderPrompt.svelte';
@@ -174,7 +175,6 @@
   const pendingId = $derived(waiting?.data?.pending_cast?.object_id);
   const pending = $derived(pendingId !== undefined ? objects[String(pendingId)] : undefined);
   const pendingCost = $derived(waiting?.data?.pending_cast?.cost ?? (pendingId !== undefined ? s?.legal.spell_costs[String(pendingId)] : undefined));
-  const targetChoices = $derived(actions.filter((a) => a.type === 'ChooseTarget'));
   const sources = $derived(manaActionsFor());
   const REPRESENTED = new Set(['Priority', 'MulliganDecision', 'DiscardToHandSize', 'ConniveDiscard', 'TargetSelection', 'TriggerTargetSelection', 'ManaPayment', 'ManaAbilityManaPayment', 'ManaSourceSelection', 'DeclareAttackers', 'DeclareBlockers', 'AssignCombatDamage', 'AssignBlockerDamage', 'DiscardChoice', 'WardDiscardChoice', 'ChooseXValue', 'OrderTriggers', 'ModeChoice', 'AbilityModeChoice', 'SearchChoice', 'DigChoice', 'OptionalEffectChoice', 'OpponentMayChoice', 'PayAmountChoice', 'RevealChoice', 'PairChoice', 'ChooseTokenHost', 'GameOver', 'UnlessPayment', 'UnlessPaymentChooseCost', 'TributeChoice', 'WardSacrificeChoice', 'ChooseStartingPlayer', 'ScryChoice', 'SurveilChoice', 'CrewVehicle', 'SaddleMount', 'EquipTarget', 'StationTarget', 'MultiTargetSelection', 'DistributeAmong', 'MoveCountersDistribution', 'RetargetChoice', 'ChooseObjectsSelection', 'ProliferateChoice', 'TimeTravelChoice', 'CategoryChoice', 'EachPlayerCopyChosenSelection', 'KeepWithinTotalPowerChoice', 'KeepExactPermanentsChoice', 'RemoveCountersChoice', 'CopyRetarget', 'VoteChoice', 'ExploreChoice', 'SeparatePilesChooseOpponent', 'SeparatePilesPartition', 'SeparatePilesChoice', 'MiracleReveal', 'CastOffer', 'MeldPairChoice', 'MeldAttackTargetChoice', 'EntryAttackTargetChoice', 'ReplacementChoice', 'CopyTargetChoice', 'ResolveAllConsent', 'UntapChoice', 'ChooseUntapSubset', 'ExertChoice', 'EnlistChoice', 'PayCost', 'PhyrexianPayment', 'CombatTaxPayment', 'OptionalCostChoice', 'DefilerPayment', 'ChooseFromZoneChoice', 'ModalFaceChoice', 'AlternativeCastChoice', 'CastingVariantChoice', 'ChoosePermanentTypeSlot', 'SpliceOffer', 'MutateMergeChoice', 'CipherEncodeChoice', 'OrderCostReductions', 'ResolutionOptionalPaymentChoice', 'ChooseGiftRecipient', 'TopOrBottomChoice', 'ClashChooseOpponent', 'ClashCardPlacement', 'BetweenGamesSideboard', 'BetweenGamesChoosePlayDraw', 'RippleBottomOrder', 'RevealUntilBottomOrder', 'DigBottomOrder', 'ChooseRingBearer', 'ChooseLegend', 'BattleProtectorChoice', 'ChooseDungeon', 'ChooseDungeonRoom', 'BeholdChoice', 'PopulateChoice', 'SpecializeColor', 'ChooseRoomDoor', 'BlightChoice', 'UnlessBlightChoice', 'HarmonizeTapChoice', 'UnlessBounceChoice', 'EffectZoneChoice', 'HeroEventChoice', 'DrawnThisTurnTopdeckChoice', 'SearchPartitionChoice', 'ReplacementDecisionOrder']);
   const attackDraft = $derived(Object.entries(session.attacks));
@@ -467,24 +467,9 @@
     {:else if discard && discard.player === s.viewer}
       <DiscardPrompt />
     {:else if targetPrompt}
-      <div class="prompt" aria-label="Objetivos del hechizo" data-decision-progress={progress ? `${progress.current_slot + 1}/${waiting?.data?.target_slots?.length ?? 1}` : undefined}>
-        <strong>{pending?.name ?? 'Elige un objetivo'}</strong>
-        {#if pendingCost}<span>Coste: {manaText(pendingCost) || 'sin coste de maná'}</span>{/if}
-        {#if progress}<span>Objetivo {progress.current_slot + 1} de {waiting?.data?.target_slots?.length ?? 1}</span>{/if}
-        {#if waiting?.data?.mode_labels?.[progress?.current_slot ?? 0]}<span>{waiting.data.mode_labels[progress?.current_slot ?? 0]}</span>{/if}
-        {#if progress?.selected_slots?.length}
-          <ul class="draft">{#each progress.selected_slots as target, i (i)}<li>Objetivo {i + 1}: {targetLabel(target ?? undefined, objects)}</li>{/each}</ul>
-        {/if}
-        <p class="board-hint" data-board-hint>Toca un objetivo resaltado en el tablero ◎.</p>
-        <details data-target-list>
-          <summary>Elegir desde una lista accesible ({targetChoices.length})</summary>
-          <div class="actions">
-            {#each targetChoices as action, i (i)}
-              <button type="button" disabled={session.busy} onclick={() => play(action)}>{action.data?.target ? `Elegir ${targetLabel(action.data.target, objects)}` : 'No elegir objetivo'}</button>
-            {/each}
-          </div>
-        </details>
-      </div>
+      <!-- UX-TARGETING 1.0: the announcement is its own surface (semantics,
+           optional skip, per-seat authority, always-visible candidate list). -->
+      <TargetPrompt />
     {:else if manaPrompt}
       <div class="prompt" aria-label="Pago de maná">
         <strong>{pending?.name ?? 'Pago pendiente'}</strong>
@@ -606,8 +591,6 @@
   .board-hint { color: var(--ink-muted); }
   .muted { color: var(--ink-muted); font-size: .82rem; }
   .draft { margin: .2rem 0; padding-left: 1.1rem; font-size: .82rem; display: grid; gap: .3rem; }
-  details { font-size: .8rem; }
-  summary { cursor: pointer; padding: .3rem 0; }
   .finished { font-weight: 700; color: var(--ok); }
   button:disabled { opacity: .55; cursor: wait; }
 </style>

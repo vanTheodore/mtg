@@ -31,12 +31,58 @@ export interface TargetProgress {
   selected_slots?: (TargetRef | null)[];
   current_legal_targets: TargetRef[];
 }
+
+/**
+ * `TargetSelectionSlot` as Phase serializes it
+ * (`crates/phase-engine/src/types/game_state.rs`).
+ *
+ * These are engine facts about ONE instance of the word "target", and each one
+ * changes what the interface may say:
+ *
+ *   - `optional` (CR 115.6): the slot may be left empty. The engine publishes
+ *     `ChooseTarget { target: null }` for it — that action, not this flag, is
+ *     what makes "sin objetivo" legal.
+ *   - `chooser` (CR 601.2c + 115.1): the player who ANNOUNCES this slot when it
+ *     is not the spell's controller ("of an opponent's choice").
+ *   - `effect_kind` (CR 115.1): what the ability will do to the chosen thing.
+ *   - `effect_detail`: the fact `effect_kind` cannot carry (destination,
+ *     P/T direction).
+ *
+ * All four are optional on the wire: older snapshots and prompts that are not a
+ * target announcement simply lack them.
+ */
+export interface TargetSelectionSlot {
+  legal_targets?: TargetRef[];
+  optional?: boolean;
+  chooser?: PlayerId;
+  /** Phase's `EffectKind`: a unit tag, serialized as a string or `{ type }`. */
+  effect_kind?: unknown;
+  /** Phase's `TargetEffectDetail`: `{ type: 'Destination' | 'Modification' | 'None', … }`. */
+  effect_detail?: unknown;
+}
+
+/**
+ * CR 115.1 + CR 109.1: `derived.current_target_kind` classifies the LIVE offer
+ * on the object/player axis. Adjacently tagged (`type` + `data`).
+ */
+export type TargetChoiceKind =
+  | { type: 'Players' }
+  | { type: 'Objects'; data: { category: TargetObjectCategory } }
+  | { type: 'ObjectsAndPlayers'; data: { category: TargetObjectCategory } };
+
+export type TargetObjectCategory =
+  | 'Spell'
+  | 'Creature'
+  | 'Planeswalker'
+  | 'NonlandPermanent'
+  | 'Permanent'
+  | 'Object';
 export interface WaitingFor {
   type: string;
   data?: {
     player?: PlayerId;
     selection?: TargetProgress;
-    target_slots?: unknown[];
+    target_slots?: TargetSelectionSlot[];
     mode_labels?: (string | null)[];
     pending_cast?: { object_id: ObjectId; cost: unknown };
     valid_attacker_ids?: ObjectId[];

@@ -98,15 +98,16 @@ test('prioridad con hechizo pendiente: pila real, cesión contextual y resoluci�
     const waiting = await panel(page).getAttribute('data-waiting');
     trace.push(waiting ?? 'sin ventana');
     if (waiting === 'TargetSelection' || waiting === 'TriggerTargetSelection') {
-      const details = panel(page).locator('details[data-target-list]');
-      if (!(await details.count())) break;
-      if (!(await details.evaluate((node: HTMLDetailsElement) => node.open))) await details.locator('summary').click();
+      // UX-TARGETING 1.0: the announcement is its own surface and the list is
+      // always visible — there is no drawer to open before choosing.
+      const prompt = panel(page).locator('[data-target-prompt]');
+      if (!(await prompt.count())) break;
       // Lightning Bolt debe apuntar al rival: la lista accesible publica los
       // dos jugadores y elegir el primero dispararía el hechizo contra P0.
-      const choice = details.locator('button').filter({ hasText: /^Elegir Jugador 2$/ }).first();
+      const choice = prompt.locator('[data-target-choice]').filter({ hasText: 'Jugador 2' }).first();
       if (!(await choice.count())) {
-        const labels = await details.locator('button').allInnerTexts();
-        throw new Error(`la lista accesible no publicó «Elegir Jugador 2» (${labels.join(' | ')})`);
+        const labels = await prompt.locator('[data-target-choice]').allInnerTexts();
+        throw new Error(`la lista accesible no publicó «Jugador 2» (${labels.join(' | ')})`);
       }
       const stepBefore = Number(await applied(page));
       await choice.click();
@@ -174,8 +175,20 @@ test('objetivos: selección directa, lista accesible y progreso sin duplicados',
   const waiting = await panel(page).getAttribute('data-waiting');
   expect(['TargetSelection', 'TriggerTargetSelection', 'ManaPayment', 'Priority']).toContain(waiting);
   if (waiting === 'TargetSelection' || waiting === 'TriggerTargetSelection') {
-    await expect(panel(page).locator('details[data-target-list]')).toBeVisible();
-    await expect(panel(page).locator('[data-decision-context] [data-decision-progress]').first()).toBeVisible();
+    // UX-TARGETING 1.0: a real target announcement, answered here, and the
+    // engine has to acknowledge it. The panel disappearing without a new
+    // `actions_applied` value would mean the click only changed the UI.
+    const prompt = panel(page).locator('[data-target-prompt]');
+    await expect(prompt).toBeVisible();
+    await expect(prompt).toHaveAttribute('data-target-can-skip', 'false');
+    await expect(prompt.locator('[data-target-irreversible]')).toBeVisible();
+    const beforeTarget = Number(await applied(page));
+    const choices = prompt.locator('[data-target-choice]');
+    const count = await choices.count();
+    expect(count).toBeGreaterThan(0);
+    await choices.first().click();
+    await expect.poll(() => applied(page), { timeout: 10_000 }).toBeGreaterThan(beforeTarget);
+    await expect(page.locator('[data-target-prompt]')).toHaveCount(0);
   }
 });
 

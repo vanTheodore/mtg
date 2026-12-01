@@ -217,7 +217,10 @@ describe('UX-DECISION · proyección de decisiones', () => {
     const projection = projectDecision({ snapshot: s })!;
     expect(projection.context.targetProgress).toEqual({ current: 2, total: 3, label: 'Jugador' });
     expect(projection.context.needed.some((line) => line.includes('Objetivo 2 de 3'))).toBe(true);
-    expect(projection.context.consequence).toContain('lista accesible');
+    // UX-TARGETING 1.0: the surface list is explicit and the announcement is
+    // described as irreversible, which is what the engine actually offers.
+    expect(projection.context.consequence).toContain('la lista siempre está disponible');
+    expect(projection.context.consequence).toContain('no se puede deshacer');
     expect(projection.integrity.ok).toBe(true);
   });
 

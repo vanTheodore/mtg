@@ -14,7 +14,7 @@
   const recent = $derived(change && s && s.revision - change.revision <= 2 && change.amount !== 0 ? change.amount : null);
 </script>
 
-<section class="player-bar" aria-label={`Jugador ${player.id + 1}`} data-player-id={player.id} data-life={player.life}>
+<section class="player-bar" aria-label={`Jugador ${player.id + 1}`} data-player-id={player.id} data-life={player.life} data-player-target={String(isTarget)}>
   <div class="identity">
     <!-- Phase's seat header leads with a portrait; Mesa has no player art, so
          the plate shows the seat's monogram instead of inventing an image. -->
@@ -23,7 +23,7 @@
       <!-- The accessible name keeps the visible text (axe
            `label-content-name-mismatch`), so it repeats the life total the
            button shows. The ◎ marker is decorative. -->
-      <button type="button" class="life targetable" disabled={session.busy} aria-label={`${label} ${player.life} vidas`} onclick={() => session.selectPlayer(player.id)}>
+      <button type="button" class="life targetable" disabled={session.busy} aria-label={`${label} ${player.life} vidas`} data-player-target-button={String(isTarget)} onclick={() => session.selectPlayer(player.id)}>
         <span class="life-label">{label}</span> <span class="life-value">{player.life} vidas</span> <span class="target-mark" aria-hidden="true">◎</span>
       </button>
     {:else}

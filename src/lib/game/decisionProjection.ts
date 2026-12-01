@@ -264,9 +264,14 @@ function contextOf(snapshot: EngineSnapshot, attackDraft: Record<string, AttackT
     if (!ownTurn) consequence = `Estás respondiendo en el turno del Jugador ${state.active_player + 1}. Pasar devuelve la prioridad al jugador activo.`;
     else if (stackCount) consequence = 'Das la oportunidad de responder. El hechizo de la pila sólo se resolverá cuando todos los jugadores pasen; Phase decide cuándo.';
     else consequence = 'Cedes la prioridad. Phase decidirá si el paso continúa; una sola cesión no garantiza un cambio de fase.';
-  } else if (kind === 'TargetSelection' || kind === 'TriggerTargetSelection' || kind === 'MultiTargetSelection') {
+  } else if (kind === 'TargetSelection' || kind === 'TriggerTargetSelection') {
     intent = 'Elegir objetivos';
-    consequence = 'Selecciona en el tablero los objetos resaltados, o usa la lista accesible. Phase valida cada objetivo.';
+    // UX-TARGETING 1.0: the announcement is one slot of one spell, Phase sends
+    // it the moment it is chosen, and the engine offers no way back.
+    consequence = 'Toca el objetivo en el campo de batalla, la pila, la barra de asientos o una zona; la lista siempre está disponible. Phase valida el objetivo y el anuncio no se puede deshacer.';
+  } else if (kind === 'MultiTargetSelection') {
+    intent = 'Elegir objetivos';
+    consequence = 'Marca los objetivos que Phase ofrece y confirma el conjunto; el motor comprueba el mínimo y el máximo.';
   } else if (kind === 'ManaPayment' || kind === 'ManaAbilityManaPayment' || kind === 'ManaSourceSelection' || kind === 'UnlessPayment') {
     intent = 'Pagar';
     consequence = 'Phase comprobará el coste con el maná que hayas producido; el pago automático no requiere abrir controles manuales.';

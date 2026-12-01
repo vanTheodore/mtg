@@ -48,6 +48,15 @@
   const rulesLang = $derived(impressions.lookup.text(object.name) ? 'es' : 'en');
   const rulesDescriptionId = $props.id();
   const states = $derived([...permanentStates(object, combat), ...(copy ? ['Copia'] : []), ...keywords.map(keywordLabel)]);
+  /**
+   * UX-TARGETING 1.0 · the accessible name keeps the visible card name (axe's
+   * `label-content-name-mismatch`) and adds what the card answers for right now:
+   * a screen reader hears "Savannah Lions. Elegir como objetivo" instead of just
+   * the name and having to guess why the card is highlighted.
+   */
+  const interactiveName = $derived(
+    hidden ? 'Carta oculta' : selectLabel ? `${object.name || meta?.name || 'Carta'}. ${selectLabel}` : undefined
+  );
   // The printed face itself supplies the accessible name. It stays in sync
   // as illustrations and statuses change; hidden cards retain their own safe
   // explicit label without exposing unknown faces.
@@ -113,7 +122,7 @@
     role="button"
     tabindex="0"
     data-image-state={imageState}
-    aria-label={hidden ? 'Carta oculta' : undefined}
+    aria-label={interactiveName}
     aria-describedby={!hidden && rulesText ? rulesDescriptionId : undefined}
     aria-pressed={selected}
     aria-current={highlight ? 'step' : undefined}

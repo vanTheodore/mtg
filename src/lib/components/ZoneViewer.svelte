@@ -15,7 +15,7 @@
   import CardView from './CardView.svelte';
   import { session } from '#lib/game/session.svelte.ts';
   import { revealedLibraryCards, zoneCards, zoneCount, ZONE_LABELS, type TableZone } from '#lib/game/zones.ts';
-  import { canSelectObject } from '#lib/game/interaction.ts';
+  import { canSelectObject, objectSelectLabel } from '#lib/game/interaction.ts';
 
   let { zone, playerId, onclose }: { zone: TableZone; playerId: number; onclose: () => void } = $props();
 
@@ -27,6 +27,13 @@
     : zoneCards(snapshot, playerId, zone));
   const count = $derived(zoneCount(snapshot, playerId, zone));
   const title = $derived(`${ZONE_LABELS[zone]} · Jugador ${playerId + 1}`);
+  /**
+   * UX-TARGETING 1.0 · CR 115.1: "target card in a graveyard/exile" is a real
+   * target whose only representation is here. The card keeps the same contract
+   * as the board (only a published `ChooseTarget` makes it selectable), and it
+   * says so on its face and to a screen reader.
+   */
+  const targetables = $derived(cards.filter((card) => canSelectObject(snapshot, card.id)).length);
 
   $effect(() => {
     const element = dialog;
@@ -58,6 +65,7 @@
   onclick={backdrop}
   aria-labelledby={titleId}
   data-zone-viewer={zone}
+  data-zone-targets={targetables}
 >
   <header>
     <h2 id={titleId}>{title} <span class="count">{count}</span></h2>
@@ -80,6 +88,8 @@
         <CardView
           object={card}
           compact
+          targetable={canSelectObject(snapshot, card.id)}
+          selectLabel={objectSelectLabel(snapshot, card.id)}
           onselect={choose}
           oninspect={(id) => { session.inspect = id; }}
         />
@@ -91,7 +101,13 @@
     </p>
   {/if}
 
-  <p class="hint">Selecciona una carta para responder a Phase si es una opción legal; «Ampliar» la muestra en grande.</p>
+  <p class="hint">
+    {#if targetables}
+      {targetables} carta(s) de esta zona son objetivos legales (◎): tócalas para elegirlas.
+    {:else}
+      Selecciona una carta para responder a Phase si es una opción legal; «Ampliar» la muestra en grande.
+    {/if}
+  </p>
 </dialog>
 
 <style>

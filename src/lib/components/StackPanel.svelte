@@ -1,6 +1,7 @@
 <script lang="ts">
   import { session } from '#lib/game/session.svelte.ts';
   import { parseTarget } from '#lib/game/interaction.ts';
+  import { targetActionFor } from '#lib/game/targeting.ts';
   import { seatStatus } from '#lib/ui/phases.ts';
   import { stackRowLabel, stackRows, visibleStackRows } from '#lib/game/stackView.ts';
   import { isHidden } from '#lib/game/cards.ts';
@@ -20,6 +21,23 @@
 
   function select(id: ObjectId) {
     session.selectedStackEntryId = session.selectedStackEntryId === id ? null : id;
+  }
+
+  /**
+   * UX-TARGETING 1.0 · CR 115.1: a spell on the stack is a legal target
+   * ("counter target spell"), and the engine publishes that `ChooseTarget` with
+   * the stack object's id. The row therefore answers the announcement directly
+   * instead of forcing the player into a collapsed list. The action is Phase's
+   * own — `targetActionFor` only looks it up.
+   */
+  function targetFor(id: ObjectId) {
+    return targetActionFor(snapshot, { Object: id });
+  }
+
+  function chooseTarget(id: ObjectId) {
+    const action = targetFor(id);
+    if (!action || session.busy) return;
+    void session.dispatch(action);
   }
 
   function inspectTarget(target: unknown) {
@@ -76,22 +94,35 @@
 
     <ol class="stack-list" aria-label="Objetos pendientes, de resolución más próxima a más lejana">
       {#each visibleRows as row, index (row.id)}
-        <li class:top={row.isTop} class:selected={session.selectedStackEntryId === row.id}>
-          <button
-            class="stack-object"
-            type="button"
-            aria-pressed={session.selectedStackEntryId === row.id}
-            aria-label={stackRowLabel(row, index)}
-            data-stack-entry-id={row.id}
-            onclick={() => select(row.id)}
-          >
-            <span class="rank" aria-hidden="true">{row.isTop ? 'PRIMERO' : `#${index + 1}`}</span>
-            <span class="object-copy">
-              <strong>{row.name}</strong>
-              <span class="object-meta">{row.kind} · Jugador {row.controller + 1}{row.groupCount > 1 ? ` · ×${row.groupCount}` : ''}</span>
-            </span>
-            <span class="inspect-mark" aria-hidden="true">{session.selectedStackEntryId === row.id ? '−' : '+'}</span>
-          </button>
+        {@const stackTarget = targetFor(row.id)}
+        <li class:top={row.isTop} class:selected={session.selectedStackEntryId === row.id} class:targetable={!!stackTarget}>
+          <div class="row-wrap">
+            <button
+              class="stack-object"
+              class:targetable={!!stackTarget}
+              type="button"
+              aria-pressed={!stackTarget && session.selectedStackEntryId === row.id}
+              aria-label={stackTarget ? `Elegir ${row.name} como objetivo` : stackRowLabel(row, index)}
+              data-stack-entry-id={row.id}
+              data-stack-target-id={stackTarget ? row.id : undefined}
+              onclick={() => (stackTarget ? chooseTarget(row.id) : select(row.id))}
+            >
+              <span class="rank" aria-hidden="true">{row.isTop ? 'PRIMERO' : `#${index + 1}`}</span>
+              <span class="object-copy">
+                <strong>{row.name}</strong>
+                <span class="object-meta">{row.kind} · Jugador {row.controller + 1}{row.groupCount > 1 ? ` · ×${row.groupCount}` : ''}</span>
+              </span>
+              <span class="inspect-mark" aria-hidden="true">{stackTarget ? '◎' : session.selectedStackEntryId === row.id ? '−' : '+'}</span>
+            </button>
+            <button
+              class="details-toggle"
+              type="button"
+              data-stack-details={row.id}
+              aria-label={`Ver detalles de ${row.name}`}
+              aria-pressed={session.selectedStackEntryId === row.id}
+              onclick={() => select(row.id)}
+            >⋯</button>
+          </div>
         </li>
       {/each}
     </ol>
@@ -145,6 +176,11 @@
   .stack-context[data-tone='mine'] strong { color: var(--accent, #d8a35d); }
   .stack-list { display: grid; gap: .25rem; list-style: none; margin: 0; padding: 0; }
   .stack-list li { min-width: 0; }
+  .row-wrap { display: flex; align-items: stretch; gap: .25rem; }
+  .row-wrap .stack-object { flex: 1; }
+  .details-toggle { border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-muted); border-radius: 8px; padding: 0 .45rem; cursor: pointer; font: inherit; }
+  .details-toggle:hover, .details-toggle:focus-visible { outline: 2px solid var(--focus); }
+  li.targetable .stack-object { border-color: var(--ok); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 22%, transparent); }
   .stack-object { display: flex; align-items: center; gap: .5rem; width: 100%; min-height: 42px; padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 9px; color: var(--ink); background: var(--surface-raised, rgb(255 255 255 / 5%)); text-align: left; cursor: pointer; }
   .stack-object:hover, .stack-object:focus-visible { border-color: var(--accent, #d8a35d); outline: 2px solid transparent; }
   .stack-list li.top .stack-object { border-inline-start: 3px solid var(--accent, #d8a35d); }
