@@ -28,9 +28,13 @@ use engine::game::scenario::{GameScenario, GameRunner, P0, P1};
 use engine::game::scenario_db::GameScenarioDbExt;
 use engine::types::ability::TargetRef;
 use engine::types::actions::GameAction;
+use engine::ai_support::legal_actions;
 use engine::types::game_state::{
-    AttackTargetChoicePurpose, AutoPassMode, CastPaymentMode, GameState, TurnBoundary, WaitingFor,
+    AttackTargetChoicePurpose, AutoPassMode, CastPaymentMode, CombatDamageAssignmentMode, GameState,
+    TurnBoundary, WaitingFor,
 };
+use engine::types::keywords::Keyword;
+use engine::types::statics::StaticMode;
 use engine::types::mana::{ManaType, ManaUnit};
 use engine::types::phase::Phase;
 use engine::types::identifiers::ObjectId;
@@ -109,6 +113,392 @@ fn write_ward_fixture(out: &Path, db: &CardDatabase) {
     for _ in 0..2 { runner.act(GameAction::PassPriority).expect("pass to Ward"); }
     assert!(matches!(runner.state().waiting_for, WaitingFor::UnlessPayment { player: P0, .. }));
     write_runner_fixture(out, "ward-blight", runner);
+}
+
+
+// ---- UX-COMBAT (fase 3) -------------------------------------------------
+// Ventanas de combate para el reconocimiento. Todo pasa por `GameScenario`,
+// `GameRunner` y las acciones reales del motor: no se fabrica ninguna acción
+// legal ni ningún DTO. Cada fixture publica en el registro del job exactamente
+// qué ventana publicó Phase, aparezca o no un prompt de decisión.
+
+fn combat_notice(title: &str, value: &Value) {
+    // Línea greppable (`UX-COMBAT|<título>|<json>`) y anotación corta: las
+    // anotaciones se truncan a 4096 bytes y están limitadas por paso, así que el
+    // registro completo vive en el log y la anotación sólo lleva la cabecera.
+    let text = value.to_string();
+    println!("UX-COMBAT|{title}|{text}");
+    let short: String = text.chars().take(900).collect();
+    let tag = title.replace(' ', "_").replace('·', "_");
+    println!("::notice title=UX-COMBAT {tag}::{short}");
+}
+
+fn window_tag(waiting: &WaitingFor) -> String {
+    serde_json::to_value(waiting)
+        .ok()
+        .and_then(|value| {
+            value
+                .get("type")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        })
+        .unwrap_or_else(|| "unknown".to_owned())
+}
+
+/// Pasa prioridad mientras la ventana sea `Priority` hasta llegar a `wanted`.
+/// Devuelve la etiqueta alcanzada, sea o no la pedida: el fixture documenta lo
+/// que Phase hizo, no lo que se esperaba.
+fn drive_until(runner: &mut GameRunner, wanted: &str, passes: usize) -> String {
+    for _ in 0..passes {
+        let tag = window_tag(&runner.state().waiting_for);
+        if tag == wanted || tag != "Priority" {
+            return tag;
+        }
+        if runner.act(GameAction::PassPriority).is_err() {
+            break;
+        }
+    }
+    window_tag(&runner.state().waiting_for)
+}
+
+fn window_json(runner: &GameRunner) -> Value {
+    serde_json::to_value(&runner.state().waiting_for).unwrap_or(Value::Null)
+}
+
+fn combat_fixture(out: &Path, id: &str, runner: GameRunner, facts: Value) {
+    let payload = json!({
+        "fixture": id,
+        "phase": format!("{:?}", runner.state().phase),
+        "window": window_tag(&runner.state().waiting_for),
+        "waiting": window_json(&runner),
+        "facts": facts,
+    });
+    combat_notice(&format!("fixture {id}"), &payload);
+    write_runner_fixture(out, id, runner);
+}
+
+/// Un atacante 6/6 contra dos bloqueadoras 3/3: CR 510.1c obliga a repartir, y
+/// Phase abre `AssignCombatDamage`.
+fn multi_block_runner() -> (GameRunner, ObjectId, ObjectId, ObjectId) {
+    let mut board = scenario();
+    let attacker = board.add_creature(P0, "6/6 Vanilla", 6, 6).id();
+    let blocker_a = board.add_vanilla(P1, 3, 3);
+    let blocker_b = board.add_vanilla(P1, 3, 3);
+    let mut runner = board.build();
+    runner.advance_to_combat();
+    let at_combat = drive_until(&mut runner, "DeclareAttackers", 8);
+    let attacked = runner
+        .declare_attackers(&[(attacker, AttackTarget::Player(P1))])
+        .is_ok();
+    let at_blockers = drive_until(&mut runner, "DeclareBlockers", 8);
+    let blocked = runner
+        .declare_blockers(&[(blocker_a, attacker), (blocker_b, attacker)])
+        .is_ok();
+    let _ = (at_combat, attacked, at_blockers, blocked);
+    let _ = runner.combat_damage();
+    (runner, attacker, blocker_a, blocker_b)
+}
+
+fn ux_combat_fixtures(out: &Path) {
+    // 1 · Varias bloqueadoras: CR 510.1c.
+    let (runner, attacker, blocker_a, blocker_b) = multi_block_runner();
+    combat_fixture(
+        out,
+        "combat-multi-block",
+        runner,
+        json!({ "attacker": attacker.0, "blockers": [blocker_a.0, blocker_b.0] }),
+    );
+
+    // 2 · Arrollar: un bloqueador pequeño y un atacante con la palabra clave.
+    let mut trample = scenario();
+    let trampler = trample
+        .add_creature(P0, "6/6 Arrolla", 6, 6)
+        .with_keyword(Keyword::Trample)
+        .id();
+    let chump = trample.add_vanilla(P1, 2, 2);
+    let mut runner = trample.build();
+    runner.advance_to_combat();
+    let at_combat = drive_until(&mut runner, "DeclareAttackers", 8);
+    let attacked = runner
+        .declare_attackers(&[(trampler, AttackTarget::Player(P1))])
+        .is_ok();
+    let at_blockers = drive_until(&mut runner, "DeclareBlockers", 8);
+    let blocked = runner.declare_blockers(&[(chump, trampler)]).is_ok();
+    let _ = runner.combat_damage();
+    combat_fixture(
+        out,
+        "combat-trample",
+        runner,
+        json!({
+            "attacker": trampler.0, "blocker": chump.0,
+            "drive": [at_combat, attacked, at_blockers, blocked]
+        }),
+    );
+
+    // 3 · Dañar primero: 2/2 con Dañar primero contra 3/3. La ventana de fases
+    // de Phase no tiene un paso propio para el daño de dañar primero: ambos
+    // subtramos viven dentro de `CombatDamage`.
+    let mut first = scenario();
+    let striker = first
+        .add_creature(P0, "2/2 Dañar primero", 2, 2)
+        .with_keyword(Keyword::FirstStrike)
+        .id();
+    let wall = first.add_vanilla(P1, 3, 3);
+    let mut runner = first.build();
+    runner.advance_to_combat();
+    let _ = drive_until(&mut runner, "DeclareAttackers", 8);
+    let attacked = runner
+        .declare_attackers(&[(striker, AttackTarget::Player(P1))])
+        .is_ok();
+    let _ = drive_until(&mut runner, "DeclareBlockers", 8);
+    let blocked = runner.declare_blockers(&[(wall, striker)]).is_ok();
+    let _ = runner.combat_damage();
+    let damage = runner.state().objects[&striker].damage_marked;
+    let wall_damage = runner.state().objects[&wall].damage_marked;
+    combat_fixture(
+        out,
+        "combat-first-strike",
+        runner,
+        json!({
+            "attacker": striker.0, "blocker": wall.0,
+            "attacked": attacked, "blocked": blocked,
+            "attackerDamageMarked": damage, "blockerDamageMarked": wall_damage
+        }),
+    );
+
+    // 4 · Dañar dos veces: dos subtramos de daño del mismo cuerpo.
+    let mut double = scenario();
+    let twice = double
+        .add_creature(P0, "2/2 Dañar dos veces", 2, 2)
+        .with_keyword(Keyword::DoubleStrike)
+        .id();
+    let brute = double.add_vanilla(P1, 5, 5);
+    let mut runner = double.build();
+    runner.advance_to_combat();
+    let _ = drive_until(&mut runner, "DeclareAttackers", 8);
+    let attacked = runner
+        .declare_attackers(&[(twice, AttackTarget::Player(P1))])
+        .is_ok();
+    let _ = drive_until(&mut runner, "DeclareBlockers", 8);
+    let blocked = runner.declare_blockers(&[(brute, twice)]).is_ok();
+    let _ = runner.combat_damage();
+    let brute_damage = runner.state().objects[&brute].damage_marked;
+    combat_fixture(
+        out,
+        "combat-double-strike",
+        runner,
+        json!({
+            "attacker": twice.0, "blocker": brute.0,
+            "attacked": attacked, "blocked": blocked,
+            "blockerDamageMarked": brute_damage
+        }),
+    );
+
+    // 5 · Amenaza: CR 702.111b publica cuántas bloqueadoras exige el atacante.
+    let mut menace = scenario();
+    let bully = menace
+        .add_creature(P0, "2/2 Amenaza", 2, 2)
+        .with_keyword(Keyword::Menace)
+        .id();
+    let guard_a = menace.add_vanilla(P1, 2, 2);
+    let guard_b = menace.add_vanilla(P1, 2, 2);
+    let mut runner = menace.build();
+    runner.advance_to_combat();
+    let _ = drive_until(&mut runner, "DeclareAttackers", 8);
+    let attacked = runner
+        .declare_attackers(&[(bully, AttackTarget::Player(P1))])
+        .is_ok();
+    let at_blockers = drive_until(&mut runner, "DeclareBlockers", 8);
+    combat_fixture(
+        out,
+        "combat-menace",
+        runner,
+        json!({
+            "attacker": bully.0, "blockers": [guard_a.0, guard_b.0],
+            "attacked": attacked, "reached": at_blockers
+        }),
+    );
+
+    // 6 · Ataque contra un planeswalker: CR 508.1b abre el planeswalker como
+    // destino legal, y Phase lo publica en `valid_attack_targets`.
+    const JACE_ORACLE: &str = "[+2]: Each player draws a card.\n[\u{2212}1]: Target player draws a card.\n[\u{2212}10]: Target player mills twenty cards.";
+    let mut planeswalker = scenario();
+    let raider = planeswalker.add_vanilla(P0, 2, 2);
+    let jace = planeswalker
+        .add_planeswalker_from_oracle(P1, "Jace Beleren", "Jace", 3, JACE_ORACLE)
+        .as_planeswalker_with_loyalty("Jace", 3)
+        .id();
+    let mut runner = planeswalker.build();
+    runner.advance_to_combat();
+    let at_combat = drive_until(&mut runner, "DeclareAttackers", 8);
+    combat_fixture(
+        out,
+        "combat-planeswalker",
+        runner,
+        json!({
+            "attacker": raider.0, "planeswalker": jace.0, "reached": at_combat
+        }),
+    );
+
+    // 7 · Banding: CR 702.22k. Una bloqueadora con `ExtraBlockers` bloquea a dos
+    // atacantes y uno de ellos tiene banding, así que el jugador activo reparte
+    // el daño de la bloqueadora (`AssignBlockerDamage`).
+    let mut banding = scenario();
+    let plain = banding.add_vanilla(P0, 2, 2);
+    let banded = banding
+        .add_creature(P0, "2/2 Banding", 2, 2)
+        .with_keyword(Keyword::Banding)
+        .id();
+    let wide = banding
+        .add_creature(P1, "3/3 Bloquea a varios", 3, 3)
+        .with_static(StaticMode::ExtraBlockers { count: None })
+        .id();
+    let mut runner = banding.build();
+    runner.advance_to_combat();
+    let _ = drive_until(&mut runner, "DeclareAttackers", 8);
+    let attacked = runner
+        .declare_attackers(&[
+            (plain, AttackTarget::Player(P1)),
+            (banded, AttackTarget::Player(P1)),
+        ])
+        .is_ok();
+    let at_blockers = drive_until(&mut runner, "DeclareBlockers", 8);
+    let blocked = runner
+        .declare_blockers(&[(wide, plain), (wide, banded)])
+        .is_ok();
+    let _ = runner.combat_damage();
+    combat_fixture(
+        out,
+        "combat-banding-blocker",
+        runner,
+        json!({
+            "attackers": [plain.0, banded.0], "blocker": wide.0,
+            "attacked": attacked, "reached": at_blockers, "blocked": blocked
+        }),
+    );
+
+    // 8 · Fin del combate. Se conduce un combate completo y se avanza hasta
+    // `EndCombat`: se documenta qué publica Phase ahí. Un `OrderTriggers` real
+    // en ese paso exigiría una permanente impresa con disparo de fin de combate;
+    // inventar la habilidad sería fabricar el escenario, así que no se hace.
+    let mut closing = scenario();
+    let closer = closing.add_vanilla(P0, 2, 2);
+    let victim = closing.add_vanilla(P1, 1, 1);
+    let mut runner = closing.build();
+    runner.advance_to_combat();
+    let _ = drive_until(&mut runner, "DeclareAttackers", 8);
+    let attacked = runner
+        .declare_attackers(&[(closer, AttackTarget::Player(P1))])
+        .is_ok();
+    let _ = drive_until(&mut runner, "DeclareBlockers", 8);
+    let blocked = runner.declare_blockers(&[(victim, closer)]).is_ok();
+    let _ = runner.combat_damage();
+    let at_combat = window_tag(&runner.state().waiting_for);
+    runner.advance_to_phase(Phase::EndCombat);
+    combat_fixture(
+        out,
+        "combat-end-of-combat",
+        runner,
+        json!({
+            "attacker": closer.0, "blocker": victim.0,
+            "attacked": attacked, "blocked": blocked, "afterCombat": at_combat
+        }),
+    );
+}
+
+/// Sonda de la asignación de daño (D3). No es un fixture: no escribe estado.
+///
+/// Distingue lo que el generador de candidatos enumera de lo que la acción
+/// acepta y el motor valida. Cada intento arranca de un runner nuevo en el
+/// mismo prompt, así que un reparto aceptado no contamina el siguiente.
+fn ux_combat_damage_probe() {
+    let (fresh, attacker, blocker_a, blocker_b) = multi_block_runner();
+    let window = window_tag(&fresh.state().waiting_for);
+    let candidates: Vec<Value> = legal_actions(fresh.state())
+        .iter()
+        .filter(|action| matches!(action, GameAction::AssignCombatDamage { .. }))
+        .map(|action| serde_json::to_value(action).unwrap_or(Value::Null))
+        .collect();
+    combat_notice(
+        "damage-probe · context",
+        &json!({
+            "window": window,
+            "phase": format!("{:?}", fresh.state().phase),
+            "waiting": window_json(&fresh),
+            "attacker": attacker.0,
+            "blockers": [blocker_a.0, blocker_b.0],
+            "enumerated": candidates.len(),
+            "candidates": candidates,
+        }),
+    );
+    if window != "AssignCombatDamage" {
+        combat_notice(
+            "damage-probe · skipped",
+            &json!({ "reason": "Phase did not open AssignCombatDamage", "window": window }),
+        );
+        return;
+    }
+
+    let cases: Vec<(&str, Vec<(ObjectId, u32)>)> = vec![
+        ("lethal-first 3+3", vec![(blocker_a, 3), (blocker_b, 3)]),
+        ("lethal-first 4+2", vec![(blocker_a, 4), (blocker_b, 2)]),
+        ("all on first 6", vec![(blocker_a, 6)]),
+        ("not lethal first 2+4", vec![(blocker_a, 2), (blocker_b, 4)]),
+        ("not lethal first 5+1", vec![(blocker_a, 5), (blocker_b, 1)]),
+        ("short total 3+2", vec![(blocker_a, 3), (blocker_b, 2)]),
+        ("unknown blocker 3+3", vec![(blocker_a, 3), (ObjectId(9999), 3)]),
+    ];
+
+    let mut results = Vec::new();
+    for (label, assignments) in cases {
+        let (mut runner, ..) = multi_block_runner();
+        if window_tag(&runner.state().waiting_for) != "AssignCombatDamage" {
+            results.push(json!({ "case": label, "skipped": true }));
+            continue;
+        }
+        // El puente cuenta las acciones aplicadas; `GameState` no. Se compara
+        // la ventana y la fase antes y después, que es lo observable.
+        let before = (
+            format!("{:?}", runner.state().phase),
+            window_tag(&runner.state().waiting_for),
+        );
+        let outcome = runner.act(GameAction::AssignCombatDamage {
+            mode: CombatDamageAssignmentMode::Normal,
+            assignments: assignments.clone(),
+            trample_damage: 0,
+            controller_damage: 0,
+        });
+        results.push(json!({
+            "case": label,
+            "assignments": assignments.iter().map(|(id, amount)| json!({ "blocker": id.0, "damage": amount })).collect::<Vec<_>>(),
+            "accepted": outcome.is_ok(),
+            "error": match &outcome {
+                Ok(_) => Value::Null,
+                Err(error) => json!(format!("{error:?}")),
+            },
+            "advanced": (format!("{:?}", runner.state().phase), window_tag(&runner.state().waiting_for)) != before,
+            "windowAfter": window_tag(&runner.state().waiting_for),
+            "playerDamageToP1": runner.state().players.iter().find(|p| p.id == P1).map(|p| p.life),
+        }));
+    }
+    combat_notice("damage-probe · results", &json!({ "results": results }));
+}
+
+/// El mismo estado, proyectado al otro asiento. Es la técnica de
+/// `target-away-real`: el fixture es idéntico y sólo cambia para quién se
+/// proyecta, así que la diferencia entre las dos mesas es exactamente el visor.
+fn write_viewer_twin(out: &Path, source: &str, id: &str, viewer: u8) {
+    let from = out.join(format!("{source}.json"));
+    let raw = fs::read_to_string(&from)
+        .unwrap_or_else(|error| panic!("fixture twin: cannot read {}: {error}", from.display()));
+    let mut value: Value = serde_json::from_str(&raw)
+        .unwrap_or_else(|error| panic!("fixture twin: cannot parse {}: {error}", from.display()));
+    value["id"] = json!(id);
+    value["viewer"] = json!(viewer);
+    let to = out.join(format!("{id}.json"));
+    fs::write(&to, serde_json::to_vec_pretty(&value).unwrap())
+        .unwrap_or_else(|error| panic!("fixture twin: cannot write {}: {error}", to.display()));
+    println!("prepared {} (projected for P{})", to.display(), viewer);
 }
 
 fn main() {
@@ -527,6 +917,17 @@ fn main() {
     write_optional_target_fixture(out, &db, &target_fixture_db);
     write_restricted_targets_fixture(out, &db, &target_fixture_db);
     write_away_target_fixture(out, &db);
+
+    // ---- UX-COMBAT (fase 3) ---------------------------------------------
+    // Ventanas de combate reales y sus pares proyectados al otro asiento.
+    ux_combat_fixtures(out);
+    ux_combat_damage_probe();
+    // Un estado, dos visores: el par prueba qué ve cada asiento en cada una de
+    // las cuatro ventanas de combate.
+    write_viewer_twin(out, "declare-attackers", "declare-attackers-away", P1.0);
+    write_viewer_twin(out, "declare-blockers", "declare-blockers-away", P0.0);
+    write_viewer_twin(out, "combat-multi-block", "combat-multi-block-away", P1.0);
+    write_viewer_twin(out, "combat-banding-blocker", "combat-banding-blocker-away", P1.0);
 }
 
 /// UX-TARGETING 1.0/1.1: does the cast the browser performs actually ask for a
