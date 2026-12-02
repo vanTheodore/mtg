@@ -64,14 +64,14 @@ async function open(page: Page, id: string) {
   await page.goto(`/?e2e-scenario=${id}`);
   const app = page.locator('.app');
   await expect(app).toBeVisible({ timeout: 30_000 });
-  // El estado se publica de una vez: si `data-waiting` ya tiene tipo, la mesa
-  // terminó de cargar y lo leído es el estado real del fixture.
-  await expect
-    .poll(async () => ((await app.getAttribute('data-waiting')) ?? '').trim(), { timeout: 30_000 })
-    .not.toBe('');
-  await expect
-    .poll(async () => Number((await app.getAttribute('data-actions-applied')) ?? -1), { timeout: 30_000 })
-    .toBeGreaterThanOrEqual(0);
+  // `data-waiting` vale 'none' mientras no hay estado: es el valor inicial del
+  // tablero, no una ventana. Esperar «no vacío» daba por cargada una mesa sin
+  // partida y publicaba ceros; se espera a que haya una ventana de verdad.
+  const loaded = async () => {
+    const waiting = ((await app.getAttribute('data-waiting')) ?? '').trim();
+    return waiting === '' || waiting === 'none' ? null : waiting;
+  };
+  await expect.poll(loaded, { timeout: 30_000 }).not.toBeNull();
 }
 
 /* ------------------------------------------------------------------ */
@@ -187,6 +187,7 @@ const read = (page: Page) =>
           : 0
       },
       alert,
+      handoff: Boolean(document.querySelector('[aria-label="Paso de asiento"]')),
       logLines: document.querySelectorAll('[data-game-log] li, .game-log li, .log li').length,
       own: readField(ownSelector),
       rival: readField(rivalSelector)
@@ -220,6 +221,7 @@ function row(view: string, read: Read, extra: Row): Row {
     active: read.active,
     priority: read.priority,
     panel: read.panel?.ratio ?? null,
+    handoff: read.handoff,
     buttons: read.buttons.length,
     enabled: read.buttons.filter((button) => !button.disabled).length,
     minButton: sizes.length ? Math.min(...sizes) : null,
@@ -312,6 +314,7 @@ test('ventanas de combate · lo que Phase publica', async ({ page }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await open(page, window.own);
       const current = await read(page);
+      expect(current.waiting, `${window.own} no cargó en ${viewport.slug}`).not.toBe('none');
       ROWS.push(row(`${key}@${viewport.slug}`, current, { group: 'windows', window: key }));
     }
   }
@@ -327,6 +330,7 @@ test('autoridad por asiento · cuatro ventanas, un estado cada una', async ({ pa
     for (const seat of ['own', 'away'] as const) {
       await open(page, window[seat]);
       const before = await read(page);
+      expect(before.waiting, `${window[seat]} no cargó`).not.toBe('none');
       const primary = page.locator('[data-decision-primary]').first();
       const hasPrimary = (await primary.count()) > 0;
       const pressed = hasPrimary ? !(await primary.isDisabled()) : false;
@@ -377,6 +381,7 @@ test('matriz canónica · ventanas de daño', async ({ page }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await open(page, WINDOWS[key].own);
       const current = await read(page);
+      expect(current.waiting, `${key} no cargó en ${viewport.slug}`).not.toBe('none');
       ROWS.push(row(`${key}@${viewport.slug}`, current, { group: 'canonical', window: key }));
     }
   }
@@ -392,6 +397,7 @@ test('privacidad · la mano del visor y la del otro asiento', async ({ page }) =
     for (const seat of ['own', 'away'] as const) {
       await open(page, window[seat]);
       const current = await read(page);
+      expect(current.waiting, `${window[seat]} no cargó`).not.toBe('none');
       ROWS.push({
         group: 'privacy',
         view: `${key}@${seat}`,
@@ -447,7 +453,7 @@ test.afterAll(() => {
 
   for (const entry of group('authority')) {
     lines.push(
-      `A|${short[String(entry.window)] ?? String(entry.window)}|${entry.seat}|${entry.viewer}|${entry.waiting}|${entry.buttons}|${entry.enabled}|${entry.primary ?? 'none'}|${entry.advanced ? 1 : 0}|${entry.rejected ? 1 : 0}`
+      `A|${short[String(entry.window)] ?? String(entry.window)}|${entry.seat}|${entry.viewer}|${entry.waiting}|${entry.buttons}|${entry.enabled}|${entry.primary ?? 'none'}|${entry.advanced ? 1 : 0}|${entry.rejected ? 1 : 0}|h${entry.handoff ? 1 : 0}|ap${entry.applied}`
     );
   }
 
