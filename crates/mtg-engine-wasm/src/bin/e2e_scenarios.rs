@@ -314,15 +314,16 @@ fn ux_combat_fixtures(out: &Path) {
         }),
     );
 
-    // 3 · Dañar primero: 2/2 con Dañar primero contra 3/3. La ventana de fases
-    // de Phase no tiene un paso propio para el daño de dañar primero: ambos
-    // subtramos viven dentro de `CombatDamage`.
+    // 3 · Dañar primero: 2/2 con Dañar primero contra 2/2. Si el subtramo de
+    // dañar primero se aplica antes, la bloqueadora muere sin llegar a hacer
+    // daño; con daño simultáneo morirían las dos. La ventana de fases de Phase
+    // no tiene un paso propio: ambos subtramos viven dentro de `CombatDamage`.
     let mut first = scenario();
     let striker = first
         .add_creature(P0, "2/2 Dañar primero", 2, 2)
         .with_keyword(Keyword::FirstStrike)
         .id();
-    let wall = first.add_vanilla(P1, 3, 3);
+    let wall = first.add_vanilla(P1, 2, 2);
     let mut runner = first.build();
     runner.advance_to_combat();
     let _ = drive_until(&mut runner, "DeclareAttackers", 8);
@@ -334,6 +335,8 @@ fn ux_combat_fixtures(out: &Path) {
     let _ = runner.combat_damage();
     let damage = runner.state().objects[&striker].damage_marked;
     let wall_damage = runner.state().objects[&wall].damage_marked;
+    let striker_zone = format!("{:?}", runner.state().objects[&striker].zone);
+    let wall_zone = format!("{:?}", runner.state().objects[&wall].zone);
     combat_fixture(
         out,
         "combat-first-strike",
@@ -341,7 +344,8 @@ fn ux_combat_fixtures(out: &Path) {
         json!({
             "attacker": striker.0, "blocker": wall.0,
             "attacked": attacked, "blocked": blocked,
-            "attackerDamageMarked": damage, "blockerDamageMarked": wall_damage
+            "attackerDamageMarked": damage, "blockerDamageMarked": wall_damage,
+            "attackerZone": striker_zone, "blockerZone": wall_zone
         }),
     );
 
@@ -461,7 +465,13 @@ fn ux_combat_fixtures(out: &Path) {
         .lock()
         .map(|guard| guard.clone())
         .unwrap_or_default();
-    combat_notice("fixtures", &json!({ "rows": rows }));
+    // Cuatro filas por aviso: ocho en uno solo se corta a 4096 bytes.
+    for (index, chunk) in rows.chunks(4).enumerate() {
+        combat_notice(
+            &format!("fixtures-{}", index + 1),
+            &json!({ "rows": chunk }),
+        );
+    }
 }
 
 /// Sonda de la asignación de daño (D3). No es un fixture: no escribe estado.
@@ -597,12 +607,15 @@ fn ux_combat_damage_probe() {
         })),
     }
 
+    // Dos avisos, no uno: una anotación se corta a 4096 bytes y la sección del
+    // combate quedaba fuera cuando iba detrás del banding.
     combat_notice(
-        "damage-probe",
-        &json!({
-            "combat": { "context": context, "results": results },
-            "blocker": { "context": blocker_context, "results": blocker_results },
-        }),
+        "damage-probe-combat",
+        &json!({ "context": context, "results": results }),
+    );
+    combat_notice(
+        "damage-probe-blocker",
+        &json!({ "context": blocker_context, "results": blocker_results }),
     );
 }
 

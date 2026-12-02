@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 /**
@@ -288,8 +288,11 @@ function fixtureDigest() {
       return { id, missing: String(error).slice(0, 60) };
     }
   });
-  notice('fixtures-digest', { sha: sha(), rows });
+  DIGEST.push(...rows);
 }
+
+/** Filas del digest de fixtures, publicadas junto con el resto. */
+const DIGEST: Record<string, unknown>[] = [];
 
 function sha() {
   return process.env.MESA_EVIDENCE_SHA ?? process.env.GITHUB_SHA ?? 'local';
@@ -408,37 +411,81 @@ test('privacidad · la mano del visor y la del otro asiento', async ({ page }) =
 });
 
 test.afterAll(() => {
-  const stamp = sha();
+  // Un solo aviso. El paso de shard ya publica ocho o nueve avisos de la
+  // auditoría aprobada y el cupo es de diez: si esta evidencia sale en varios
+  // avisos, GitHub descarta los últimos y la medición se pierde entera. Por eso
+  // las filas van como líneas cortas `E|...` en un único aviso, y el JSON
+  // completo queda en `evidence/ux-combat/windows.json` para reproducir.
   const group = (name: string) => ROWS.filter((entry) => entry.group === name);
-  notice('windows', { sha: stamp, rows: group('windows') });
-  notice('authority', { sha, rows: group('authority') });
-  notice('canonical-phones', {
-    sha: stamp,
-    rows: group('canonical').filter((entry) => ['320x844', '375x812', '390x844', '844x390'].some((slug) => String(entry.view).endsWith(slug)))
-  });
-  notice('canonical-wide', {
-    sha: stamp,
-    rows: group('canonical').filter((entry) => ['768x1024', '1280x720', '1440x900', '1920x1080'].some((slug) => String(entry.view).endsWith(slug)))
-  });
-  notice('privacy', { sha: stamp, rows: group('privacy') });
-  notice('totals', {
-    sha: stamp,
+  const n = (value: unknown) => (Number.isFinite(Number(value)) ? Number(value) : null);
+  const short: Record<string, string> = {
+    declararAtaques: 'A1',
+    declararBloqueos: 'A2',
+    danoDeCombate: 'D1',
+    danoConArrollar: 'D2',
+    danoDeBloqueadora: 'D3'
+  };
+  const lines: string[] = [];
+
+  for (const entry of DIGEST) {
+    lines.push(
+      `F|${entry.id}|${entry.window ?? 'none'}|${entry.phase ?? ''}|${entry.total ?? '-'}|${entry.blockers ?? '-'}|${(entry.modes as string[] | undefined)?.join('+') ?? '-'}|${entry.trample ?? '-'}`
+    );
+  }
+
+  const hitOf = (field: unknown) => {
+    const hits = ((field as { hit?: (number | null)[] } | null)?.hit ?? []).filter((value) => value !== null) as number[];
+    return hits.length ? Math.min(...hits).toFixed(2) : 'na';
+  };
+
+  for (const entry of group('windows')) {
+    const [key, viewport] = String(entry.view).split('@');
+    lines.push(
+      `W|${short[key] ?? key}|${viewport}|${entry.waiting}|${entry.panel ?? '-'}|${entry.minButton ?? '-'}|${hitOf(entry.own)}|${hitOf(entry.rival)}|${entry.damage ?? '-'}`
+    );
+  }
+
+  for (const entry of group('authority')) {
+    lines.push(
+      `A|${short[String(entry.window)] ?? String(entry.window)}|${entry.seat}|${entry.viewer}|${entry.waiting}|${entry.buttons}|${entry.enabled}|${entry.primary ?? 'none'}|${entry.advanced ? 1 : 0}|${entry.rejected ? 1 : 0}`
+    );
+  }
+
+  for (const entry of group('canonical')) {
+    const [key, viewport] = String(entry.view).split('@');
+    lines.push(
+      `C|${short[key] ?? key}|${viewport}|${entry.waiting}|${entry.panel ?? '-'}|${entry.minButton ?? '-'}|${hitOf(entry.own)}`
+    );
+  }
+
+  for (const entry of group('privacy')) {
+    lines.push(`P|${short[String(entry.window)] ?? String(entry.window)}|${entry.seat}|${entry.viewer}|${entry.handCards}|${entry.logLines}`);
+  }
+
+  // El JSON completo no cabe en un aviso; se deja escrito para reproducir.
+  try {
+    mkdirSync('evidence/ux-combat', { recursive: true });
+    writeFileSync('evidence/ux-combat/windows.json', `${JSON.stringify({ sha: sha(), lines, rows: ROWS }, null, 2)}\n`);
+  } catch {
+    // Sin directorio escribible la medición sigue valiendo: el aviso va igual.
+  }
+
+  const offSeat = group('authority').filter((entry) => entry.seat !== entry.deciderSeat);
+  notice('evidence', {
+    sha: sha(),
     rows: ROWS.length,
-    windows: group('windows').length,
-    // Pares de autoridad donde el asiento que no decide conserva controles pulsables.
-    offSeatWithControls: group('authority').filter((entry) => entry.seat !== entry.deciderSeat && Number(entry.controlsOffered) > 0).length,
-    offSeatThatAdvancedEngine: group('authority').filter((entry) => entry.seat !== entry.deciderSeat && entry.advanced === true).length,
-    offSeatRejected: group('authority').filter((entry) => entry.seat !== entry.deciderSeat && entry.rejected === true).length,
-    perspectiveMismatch: group('authority').filter((entry) => entry.perspectiveCorrect !== true).length,
-    // Ninguna ventana de daño ofrece más de una opción: el reparto es de Phase.
-    damageOptionCounts: group('windows')
-      .filter((entry) => typeof entry.damage === 'string')
-      .map((entry) => `${entry.view}=${entry.damage}`),
-    minButtonGlobal: (() => {
-      const sizes = ROWS.map((entry) => Number(entry.minButton)).filter((value) => Number.isFinite(value) && value > 0);
-      return sizes.length ? Math.min(...sizes) : null;
-    })(),
-    maxOverflow: Math.max(0, ...ROWS.map((entry) => Number(entry.overflow) || 0)),
-    sub44Windows: ROWS.filter((entry) => Array.isArray(entry.sub44) && (entry.sub44 as string[]).length > 0).length
+    lines,
+    totals: {
+      offSeatControls: offSeat.filter((entry) => Number(entry.controlsOffered) > 0).length,
+      offSeatAdvanced: offSeat.filter((entry) => entry.advanced === true).length,
+      offSeatRejected: offSeat.filter((entry) => entry.rejected === true).length,
+      perspectiveMismatch: group('authority').filter((entry) => entry.perspectiveCorrect !== true).length,
+      minButton: (() => {
+        const sizes = ROWS.map((entry) => n(entry.minButton)).filter((value): value is number => value !== null && value > 0);
+        return sizes.length ? Math.min(...sizes) : null;
+      })(),
+      sub44: ROWS.filter((entry) => Array.isArray(entry.sub44) && (entry.sub44 as string[]).length > 0).length,
+      maxOverflow: Math.max(0, ...ROWS.map((entry) => Number(entry.overflow) || 0))
+    }
   });
 });
