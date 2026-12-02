@@ -571,3 +571,83 @@ fixture es de daño, lo registra como tal en vez de fallar por no ser lo que no 
   motor.
 - Banding, daño primero, daño doble y fin de combate conservan sus regresiones de
   1.0; la hoja nueva no las reinterpreta.
+
+## 11 · Integridad de fixtures y certificación positiva (1.2)
+
+Esta sección no rediseña nada: cierra cuatro preguntas que 1.1 dejó abiertas
+sobre **qué prueba qué**. Cada fila de evidencia declara ahora su procedencia, y
+la declaración de combate queda atada a la ventana en la que nació, no al tipo de
+ventana.
+
+### 11.1 · Las cuatro categorías, sin mezclarlas
+
+| Categoría | Quién la produce | Cómo se comprueba | Qué **no** afirma |
+| --- | --- | --- | --- |
+| **1 · Contrato de Phase** | El motor: `GameScenario` pone las cartas, `GameRunner` conduce el turno y `WaitingFor` se escribe tal como el motor lo abrió (`combat-live-*`) | El generador **afirma** el contrato antes de escribir el fixture: atacantes legales, destinos por atacante, bloqueadoras legales, mínimo de bloqueo, capacidad | Nada sobre la interfaz: el contrato existe aunque no haya hoja |
+| **2 · Fixture derivada** | `scripts/derive-combat-fixtures.ts`, a partir de un estado que Phase serializó, cambiando nombre, identificador y una palabra clave o habilidad estática (`combat-decl-*`) | Las pruebas la usan como **entrada controlada**; el motor sigue juzgando cada envío | No es un contrato de Phase y no se presenta como tal |
+| **3 · Acción aceptada** | Phase, al aplicar la acción (`actions_applied`) | `data-actions-applied` sube, el registro nombra lo aceptado y `state.combat` queda proyectado | No afirma que el gesto fuera alcanzable con ratón |
+| **4 · Interacción certificada** | El navegador real (Chromium) con puntero, tacto y teclado | Hit-testing sobre la superficie real, geometría y foco | No sustituye a la certificación funcional del motor |
+
+Se mantienen las ocho resoluciones canónicas de 1.1 y toda su evidencia (§10). Lo
+que cambia es la **etiqueta** de cada fila: `origin: canonical` (categoría 1),
+`origin: derived` (categoría 2), y dentro de cada prueba las aserciones
+funcionales (categoría 3) se separan de las de interacción (categoría 4).
+
+### 11.2 · La ventana es una identidad, no un tipo (bloque B)
+
+Una declaración de combate pertenece a **una** ventana: `(partida, asiento,
+revisión, tipo)`. `combatWindowAnchor()` la fija cuando el jugador empieza a
+editar el borrador y `combatWindowStatus()` responde si sigue viva. La guardia
+—`combatDeclarationGuard()`— se evalúa **dos veces**: al encolar y otra vez en el
+límite efectivo de envío, con el estado que la acción va a encontrar
+(`combatBoundaryRefusal()`), reutilizando `DispatchExpectation`, que ahora acepta
+`window` y `game` además de `viewer` y `revision`.
+
+Un rechazo del motor por ilegalidad **no** pasa por esta guardia: eso conserva el
+borrador para corregirlo. Sólo se descarta lo que ya no puede enviarse, y el
+mensaje dice cuál de las cinco condiciones falló.
+
+| Regresión exigida | Cómo se certifica |
+| --- | --- |
+| Cambio de ventana | `combat.test.ts` · `window_changed`, `clearDraft` |
+| Cambio de asiento | `combat.test.ts` · autoridad primero (`not_your_window`, borrador intacto) y asiento distinto con la misma autoridad (`seat_changed`) |
+| Cambio de revisión **con el mismo tipo** de ventana | `combat.test.ts` · `stale_window` sobre dos `DeclareBlockers` en revisiones distintas |
+| Dos confirmaciones encoladas | `combat.test.ts` · la primera pasa, la segunda encuentra `Priority`: `obsolete_window` |
+| Acción antigua en una ventana posterior del mismo tipo | `combat.test.ts` · la revisión 40 no es la 12 |
+| Rechazo legítimo de Phase que conserva el borrador | `combat.test.ts` (la guardia no emite veredictos de legalidad) y bloque E del arnés (`draftPreservedAfterRejection`) |
+
+No se debilita nada de 1.1: la autoridad sigue siendo lo primero que se evalúa, la
+guarda de prioridad del pase automático conserva su ancla y su ticket, y una
+acción que no es de combate no entra en esta puerta.
+
+### 11.3 · TECH-CI: la identidad cubre al derivador (bloque C)
+
+`computeArtifactIdentity('game-scenario-fixtures')` incluye ahora
+`scripts/derive-combat-fixtures.ts`. La regresión `Exp 12`
+(`src/lib/game/ci-engine-cache.test.ts`) demuestra las dos mitades: tocar **sólo**
+ese archivo cambia la identidad de `game-scenario-fixtures` y deja idénticas
+`wasm-prod`, `wasm-e2e` y `native-bins`; tocar el generador Rust cambia la de
+fixtures y sigue sin tocar `wasm-prod`. Los cuatro contratos canónicos entran en
+`REQUIRED_SCENARIO_FIXTURES`, así que un generador que deje de emitirlos falla en
+el job de fixtures y no en el navegador.
+
+### 11.4 · Certificación positiva (bloque D)
+
+Las pruebas funcionales de los cuatro contratos canónicos eligen con el puntero,
+confirman y comprueban **qué aceptó y registró el motor**:
+
+| Escenario | Contrato que Phase publica (afirmado en Rust) | Lo que se certifica en Chromium |
+| --- | --- | --- |
+| `combat-live-attack-two` | Dos atacantes legales; jugador **y** planeswalker como destino de cada uno | Se elige el planeswalker, se confirma y el registro del motor dice «ataca a Jace Beleren» |
+| `combat-live-blockers-two` | Dos bloqueadoras legales, cada una con el atacante como destino | Dos pares aceptados en una sola declaración, y persistencia tras una re-proyección |
+| `combat-live-wide-blocker` | Capacidad `null` (cualquier número) y los dos atacantes como destinos | La misma bloqueadora asignada a los dos atacantes, aceptada |
+| `combat-live-menace` | `block_requirements` con `count: 2` | Cero bloqueos aceptado, uno rechazado conservando el borrador, dos aceptados |
+
+El registro de la partida pasa a nombrar el destino **publicado por atacante**
+(`AttackersDeclared.attacks`): antes resumía sólo «Atacan … (Jugador N)» y un
+ataque a un planeswalker se leía como si hubiera ido al asiento. La línea sale del
+evento del motor; no se deduce de la desaparición de una fila.
+
+Medición de esta corrida: pendiente de la ejecución completa del gate (§11.5);
+las cifras concretas de las filas `canonical` se publican con el run que cierra la
+misión y se citan aquí sin redondear.
