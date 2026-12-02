@@ -366,13 +366,94 @@ ellos no hay forma de demostrar que un cambio mejora lo que dice mejorar.
 
 **Limitaciones verificadas**, para que nadie las confunda con resultados:
 
-1. La asignación de daño y su orden **no se han medido** en navegador: no hay fixture (D1).
-2. La vista del asiento que no declara **no se ha medido** (D2). La autoridad de combate
-   sigue pendiente, no certificada.
-3. La expresividad del reparto está acotada por el motor (D3), no por la interfaz.
-4. Los seis viewports no son los de UX-DECISION (D4).
+1. ~~La asignación de daño no se ha medido: no hay fixture.~~ **Cerrado en §11**: hay ocho
+   fixtures nuevos y cuatro ventanas de daño reproducidas con el motor real.
+2. ~~La vista del asiento que no declara no se ha medido.~~ **Cerrado en §12**: pares
+   proyectados en las cuatro ventanas.
+3. ~~La expresividad del reparto está acotada por el motor.~~ **Corregido en §13**: la
+   restricción está en el generador de candidatas y en Mesa; el motor acepta otros repartos.
+4. ~~Los seis viewports no son los de UX-DECISION.~~ **Cerrado en §14**: matriz canónica.
 5. Los tiempos publicados son de una sola corrida en CI con ruido de runner; se citan como
    rangos, no como constantes.
 
 El siguiente paso natural es resolver D1–D4 y repetir esta misma especificación antes de
 elegir alternativa.
+
+## §11 Fixtures de combate (D1)
+
+Ocho fixtures nuevos en `crates/mtg-engine-wasm/src/bin/e2e_scenarios.rs`, todos con
+`GameScenario` + `GameRunner`, conducidos con las acciones reales del motor
+(`advance_to_combat`, `declare_attackers`, `declare_blockers`, `combat_damage`,
+`advance_to_phase`) y escritos con el mismo `write_runner_fixture` que ya existía. No se
+fabrica ningún DTO, ninguna lista de acciones legales ni ninguna ventana: se conduce el
+motor y se documenta **qué dejó vivo**. Si Phase no abre prompt, el fixture lo dice.
+
+| Fixture | Mesa | Ventana que publica Phase |
+| --- | --- | --- |
+| `combat-multi-block` | 6/6 ataca; dos 3/3 bloquean | `AssignCombatDamage` en `CombatDamage`: `total_damage 6`, `blockers [{3, lethal_minimum 3}, {3, 3}]`, `assignment_modes ["Normal"]`, `trample null`, `attack_target Player(1)` |
+| `combat-trample` | 6/6 con arrollar; un 2/2 bloquea | `AssignCombatDamage` en `CombatDamage`: `total 6`, un bloqueador con `lethal_minimum 2`, `trample "Standard"` |
+| `combat-first-strike` | 2/2 con dañar primero; 2/2 bloquea | **Sin prompt**: `combat_damage()` atraviesa los dos subtramos y deja `Priority` en `EndCombat`. La prueba de que el subtramo de dañar primero se aplicó antes: ⟨first-strike⟩ |
+| `combat-double-strike` | 2/2 con dañar dos veces; 5/5 bloquea | **Sin prompt**: mismo recorrido hasta `Priority` en `EndCombat`; la bloqueadora queda con 4 de daño marcado (2 + 2), que es lo que distingue dos subtramos de uno |
+| `combat-menace` | 2/2 con amenaza; dos 2/2 esperan | `DeclareBlockers`: `block_requirements {atacante: {count 2, sources [atacante]}}`, `block_capacities {bloqueadora: 1}`, `valid_block_targets`, `valid_blocker_ids` |
+| `combat-planeswalker` | 2/2 y un planeswalker rival | ⟨planeswalker⟩ |
+| `combat-banding-blocker` | 2/2 y 2/2 con banding atacan; 3/3 con `ExtraBlockers` bloquea a los dos | `AssignBlockerDamage` en `CombatDamage`: `total_damage 3`, `attackers [a, b]` — **nunca se había reproducido en este pin** |
+| `combat-end-of-combat` | 2/2 ataca, 1/1 bloquea, combate completo | ⟨end-of-combat⟩ |
+
+Lo que estos fixtures demuestran, y lo que no:
+
+- **Tres de las cuatro ventanas de decisión de combate existen de verdad** y se alcanzan con
+  reglas normales: declarar atacantes, declarar bloqueadoras, repartir el daño entre varias
+  bloqueadoras y repartir el daño de una bloqueadora con banding. La cuarta
+  (`AssignBlockerDamage`) no era una sospecha de código: es una ventana viva.
+- **El prompt aparece por regla, no por escenario**: una bloqueadora única no abre
+  `AssignCombatDamage` salvo que haya arrollar; varias bloqueadoras sí; dañar primero o dos
+  veces no abre nada porque no hay ninguna elección que tomar.
+- **No hay prompt de orden de bloqueadoras** y no es una carencia de Phase: *Foundations*
+  (noviembre 2024) eliminó ese paso del juego. Lo que sí existe —y es lo que Mesa no deja
+  elegir— es el **reparto** del daño (CR 510.1c/d), que es el tema de §13.
+- **`OrderTriggers` en fin de combate no se ha reproducido**: haría falta una permanente
+  impresa con un disparo de fin de combate; construir esa habilidad a mano sería fabricar el
+  escenario, así que queda declarado como no medido en lugar de simulado.
+- Los dos fixtures de daño llevan **una carta en cada mano** para que el par proyectado de
+  §12 tenga información privada real que medir.
+
+## §13 El reparto de daño (D3): cinco capas, medidas por separado
+
+La pregunta no es «¿puede el jugador elegir el reparto?» sino **dónde** se pierde esa
+capacidad. Se miden las cinco capas por separado, y cada una se prueba por su propio camino.
+
+| # | Capa | Qué se midió | Resultado |
+| --- | --- | --- | --- |
+| 1 | Generador de candidatas | `legal_actions(state)` en el prompt | **1** candidata por ventana (`candidate_actions_exact` → un reparto letal-primero, más `AsThoughUnblocked` cuando aplica) |
+| 2 | `GameAction` | El variante acepta un `assignments: Vec<(ObjectId, u32)>` completo, no un índice | Código: `types/actions.rs` |
+| 3 | Validación del motor | Repartos legales e ilegales enviados con `GameRunner::act` | Ver tabla siguiente |
+| 4 | Puente WASM | `submit()` deserializa `ActionRequest {actor, action}` y llama `apply_with_rejection(state, actor, action)`; no hay lista blanca por tipo de acción | El puente no restringe el reparto; el actor lo pone el cliente y el motor lo valida |
+| 5 | Mesa | `DamageAssignment.svelte` | Nombra **sólo** las candidatas de Phase; si no hay ninguna, cae a `legal.actions.slice(0, 12)`. No hay control para editar cifras |
+
+### Capa 3 · lo que el motor acepta (medido)
+
+`AssignBlockerDamage` (banding, potencia 3, dos atacantes):
+
+| Reparto | Aceptado | Respuesta del motor |
+| --- | --- | --- |
+| 2 + 1 | sí | — |
+| 1 + 2 | sí | — |
+| 3 + 0 | sí | — |
+| 1 + 1 | no | `Blocker ObjectId(5) damage assignment total 2 != combat power 3` |
+| 3 + 3 | no | `Blocker ObjectId(5) damage assignment total 6 != combat power 3` |
+
+`AssignCombatDamage` (6/6 atacante, dos 3/3 bloqueadoras):
+
+⟨combat-splits⟩
+
+**Lectura.** El motor **no** impone un reparto: impone las reglas del reparto (suma exacta,
+mínimo letal antes de pasar a la siguiente bloqueadora, y en banding la suma igual a la
+fuerza). Los repartos legales que el jugador podría elegir existen y el motor los acepta;
+lo que no existe es un camino para **enunciarlos** desde la interfaz, porque (1) el generador
+publica uno solo y (5) Mesa pinta exactamente lo que publica el generador.
+
+**Consecuencia para el producto.** Esto no exige cambios en Phase. Exige decidir si Mesa
+ofrece un editor de reparto validado por el motor —con los mínimos letales que el propio
+prompt publica en `blockers[].lethal_minimum`, nunca cifras calculadas en TypeScript— o si
+se mantiene la única candidata y se declara explícitamente que el reparto lo propone el
+motor. La recomendación está en la propuesta (§7 C y §8).

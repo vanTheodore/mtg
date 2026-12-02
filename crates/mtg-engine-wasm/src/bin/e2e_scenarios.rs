@@ -128,7 +128,9 @@ fn combat_notice(title: &str, value: &Value) {
     // registro completo vive en el log y la anotación sólo lleva la cabecera.
     let text = value.to_string();
     println!("UX-COMBAT|{title}|{text}");
-    let short: String = text.chars().take(900).collect();
+    // 3600 caracteres: el tope real por anotación es 4096 y recortar antes
+    // partía la tabla de repartos por la mitad.
+    let short: String = text.chars().take(3600).collect();
     let tag = title.replace(' ', "_").replace('·', "_");
     println!("::notice title=UX-COMBAT {tag}::{short}");
 }
@@ -465,8 +467,8 @@ fn ux_combat_fixtures(out: &Path) {
         .lock()
         .map(|guard| guard.clone())
         .unwrap_or_default();
-    // Cuatro filas por aviso: ocho en uno solo se corta a 4096 bytes.
-    for (index, chunk) in rows.chunks(4).enumerate() {
+    // Tres filas por aviso: ocho en uno solo se corta a 4096 bytes.
+    for (index, chunk) in rows.chunks(3).enumerate() {
         combat_notice(
             &format!("fixtures-{}", index + 1),
             &json!({ "rows": chunk }),
