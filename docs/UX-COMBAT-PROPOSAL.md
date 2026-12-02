@@ -69,3 +69,9 @@ reconocimiento que mida el estado actual de las cinco superficies con los siete 
 de UX-TARGETING como molde, **sin tocar interfaz**, para decidir después qué se implementa.
 Ese reconocimiento es la única parte de esta propuesta que se puede ejecutar sin decisión
 de producto.
+
+> **Ejecutado** (fase 3, reconocimiento): ver `docs/UX-COMBAT-RECON.md`. Se midieron
+> los dos únicos fixtures de combate del pin (`declare-attackers`, `declare-blockers`)
+> en seis viewports. Asignación de daño, orden de bloqueadoras y la vista del asiento
+> que no declara **no tienen fixture** y por eso quedan como decisiones D1–D3 de ese
+> documento, no como medidas.
