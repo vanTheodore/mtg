@@ -19,9 +19,9 @@ permissions:
 
 jobs:
   targeted-rust:
-    name: Original Phase Rust regressions (base, UP-131, UP-133, UP-134, UP-136, UP-137, UP-138)
+    name: Original Phase Rust regressions (base, UP-131, UP-133, UP-134, UP-136, UP-137, UP-138, UP-139)
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     env:
       BUN_VERSION: '1.4.4'
       CARGO_TARGET_DIR: target-phase-regressions
@@ -508,6 +508,71 @@ jobs:
           }
           bun scripts/phase-source-run.ts mesa_phase_up138 "${modules[@]/%/::}" \
             2>&1 | tee /tmp/up138-exec.log
+      # UP-139: the 25 commits of Phase 0.138.0 that touch the engine at the
+      # trigger/entry boundary, executed (not merely compiled) on Mesa's build.
+      # `spark_double_as_enters` is upstream's own battery for the settlement
+      # commit: ordinary and delayed observers across a paused answer, the
+      # simultaneous-entry cohort, Hushbringer suppression, replacement
+      # ownership, APNAP across resumed seats and persisted restore at the
+      # pause. The rest are the modules the same 25 commits added.
+      - name: Assemble and execute the UP-139 trigger-settlement selection
+        run: |
+          set -euo pipefail
+          modules=(
+            spark_double_as_enters brass_infiniscope_delayed_gain horde_census_control
+            library_top_arrangement issue_11473_scute_swarm_trigger_order_shortcut
+            general_marhault_stale_trigger spined_sliver_self_block_stale_trigger
+            spined_sliver_blockers xira_death_payload_draws_and_tokens
+            selfcraft_reflexive_tail_gates_draw library_search_this_way
+            library_search_this_way_peers search_prohibition_subject
+            lashknife_barrier_damage_scope she_hulk_wallbreaker
+            beastmasters_magemark_blocked_attacker scarlet_witch_look_exile_cast
+            gonti_night_minister_exiler issue_11503_frenetic_sliver
+            loop_shortcut_representable_count
+          )
+          for m in support rules "${modules[@]}"; do
+            printf '#[path = "integration/%s.rs"]\nmod %s;\n' "$m" "$m"
+          done > crates/phase-engine/tests/mesa_phase_up139.rs
+          set -o pipefail
+          cargo test --locked -p phase-engine --test mesa_phase_up139 -- --list 2>&1 \
+            | tee /tmp/up139-list.log > /tmp/up139-list.txt
+          # One nominal name per behaviour the mission asked to prove, so an
+          # empty or silently renamed module cannot pass as coverage.
+          for name in \
+            spark_double_painter_counter_pause_then_color_then_observer_once \
+            spark_double_counter_pause_survives_persisted_restore \
+            later_co_entrant_suppressor_governs_the_whole_token_entry_event \
+            later_co_entrant_suppressor_survives_persisted_restore_at_the_pause \
+            suppressed_token_entry_event_does_not_spend_a_once_each_turn_limit \
+            delayed_enters_observer_waits_for_the_completed_token_entry_event \
+            counter_ordering_answers_do_not_split_one_or_more_token_observers \
+            resumed_seat_legs_keep_one_simultaneous_entry_event \
+            declined_final_seat_keeps_the_opponents_entry_apart_from_the_casters \
+            a_restore_at_the_pause_refuses_forged_entry_hold_metadata \
+            brass_infiniscope_gain_waits_for_the_x_spell \
+            self_block_stale_trigger_pumps_nothing_after_bounce_and_reblock \
+            stale_block_trigger_pumps_nothing_after_bounce_and_reblock \
+            ransack_settles_both_piles_and_retires_a_reordered_reveal \
+            two_scute_swarms_swapped_scutes_offers_shortcut; do
+            grep -Fq "$name: test" /tmp/up139-list.txt || {
+              echo "Missing required UP-139 test: $name" >&2
+              exit 1
+            }
+          done
+          for module in "${modules[@]}"; do
+            grep -qE "^ *$module::" /tmp/up139-list.txt || {
+              echo "UP-139 module $module registered no tests" >&2
+              exit 1
+            }
+          done
+          registered=$(grep -c ': test' /tmp/up139-list.txt || true)
+          echo "registered: $registered tests"
+          test "$registered" -ge 120 || {
+            echo "UP-139 registered only $registered tests, expected at least 120" >&2
+            exit 1
+          }
+          bun scripts/phase-source-run.ts mesa_phase_up139 "${modules[@]/%/::}" \
+            2>&1 | tee /tmp/up139-exec.log
       - if: always()
         uses: actions/upload-artifact@v4
         with:

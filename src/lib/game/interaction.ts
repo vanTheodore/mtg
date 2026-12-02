@@ -34,6 +34,43 @@ export function targetWindowPlayer(s: EngineSnapshot | null): PlayerId | null {
   const player = (waiting.data as { player?: unknown } | undefined)?.player;
   return typeof player === 'number' ? player : s.viewer;
 }
+/**
+ * UP-139 (Phase 0.138.0): las dos decisiones nuevas del pin que publican una
+ * acción de un solo asiento. `WaitingFor::LibraryTopArrangement` nombra a su
+ * `chooser` y `WaitingFor::ChooseDrawStepOrder` a su `player`; el snapshot
+ * transporta `legal.actions` para el asiento autorizado, pero ambas llegan a
+ * los dos asientos como cualquier prompt de la mesa. Sin esta regla la interfaz
+ * ofrecería a un asiento un botón que el motor rechaza por autoridad.
+ *
+ * Es la misma forma que `targetWindowPlayer`: una sola función, derivada del
+ * campo que el propio motor publica, y ninguna tabla paralela en los paneles.
+ */
+const SEAT_SCOPED_ACTIONS: Record<string, string[]> = {
+  LibraryTopArrangement: ['ArrangeLibraryTop'],
+  ChooseDrawStepOrder: ['ChooseDrawStepPlayer']
+};
+export function promptActor(s: EngineSnapshot | null): PlayerId | null {
+  const waiting = s?.state.waiting_for;
+  if (!s || !waiting || !(waiting.type in SEAT_SCOPED_ACTIONS)) return null;
+  const data = waiting.data as { chooser?: unknown; player?: unknown } | undefined;
+  const actor = waiting.type === 'LibraryTopArrangement' ? data?.chooser : data?.player;
+  return typeof actor === 'number' ? actor : null;
+}
+/**
+ * Filtra de la lista legal sólo las acciones que pertenecen a un prompt de un
+ * asiento y no al que está mirando. Todo lo demás pasa intacto: la garantía de
+ * UX-DECISION 1.1 (ninguna acción legal desaparece) sigue viva para el asiento
+ * autorizado, y para el otro asiento la acción simplemente no existe.
+ */
+export function actionsForViewer(actions: GameAction[], s: EngineSnapshot | null, viewer: PlayerId): GameAction[] {
+  const waiting = s?.state.waiting_for;
+  if (!waiting) return actions;
+  const scoped = SEAT_SCOPED_ACTIONS[waiting.type];
+  if (!scoped) return actions;
+  const actor = promptActor(s);
+  if (actor === null || actor === viewer) return actions;
+  return actions.filter((a) => !scoped.includes(a.type));
+}
 export const isManaPrompt = (s: EngineSnapshot | null) => ['ManaPayment', 'ManaAbilityManaPayment', 'ManaSourceSelection', 'UnlessPayment'].includes(s?.state.waiting_for.type ?? '');
 export const isManaAction = (a: GameAction) => ['TapLandForMana', 'ActivateManaSource', 'ActivateAbility'].includes(a.type);
 export function actionObjectId(a: GameAction): ObjectId | undefined {
