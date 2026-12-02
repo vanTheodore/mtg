@@ -23,3 +23,4 @@ vendor/
 .cache/
 # Chromium fetched from npm for Linux E2E (scripts/fetch-chromium.ts).
 evidence/ux-combat/
+evidence/ux-combat-declaration/

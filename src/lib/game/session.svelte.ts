@@ -3,7 +3,7 @@ import { SvelteMap } from 'svelte/reactivity';
 import { EngineClient, isSnapshot } from '#lib/engine/client.ts';
 import { ENGINE_PROTOCOL_VERSION, type AttackTarget, type EnginePhaseStop, type EnginePriorityPassingMode, type EngineReply, type EngineSnapshot, type GameAction, type ObjectId, type PlayerId, type StoredAutoPassMode, type TargetRef } from '#lib/engine/types.ts';
 import {
-  attackDeclaration, attackTargets, blockDeclaration, blockTargets, cancelCastAction, chooseXAction,
+  attackDeclaration, attackTargets, blockDeclaration, blockTargets, canSelectObject, cancelCastAction, chooseXAction,
   decideOptionalEffect, decideTribute, defaultOrder, defaultX, digPrompt as readDigPrompt, digReady as isDigReady,
   discardSelection,
   discardPrompt as readDiscardPrompt, manaActions,
@@ -28,9 +28,9 @@ import { summarizeEvents, type HistoryEntry } from './events.ts';
 import { classifyDispatch, dispatchExpectationMatches, type DispatchExpectation, type DispatchOutcome } from './dispatchOutcome.ts';
 import {
   blockAssignmentCheck,
+  blockCapacity,
   combatAuthority,
-  combatRefusal,
-  isCombatDeclarationAction,
+  combatDispatchRefusal,
   type BlockDraft
 } from './combat.ts';
 import {
@@ -804,11 +804,13 @@ class GameSession {
     // asiento equivocado no se manda a Phase. El motor la rechazaría igual, pero
     // el jugador vería «Phase no acepta esa elección» sobre algo que nunca fue
     // suyo; aquí el mensaje dice la verdad y el borrador queda intacto.
-    const authority = combatAuthority(this.snapshot);
-    const refusal = isCombatDeclarationAction(action) ? combatRefusal(authority) : null;
+    // Autoridad y obsolescencia se deciden en un solo sitio (`combat.ts`), tanto
+    // para la declaración enviada desde el asiento equivocado como para la que
+    // el asiento correcto confirma cuando la ventana ya cambió o desapareció.
+    const refusal = combatDispatchRefusal(this.snapshot, action);
     if (refusal) {
-      this.error = refusal;
-      return Promise.resolve({ kind: 'rejected', code: 'not_your_window', message: refusal } as DispatchOutcome);
+      this.error = refusal.message;
+      return Promise.resolve(refusal as DispatchOutcome);
     }
     // A user action takes precedence over an unsent recommendation. The gate's
     // ticket is checked again at the queue's send boundary, not just when its
@@ -838,7 +840,10 @@ class GameSession {
     const current = this.blocks[String(blocker)] ?? [];
     if (current.includes(attacker)) return true;
     this.blocks = { ...this.blocks, [String(blocker)]: [...current, attacker] };
-    this.selected = null;
+    // Si a la bloqueadora le queda cupo se mantiene seleccionada: encadenar
+    // varios atacantes no exige volver a elegirla, ni aquí ni en el campo.
+    const used = (this.blocks[String(blocker)] ?? []).length;
+    this.selected = used < blockCapacity(s, blocker) ? blocker : null;
     return true;
   }
 
@@ -887,14 +892,23 @@ class GameSession {
         const [blocker, attacker] = next.assignment;
         if ((this.blocks[String(blocker)] ?? []).includes(attacker)) this.unassignBlock(attacker, blocker);
         else this.assignBlock(attacker, blocker);
+        // `assignBlock` conserva la bloqueadora si le queda cupo; el campo debe
+        // reflejar lo mismo que la hoja, sin una segunda regla.
+        if (this.selected === null && (this.blocks[String(blocker)] ?? []).length < blockCapacity(s, blocker) && combatAuthority(s).canAct) {
+          this.selected = blocker;
+        }
       }
       return;
     }
     if (w.type === 'DeclareAttackers' && attackTargets(s, id).length) {
-      if (this.selected === id) { this.selected = null; return; }
-      this.selected = id;
       const destinations = attackTargets(s, id);
-      if (destinations.length === 1) this.attacks = { ...this.attacks, [id]: destinations[0] };
+      const declared = Object.prototype.hasOwnProperty.call(this.attacks, String(id));
+      if (this.selected === id) { this.selected = null; return; }
+      // Un atacante ya declarado con un único destino se deselecciona con el
+      // mismo gesto; con varios destinos el gesto reabre la elección de destino.
+      if (declared && destinations.length === 1) { this.removeAttack(id); return; }
+      this.selected = id;
+      if (destinations.length === 1 && !declared) this.attacks = { ...this.attacks, [id]: destinations[0] };
       return;
     }
     const mana = manaActions(s, id);
@@ -2842,6 +2856,10 @@ class GameSession {
       this.attackPicker = null;
     }
     if (this.snapshot?.revision !== reply.revision) {
+      // `selected` es la única selección intermedia de la mesa: si la ventana
+      // cambió, o la carta ya no ofrece nada en la nueva, no puede sobrevivir.
+      const windowChanged = this.snapshot?.state.waiting_for.type !== reply.state.waiting_for.type;
+      if (this.selected !== null && (windowChanged || !canSelectObject(reply, this.selected))) this.selected = null;
       this.attacks = {}; this.blocks = {}; this.choosing = []; this.searched = []; this.dug = []; this.zonePick = [];
       this.optionalRemember = false; this.optionalSameCard = false; this.payEntry = null; this.revealPick = null; this.revealPicks = []; this.pairPick = null; this.untapSubsetPick = []; this.payCostPick = []; this.phyrexianPick = [];
       this.scryKeep = [];

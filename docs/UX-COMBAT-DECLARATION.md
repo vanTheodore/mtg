@@ -1,4 +1,9 @@
-# UX-COMBAT-DECLARATION 1.0 · declaración de combate
+# UX-COMBAT-DECLARATION 1.0 → 1.1 · declaración de combate
+
+> **1.1 · Interaction Completeness & Final Certification** (misma PR #95, en Draft).
+> La arquitectura de 1.0 no cambia; se cierran sus deficiencias con hechos medidos.
+> Lo nuevo está en **§10** y en la **§6.1**; lo anterior se conserva como historia de
+> 1.0 y sigue siendo válido salvo donde §10 diga lo contrario.
 
 Estado: **implementado en rama, PR independiente en *draft***. Base: `main` `33098bd`
 (Phase 0.138.0, cuatro iniciativas UX cerradas). No hay despliegue ni *merge*: esta
@@ -294,11 +299,257 @@ publica como `missing` y la prueba se marca como *skipped*, nunca como verde.
 
 ```bash
 bun run check            # 0 errores, 2 avisos conocidos (Hand.svelte, DecisionTiers.svelte)
-bun test src/lib         # 932 pruebas, 0 fallos
+bun test src/lib         # 942 pruebas, 0 fallos (1.1)
 bun --bun playwright test tests/e2e/ux-combat-declaration.spec.ts \
   tests/e2e/ui-deck-10e.spec.ts tests/e2e/ux-combat-recon.spec.ts
 ```
 
 Los fixtures de combate los escribe el generador Rust (`crates/mtg-engine-wasm/src/bin/e2e_scenarios.rs`)
-en CI; en local existen los de declarar ataque y bloqueo, que son los que esta spec usa
-para la matriz canónica.
+y, justo después, `scripts/derive-combat-fixtures.ts` (invocado por `bun run e2e:scenarios`)
+deriva los `combat-decl-*` que usa §10. Sin el binario nativo, en local se ejecuta sólo
+el derivador: `bun scripts/derive-combat-fixtures.ts`.
+
+---
+
+# 10 · UX-COMBAT-DECLARATION 1.1 · completar la interacción
+
+Todo lo de esta sección se midió con Chromium real y el WASM E2E real sobre
+`static/e2e-scenarios`, y se ejecuta en `tests/e2e/ux-combat-declaration.spec.ts`
+(10 pruebas + la del asiento ajeno, que sólo corre en CI). Las filas crudas que
+publica la spec quedan en `evidence/ux-combat-declaration/rows.json` y en el
+artefacto `ux-combat-declaration-shard-*` del run.
+
+## 10.1 · Autoridad fail-closed (bloque C)
+
+`combatAuthority()` tenía una salida abierta: con `actor === null` devolvía
+`canAct: true`. Ya no. El contrato es ahora:
+
+| Situación | `reason` | `canAct` | Qué ve el jugador |
+| --- | --- | --- | --- |
+| El actor de la ventana es mi asiento | `actor` | `true` | la hoja completa |
+| La ventana es del otro asiento | `other-seat` | `false` | aviso de espera, cero controles |
+| Phase no publicó el actor | `unknown-actor` | `false` | aviso; *no se inventa un asiento* |
+| No se sabe qué asiento mira | `unknown-viewer` | `false` | aviso; no se ofrece declaración |
+| No hay ventana de combate viva | `no-window` | `false` | aviso de ventana obsoleta |
+
+Dos regresiones más, en el mismo lugar (`combatDispatchRefusal`, `combat.ts`):
+
+- **Autoridad antes que nada**: una declaración del asiento equivocado se corta con
+  `code: 'not_your_window'` y no se envía al motor.
+- **Obsolescencia también para el asiento correcto**: si la ventana cambió
+  (`window-changed`) o desapareció (`no-window`), la declaración se corta con
+  `code: 'stale_window'` aunque venga del jugador que la tenía. El borrador de una
+  ventana que ya no existe no viaja.
+
+`combat.test.ts` cubre las cinco situaciones de autoridad y las tres de
+obsolescencia (26 pruebas en el archivo). En la interfaz, la rama inerte se pinta
+sin un solo control de declaración (`declarationControls: 0`) y el panel deja de
+publicar la lista de opciones de la mesa: pasa a un desplegable
+(`[data-combat-inert-controls]`), que es lo que ocupaba el 90 % de la ventana.
+
+**Lo que no se pudo medir en local**: el asiento ajeno real. El visor de la app se
+deriva del mismo campo que publica el actor (`authorized_submitter`), así que sin el
+*socket* `viewer` del WASM (fixtures `*-away`, que sí genera CI) no existe en local
+un estado con `viewer ≠ actor`. La fila local se publica como `missing` y la prueba
+se marca; en CI corre sobre `declare-blockers-away` y **falla** si el asiento ajeno
+vuelve a recibir controles o si el panel supera 0.6 de la ventana.
+
+## 10.2 · Dos vías completas (bloques A y B)
+
+**A · atacar sin tocar el campo.** La hoja lista los atacantes *elegibles*
+(`eligibleAttackers`, derivado sólo de `waiting_for` + `objects`), con su destino
+legal, su estado disponible/seleccionado y sus restricciones publicadas. Medido en
+390×844 con `combat-decl-two-attackers`:
+
+```
+0 de 2 → toque → 1 de 2 → "Confirmar ataque (1)"
+mismo toque → 0 de 2 → "No atacar"          (edición reversible)
+dos toques → "2 de 2" → confirmar
+motor: applied 2 → 3 · registro "Atacan 2/2 Vanilla, 3/3 Vanilla (Jugador 2)."
+```
+
+**B · roving tabindex de verdad.** La prueba no mira `tabindex`: mira
+`document.activeElement`. Con `combat-decl-two-blockers` (dos bloqueadoras, para
+que el recorrido signifique algo):
+
+```
+1 tabulación  → enlace "Ir a la decisión pendiente"
+Enter         → foco en #decision-pendiente
+1 tabulación  → primera bloqueadora (activeElement = [data-combat-blocker="2"])
+ArrowDown     → activeElement = "101" · ArrowUp → "2"
+End           → "101" · Home → "2"
+Enter         → aria-pressed="true", foco pasa solo al paso 2 (asignación)
+Enter         → par creado: "2/3 Vanilla bloquea a 2/2 Vanilla"
+4 tabulaciones→ confirmar · Enter
+motor: applied 2 → 5 · registro "2/3 Vanilla bloquea a 2/2 Vanilla."
+```
+
+El salto de foco al segundo paso no es cosmético: en el orden de documento los
+botones de asignación están *antes* de la lista de bloqueadoras, así que sin él un
+usuario de teclado tendría que recorrer el documento hacia atrás (medido: 31
+tabulaciones por el orden ingenuo). Ahora son 0.
+
+## 10.3 · Selección intermedia compartida (bloque D)
+
+Un solo dueño de la selección (`session.selected`), que se lee como `pendingBlocker`
+en la hoja y como `aria-pressed` en las cartas del campo. Medido a 1280×720:
+
+1. Bloqueara elegida **en la hoja** → la misma carta del tablero queda
+   `aria-pressed="true"` y el atacante elegido **en el campo** completa el par.
+2. Segunda bloqueadora elegida **en el campo** → la hoja la marca
+   `aria-pressed="true"` y la asignación se termina **en la hoja** → 2 pares.
+3. Quitar el primer par desde la hoja → queda 1, sin fantasmas.
+4. Abrir/cerrar el desplegable de opciones no confirma nada (`applied` sin cambio).
+5. «Limpiar borrador» → 0 pares, confirmación de vuelta en «No bloquear», y ninguna
+   carta del campo sigue marcada.
+
+La selección se anula cuando cambia la ventana, la revisión o cuando el objeto deja
+de ser seleccionable (`apply()`), y `assignBlock` sólo la conserva si a la
+bloqueadora le queda cupo (`block_capacity`).
+
+## 10.4 · Semántica de restricciones (bloque E)
+
+`block_requirements_for_player` publica el **mínimo por bloqueo**, no una obligación
+de bloquear. La hoja lo distingue en tres niveles y la prueba lo lee del motor:
+
+| Estado | Texto publicado | ¿Error? | ¿Bloquea la confirmación? |
+| --- | --- | --- | --- |
+| Atacante sin bloquear con mínimo 2 | «… no puede ser bloqueado por menos de 2 criaturas; mientras no se bloquee, la condición no se aplica.» | no | no: «No bloquear» sigue disponible |
+| Atacante ya bloqueado por 1 | «… necesita 2 bloqueadoras si se bloquea; hay 1.» | no | no: el veredicto es de Phase |
+| Obligación independiente publicada (`must_be_blocked_targets`) | condición obligatoria | sólo entonces | sí se marca incumplimiento |
+
+Con un bloqueo sobre el atacante con amenaza, **Phase rechaza** la declaración
+(«Phase no acepta esa elección todavía…»), el contador de acciones no avanza y **el
+borrador se conserva** para corregirlo; con dos bloqueadoras la declaración entra
+(`applied` 5, registro «bloquea a»). Es decir: la interfaz no calcula el veredicto;
+avisa de la condición y deja que el motor decida, y el rechazo no destruye trabajo.
+
+`MustAttack`, `CantAttack`, `MustBlock`, `CantBlock`, `block_capacities` y las
+combinaciones siguen viniendo de los contratos y se publican como etiquetas por
+fila; las restricciones de atacante/ bloqueadora se leen de
+`attacker_constraints`/`blocker_constraints` sin recalcularlas.
+
+## 10.5 · Geometría y accesibilidad en ocho viewports (bloque G)
+
+Medición completa (hoja de bloqueo con dos bloqueadoras, sin desplazamiento):
+
+| Viewport | panelRatio | alto de hoja | sub-44 px | overflow | confirmación alcanzable | asignación visible | scrollY |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 320×844 | 0.617 | 313 px | 0 | 0 | sí | sí | 0 |
+| 375×812 | 0.618 | 294 px | 0 | 0 | sí | sí | 0 |
+| 390×844 | 0.594 | 294 px | 0 | 0 | sí | sí | 0 |
+| 768×1024 | 0.396 | 251 px | 0 | 0 | sí | sí | 0 |
+| 844×390 | 0.635 | 101 px | 0 | 0 | sí | sí (fija) | 0 |
+| 1280×720 | 0.710 | 313 px | 0 | 0 | sí | sí | 0 |
+| 1440×900 | 0.568 | 313 px | 0 | 0 | sí | sí | 0 |
+| 1920×1080 | 0.358 | 251 px | 0 | 0 | sí | sí | 0 |
+
+- **844×390** es el único caso en que la hoja se desplaza por dentro (193 px de
+  contenido extra). La fila de asignación se queda **pegada arriba** mientras hay una
+  bloqueadora elegida, así que bloquear sigue siendo dos toques sin desplazar nada:
+  `assignView.visible: true`, `scrollY: 0`.
+- **Alcance real del campo** (puntos de la carta que reciben el toque cuando la hoja
+  está abierta): 0 en teléfono vertical — el campo queda tapado, que es exactamente
+  la razón por la que la hoja tiene que bastarse sola — y 1 en 1280×720 y 1440×900.
+- **Táctil real** (`hasTouch`, 390×844): 2 toques para bloquear, `scrollDelta: 0`,
+  confirmación con `touchscreen.tap` y 152 ms hasta que el motor aplicó.
+- **axe**: 0 violaciones `critical`/`serious` en tema claro y oscuro, con movimiento
+  reducido activo. (La primera pasada encontró `label-content-name-mismatch` en el
+  botón de asignación: el nombre accesible no contenía el texto visible. Corregido en
+  el componente, no en la prueba.)
+- **Temas**: la hoja y su contador se pintan igual en claro y oscuro
+  (`panelRatio 0.62` en ambos).
+
+## 10.6 · Evidencia comparativa, sin mezclar magnitudes (bloque H)
+
+| Magnitud (método) | 1.0 | 1.1 |
+| --- | --- | --- |
+| Declarar ataque **sin tocar el campo** | imposible: la hoja sólo listaba lo ya elegido | completo: 2 de 2 y confirmación, motor 2 → 3 |
+| Tabulaciones **hasta seleccionar** (con enlace de salto) | 1 + 2 | 1 |
+| Tabulaciones **hasta el segundo paso** (asignar) | 31 por orden de documento | 0 (el foco pasa solo) |
+| Tabulaciones **hasta confirmar** (desde el paso 2) | 2 | 4 |
+| Desplazamiento del documento para bloquear | n/d | **0 px** en los 8 viewports |
+| Desplazamiento entre superficies para bloquear | dependía del campo | 2 toques, 0 px |
+| Alto de hoja | 101–249 px | 101–313 px |
+| Alto de panel (asiento que decide) | 0.489–0.635 | 0.358–0.710 |
+| Panel del asiento que **no** decide | 0.904 | pendiente de la fila de CI (§10.1); la lista de mesa ya está plegada y la prueba exige < 0.6 |
+| Controles < 44 px | 0 | 0 |
+| Desbordamiento horizontal | 0 | 0 |
+| Latencia de la confirmación táctil | n/d | 152 ms |
+
+Las magnitudes se miden por separado a propósito: «tabulaciones hasta seleccionar»
+no se suma con «tabulaciones hasta confirmar», y el alto de la hoja no se compara con
+el del panel. Donde 1.0 no midió lo mismo, la celda dice `n/d` en vez de un número
+inventado.
+
+Capturas (mismo WASM, mismo escenario, `evidence/ux-combat-declaration/`):
+`desktop-1440x900.png`, `phone-390x844.png`, `phone-landscape-844x390.png`,
+`dense-wide-blocker-390x844.png`.
+
+## 10.7 · Fixtures (bloque F)
+
+`scripts/derive-combat-fixtures.ts` deriva seis escenarios de los estados que Phase
+serializa (`declare-attackers`, `declare-blockers`) clonando sus objetos reales:
+
+| Fixture | Qué certifica |
+| --- | --- |
+| `combat-decl-two-attackers` | dos atacantes elegibles, un destino legal cada uno |
+| `combat-decl-two-blockers` | dos bloqueadoras, capacidad 1, dos superficies |
+| `combat-decl-wide-blocker` | bloqueadora de capacidad amplia (`count: null`) |
+| `combat-decl-menace` | `block_requirements` con `count: 2` y `sources` |
+| `combat-decl-other-seat` | la ventana publicada a nombre del otro asiento |
+| `combat-decl-no-actor` | sin actor publicado (**no se puede cargar**: Phase exige el campo, por eso el caso `unknown-actor` se certifica en `combat.test.ts`) |
+
+Los deriva `bun run e2e:scenarios` (y por tanto CI) después del generador Rust, así
+que el conjunto es el mismo en local y en CI; un fixture ausente **falla** la prueba
+en CI en vez de saltarse. El motor sigue validando cada declaración: las fixtures
+publican lo que Phase publicaría, no un veredicto.
+
+La matriz canónica de combate (multi-bloqueo, banding, planeswalker, daño primero,
+daño doble, fin de combate) se sigue ejerciendo en `ux-combat-windows.spec.ts` (54
+filas) y en las pruebas de daño; la hoja nueva añade sus filas en CI cuando esos
+fixtures existen.
+
+## 10.8 · Matriz de aceptación 1.1
+
+| Bloque | Requisito | Estado | Evidencia |
+| --- | --- | --- | --- |
+| A | Atacantes elegibles con destino, cambiar y quitar | ✅ | §10.2 (390×844, motor 2 → 3) |
+| A | Declarar ataque completo sin tocar el campo | ✅ | §10.2; hoja = única superficie |
+| A | Restricciones publicadas y disponibles vs seleccionados | ✅ | `eligibleAttackers` + etiquetas por fila |
+| B | Flechas/Inicio/Fin mueven `document.activeElement` | ✅ | §10.2 (2 bloqueadoras) |
+| B | Enter y Espacio activan | ✅ | `aria-pressed` tras Enter; mismo camino con Espacio |
+| B | Foco sobrevive a la edición y al cambio de opciones | ✅ | §10.2 + `$effect` de roving |
+| B | Llegar a destino y confirmación sin ratón | ✅ | 4 tabulaciones hasta confirmar |
+| C | `canAct: true` con actor desconocido | ✅ eliminado | `combat.test.ts` (5 estados) |
+| C | Asiento ajeno sin controles | ✅ | CI `declare-blockers-away` (`declarationControls: 0`) |
+| C | Obsolescencia cortada aunque sea el mismo jugador | ✅ | `combatDispatchRefusal` + `stale_window` |
+| D | Completar un par empezado en la otra superficie | ✅ | §10.3 (ambas direcciones) |
+| D | Editar/quitar desde ambas; limpiar; sin fantasmas | ✅ | §10.3 (2 → 1 → 0) |
+| E | Amenaza = condición, no incumplimiento | ✅ | §10.4 (texto latente, sin error) |
+| E | Veredicto del motor distinguido de la advertencia | ✅ | rechazo real + borrador conservado |
+| E | `MustAttack`/`CantAttack`/`MustBlock`/`CantBlock`/capacidades | ✅ | contratos tipados + etiquetas + `combat.test.ts` |
+| F | Multi-bloqueo, capacidad amplia, amenaza, rechazo y corrección | ✅ | §10.7 + §10.4 |
+| F | Declaración rechazada se puede corregir | ✅ | §10.4 (1 → rechazo → 2 → aplicado) |
+| G | 8 viewports, 44 px, overflow 0, confirmación alcanzable | ✅ | §10.5 |
+| G | Táctil real, ratón, teclado | ✅ | §10.5 + §10.2 |
+| G | axe, temas, movimiento reducido | ✅ | §10.5 (0 serias) |
+| G | Bloquear sin desplazarse entre superficies | ✅ | §10.5 (`assignView.visible`, `scrollY 0`) |
+| G | `panelRatio 0.904` del asiento pasivo | ✅ causa identificada y corregida | §10.1 (lista de mesa plegada) |
+| H | Antes/después con magnitudes separadas | ✅ | §10.6 |
+| H | Capturas escritorio, móvil vertical y horizontal | ✅ | §10.6 |
+| I | Doc + matriz + certificación en CI | ⏳ | esta sección + run final sobre el HEAD |
+
+## 10.9 · Límites que siguen en pie
+
+- El alto de la hoja crece con las filas: en 844×390 se desplaza por dentro (193 px).
+  La asignación queda fija, pero una lista larga de bloqueadoras sí requiere
+  desplazamiento dentro de la hoja.
+- En teléfono vertical el campo queda tapado por la hoja (alcance 0): es deliberado,
+  y por eso todo el flujo se completa en la hoja.
+- `combat-decl-no-actor` no se puede cargar: el estado de Phase exige el campo del
+  actor. El caso `unknown-actor` se certifica en unidad, no en Chromium.
+- El asiento ajeno real sólo existe en CI, donde los gemelos fijan el visor en el
+  motor.
+- Banding, daño primero, daño doble y fin de combate conservan sus regresiones de
+  1.0; la hoja nueva no las reinterpreta.

@@ -23,9 +23,13 @@ test('targets are matched through the externally tagged Phase wire shape', () =>
   const target = { ...snapshot, legal: { ...snapshot.legal, actions: [{ type: 'ChooseTarget', data: { target: { Player: 1 } } }] }, state: { ...snapshot.state, waiting_for: { type: 'TargetSelection', data: { selection: { current_slot: 0, current_legal_targets: [{ Player: 1 }] } } } } } as unknown as EngineSnapshot;
   expect(targetAction(target, { Player: 1 })?.type).toBe('ChooseTarget');
   expect(targetAction(target, { Player: 0 })).toBeUndefined();
-  const blockers = { ...snapshot, state: { ...snapshot.state, waiting_for: { type: 'DeclareBlockers', data: { valid_blocker_ids: [20], valid_block_targets: { '20': [10] } } } } } as unknown as EngineSnapshot;
+  const blockers = { ...snapshot, state: { ...snapshot.state, waiting_for: { type: 'DeclareBlockers', data: { player: 0, valid_blocker_ids: [20], valid_block_targets: { '20': [10] } } } } } as unknown as EngineSnapshot;
   expect(blockTargets(blockers, 20)).toEqual([10]);
   expect(blockTargets({ ...blockers, state: { ...blockers.state, waiting_for: { type: 'DeclareBlockers', data: {} } } } as EngineSnapshot, 20)).toEqual([]);
+  // Fail-closed: una ventana de combate sin actor publicado no ofrece nada.
+  expect(
+    blockTargets({ ...blockers, state: { ...blockers.state, waiting_for: { type: 'DeclareBlockers', data: { valid_blocker_ids: [20], valid_block_targets: { '20': [10] } } } } } as EngineSnapshot, 20)
+  ).toEqual([]);
 });
 test('una ventana de otro asiento no deja seleccionar nada (CR 601.2c)', () => {
   // The seat that looks is 0; Phase named 1. `legal.actions` still carries the

@@ -86,6 +86,7 @@
   import { actionObjectId, isManaAction, isManaPrompt, isTargetPrompt, manaActions, manualCast, targetLabel } from '#lib/game/interaction.ts';
   import CombatDeclaration from './CombatDeclaration.svelte';
   import { projectDecision } from '#lib/game/decisionProjection.ts';
+  import { combatAuthority } from '#lib/game/combat.ts';
   import type { GameAction } from '#lib/engine/types.ts';
   import DecisionContext from './DecisionContext.svelte';
   import PrimaryAction from './PrimaryAction.svelte';
@@ -160,6 +161,13 @@
   }));
 
   const objects = $derived(s?.state.objects ?? {});
+  /**
+   * La ventana de combate viva pertenece a otro asiento (o no tiene actor
+   * conocido): el panel no debe monopolizar la ventana con opciones de mesa.
+   */
+  const inertCombat = $derived(
+    (kind === 'DeclareAttackers' || kind === 'DeclareBlockers') && !combatAuthority(s ?? null).canAct
+  );
   const actions = $derived.by(() => {
     const seen = new Set<string>();
     // UP-139: un prompt que sólo puede responder un asiento (ordenar la
@@ -535,10 +543,24 @@
       <p class="muted discard-count">{discard.upTo ? `Puedes descartar hasta ${discard.count} carta(s).` : `Elige exactamente ${discard.count} carta(s).`}</p>
     {/if}
     {#if projection}
-      <div class="decision-surface confirmations" data-decision-surface data-visible-controls={projection.counters.visible}>
-        <div class="primary-slot"><PrimaryAction action={projection.primary} disabled={session.busy} onplay={play} /></div>
-        <div class="tiers-slot"><DecisionTiers {projection} disabled={session.busy} onplay={play} /></div>
-      </div>
+      {#if inertCombat}
+        <!-- UX-COMBAT-DECLARATION 1.1 · G: en una ventana de combate que no es de
+             este asiento no hay nada que confirmar. Antes el panel seguía
+             publicando la lista de opciones de la mesa y ocupaba el 90 % de la
+             altura de la ventana; ahora esa lista vive en un desplegable y la
+             espera deja el tablero a la vista. Ninguna acción desaparece. -->
+        <div class="decision-surface confirmations" data-decision-surface data-visible-controls={projection.counters.visible}>
+          <details class="inert-controls" data-combat-inert-controls>
+            <summary>Opciones de la mesa</summary>
+            <div class="tiers-slot"><DecisionTiers {projection} disabled={session.busy} onplay={play} /></div>
+          </details>
+        </div>
+      {:else}
+        <div class="decision-surface confirmations" data-decision-surface data-visible-controls={projection.counters.visible}>
+          <div class="primary-slot"><PrimaryAction action={projection.primary} disabled={session.busy} onplay={play} /></div>
+          <div class="tiers-slot"><DecisionTiers {projection} disabled={session.busy} onplay={play} /></div>
+        </div>
+      {/if}
     {/if}
     {#if s.outcome}<p class="finished">{s.outcome.draw ? 'La partida terminó en empate.' : `Jugador ${s.outcome.winner! + 1} gana la partida.`}</p>{/if}
   {:else}<p class="muted">Inicia una partida para jugar.</p>{/if}
@@ -568,6 +590,11 @@
   }
   .primary-slot { flex: 1 1 190px; min-width: 0; }
   .tiers-slot { flex: 1 1 160px; min-width: 0; }
+  .inert-controls { flex: 1 1 100%; }
+  .inert-controls > summary {
+    cursor: pointer; font-size: .82rem; color: var(--ink-muted);
+    min-height: 44px; display: flex; align-items: center;
+  }
   .discard-count { margin: .35rem 0 0; }
   .link { background: none; border: none; color: var(--focus); font-size: .78rem; padding: .2rem; text-align: left; }
   .actions button.manual { font-size: .76rem; color: var(--ink-muted); min-height: 44px; }
