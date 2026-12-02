@@ -494,27 +494,33 @@ el botón primario —o, si la ventana no tiene uno, el primer control habilitad
 | DeclareAttackers | ajeno | 1 | 5 / 5 | «No atacar» | **no** | **sí** |
 | DeclareBlockers | decide | 1 | 7 / 7 | «No bloquear» | sí | no |
 | DeclareBlockers | ajeno | 0 | 5 / 5 | «No bloquear» | **no** | **sí** |
-| AssignCombatDamage (varias bloqueadoras) | decide | 0 | 6 / 6 | — (no hay) | ⟨daño-own⟩ | ⟨daño-own⟩ |
-| AssignCombatDamage (varias bloqueadoras) | ajeno | 1 | 4 / 4 | — (no hay) | ⟨daño-away⟩ | ⟨daño-away⟩ |
-| AssignCombatDamage (arrollar) | decide | 0 | 6 / 6 | — (no hay) | ⟨arrollar-own⟩ | ⟨arrollar-own⟩ |
-| AssignCombatDamage (arrollar) | ajeno | 1 | 4 / 4 | — (no hay) | ⟨arrollar-away⟩ | ⟨arrollar-away⟩ |
-| AssignBlockerDamage (banding) | decide | 0 | 6 / 6 | — (no hay) | ⟨banding-own⟩ | ⟨banding-away⟩ |
-| AssignBlockerDamage (banding) | ajeno | 1 | 4 / 4 | — (no hay) | ⟨banding-away⟩ | ⟨banding-away⟩ |
+| AssignCombatDamage (varias bloqueadoras) | decide | 0 | 6 / 6 | — (no hay) | sí | no |
+| AssignCombatDamage (varias bloqueadoras) | ajeno | 1 | 4 / 4 | — (no hay) | no | no |
+| AssignCombatDamage (arrollar) | decide | 0 | 6 / 6 | — (no hay) | sí | no |
+| AssignCombatDamage (arrollar) | ajeno | 1 | 4 / 4 | — (no hay) | no | no |
+| AssignBlockerDamage (banding) | decide | 0 | 6 / 6 | — (no hay) | sí | no |
+| AssignBlockerDamage (banding) | ajeno | 1 | 4 / 4 | — (no hay) | no | no |
 
 Lo que esto demuestra, y lo que no:
 
 1. **La proyección por asiento funciona**: en las diez filas el `viewer` publicado es el del
    fixture, y el conjunto de acciones legales cambia con él (9 frente a 5 botones, 7 frente
    a 5, 6 frente a 4). No hay ni un caso de «mismo panel para los dos asientos».
-2. **El defecto de autoridad es real y reproducible**: en las dos ventanas de declaración el
+2. **El defecto de autoridad es real y reproducible, y está acotado**: en las **dos** ventanas de declaración el
    asiento ajeno recibe un botón primario **habilitado** con la misma etiqueta que el
    asiento que decide («No atacar», «No bloquear»), lo pulsa, y **el motor rechaza** con un
    aviso visible. No es una fuga de reglas —Phase decide y rechaza— pero sí un control
    ofrecido sin autoridad: fricción garantizada para el jugador que toca algo que no puede
    hacer. Coincide con lo previsto: los prompts de combate no están en `SEAT_SCOPED_ACTIONS`.
 3. **Las ventanas de daño no tienen botón primario**: `[data-decision-primary]` no existe en
-   `AssignCombatDamage` ni en `AssignBlockerDamage`. La única vía es la lista de candidatas
-   del panel, que es exactamente la que §13 mide: una sola opción.
+   `AssignCombatDamage` ni en `AssignBlockerDamage`; la única vía es la lista de candidatas
+   del panel, es decir la que §13 mide: una sola opción. Pulsando el primer control
+   habilitado, el asiento que decide **sí** avanza el motor (su candidata se llama «3 a 3/3
+   Vanilla, 3 a 3/3 Vanilla», «2 a 2/2 Vanilla, 4 de exceso a Jugador 2», «3 a 2/2
+   Vanilla») y el asiento ajeno **no**: sus cuatro botones son de automatización explícita
+   de Phase («Estándar», «Phase decide qué ventanas…»), no acciones de la ventana, y
+   pulsarlos no mueve el motor. **Aquí no hay fuga de autoridad**: el reparto no se le
+   ofrece al asiento que no decide.
 4. **Privacidad**: la región de mano dibuja una sola mano, la del visor, y las dos
    proyecciones de los fixtures de daño —que llevan una carta en cada mano— enseñan una
    carta cada una. Ninguna superficie publica la mano del otro asiento, y el registro no
@@ -547,17 +553,19 @@ dentro del viewport).
 
 Lectura y excepciones, que se documentan en vez de promediarse:
 
-- **32 px es el botón típico de las ventanas de daño** en 20 de las 24 combinaciones: por
-  debajo del mínimo de 44 px de D6. Los 44 px aparecen sólo donde la candidata de Phase
-  trae un texto más largo que ensancha el botón (arrollar en 320×844, 1280×720 y 1440×900).
-  Es decir: el tamaño del control **depende del texto de la candidata**, no del diseño.
+- **32 px es el botón típico de las ventanas de daño** en 21 de las 24 combinaciones: por
+  debajo del mínimo de 44 px de D6. Los 44 px aparecen sólo en la ventana de arrollar y sólo
+  en 320×844, 1280×720 y 1440×900 —no en los tres tamaños pequeños ni en el resto—, lo que
+  sugiere que el tamaño depende del texto de la candidata y de cómo parte la línea, no de
+  una regla de diseño.
 - **844×390 es el peor caso de la matriz**: el panel ocupa el 63.5 % del alto y no queda ni
   una carta del campo propio con muestras dentro del viewport (`na`). Es el mismo 0.635 de
   la auditoría aprobada, ahora medido también en las tres ventanas de daño.
 - **1920×1080 no es «mejor» que 1440×900**: con más píxeles, el campo propio vuelve a 0.00
   (D1 y D3) porque el tablero queda fuera de alcance en todos los puntos muestreados. No se
   interpreta: se deja como excepción medida y se comprueba en la misión de implementación.
-- **El campo rival siempre es alcanzable** (1.00 en las diez filas de la tabla de ventanas):
+- **El campo rival siempre es alcanzable** (1.00 en las ocho filas que tienen campo rival; las
+  dos de `declare-attackers` no tienen permanentes rivales y quedan en `na`):
   el problema no es el tamaño de la pantalla sino la posición y la ocultación del campo
   propio bajo el panel.
 - **Desbordamiento horizontal 0 px** en las 54 lecturas.

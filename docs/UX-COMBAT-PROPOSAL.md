@@ -53,8 +53,10 @@ Archenemy. Tampoco se toca el motor.
   conservan donde hacen falta y no se reescribe la infraestructura existente.
 - **Autoridad**: el asiento que no declara no ve botones de declaración. **Medido en el
   reconocimiento (D2)**: con el mismo estado abierto para los dos asientos, el asiento
-  ajeno recibe un botón primario habilitado con la misma etiqueta («No atacar», «No
-  bloquear»), lo pulsa y **el motor lo rechaza** con aviso visible. El defecto está
+  ajeno recibe en las **dos ventanas de declaración** un botón primario habilitado con la
+  misma etiqueta («No atacar», «No bloquear»), lo pulsa y **el motor lo rechaza** con aviso
+  visible. Las ventanas de daño sí están bien acotadas: al asiento ajeno no se le ofrece el
+  reparto, sólo controles de automatización que no mueven el motor. El defecto está
   reproducido; corregirlo es criterio de salida de UX-COMBAT-DECLARATION.
 - **Legalidad**: la lista de atacantes/bloqueadores se toma de `legal.actions`; ninguna
   criatura se añade o quita por regla propia.
