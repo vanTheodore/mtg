@@ -1,263 +1,274 @@
-# UX-COMBAT · reconocimiento de medición
+# UX-COMBAT · reconocimiento de medición (segunda iteración)
 
 Fase 3, paso 1 de `docs/UX-COMBAT-PROPOSAL.md`: **auditoría, no implementación**.
-No se ha tocado ningún componente, ningún estilo y ninguna garantía de UX-STACK 1.0,
-UX-PRIORITY, UX-DECISION o UX-TARGETING 1.1.
+No se ha tocado ningún componente, ningún estilo, ningún contrato de UI ni el motor.
+La PR **#94** sigue en *draft*.
 
 | Dato | Valor |
 | --- | --- |
 | Base | `main` = `9d31e03` (PR #93 documental, padres `5c15d70` + `24fba10`) |
 | Motor | Phase `0.138.0` (`caf6fad…`, tarball `e9389c95…`) |
-| Rama | `arena/7fa86d3d-mtg` (PR #94, **draft**) |
+| Rama | `arena/7fa86d3d-mtg` — PR **#94**, *draft* |
 | Único fichero de código | `tests/e2e/ux-combat-recon.spec.ts` (medición; no interfaz) |
-| Evidencia medida | CI de esta rama, run **`46802108205`** (verde: 15 jobs, `sha` del commit de mezcla `67fa4a2`) |
+| Evidencia medida | CI run **`46808360023`**, `sha` de mezcla **`752957b3e0ac65b41ce2c3078a5d1694431bcf65`** |
 | Despliegue | ninguno |
 
-El reconocimiento se apoya en tres fuentes, y cada afirmación de este documento dice
-de cuál viene:
+Tres fuentes, y cada afirmación dice de cuál viene:
 
-- **Contrato** — lo que el motor publica y Mesa consume: se lee en el árbol pinneado
-  (`crates/phase-engine/src/types/{game_state,actions}.rs`) y en `src/lib/`.
-- **Medida** — lo que ocurre en un navegador real con los fixtures del pin: sale de
-  la corrida de CI de esta rama (avisos `UX-COMBAT` del check-run) y de la
-  misma especificación ejecutada en local.
-- **Lectura** — comportamiento deducido del código, sin navegador. Siempre marcado.
+- **Contrato** — lo que el motor publica y Mesa consume: árbol pinneado
+  (`crates/phase-engine/src/types/{game_state,actions}.rs`, `ai_support/`) y `src/lib/`.
+- **Medida** — navegador real con los fixtures del pin, CI de esta rama.
+- **Lectura** — deducido del código, sin navegador. Siempre marcado.
 
 ---
 
-## §0 Cómo se mide
+## §0 Cómo se mide (versión corregida)
 
-`tests/e2e/ux-combat-recon.spec.ts` abre dos veces cada viewport —una con
-`declare-attackers` y otra con `declare-blockers`— por la URL pública
-`?e2e-scenario=<id>`, espera un `data-waiting` real y lee la mesa con una sola
-llamada a `page.evaluate`. No construye `GameAction`, no lee estado de Svelte, no
-usa canales internos: todo lo que se publica es lo que una persona vería.
+`tests/e2e/ux-combat-recon.spec.ts` abre cada viewport dos veces —`declare-attackers` y
+`declare-blockers`— por la URL pública `?e2e-scenario=<id>`, exige el `WaitingFor`
+**exacto** del fixture y lee la mesa con una sola llamada a `page.evaluate`. No
+construye `GameAction`, no lee estado de Svelte, no usa canales internos.
 
-Viewports (los seis de la evidencia UX-DECISION):
+**Superficies.** Las cartas se miden sólo dentro de las dos secciones de campo:
 
-| Viewport | Clase | Táctil |
+```css
+section.battlefield[data-side="player"]   /* campo propio */
+section.battlefield[data-side="opponent"] /* campo rival  */
+```
+
+Nunca `[data-card-id]` a secas: la mano, el cementerio y el exilio no son la mesa.
+Cada lectura publica `n`, `minSide`, alcanzabilidad por carta, `onScreen`, cuántas
+tienen opción de ataque (`[data-attack-options] > 0`), cuántas de bloqueo
+(`[data-block-options] > 0`) y cuántas están `Atacando` (`data-combat-role`).
+
+**Separación geometría / acción.** Son pruebas distintas:
+
+- *geometría*: lee y desplaza. No pulsa nada. Ninguna acción del juego.
+- *acción*: pulsa. No vuelve a medir accesibilidad después de confirmar.
+
+**Desplazamiento antes de actuar.** El contenedor que se mueve de verdad es
+`main.layout` (no la página: `windowScrollY` se queda en 0 en las 46 lecturas). Se
+desplaza la carta válida al centro y se espera a que el desplazamiento se estabilice
+—sin esperas fijas—, y sólo entonces se pulsa. Las lecturas «antes» y «después» se
+hacen **sobre el mismo estado**, comprobado con `data-actions-applied` y
+`data-waiting`: `stateDrift: 0` en las 18 comparaciones.
+
+**Latencia hasta el cambio visible.** Nada de `waitForTimeout(250)`: se sondea hasta
+que ocurre un cambio observable —`aria-pressed="true"` en la carta, la primaria pasa a
+«Confirmar ataque/bloqueos», o `data-actions-applied` avanza— y se publica el tiempo
+medido. Cuando el cambio no ocurre, se publica que no ocurrió.
+
+**Puntero por coordenadas.** Para apuntar a una carta se usa `page.mouse.click(x, y)` o
+`page.touchscreen.tap(x, y)` sobre un punto que `document.elementFromPoint` confirma que
+es la carta. **`locator.click()` no se usa para cartas**: comprueba accionabilidad y, si
+el elemento no es accionable, lo desplaza. Esa es la razón por la que la primera versión
+declaraba ataques con la carta tapada; hay una prueba dedicada (§4) que lo demuestra:
+`autoScrolledBy: 298` px y la carta pasa de 0 a 0,88 de alcance.
+
+**Viewports medidos.** 320×844, 375×812, 390×844, 768×1024, 1440×900 y 844×390. **No
+son exactamente los seis de UX-DECISION**: coinciden cuatro (320×844, 390×844, 1440×900,
+844×390); 375×812 y 768×1024 son presets de dispositivo, frente a los 375×844 y 768×900
+de la evidencia UX-DECISION. Unificar el conjunto es la decisión **D4**; hasta entonces
+las cifras no son comparables fila a fila con las de UX-DECISION.
+
+**Cómo se vuelve a leer.** Los números viajan como anotaciones del check-run con los
+títulos `UX-COMBAT attackers-open`, `attackers-scrolled`, `attackers-action`,
+`blockers-open`, `blockers-scrolled`, `blockers-rival`, `blockers-action`, `modalities` y
+`totals`. Van partidos porque una anotación se corta a ~4 KB y un paso admite diez.
+
+---
+
+## §1 Correcciones respecto de la primera iteración
+
+La primera versión de esta auditoría se ejecutó, publicó cifras y **algunas estaban
+contaminadas**. Se conservan aquí porque el documento tiene que dejar claro qué se
+corrigió y por qué.
+
+| Afirmación de la 1.ª iteración | Qué pasó | Cifra corregida |
 | --- | --- | --- |
-| 320×844 | teléfono pequeño | sí |
-| 375×812 | teléfono | sí |
-| 390×844 | teléfono | sí |
-| 768×1024 | tableta | sí |
-| 1440×900 | escritorio | no |
-| 844×390 | teléfono en horizontal | sí |
+| «El ratón declara en 6 de 6 viewports, 289–336 ms» | `locator.click()` desplazaba la carta hasta hacerla accionable: la medición de ratón incluía el auto-scroll de Playwright y una espera fija de 250 ms | En frío, el centro de la carta **sólo** está dentro de la carta en 768×1024 y 1440×900; en teléfono cae sobre el panel. Latencia real hasta `aria-pressed`: **7–29 ms**; hasta que el motor avanza: **49–102 ms** |
+| «Desplazamiento de 24–40 px para revelar la carta en teléfono» | El clic previo ya había desplazado 270–290 px; se medía el resto | **297–323 px** (`main.layout`), medidos sin ninguna acción previa |
+| «2 cartas en el campo» en `declare-blockers` | Se contaban todos los `[data-card-id]`: era 1 bloqueadora propia + 1 atacante rival | **1 y 1**, en campos distintos |
+| «Bloqueadora alcanzable 1,00 / atacante 0,00 al abrir» | El orden del array era el del DOM (primero el campo rival) | Al abrir en teléfono: **bloqueadora 0,00** (tapada) y **atacante 1,00** (alcanzable) |
+| «Alcance tras desplazar: 0,88» | Medición a mitad de la animación | **1,00** con el desplazamiento estabilizado |
+| «8 de 12 filas necesitan desplazar el contenedor» | Contaba filas y desplazamientos de forma ambigua | **9 de 12 lecturas** desplazaron; **8 de 12** no eran alcanzables al abrir (6 tapadas, 2 fuera de pantalla) |
+| «La autoridad del asiento ajeno está certificada» | No se midió nunca: sólo que el traspaso no está disponible | **No certificada**. Sólo se mide `handoffAvailable: false` (§5) |
 
-Lo que se mide en cada fila:
-
-- `horizontalOverflow` (px), `verticalScroll` (px), `panelHeightRatio` (alto de la
-  sección «Decisión pendiente» ÷ alto de ventana).
-- `panelButtons`, `smallestPanelButton` y `subFortyFour`: lado menor de cada control
-  visible del panel, con nombre, porque un 44 px medio no dice qué botón falla.
-- `smallestCardSide`, `cardTabIndex`, `cardOnScreen`.
-- `cardHittable`: 25 puntos de una rejilla 5×5 sobre cada carta del campo, resueltos
-  con `document.elementFromPoint`. Es la fracción de carta que un dedo alcanza **de
-  verdad**: si encima hay otra cosa, ese punto no cuenta.
-- `scroller`, `scrolledBy`, `pageScrollY`, `hittableAfterScroll`: qué contenedor se
-  desplaza y cuánto se recupera al desplazarlo.
-- `mouseDeclared`/`mouseMs`, `tapsToConfirm`, `coldTapDeclared`, `warmTapDeclared`,
-  `keyboardDeclared` + `tabsToCard`, `blockerDeclared`, `handoffAvailable`.
-
-Los números se pueden volver a leer sin abrir los registros (que este entorno no
-alcanza): viajan como anotaciones del check-run con los títulos `UX-COMBAT attackers`,
-`blockers`, `modalities` y `totals`. Van partidos en cuatro porque una anotación se
-corta a ~4 KB y un paso admite diez.
-
-**Límites, declarados de entrada.** No existe fixture de `AssignCombatDamage` ni de
-`AssignBlockerDamage` en `crates/mtg-engine-wasm/src/bin/e2e_scenarios.rs`, así que
-la superficie de asignación de daño **no se ha medido en navegador**: se describe por
-contrato y por lectura (§3). Tampoco existe fixture que proyecte una ventana de
-combate al asiento que no declara (§5). Crear cualquiera de los dos es una decisión
-de alcance, no un paso del reconocimiento: está en §8 como D1 y D2.
+Lo que **sí** se sostuvo: la hoja tapa el campo en los tres teléfonos verticales, el
+mismo toque declara después de desplazar (frío `false`, caliente `true`), la carta es un
+`role="button"` alcanzable por teclado, y no hay desbordamiento horizontal.
 
 ---
 
-## §1 Contratos de combate del motor
+## §2 Contratos de combate del motor
 
-Phase modela el combate como **dos decisiones de jugador** más un conjunto de
-**prompts de daño**, y publica además bastante información de restricciones:
+Phase publica **dos decisiones de combate** y **dos prompts de daño**, más información de
+restricciones:
 
 | Prompt (`WaitingFor`) | Quién decide | Carga útil |
 | --- | --- | --- |
-| `DeclareAttackers` | jugador activo | `valid_attacker_ids`, `valid_attack_targets`, `valid_attack_targets_by_attacker` (autoritativo; `None` = estado antiguo), `attacker_constraints` (must-attack / can't-attack, CR 508.1c/d) |
-| `DeclareBlockers` | jugador defensor | `valid_blocker_ids`, `valid_block_targets{bloqueadora: [atacante]}`, `block_requirements{atacante:{count}}` (menace y CR 509.1b), `blocker_constraints`, `must_be_blocked_targets`, `block_capacities` |
+| `DeclareAttackers` | jugador activo | `valid_attacker_ids`, `valid_attack_targets`, `valid_attack_targets_by_attacker` (autoritativo; `None` = estado antiguo), `attacker_constraints` (CR 508.1c/d) |
+| `DeclareBlockers` | jugador defensor | `valid_blocker_ids`, `valid_block_targets{bloqueadora: [atacante]}`, `block_requirements{atacante: {count}}` (menace, CR 509.1b), `blocker_constraints`, `must_be_blocked_targets`, `block_capacities` |
 | `AssignCombatDamage` | jugador activo | `attacker_id`, `total_damage`, `blockers: Vec<DamageSlot>`, `assignment_modes`, `trample`, `defending_player`, `attack_target`, `pw_loyalty`, `pw_controller` (CR 510.1c/d) |
-| `AssignBlockerDamage` | jugador activo | `blocker_id`, `total_damage`, `attackers: Vec<ObjectId>` (CR 510.1d, banding) |
+| `AssignBlockerDamage` | jugador activo | `blocker_id`, `total_damage`, `attackers` (CR 510.1d, banding) |
 
-Las respuestas correspondientes son `GameAction::DeclareAttackers { attacks, bands }`,
-`DeclareBlockers`, `AssignCombatDamage { mode, assignments, trample_damage,
-controller_damage }` y `AssignBlockerDamage { assignments }`.
+Respuestas: `GameAction::{DeclareAttackers, DeclareBlockers, AssignCombatDamage,
+AssignBlockerDamage}`.
 
-Dos hechos del contrato que condicionan todo lo demás:
+### Tres cosas que no son la misma
 
-1. **No hay prompt de orden de bloqueadoras.** MTG pide fijar el orden de asignación
-   de daño entre varias bloqueadoras (CR 509.2); Phase no publica esa decisión: la
-   resuelve dentro del reparto. Para Mesa eso significa que *no hay nada que diseñar*
-   en «orden»: lo que hay que decidir es si se muestra el reparto resultante.
-2. **La lista de acciones legales para `AssignCombatDamage` no es exhaustiva.** El
-   generador de candidatos de Phase (`ai_support/candidates.rs`, ~3600) emite **un**
-   reparto codicioso (`lethal_first_split`: letal a cada bloqueadora en orden y el
-   resto a la última) más, si aplica, la variante `AsThoughUnblocked`. No enumera los
-   repartos legales. Mesa sólo puede ofrecer lo que esa lista trae.
+Conviene no mezclarlas, porque el nombre «orden» invita a ello:
 
-**Gap de contrato ya visible sin navegador.** Mesa consume `valid_attacker_ids`,
-`valid_attack_targets`, `valid_attack_targets_by_attacker`, `attacker_constraints`,
-`valid_blocker_ids`, `valid_block_targets` y `block_requirements`; **no consume**
-`blocker_constraints` (tipado como `Record<string, unknown>`), `must_be_blocked_targets`
-ni `block_capacities` (ni siquiera aparecen en `src/lib/engine/types.ts`). Es decir:
-el motor sabe qué criatura *debe* ser bloqueada, cuántas bloqueadoras admite cada una
-y qué bloqueos cumplen una obligación; la mesa no lo enseña. Esto es §8-D5.
+1. **Orden de disparos simultáneos** — sí existe como decisión: `WaitingFor::OrderTriggers`
+   (y `OrderCostReductions`, `ReplacementDecisionOrder`). Es APNAP sobre objetos que se
+   disparan a la vez; nada que ver con el combate.
+2. **Orden de bloqueadoras (CR 509.2)** — el reglamento pide fijar el orden en que una
+   atacante reparte daño entre varias bloqueadoras. **Phase no publica esa decisión**:
+   no hay campo `damage_order` ni `blocker_order` en el pin, y el reparto se resuelve
+   dentro de `AssignCombatDamage`. Para Mesa no hay superficie que diseñar; lo que hay
+   que decidir es cómo se muestra el reparto ya resuelto.
+3. **Asignación de daño (CR 510.1c/d)** — sí existe como prompt interactivo
+   (`combat_damage.rs` lo abre para dos o más bloqueadoras).
 
----
+### Automático y seleccionable
 
-## §2 Lo que Mesa hace hoy
+La lista que llega a la interfaz es `legal.actions`, que sale de
+`validated_candidate_actions` → `candidate_actions_exact`: un **conjunto acotado de
+candidatas**, no la enumeración de jugadas legales. Para `AssignCombatDamage` esa lista
+contiene **un** reparto (`lethal_first_split`: letal a cada bloqueadora en orden y el
+resto a la última) y, si procede, la variante `AsThoughUnblocked`.
 
-Superficies vivas en `9d31e03`:
+Consecuencia que el reconocimiento deja sentada: **el reparto automático que publica
+Phase y las alternativas realmente seleccionables son el mismo objeto**. Un 4/4 bloqueado
+por dos 3/3 no puede repartir 2+2 ni 3+1 a elección, no porque la interfaz lo impida,
+sino porque esa alternativa no está en la lista. Ampliarlo exige upstream (D3).
 
-- **Declarar atacantes.** Se toca una criatura del campo (`.app` publica
-  `data-attacker-ids` con los ids válidos) y el panel cambia su acción primaria
-  `[data-decision-primary]` de «No atacar» a «Confirmar ataque (n)». Si hay varias
-  estaciones legales, el panel pide destino (`AttackTargetPicker`,
-  `data-target-*`); con una sola, el destino se asume.
-- **Declarar bloqueadoras.** El panel ofrece «No bloquear» como primaria y las
-  bloqueadoras se eligen con el mismo gesto de carta; `board-driver.declareBlocker()`
-  lo hace en una llamada y el panel pasa a prioridad.
-- **Asignación de daño.** `src/lib/components/DamageAssignment.svelte` (148 líneas):
-  una lista de «receptores» y hasta **12** botones, cada uno un reparto completo ya
-  calculado por el motor (`describeAction`). No hay arrastre, ni pasos, ni campos
-  numéricos: no se reparte, se elige entre lo que ya está repartido.
-- **Atajos del panel.** En `844×390` el panel llega a ofrecer botones por criatura
-  («Atacar con 2/2 Vanilla»): existe ya una vía de declaración desde el panel, no sólo
-  desde el campo.
+### Gap de contrato, visible sin navegador
 
-Contratos de UI disponibles para pruebas de combate: `data-waiting`, `data-phase`,
-`data-viewer`, `data-attacker-ids`, `[data-decision-primary]`, `data-actions-applied`,
-`data-targetable`, `data-target-*`, `[data-card-id]`, `.hand-trigger`. No hay
-`data-blocker-ids` ni atributo equivalente para las bloqueadoras válidas.
+Mesa consume `valid_attacker_ids`, `valid_attack_targets`,
+`valid_attack_targets_by_attacker`, `attacker_constraints`, `valid_blocker_ids`,
+`valid_block_targets` y `block_requirements`. **No consume** `blocker_constraints`
+(tipado como `Record<string, unknown>`), `must_be_blocked_targets` ni `block_capacities`
+(no aparecen en `src/lib/engine/types.ts`). El motor sabe qué criatura *debe* ser
+bloqueada, cuántas bloqueadoras admite y qué bloqueos cumplen una obligación; la mesa no
+lo enseña. Es **D5**.
 
 ---
 
-## §3 Asignación de daño y decisiones de orden
+## §3 Lo que Mesa hace hoy
 
-Lo medido por contrato (no en navegador, §0): el prompt existe, Mesa lo representa y
-lo pinta con `DamageAssignment.svelte`. Lo que **no** existe es la decisión real,
-porque la lista de repartos que el motor publica es de tamaño 1 (o 2 con
-`AsThoughUnblocked`). Consecuencias concretas:
+- **Declarar atacantes.** Se toca una criatura del campo propio (`.app` publica
+  `data-attacker-ids`) y la primaria `[data-decision-primary]` pasa de «No atacar» a
+  «Confirmar ataque (n)». Con varias estaciones legales, el panel pide destino
+  (`AttackTargetPicker`); con una sola, el destino se asume.
+- **Declarar bloqueadoras.** Primaria «No bloquear»; la bloqueadora se elige con el mismo
+  gesto de carta y después hay que **señalar la atacante en el campo rival**.
+- **Asignación de daño.** `src/lib/components/DamageAssignment.svelte` (148 líneas): una
+  lista de receptores y hasta **12** botones, cada uno un reparto ya calculado por el
+  motor. No hay arrastre, ni pasos, ni campos numéricos.
+- **Atajos del panel.** En 844×390 el panel ofrece botones por criatura («Atacar con 2/2
+  Vanilla», 160×36 px): existe ya una vía de declaración desde el panel.
 
-- Un 4/4 bloqueado por dos 3/3 no puede repartir 2+2 ni 3+1 a elección: el reparto
-  que Phase propone (letal primero) se aplica tal cual. La interfaz no puede ofrecer
-  una alternativa que no está en la lista legal.
-- Con arrollar, el daño sobrante va donde dice `lethal_first_split`; el jugador no
-  puede decidir quedarse corto.
-- El «orden de bloqueadoras» no se pregunta en ningún momento (§1).
-
-Esto es una **restricción de motor, no de interfaz**: cualquier solución que permita
-al jugador repartir a su gusto exige que Phase enumere (o acepte) repartos legales
-arbitrarios. Por la regla de la casa —no tocar upstream— aquí se **detiene la
-propuesta** y se entrega como evidencia: §8-D3.
-
-Lo que sí se puede hacer sin upstream: que la superficie deje de parecer una elección
-cuando no lo es (mostrar el reparto como resultado, con su CR, en lugar de una lista
-de un botón), y medir esa superficie, que hoy no tiene fixture (§8-D1).
+Contratos de UI útiles para pruebas: `data-waiting`, `data-phase`, `data-viewer`,
+`data-attacker-ids`, `[data-decision-primary]`, `data-actions-applied`,
+`data-attack-options`, `data-block-options`, `data-combat-role`, `aria-pressed` en carta,
+`[data-card-id]`, `section.battlefield[data-side]`. **No** hay `data-blocker-ids`.
 
 ---
 
-## §4 Ratón, teclado y táctil
+## §4 Ratón, teclado y táctil (medido)
 
-Medido en la corrida de CI de esta rama sobre `0.138.0`: run `46802108205`, árbol =
-`main` `9d31e03` + esta rama (que sólo añade la especificación de medición, así que la
-app medida es la de `main`). El `sha` que publican los avisos es `GITHUB_SHA`, es decir
-el commit de mezcla que GitHub construye para la PR (`67fa4a2`), no la punta de la rama.
+Corrida `46808360023`, `0.138.0`.
 
-| Modalidad | Cómo | Resultado |
+| Modalidad | Cómo se midió | Resultado |
 | --- | --- | --- |
-| Ratón | `click` en la primera carta del campo | Declara en **6 de 6** viewports; 289–336 ms hasta que la primaria pasa a «Confirmar ataque (1)»; **2 pulsaciones** (criatura + confirmar) |
-| Teclado | tabulación real desde el inicio | La carta es un `role="button"` con `tabIndex=0`, alcanzable tras **11 tabulaciones**; `Enter` declara (1 de 1) |
-| Táctil | `touchscreen.tap` con `hasTouch`+`isMobile` a 390×844 | En frío **no declara** (el punto cae sobre el panel: 0/25); tras desplazar el contenedor 298 px, 0,84 de carta alcanzable y el **mismo toque sí declara** (1 de 1) |
+| Ratón, en frío | `elementFromPoint` en el centro de la carta, sin desplazar | Dentro de la carta sólo en **768×1024** y **1440×900**. En 320/375/390 el centro cae en `div.prompt` / `p.svelte…` / `section.decision`; en 844×390 no hay nada ahí (la carta está fuera del viewport) |
+| Ratón, tras desplazar | clic por coordenadas sobre un punto confirmado | **12 de 12** ventanas declararon (6 atacantes + 6 bloqueadoras). Hasta `aria-pressed`: **7–29 ms**; hasta que el motor avanza: **49–102 ms** (atacantes) y **26–157 ms** (bloqueos) |
+| Teclado | tabulación real desde el inicio | La carta es `role="button"`; **11 tabulaciones** hasta el campo. La tabulación **también desplaza** `main.layout` (298 px) para dejar la carta a la vista. `Enter` selecciona en **7 ms** |
+| Táctil, en frío | `touchscreen.tap` en el centro dibujado, sin desplazar | **No declara** (el dedo cae en el panel: `div.prompt`) |
+| Táctil, tras desplazar | mismo dedo, misma carta, 298 px después | **Declara** en **11 ms**; 0,84 de carta alcanzable |
+| `locator.click()` | prueba dedicada al auto-desplazamiento | Desplaza **298 px** por su cuenta y la carta pasa de 0 a 0,88: exactamente el artefacto que contaminó la primera iteración |
 
-Lectura: el gesto táctil no está roto — lo que falta es **alcance inicial**. La
-diferencia entre «no funciona» y «no se alcanza» es la que decide qué alternativa
-sirve (§9): cualquier propuesta que sólo cambie el manejador del evento no arregla
-nada, porque el evento nunca llega a la carta.
-
+Lectura: **el gesto no está roto, falta alcance inicial**. Cualquier propuesta que sólo
+cambie el manejador del evento no arregla nada, porque el evento nunca llega a la carta.
 
 ---
 
 ## §5 Autoridad por asiento y privacidad
 
-**Contrato.** El filtrado por asiento de Mesa es una lista explícita,
-`SEAT_SCOPED_ACTIONS` (`src/lib/game/interaction.ts`), que hoy contiene exactamente dos
-prompts: `LibraryTopArrangement` y `ChooseDrawStepOrder`. **Ningún prompt de combate
-está en esa lista**, de modo que `actionsForViewer` no filtra nada durante
-`DeclareAttackers`, `DeclareBlockers`, `AssignCombatDamage` o `AssignBlockerDamage`.
+**Contrato.** El filtrado por asiento es una lista explícita, `SEAT_SCOPED_ACTIONS`
+(`src/lib/game/interaction.ts`), con dos entradas: `LibraryTopArrangement` y
+`ChooseDrawStepOrder`. **Ningún prompt de combate está en esa lista**, así que
+`actionsForViewer` no filtra nada durante `DeclareAttackers`, `DeclareBlockers`,
+`AssignCombatDamage` ni `AssignBlockerDamage`.
 
-**Por qué hoy no se ve.** La privacidad en caliente no la da el filtro, la da el
-traspaso: `settleSeat()`/handoff cambia de asiento en fronteras de turno. Mientras la
-ventana de combate está abierta no hay traspaso disponible
-(`handoffAvailable: false` medido), así que el asiento que no declara no llega a ver
-la ventana.
+**Lo único medido** (no inferido):
 
-**Riesgo abierto (no medido).** Si en algún momento un asiento ve una ventana de
-combate que no le pertenece —handoff automático, reconexión, o un modo de espectador—
-el panel le ofrecería las acciones de combate y no las filtraría, porque no están en
-`SEAT_SCOPED_ACTIONS`. Medirlo exige un fixture proyectado al otro asiento (la técnica
-ya existe: `viewer_override`, usada por `target-away-own` en UX-TARGETING). Es §8-D2.
+| Hecho | Valor |
+| --- | --- |
+| Visor durante la ventana de bloqueo | `1` (el que declara) y no cambia |
+| Controles de traspaso en el DOM durante la ventana | `0` |
+| `settleSeat()` | devuelve `decision`: no hay traspaso que hacer |
+| `handoffAvailable` | `false` |
+| Vista del asiento que no declara | **no medida** (`otherSeatViewMeasured: false`) |
+
+**Lo que este reconocimiento NO demuestra, y no debe leerse como certificado:** qué ve el
+asiento que no declara durante una ventana de combate. Que el traspaso no esté disponible
+en caliente es un hecho medido; la ausencia de fuga es una **inferencia** que sólo se
+puede comprobar con un fixture proyectado (la técnica existe: `viewer_override`, la misma
+de `target-away-own` en UX-TARGETING 1.1). Eso es **D2**, y hasta entonces la autoridad de
+combate sigue **pendiente**, no certificada.
 
 ---
 
-## §6 Mediciones en los seis viewports
+## §6 Mediciones por viewport
 
-Los números siguientes son de la misma corrida (`46802108205`) sobre `0.138.0`. `Alcanzable` es la fracción de
-carta que resuelve `elementFromPoint` (25 puntos); `Alcanzable tras desplazar` se mide
-tras desplazar `MAIN.layout`.
+### Declarar atacantes (`declare-attackers`: campo propio = 2 criaturas, rival sin permanentes)
 
-### Declarar atacantes (`declare-attackers`)
-
-| Viewport | Panel | Botón menor | Carta | Alcanzable | Tras desplazar | Desplazamiento | Ratón | Fuera de pantalla |
+| Viewport | Panel | Botón menor | `sub 44 px` | Alcance al abrir | Desplazamiento para centrar | Alcance tras desplazar | Selección | Motor avanza |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 320×844 | 37,9 % | 44 px | 100 px | **0,00** | 0,88 | 24 px | sí (291 ms) | no |
-| 375×812 | 39,4 % | 44 px | 100 px | **0,00** | 0,88 | 40 px | sí (327 ms) | no |
-| 390×844 | 37,9 % | 44 px | 100 px | **0,00** | 0,88 | 26 px | sí (328 ms) | no |
-| 768×1024 | 24,2 % | 44 px | 124 px | 1,00 | 1,00 | 0 px | sí (297 ms) | no |
-| 1440×900 | 34,4 % | 44 px | 124 px | 1,00 | 1,00 | 0 px | sí (336 ms) | no |
-| 844×390 | **63,6 %** | **36 px** | 124 px | nulo¹ | 1,00 | 0 px | sí (303 ms) | **sí** |
+| 320×844 | 37,9 % | 44 px | 0 | **0,00 · 0,00** | 297 px | 1,00 · 1,00 | 8 ms | 85 ms |
+| 375×812 | 39,4 % | 44 px | 0 | **0,00 · 0,00** | 313 px | 1,00 · 1,00 | 18 ms | 102 ms |
+| 390×844 | 37,9 % | 44 px | 0 | **0,00 · 0,00** | 298 px | 1,00 · 1,00 | 7 ms | 54 ms |
+| 768×1024 | 24,2 % | 44 px | 0 | 1,00 · 1,00 | 0 px | 1,00 · 1,00 | 22 ms | 49 ms |
+| 1440×900 | 34,5 % | 44 px | 0 | 1,00 · 1,00 | 0 px | 1,00 · 1,00 | 29 ms | 85 ms |
+| 844×390 | **63,5 %** | **36 px** | **3** | fuera de pantalla | 323 px | 1,00 · 1,00 | 7 ms | 71 ms |
 
-¹ En 844×390 los 25 puntos quedan fuera del viewport: la medición no es «0 de 25»
-sino «ninguno muestreado». Las dos cartas están por debajo del borde inferior.
+Confirmación: 2 pulsaciones (criatura + confirmar) en las seis ventanas. Los tres botones
+de 36 px en horizontal son «No atacar» y los dos atajos «Atacar con …».
 
-### Declarar bloqueadoras (`declare-blockers`)
+### Declarar bloqueadoras (`declare-blockers`: campo propio = 1 bloqueadora, rival = 1 atacante)
 
-| Viewport | Panel | Botón menor | Carta | Alcanzable | Tras desplazar | Desplazamiento | Declara bloqueo | Fuera de pantalla |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 320×844 | 40,2 % | 44 px | 100 px | 1 de 2 cartas a 1,00 | 1,00 | 274 px | sí | no |
-| 375×812 | 39,4 % | 44 px | 100 px | 1 de 2 a 1,00 | 1,00 | 283 px | sí | no |
-| 390×844 | 37,9 % | 44 px | 100 px | 1 de 2 a 1,00 | 1,00 | 282 px | sí | no |
-| 768×1024 | 26,1 % | 44 px | 124 px | 1,00 | 1,00 | 0 px | sí | no |
-| 1440×900 | 36,7 % | 44 px | 124 px | 1,00 | 1,00 | 0 px | sí | no |
-| 844×390 | **63,6 %** | **36 px** | 124 px | 0,00 y nulo¹ | 1,00 | 263 px | sí | **sí** |
+| Viewport | Alcance al abrir (propia / rival) | Desplazar a la bloqueadora | Rival tras eso | Desplazar al atacante | Propia tras eso | ¿Par alcanzable a la vez? |
+| --- | --- | --- | --- | --- | --- | --- |
+| 320×844 | **0,00** / 1,00 | 419 px | fuera de pantalla | −327 px | **0,00** | **no** |
+| 375×812 | **0,00** / 1,00 | 426 px | fuera de pantalla | −328 px | **0,00** | **no** |
+| 390×844 | **0,00** / 1,00 | 411 px | fuera de pantalla | −326 px | **0,00** | **no** |
+| 768×1024 | 1,00 / 1,00 | 170 px | 0,60 | −170 px | 1,00 | **sí** |
+| 1440×900 | 1,00 / 1,00 | 0 px | 1,00 | 0 px | 1,00 | **sí** |
+| 844×390 | fuera de pantalla / 0,00 | 469 px | fuera de pantalla | −262 px | **0,00** | **no** |
 
-### Totales de la corrida
+Lo que esto significa, sin adornos: en teléfono **nunca hay un instante en que la
+bloqueadora y su atacante sean alcanzables a la vez**. El emparejamiento se completa —12
+de 12 ventanas confirmaron— porque la selección **persiste** mientras se desplaza: unos
+746 px de recorrido en dos direcciones (419 + 327 a 390×844) para declarar un bloqueo. En
+horizontal ni siquiera caben en pantalla juntos.
+
+### Totales
 
 | Métrica | Valor |
 | --- | --- |
-| Filas medidas | 15 (6 atacantes + 6 bloqueadoras + teclado + táctil + autoridad) |
-| Control más pequeño del panel | **36 px** (844×390: «No atacar», «No bloquear», y los atajos «Atacar con …») |
+| Filas medidas | 46 (12 geometría al abrir, 12 tras desplazar, 6 tras desplazar al rival, 12 acciones, 4 modalidades) |
+| Filas donde el campo propio **no** era alcanzable al abrir | **8 de 12** (6 tapadas por la hoja, 2 fuera de pantalla) |
+| Desbordamiento horizontal | **0 px** en las 46 lecturas |
+| Altura máxima del panel | **63,5 %** de la ventana (844×390) |
+| Control más pequeño del panel | **36 px** (844×390) |
 | Carta más pequeña | 100 px |
-| Desbordamiento horizontal | **0 px** en los seis viewports |
-| Altura máxima del panel | **63,6 %** de la ventana (844×390) |
-| Filas que necesitan desplazar el contenedor | **8 de 12** |
-| Filas con el campo inalcanzable al abrir | **3** (atacantes en 320, 375 y 390) |
-| Ratón | 6 de 6 |
-| Toque en frío / tras desplazar | 0 de 1 / 1 de 1 |
-| Teclado | 1 de 1, 11 tabulaciones |
-
-Con esto, la respuesta a la pregunta que abría el reconocimiento —«¿qué impide hoy
-declarar en el teléfono?»— no es el gesto ni el tamaño de la carta (100 px es
-holgado), sino **la hoja de decisión y el desplazamiento interno**: en los tres
-teléfonos verticales el campo está tapado al abrir, y en horizontal ocupa dos tercios
-y deja las cartas fuera de pantalla.
-
+| Deriva de estado entre lecturas | **0** |
+| Ratón | 12 de 12 confirmaron |
+| Toque en frío / tras desplazar | **no** / **sí** (11 ms) |
+| Teclado | 11 tabulaciones; `Enter` selecciona en 7 ms |
+| Auto-desplazamiento de `locator.click()` | 298 px |
 
 ---
 
@@ -265,92 +276,81 @@ y deja las cartas fuera de pantalla.
 
 | Caso | Cómo se reproduce | Qué se ve |
 | --- | --- | --- |
-| Panel tapa el campo (teléfono) | `?e2e-scenario=declare-attackers` a 320×844, 375×812, 390×844 | 0 de 25 puntos de la carta alcanzables al abrir; la hoja de decisión ocupa ~38 % de la ventana |
-| Teléfono en horizontal | 844×390 | la hoja ocupa ~64 %; las cartas quedan **fuera** del viewport (`cardOnScreen: false`) y los controles bajan a 36 px |
-| Alcance recuperable | desplazar `MAIN.layout` (`scrollIntoViewIfNeeded`) | la carta pasa a ~84 % alcanzable; `pageScrollY` sigue en 0 |
-| Gesto táctil | contexto con `hasTouch`+`isMobile` a 390×844 | el toque en frío no declara; el mismo toque tras desplazar **sí** declara |
-| Sin bloqueadoras válidas | `declare-blockers` | primaria «No bloquear»; el panel no distingue «no quieres» de «no puedes» más allá del texto |
-| Menace / multi-bloqueo | `block_requirements` del motor | no se muestra: el dato no llega a la UI (§1) |
-| Varias bloqueadoras | `AssignCombatDamage` | un único reparto legal; el botón es un resultado, no una elección (§3) |
+| Hoja sobre el campo (teléfono) | `?e2e-scenario=declare-attackers` a 320×844, 375×812, 390×844 | 0 de 25 puntos de la criatura alcanzables; el centro cae en el panel |
+| Teléfono en horizontal | 844×390 | hoja al 63,5 %; cartas fuera del viewport; controles a 36 px |
+| Alcance recuperable | desplazar `main.layout` ~300 px | la carta pasa a 1,00; `windowScrollY` sigue en 0 |
+| Gesto táctil | `hasTouch`+`isMobile` a 390×844 | el toque en frío no declara; el mismo toque tras desplazar sí |
+| Emparejar un bloqueo | `declare-blockers` en teléfono | dos desplazamientos opuestos (~746 px) y ningún instante con las dos cartas alcanzables |
+| Sin bloqueadoras válidas | `declare-blockers` en 844×390 | la hoja no distingue «no quieres» de «no puedes» más allá del texto |
+| Menace / multi-bloqueo | `block_requirements` del motor | no se muestra: el dato no llega a la UI (§2) |
+| Varias bloqueadoras | `AssignCombatDamage` | un único reparto disponible; el botón es un resultado, no una elección (§2) |
 | Banding | `AssignBlockerDamage` | mismo componente, sin dimensión de arrollar ni planeswalker |
 
-Los tres primeros se pueden reproducir en un minuto con la especificación de esta
-rama; los dos últimos necesitan fixture (§8-D1).
+Los cinco primeros se reproducen con la especificación de esta rama; los dos últimos
+necesitan fixture (§8-D1).
 
 ---
 
 ## §8 Decisiones de producto pendientes
 
-Estas son las decisiones que **no** se han tomado en este reconocimiento, con el
-coste de cada una.
-
-- **D1 · Fixture de asignación de daño.** Sin él, §3 no se puede medir. Coste: una
-  entrada en `crates/mtg-engine-wasm/src/bin/e2e_scenarios.rs` + regeneración del WASM
-  E2E + su digest en el manifiesto. No toca interfaz ni upstream.
-- **D2 · Fixture proyectado al otro asiento.** Es la única forma de saber si un
-  no-declarante ve acciones de combate (§5). Coste: igual que D1, reutilizando la
-  técnica de `viewer_override`.
-- **D3 · Repartir daño de verdad.** Requiere que Phase enumere repartos legales.
-  **Bloqueante de upstream**: no se implementa; si se quiere, se presenta a Phase y se
-  espera. Mientras tanto, la alternativa honesta es presentar el reparto como
-  resultado (§9-B).
-- **D4 · Viewports canónicos.** UX-DECISION usa 320/375/390×844, 768×900, 1440×900 y
-  844×390; UX-TARGETING declara 768×1024 y 1280×720. Este reconocimiento ha medido
-  375×812 y 768×1024 además. Hay que fijar **un** conjunto para no volver a discutir
-  números que no son comparables.
-- **D5 · Datos de restricción que no se muestran.** `must_be_blocked_targets`,
-  `block_capacities` y `blocker_constraints` existen en el motor y no en la mesa. Es
-  un cambio de representación (badges en carta), no de motor.
-- **D6 · Objetivo táctil en horizontal.** En 844×390 los controles del panel miden
-  36 px. Corregir eso es cosmética de accesibilidad: cambia estilos, así que queda
-  fuera de una auditoría.
-- **D7 · Declaración desde el panel o desde el campo.** Hoy hay dos caminos (atajos
-  del panel y toque en carta) con reglas distintas de visibilidad. Hay que elegir uno
-  primario y uno secundario, no dos a medias.
-- **D8 · ¿Se acepta depender del desplazamiento interno?** El gesto funciona sólo
-  después de que `MAIN.layout` se desplace. Si la respuesta es no, hace falta una de
-  las alternativas de §9.
+- **D1 · Fixture de asignación de daño.** Sin él, la superficie de §2/§3 no se puede
+  medir. Coste: una entrada en `crates/mtg-engine-wasm/src/bin/e2e_scenarios.rs`, el WASM
+  E2E regenerado y su digest en el manifiesto. No toca interfaz ni upstream.
+- **D2 · Fixture proyectado al otro asiento.** Única forma de medir la autoridad de
+  combate (§5). Coste: igual que D1, reutilizando `viewer_override`.
+- **D3 · Repartir daño de verdad.** Requiere que Phase enumere (o acepte) repartos
+  legales arbitrarios. **Bloqueante de upstream**: no se implementa; se documenta y, si
+  se quiere, se propone a Phase.
+- **D4 · Viewports canónicos.** Hoy se miden 375×812 y 768×1024, que no son los 375×844 y
+  768×900 de UX-DECISION. Fijar un conjunto antes de comparar nada.
+- **D5 · Datos de restricción sin representación.** `must_be_blocked_targets`,
+  `block_capacities` y `blocker_constraints` existen en el motor y no en la mesa.
+- **D6 · Objetivo táctil de 36 px en horizontal.** Es cosmética de accesibilidad
+  (`DecisionPanel`/`Board`), fuera de una auditoría.
+- **D7 · Declaración desde el panel o desde el campo.** Hoy hay dos caminos con reglas
+  distintas de visibilidad; hay que elegir uno primario.
+- **D8 · Dependencia del desplazamiento interno.** El gesto sólo funciona después de
+  desplazar `main.layout` ~300 px, y emparejar un bloqueo cuesta ~746 px en dos
+  direcciones. Si no se acepta, hace falta una de las alternativas de §9.
 
 ---
 
 ## §9 Alternativas para la superficie de declaración
 
-**A · Hoja compacta durante el combate.** El panel se reduce a una tira de estado
-(nombre de la ventana + «No atacar» + contador) mientras se eligen criaturas.
-*Ventajas:* el campo queda alcanzable sin desplazar nada; conserva el gesto actual;
-una sola regla para todos los viewports. *Inconvenientes:* toca `DecisionPanel` y
-`Board`, los dos componentes con más superficie certificada; hay que revalidar
-UX-DECISION completa. *Coste:* alto (componentes + 42 capturas + pruebas).
+**A · Hoja compacta durante el combate.** El panel se reduce a una tira de estado (ventana
++ «No atacar» + contador) mientras se eligen criaturas.
+*Ventajas:* el campo queda alcanzable sin desplazar; conserva el gesto; una sola regla
+para todos los viewports. *Inconvenientes:* toca `DecisionPanel` y `Board`, la superficie
+con más garantías certificadas; obliga a revalidar UX-DECISION completa. *Coste:* alto.
 
-**B · Declaración desde el panel con lista de criaturas.** El panel lista las
-criaturas válidas con su nombre y estado; el campo pasa a ser confirmación visual.
-*Ventajas:* funciona igual con teclado, ratón y dedo; los objetivos táctiles se
-controlan y se pueden llevar a 44 px; no depende del desplazamiento interno.
-*Inconvenientes:* aleja el gesto de la mesa (dos representaciones del mismo estado);
-en escritorio se siente más lento que tocar la carta. *Coste:* medio-alto.
+**B · Declaración desde el panel con lista de criaturas.** El panel lista las criaturas
+válidas; el campo queda como confirmación visual.
+*Ventajas:* igual para dedo, ratón y teclado; objetivos de 44 px controlables; no depende
+del `main.layout`; resuelve el emparejamiento bloqueadora/atacante sin dos desplazamientos.
+*Inconvenientes:* dos representaciones del mismo estado; en escritorio más lento que tocar
+la carta. *Coste:* medio-alto.
 
-**C · Modo declaración de dos pasos.** «Atacar» entra en un modo en el que el panel se
-minimiza y el campo es la única superficie; «Confirmar» cierra. *Ventajas:* un solo
-camino, explícito y reversible; resuelve la oclusión sin rediseñar la hoja.
-*Inconvenientes:* añade un paso a la acción más frecuente; hay que definir qué pasa si
-se cancela. *Coste:* medio.
+**C · Modo declaración de dos pasos.** «Atacar» entra en un modo donde el panel se
+minimiza y el campo es la única superficie; «Confirmar» cierra.
+*Ventajas:* un solo camino, explícito y reversible; resuelve la oclusión sin rediseñar la
+hoja. *Inconvenientes:* un paso más en la acción más frecuente; hay que definir la
+cancelación. *Coste:* medio.
 
-**D · Desplazamiento automático al abrir la ventana.** Al aparecer `DeclareAttackers`
-o `DeclareBlockers`, el campo se desplaza para dejar visibles las criaturas válidas.
-*Ventajas:* mínimo cambio, no toca la hoja, arregla el 0 % de alcance inicial.
-*Inconvenientes:* movimiento inesperado del campo; no arregla 844×390, donde las
-cartas están fuera del viewport y la hoja ocupa dos tercios; puede pelearse con el
-desplazamiento manual. *Coste:* bajo, pero es el que menos arregla.
+**D · Desplazamiento automático al abrir la ventana.** Al aparecer la ventana, el campo se
+desplaza para dejar visibles las criaturas válidas.
+*Ventajas:* cambio mínimo, no toca la hoja, arregla los 6 casos de 0,00 inicial.
+*Inconvenientes:* movimiento inesperado; no arregla 844×390 (cartas fuera del viewport,
+hoja al 63,5 %); no arregla el emparejamiento a dos bandas de los bloqueos. *Coste:* bajo,
+pero el que menos arregla.
 
-**E · No hacer nada y documentar.** El gesto existe y funciona tras desplazar.
-*Ventajas:* coste cero. *Inconvenientes:* deja el descubrimiento en manos del azar y
-el 36 px de horizontal como deuda. *Coste:* cero.
+**E · No hacer nada y documentar.** *Ventajas:* coste cero. *Inconvenientes:* deja el
+descubrimiento al azar y los 36 px como deuda. *Coste:* cero.
 
-**Recomendación.** C como comportamiento (un camino explícito, reversible) + B como
-representación dentro de ese modo (lista seleccionable con objetivos de 44 px), y A
-sólo si se decide tocar la hoja. D no basta por sí sola en 844×390. Antes de tocar
-nada: D4 (viewports) y D1/D2 (fixtures), porque sin ellos no hay forma de demostrar
-que el cambio mejora lo que dice mejorar.
+**Recomendación.** C como comportamiento + B como representación dentro de ese modo, y A
+sólo si se decide tocar la hoja. D no basta: con los números de §6, el emparejamiento de
+bloqueos en teléfono sigue costando dos desplazamientos opuestos y ningún instante con las
+dos cartas alcanzables. Antes de tocar nada: D4 (viewports) y D1/D2 (fixtures), porque sin
+ellos no hay forma de demostrar que un cambio mejora lo que dice mejorar.
 
 ---
 
@@ -359,10 +359,20 @@ que el cambio mejora lo que dice mejorar.
 - No se ha modificado ningún componente, estilo, texto ni contrato de UI.
 - No se ha empezado UX-COMBAT: no hay superficies nuevas, sólo medición.
 - No se ha tocado el motor, ni el pin, ni el toolchain, ni las dependencias.
-- No se ha desplegado nada.
-- Las cuatro garantías previas siguen en pie: la especificación añadida no sustituye
-  ni relaja ninguna prueba existente y publica sus números como avisos, no como
-  aserciones de producto.
+- No se ha desplegado nada y la PR #94 sigue en *draft*.
+- Las cuatro garantías previas siguen en pie: la especificación añadida no sustituye ni
+  relaja ninguna prueba existente; publica sus números como avisos, no como aserciones de
+  producto.
 
-El siguiente paso natural es resolver D1–D4 y volver a medir con los mismos seis
-viewports antes de elegir alternativa.
+**Limitaciones verificadas**, para que nadie las confunda con resultados:
+
+1. La asignación de daño y su orden **no se han medido** en navegador: no hay fixture (D1).
+2. La vista del asiento que no declara **no se ha medido** (D2). La autoridad de combate
+   sigue pendiente, no certificada.
+3. La expresividad del reparto está acotada por el motor (D3), no por la interfaz.
+4. Los seis viewports no son los de UX-DECISION (D4).
+5. Los tiempos publicados son de una sola corrida en CI con ruido de runner; se citan como
+   rangos, no como constantes.
+
+El siguiente paso natural es resolver D1–D4 y repetir esta misma especificación antes de
+elegir alternativa.
