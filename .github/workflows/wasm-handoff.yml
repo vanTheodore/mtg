@@ -23,7 +23,7 @@ permissions:
   contents: write
 
 env:
-  BUN_VERSION: 1.4.4
+  BUN_VERSION: 1.4.5
   RUST_TOOLCHAIN: nightly-2025-03-02
 
 jobs:

@@ -1,6 +1,6 @@
 {
   "generated_at": "2026-10-29T19:43:59.805Z",
-  "runtime": "Bun 1.4.4",
+  "runtime": "Bun 1.4.5",
   "catalog_source": "static/data/cards.json",
   "method": {
     "tiers": "1× is the real 90-face catalog; 5× and 20× replicate it with a name suffix (synthetic scale, not game-verified cards).",

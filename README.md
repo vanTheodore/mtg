@@ -11,7 +11,7 @@
 
 
 Cliente web ligero y accesible para Magic: The Gathering construido con
-**SvelteKit 3 / Svelte 5 runes / TypeScript 6 / Vite 8 / Bun 1.4.4** y el motor
+**SvelteKit 3 / Svelte 5 runes / TypeScript 6 / Vite 8 / Bun 1.4.5** y el motor
 de reglas **Phase (Rust → WASM)**. No es un clon visual de Phase ni de MTG Arena,
 y no reimplementa reglas en TypeScript.
 
@@ -90,7 +90,7 @@ catálogo y muestra lo que el motor cargó, **no** legalidad de formato.
 
 ## Requisitos
 
-- Bun **1.4.4** (`packageManager` fijado).
+- Bun **1.4.5** (`packageManager` fijado).
 - **Para jugar en un checkout de `main`**: GitHub CLI y acceso a un run verde del mismo commit (`bun run engine:download`). No necesitas Rust local.
 - **Para recompilar el motor o modificar Phase**: Rust nightly con el target `wasm32-unknown-unknown`; los scripts de `scripts/` construyen el WASM sin `wasm-bindgen`.
 

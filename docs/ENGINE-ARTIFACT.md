@@ -20,7 +20,7 @@ documental; no se han creado recursos ni realizado compilaciones remotas.
 El checkout partió del HEAD remoto del PR: `fa940c5275d2ff962800689b70a7fef16929c0f8`.
 
 La alternativa accesible es el workflow existente `.github/workflows/ci.yml`,
-que ya compila el puente Mesa con Rust `nightly-2025-03-02`, Bun 1.4.4,
+que ya compila el puente Mesa con Rust `nightly-2025-03-02`, Bun 1.4.5,
 `Cargo.lock` y Binaryen 132. **No está disponible ahora.** La anotación de
 GitHub para el check `123830687772` del run `40984036044` dice literalmente:
 
@@ -74,7 +74,7 @@ bun run engine:verify
 bun run engine:build
 ```
 
-Bun debe ser 1.4.4. El build aplica los feature gates y el backend de entropía de
+Bun debe ser 1.4.5. El build aplica los feature gates y el backend de entropía de
 Mesa sin editar Phase. `--locked` prohíbe resolver otras versiones. Esta ruta
 usa la std precompilada; no requiere Binaryen porque no optimiza después del
 link. Si se usa el workflow existente en su lugar, registrar también el

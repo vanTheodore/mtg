@@ -32,7 +32,7 @@ cortar expresamente el build antes de publicar nada.
 | Memoria/disco | 8 GB / 20 GB, 2 vCPU Free [1] | 8 GB / 32 GB, 2 vCPU [7] |
 | Tiempo | 20 min por build; 3.000 min/mes Free, 1 concurrente [1] | 45 min por build [8] |
 | Imagen | Ubuntu 24.04 x86_64; curl, git y build-essential [2] | No presumir mismo SO/imagen; comprobar en el ensayo |
-| Bun | Documentado override `BUN_VERSION`; fijar 1.4.4 y comprobar salida [2] | Instalar/fijar 1.4.4 si la imagen no la proporciona |
+| Bun | Documentado override `BUN_VERSION`; fijar 1.4.5 y comprobar salida [2] | Instalar/fijar 1.4.5 si la imagen no la proporciona |
 | Rust | No figura como runtime gestionado en la tabla: instalar rustup en HOME [2]; pendiente prueba de red/instalación | Instalar rustup en HOME; pendiente prueba real |
 | Cargo.lock | `CARGO_LOCKED=1` hace que el script Mesa pase `--locked`; no cambiarlo | Igual |
 | Git privado | App Workers & Pages con acceso solo al repo [3] | Verificar elegibilidad privada/autor de commit antes de importar [9] |

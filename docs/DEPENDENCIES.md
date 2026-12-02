@@ -1,6 +1,13 @@
 # Dependencias de Mesa — auditoría del 3 de noviembre de 2026
 
-**Stack estable:** Bun 1.4.4, Svelte 5, SvelteKit 3, Vite 8, TypeScript 6,
+> **Actualización 2026-12-02 (TECH-DEPS 1.0).** La auditoría vigente está en
+> [`TECH-DEPS.md`](TECH-DEPS.md): Bun 1.4.5, Svelte 5.59.2, SvelteKit 3.4.1,
+> Vite 8.4.1, Playwright 1.65.2, svelte-check 4.7.9, axe 4.14.1, `@types/bun`
+> 1.4.5 y TypeScript **6.0.3** (TS 7 queda fuera: `svelte-check` y SvelteKit
+> declaran `typescript ^6`). La tabla de abajo se conserva como historia del 3 de
+> noviembre.
+
+**Stack estable (histórico, 3 de noviembre):** Bun 1.4.4, Svelte 5, SvelteKit 3, Vite 8, TypeScript 6,
 Rust/Phase vendorizado y Playwright Chromium. La versión de Bun está
 fijada tanto en `package.json` como en CI. El registro de versiones
 exactas de los paquetes está en `package.json` y el lock reproducible
