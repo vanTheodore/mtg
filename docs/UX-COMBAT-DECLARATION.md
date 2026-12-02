@@ -683,7 +683,7 @@ Las filas totales del arnés pasan de 17 a 21: cuatro son contratos de Phase
 | D | Multi-bloqueo, dos bloqueadoras, amenaza 0/1/2, persistencia | ✅ | §11.5 |
 | D | Sin `element.click()` para afirmar alcanzabilidad; funcional separado de interacción | ✅ | puntero/tacto/teclado reales; el registro y `actions_applied` son la capa funcional |
 | E | Matriz de cuatro categorías, §10 y las ocho resoluciones conservadas | ✅ | §11.1 y §10.8 |
-| F | Merge autorizado sólo con todo verde | ⏳ | este run |
+| F | Merge autorizado sólo con todo verde | ✅ | §11.8 |
 
 ### 11.7 · Límites de 1.2
 
@@ -696,3 +696,18 @@ Las filas totales del arnés pasan de 17 a 21: cuatro son contratos de Phase
 - `combat-live-*` fija un asiento por ventana: el gemelo `away` sigue siendo
   trabajo de CI, no de local.
 - Nada de esto se despliega: el cierre es documental y de certificación.
+
+### 11.8 · Cierre
+
+- **#95 fusionada** con *merge commit* `73d2753` sobre `main` `33098bd`, con el árbol
+  limpio, la base sin mover y `gh pr checks 95` en 15 pass (run `46954380725`,
+  HEAD `a521288`). #95 salió de *Draft* antes de fusionar.
+- **`main` certificada**: run `46957436458` (push, HEAD `73d2753`), **15/15 jobs
+  `success`**, incluidos los cuatro shards de navegador y el gate global.
+- **Windows smoke real**: run `46962755889` (hosted `windows-latest`, HEAD
+  `73d2753`) con todos los pasos en verde, incluido «Download and hash-verify the
+  real motor from the same main HEAD»: el instalador descargó y verificó el WASM
+  de ese mismo commit.
+- **No se despliega.** El cierre es de código, pruebas y evidencia.
+- La próxima iniciativa de combate queda **propuesta y sin implementar** en
+  `docs/UX-COMBAT-RESOLUTION-PROPOSAL.md`.
