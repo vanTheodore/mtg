@@ -1,8 +1,8 @@
 # UX-COMBAT · propuesta (sin implementar)
 
-Estado: **propuesta**, con el reconocimiento de medición ya ejecutado en la PR **#94**
-(abierta, en *draft*): contiene la auditoría y su arnés, **ninguna implementación de
-producto**. Se apoya en el `main` certificado `9d31e03` (Phase 0.138.0) y en las cuatro
+Estado: **propuesta implementada en revisión**. El reconocimiento se mergeó en `main`
+(`33098bd`, PR **#94**) y la dirección **C** está implementada en la PR **#95** (*draft*),
+documentada en [`UX-COMBAT-DECLARATION.md`](./UX-COMBAT-DECLARATION.md). Se apoya en el `main` certificado `9d31e03` (Phase 0.138.0) y en las cuatro
 iniciativas UX ya cerradas.
 
 ## 1. Qué hereda, sin reabrir nada

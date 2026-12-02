@@ -31,7 +31,6 @@ import {
   combatAuthority,
   combatRefusal,
   isCombatDeclarationAction,
-  legalBlockTargets,
   type BlockDraft
 } from './combat.ts';
 import {

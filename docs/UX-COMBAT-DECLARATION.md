@@ -73,6 +73,22 @@ declaración el asiento que no decide tiene `primary: null` (`declarationPrimary
 la evidencia), así que **cualquier** avance del contador que se mida ahí proviene de un
 ajuste o de una acción de prioridad, nunca de una declaración de combate.
 
+Y así se midió en CI (run `46838327534`, HEAD `bd22698`), en el mismo par de filas que
+antes mostraba el defecto:
+
+```
+A|A1|own |viewer 0|DeclareAttackers|9 controles|9 habilitados|primary "No atacar"|advanced 1|rejected 0|pressed "No atacar"
+A|A1|away|viewer 1|DeclareAttackers|4 controles|4 habilitados|primary none      |advanced 0|rejected 0|pressed "Estándar Phase decide qué ventanas recom…"
+A|A2|own |viewer 1|DeclareBlockers |8 controles|8 habilitados|primary "No bloquear"|advanced 1|rejected 0|pressed "No bloquear"
+A|A2|away|viewer 0|DeclareBlockers |4 controles|4 habilitados|primary none      |advanced 1|rejected 0|pressed "Estándar Phase decide qué ventanas recom…"
+```
+
+Las dos filas `away` son la prueba de las dos mitades del hallazgo: **no hay primario de
+declaración** (antes había «No atacar»/«No bloquear») y el único avance (`A2`, 1) corresponde
+al ajuste `SetAutoPass`, con `rejected 0` —antes había 2 rechazos del motor por autoridad—.
+Los cuatro controles que quedan en el panel del asiento que mira son ajustes de la mesa
+(`Estándar`, `Saltar ventanas de poco uso`, `Control total`, `Abrir paradas de fase`).
+
 ---
 
 ## 2 · Un solo borrador, sin supuestos 1:1 (bloque E)
@@ -200,6 +216,24 @@ geometry: 320x844 0.541 · 390x844 0.489 · 844x390 0.635 · 1280x720 0.621 · 1
 bloqueo desde la hoja, `data-actions-applied` pasó de 2 a 5 y el registro de la partida
 contiene «2/3 Vanilla bloquea a 2/2 Vanilla.». La prueba falla si el contador no avanza.
 
+### 5.1 Lo mismo en CI (`46838327534`, HEAD `bd22698`, 15/15 jobs)
+
+La fila del asiento que no decide se midió con su gemelo real
+(`declare-attackers-away`), no en local:
+
+```
+attackers away-seat 1440x900: declarationControls 0, confirm null, count null,
+  enabledLabels ["Estándar …", "Saltar ventanas de poco uso …", "Control total …",
+  "Abrir paradas de fase"], panelRatio 0.904, overflow 0, sub44 0, stillWaiting DeclareAttackers
+blockers sheet-flow 1440x900: actionsApplied 2 → 5, log "2/3 Vanilla bloquea a 2/2 Vanilla."
+blockers keyboard 390x844: toSkip 1, toConfirm 2, total 4, onList true, pressed true
+```
+
+El `panelRatio 0.904` del asiento que mira no es la hoja de combate: es el panel de ajustes
+de la mesa más el aviso de espera («Phase asignó esta ventana al jugador 1…»), que en ese
+asiento sustituye a cualquier control de declaración. En la vista que decide, el panel mide
+0.39–0.635 (tabla anterior).
+
 Los gemelos `*-away` los genera el binario de escenarios **en CI**; en local la fila se
 publica como `missing` y la prueba se marca como *skipped*, nunca como verde.
 
@@ -227,7 +261,7 @@ publica como `missing` y la prueba se marca como *skipped*, nunca como verde.
 | H | Escenarios y pruebas de lo aplicado | ⚠️ parcial | 17 unitarias + 5 e2e; la matriz completa de fixtures (menace, banding, planeswalker, rechazos, handoff) se ejecuta en CI |
 | I | Antes/después sin números contaminados | ✅ | §5 |
 | J | Fuera de alcance respetado | ✅ | sin editor de reparto, sin actualizar Phase, sin tocar árboles upstream, `DamageAssignment` intacto salvo su autoridad |
-| K | Certificación | ⏳ | gates completos en CI sobre este HEAD |
+| K | Certificación | ✅ | run `46838327534` (HEAD `bd22698`): 15/15 jobs `success` — scope, static, Production/E2E WASM, paridad nativa, fixtures, árbol Phase retenido, UX-PRIORITY, UX-DECISION, browser 1–4, Chromium global gate, Required CI gate |
 
 ---
 
@@ -241,7 +275,22 @@ publica como `missing` y la prueba se marca como *skipped*, nunca como verde.
 
 ---
 
-## 8 · Cómo reproducir
+## 8 · Riesgos y lo que no se afirmó
+
+- **Números de la primera auditoría**: no se reutilizan como «después» ni como «antes»
+  cuando la magnitud no es la misma (p. ej. el alto del panel se midió allí sobre ventanas
+  de daño). Donde no hay comparable, la tabla dice `n/d`.
+- **Matriz de fixtures de combate**: menace, banding, planeswalker, first strike y fin de
+  combate se ejercitan en CI a través de `ux-combat-windows.spec.ts` (54 filas) y de la
+  matriz canónica de daño; la hoja nueva sólo se mide a fondo en las dos ventanas que
+  declaran, que son las que existen localmente. El bloque H queda por tanto **parcial** y
+  así está marcado en la matriz.
+- **Cupo y mínimos**: el borrador respeta `block_capacities` y avisa de `block_requirements`
+  incumplidos, pero **confirma igualmente**: Phase es quien decide si la declaración es
+  legal, y un mínimo puede cumplirse con una bloqueadora que la interfaz no había
+  preseleccionado. No se bloquea el botón por una regla recalculada aquí.
+
+## 9 · Cómo reproducir
 
 ```bash
 bun run check            # 0 errores, 2 avisos conocidos (Hand.svelte, DecisionTiers.svelte)

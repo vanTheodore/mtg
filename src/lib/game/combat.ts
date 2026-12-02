@@ -35,9 +35,6 @@ export const COMBAT_WINDOWS = [
 ] as const;
 export type CombatWindow = (typeof COMBAT_WINDOWS)[number];
 
-/** Las dos ventanas que declaran; las de daño sólo reparten. */
-export const DECLARATION_WINDOWS: CombatWindow[] = ['DeclareAttackers', 'DeclareBlockers'];
-
 /** Las acciones que sólo puede enviar el asiento al que Phase le asignó la ventana. */
 export const COMBAT_DECLARATION_ACTIONS: string[] = [...COMBAT_WINDOWS];
 
