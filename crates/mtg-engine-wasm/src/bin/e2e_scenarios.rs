@@ -945,6 +945,23 @@ fn ux_combat_damage_0139_probe() {
     multi["attacker"] = json!(attacker.0);
     multi["blockers"] = json!([blocker_a.0, blocker_b.0]);
     combat_notice("damage-0139-multi", &multi);
+    // Gate: el prompt conserva la fuerza del atacante y Phase publica aparte el
+    // total del modo normal. Con bloqueadoras presentes, ambos son 6.
+    assert_eq!(
+        multi.get("prompt_total"),
+        Some(&json!(6)),
+        "damage-0139: el prompt perdió la fuerza del atacante: {multi}"
+    );
+    assert_eq!(
+        multi.get("published_normal_total"),
+        Some(&json!(6)),
+        "damage-0139: Phase no publicó el total normal del reparto: {multi}"
+    );
+    assert_eq!(
+        multi.get("prompt_modes"),
+        Some(&json!(["Normal"])),
+        "damage-0139: el atacante sin arrollar debe ofrecer sólo el modo normal: {multi}"
+    );
 
     // (2) Recuperación de una ventana serializada sin `assignment_modes`.
     let mut legacy = window_json(&fresh);
@@ -963,13 +980,24 @@ fn ux_combat_damage_0139_probe() {
         ),
         _ => None,
     });
-    combat_notice(
-        "damage-0139-legacy-prompt",
-        &json!({
-            "payload_without_modes": legacy.get("data"),
-            "deserialized": restored.is_some(),
-            "restored_modes": restored_modes,
-        }),
+    let legacy_facts = json!({
+        "payload_without_modes": legacy.get("data"),
+        "deserialized": restored.is_some(),
+        "restored_modes": restored_modes,
+    });
+    combat_notice("damage-0139-legacy-prompt", &legacy_facts);
+    // Gate: el payload que escribía 0.138.0 (sin `assignment_modes`) se
+    // deserializa y recupera el modo normal en vez de una lista vacía, que
+    // habría hecho rechazar cualquier reparto restaurado.
+    assert_eq!(
+        legacy_facts.get("deserialized"),
+        Some(&json!(true)),
+        "damage-0139: el prompt heredado sin assignment_modes ya no deserializa: {legacy_facts}"
+    );
+    assert_eq!(
+        legacy_facts.get("restored_modes"),
+        Some(&json!(["Normal"])),
+        "damage-0139: el prompt heredado no recupera el modo normal: {legacy_facts}"
     );
 
     // (3) AsThoughUnblocked: modos ofrecidos, candidatos y acción aceptada.
@@ -1044,8 +1072,48 @@ fn ux_combat_damage_0139_probe() {
             "blockerMarked": runner.state().objects.get(&unblocked_blocker).map(|object| object.damage_marked),
         }));
     }
-    offered["accepted_actions"] = json!(accepted);
+    offered["accepted_actions"] = json!(&accepted);
     combat_notice("damage-0139-as-though-unblocked", &offered);
+
+    // Gates de CR 510.1c + CR 702.19b. Si el parser dejara de entender la
+    // habilitación de la carta, la ventana no sería `AssignCombatDamage` y esto
+    // falla aquí, en el job de fixtures, en vez de dejar la superficie sin
+    // certificar.
+    assert_eq!(
+        offered.get("window"),
+        Some(&json!("AssignCombatDamage")),
+        "damage-0139: Phase no abrió el reparto del atacante con «como si no estuviera bloqueada»: {offered}"
+    );
+    assert_eq!(
+        offered.get("prompt_modes"),
+        Some(&json!(["Normal", "AsThoughUnblocked"])),
+        "damage-0139: los modos ofrecidos no son los dos de CR 702.19b: {offered}"
+    );
+    let case = |label: &str| -> Value {
+        accepted
+            .iter()
+            .find(|row| row.get("case") == Some(&json!(label)))
+            .cloned()
+            .unwrap_or_else(|| panic!("damage-0139: falta el caso {label}: {offered}"))
+    };
+    let as_unblocked_case = case("as-though-unblocked sin reparto");
+    assert_eq!(
+        as_unblocked_case.get("accepted"),
+        Some(&json!(true)),
+        "damage-0139: Phase rechazó el reparto «como si no estuviera bloqueada»: {as_unblocked_case}"
+    );
+    let normal_full = case("normal con toda la fuerza en la bloqueadora");
+    assert_eq!(
+        normal_full.get("accepted"),
+        Some(&json!(true)),
+        "damage-0139: Phase rechazó el reparto normal completo: {normal_full}"
+    );
+    let normal_empty = case("normal vacío");
+    assert_eq!(
+        normal_empty.get("accepted"),
+        Some(&json!(false)),
+        "damage-0139: Phase aceptó un reparto normal vacío que no suma el total publicado: {normal_empty}"
+    );
 }
 
 /// El mismo estado, proyectado al otro asiento. Es la técnica de
