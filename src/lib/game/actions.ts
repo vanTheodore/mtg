@@ -32,7 +32,10 @@ const LABELS: Record<string, string> = {
   ChooseTopOrBottom: 'Elegir posición en la biblioteca',
   ChooseClashOpponent: 'Elegir oponente del choque',
   SubmitSideboard: 'Entregar el mazo',
-  ChoosePlayDraw: 'Elegir jugar o robar'
+  ChoosePlayDraw: 'Elegir jugar o robar',
+  // UP-139 (Phase 0.138.0): las dos superficies nuevas del pin.
+  ArrangeLibraryTop: 'Ordenar la biblioteca',
+  ChooseDrawStepPlayer: 'Elegir quién roba primero'
 };
 
 function actionObjectId(action: GameAction): number | undefined {
@@ -119,6 +122,12 @@ export function describeAction(action: GameAction, objects: Record<string, GameO
   if (action.type === 'ChooseGiftRecipient') {
     const opponent = data.opponent;
     return typeof opponent === 'number' ? `Elegir al Jugador ${opponent + 1}` : base;
+  }
+  if (action.type === 'ChooseDrawStepPlayer') {
+    // UP-139: el motor publica una acción por candidato; la etiqueta nombra al
+    // candidato para que la lista legal genérica siga siendo distinguible.
+    const player = data.player;
+    return typeof player === 'number' ? `Elegir al Jugador ${player + 1}` : base;
   }
   if (action.type === 'ChoosePlayDraw') {
     if (data.play_first === true) return 'Jugar primero';

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { session } from '#lib/game/session.svelte.ts';
   import { actionPriority, actionsForObject, decisionGuide, describeAction, isKeepHand } from '#lib/game/actions.ts';
+  import { actionsForViewer } from '#lib/game/interaction.ts';
   import DamageAssignment from './DamageAssignment.svelte';
   import TargetPrompt from './TargetPrompt.svelte';
   import DiscardPrompt from './DiscardPrompt.svelte';
@@ -160,9 +161,16 @@
   const objects = $derived(s?.state.objects ?? {});
   const actions = $derived.by(() => {
     const seen = new Set<string>();
-    return [...(s?.legal.actions ?? [])].sort((a, b) => actionPriority(a) - actionPriority(b)).filter((a) => {
-      const key = JSON.stringify(a); if (seen.has(key)) return false; seen.add(key); return true;
-    });
+    // UP-139: un prompt que sólo puede responder un asiento (ordenar la
+    // biblioteca de otro, elegir quién roba primero) se publica a toda la mesa;
+    // la acción no se le ofrece a quien el motor rechazaría por autoridad.
+    return actionsForViewer(
+      [...(s?.legal.actions ?? [])].sort((a, b) => actionPriority(a) - actionPriority(b)).filter((a) => {
+        const key = JSON.stringify(a); if (seen.has(key)) return false; seen.add(key); return true;
+      }),
+      s ?? null,
+      s?.viewer ?? 0
+    );
   });
   const selected = $derived(session.selected !== null ? objects[String(session.selected)] : undefined);
   const selectedActions = $derived(selected ? actionsForObject(s?.legal.by_object ?? {}, selected.id) : []);

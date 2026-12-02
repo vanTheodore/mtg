@@ -25,7 +25,7 @@
  * determinista y testeable con snapshots sintéticos.
  */
 import type { AttackTarget, EngineSnapshot, GameAction, GameObject, ObjectId } from '#lib/engine/types.ts';
-import { actionObjectId, attackDeclaration, blockDeclaration, manualCast } from '#lib/game/interaction.ts';
+import { actionObjectId, actionsForViewer, attackDeclaration, blockDeclaration, manualCast } from '#lib/game/interaction.ts';
 import { describeAction, isKeepHand } from '#lib/game/actions.ts';
 
 export type DecisionTier = 'primary' | 'strategic' | 'secondary' | 'advanced' | 'cancel';
@@ -336,7 +336,11 @@ export function projectDecision(input: ProjectionInput): DecisionProjection | nu
   const blockDraft = input.blockDraft ?? {};
   const context = contextOf(snapshot, attackDraft, blockDraft);
   const specialistActive = input.specialistActive ?? false;
-  const actions = unique(snapshot.legal.actions ?? []);
+  // UP-139: las decisiones de un solo asiento (LibraryTopArrangement,
+  // ChooseDrawStepOrder) llegan a toda la mesa; la proyección nunca las presenta
+  // a quien el motor rechazaría, y para el asiento autorizado no desaparece
+  // ninguna. `integrity` se calcula sobre este mismo conjunto.
+  const actions = unique(actionsForViewer(snapshot.legal.actions ?? [], snapshot, snapshot.viewer));
   const byObject = Object.values(snapshot.legal.by_object ?? {}).reduce((sum, list) => sum + list.length, 0);
   const tiers: DecisionTiers = { strategic: [], secondary: [], advanced: [], cancel: [] };
   const classified = new Set<string>();
