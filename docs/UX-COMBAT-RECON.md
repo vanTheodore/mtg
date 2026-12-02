@@ -10,7 +10,7 @@ UX-PRIORITY, UX-DECISION o UX-TARGETING 1.1.
 | Motor | Phase `0.138.0` (`caf6fad…`, tarball `e9389c95…`) |
 | Rama | `arena/7fa86d3d-mtg` (PR #94, **draft**) |
 | Único fichero de código | `tests/e2e/ux-combat-recon.spec.ts` (medición; no interfaz) |
-| Evidencia medida | CI de esta rama: runs `46796959399`, `46798886173`, `46800511872` (todos verdes) |
+| Evidencia medida | CI de esta rama, run **`46802108205`** (verde: 15 jobs, `sha` del commit de mezcla `67fa4a2`) |
 | Despliegue | ninguno |
 
 El reconocimiento se apoya en tres fuentes, y cada afirmación de este documento dice
@@ -165,8 +165,10 @@ de un botón), y medir esa superficie, que hoy no tiene fixture (§8-D1).
 
 ## §4 Ratón, teclado y táctil
 
-Medido en la corrida de CI de esta rama sobre `0.138.0`
-(`sha` del árbol bajo prueba `7c64802`, app idéntica a `main` `9d31e03`).
+Medido en la corrida de CI de esta rama sobre `0.138.0`: run `46802108205`, árbol =
+`main` `9d31e03` + esta rama (que sólo añade la especificación de medición, así que la
+app medida es la de `main`). El `sha` que publican los avisos es `GITHUB_SHA`, es decir
+el commit de mezcla que GitHub construye para la PR (`67fa4a2`), no la punta de la rama.
 
 | Modalidad | Cómo | Resultado |
 | --- | --- | --- |
@@ -206,7 +208,7 @@ ya existe: `viewer_override`, usada por `target-away-own` en UX-TARGETING). Es �
 
 ## §6 Mediciones en los seis viewports
 
-Los números siguientes son de CI sobre `0.138.0`. `Alcanzable` es la fracción de
+Los números siguientes son de la misma corrida (`46802108205`) sobre `0.138.0`. `Alcanzable` es la fracción de
 carta que resuelve `elementFromPoint` (25 puntos); `Alcanzable tras desplazar` se mide
 tras desplazar `MAIN.layout`.
 
