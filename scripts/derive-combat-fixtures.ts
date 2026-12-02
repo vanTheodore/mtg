@@ -122,7 +122,9 @@ const blockers = readBase('declare-blockers');
   };
   write(fixture);
   // Gemelo proyectado al asiento que no decide: la única diferencia es `viewer`.
-  write(cloneFixture(fixture, 'combat-decl-two-blockers-away', 0));
+  // El gemelo de «otro asiento» lo genera CI con el visor fijado en el motor
+  // (`write_viewer_twin`); aquí no se duplica para no publicar una fixture que
+  // sólo funciona con ese pin.
 }
 
 /* ------------------------------------------------------------------ */
