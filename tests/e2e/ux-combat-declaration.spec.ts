@@ -490,6 +490,20 @@ test('F · fixtures canónicos de CI: qué ventana publica cada uno', async ({ p
     const surface = await readSurface(page);
     const rows = await page.locator('[data-combat-list] > li').count();
     const declaration = waiting === 'DeclareAttackers' || waiting === 'DeclareBlockers';
+    // En una ventana de ataque, elegir un atacante publica sus destinos legales:
+    // así se ve un planeswalker y un jugador en la misma lista. No despacha nada.
+    let destinationsAfterSelect = 0;
+    let chosenTarget = '';
+    if (waiting === 'DeclareAttackers' && (await page.locator('[data-combat-attacker]').count()) > 0) {
+      await page.locator('[data-combat-attacker]').first().click();
+      destinationsAfterSelect = await page.locator('[data-combat-destination]').count();
+      // Con un único destino legal la hoja lo fija y lo escribe en la fila
+      // elegida («ataca a jugador 2»); con varios, publica la lista de destinos.
+      chosenTarget = ((await page.locator('ul[aria-label="Atacantes elegidos"]').innerText().catch(() => '')) ?? '').trim();
+      if (declaration) {
+        expect(chosenTarget, `${id}: el atacante elegido no nombra su destino`).toMatch(/ataca a/i);
+      }
+    }
     if (declaration) {
       declarations += 1;
       expect(surface.waitingNote, `${id}: el asiento que decide no debe ver un aviso de espera`).toBe(false);
@@ -504,7 +518,8 @@ test('F · fixtures canónicos de CI: qué ventana publica cada uno', async ({ p
       rows,
       blockers: await page.locator('[data-combat-blocker]').count(),
       attackers: await page.locator('[data-combat-attacker]').count(),
-      destinations: await page.locator('[data-combat-destination]').count(),
+      destinationsAfterSelect,
+      chosenTarget: chosenTarget.replace(/\s+/g, ' ').slice(0, 60),
       conditions: surface.conditions.length,
       confirm: surface.confirm
     });

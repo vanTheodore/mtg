@@ -510,10 +510,23 @@ que el conjunto es el mismo en local y en CI; un fixture ausente **falla** la pr
 en CI en vez de saltarse. El motor sigue validando cada declaración: las fixtures
 publican lo que Phase publicaría, no un veredicto.
 
-La matriz canónica de combate (multi-bloqueo, banding, planeswalker, daño primero,
-daño doble, fin de combate) se sigue ejerciendo en `ux-combat-windows.spec.ts` (54
-filas) y en las pruebas de daño; la hoja nueva añade sus filas en CI cuando esos
-fixtures existen.
+La matriz canónica de combate se sigue ejerciendo en `ux-combat-windows.spec.ts` (54
+filas) y en las pruebas de daño. La fila de la hoja nueva dice **qué publica cada
+fixture** en vez de suponerlo (CI, run `46857078964`):
+
+| Fixture canónico | Ventana que publica | Qué aporta |
+| --- | --- | --- |
+| `combat-multi-block` | `AssignCombatDamage` | el reparto de daño sigue intacto y no pasa por la hoja |
+| `combat-banding-blocker` | `AssignBlockerDamage` | banding conserva su regresión |
+| `combat-planeswalker` | `DeclareAttackers`, 1 atacante | destino real elegido en la hoja («ataca a …») |
+| `declare-attackers` | `DeclareAttackers`, 2 atacantes | dos filas, confirmación «No atacar» |
+| `declare-blockers` | `DeclareBlockers`, 1 bloqueadora | bloqueo real, confirmación «No bloquear» |
+| `combat-multi-block-attackers` | no existe | fila `missing`, no un verde |
+
+Con un solo destino legal la hoja lo fija y lo escribe en la fila elegida; con varios
+publica la lista de destinos (`[data-combat-destination]`). La prueba de CI exige que,
+cuando la ventana declara, haya filas, confirmación y un destino nombrado; si el
+fixture es de daño, lo registra como tal en vez de fallar por no ser lo que no es.
 
 ## 10.8 · Matriz de aceptación 1.1
 
@@ -543,7 +556,7 @@ fixtures existen.
 | G | `panelRatio 0.904` del asiento pasivo | ✅ causa identificada y corregida | §10.1 (lista de mesa plegada) |
 | H | Antes/después con magnitudes separadas | ✅ | §10.6 |
 | H | Capturas escritorio, móvil vertical y horizontal | ✅ | §10.6 |
-| I | Doc + matriz + certificación en CI | ⏳ | esta sección + run final sobre el HEAD |
+| I | Doc + matriz + certificación en CI | ✅ | run `46857078964`, HEAD `a38c60c`: 15/15 jobs `success` |
 
 ## 10.9 · Límites que siguen en pie
 
