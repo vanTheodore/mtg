@@ -373,21 +373,26 @@ test('combate · autoridad por asiento · 390x844', async ({ page }) => {
 });
 
 test.afterAll(() => {
-  notice('rows', ROWS.length);
-  for (const row of ROWS) notice(`${row.scenario}·${row.viewport}${row.modality ? `·${row.modality}` : ''}`, row);
+  // Un solo aviso, completo. GitHub recorta a diez anotaciones por paso, así que
+  // publicar una por fila dejaba fuera justo las últimas (horizontal, teclado,
+  // táctil, autoridad y totales). Aquí cabe todo y el documento puede citarlo.
   const numeric = (key: string) => ROWS.map((row) => Number(row[key])).filter((value) => Number.isFinite(value) && value > 0);
   const smallest = (key: string) => (numeric(key).length ? Math.min(...numeric(key)) : null);
-  notice('totals', {
+  notice('all', {
+    sha: process.env.MESA_EVIDENCE_SHA ?? process.env.GITHUB_SHA ?? 'local',
     rows: ROWS.length,
-    smallestPanelButton: smallest('smallestPanelButton'),
-    smallestCardSide: smallest('smallestCardSide'),
-    maxOverflowPx: Math.max(0, ...ROWS.map((row) => Number(row.horizontalOverflow) || 0)),
-    maxPanelHeightRatio: Math.max(0, ...ROWS.map((row) => Number(row.panelHeightRatio) || 0)),
-    revealedByScroller: ROWS.filter((row) => typeof row.scrolledBy === 'number' && row.scrolledBy > 0).length,
-    zeroHittableRows: ROWS.filter((row) => Array.isArray(row.cardHittable) && row.cardHittable.every((value) => value === 0)).length,
-    mouseDeclared: ROWS.filter((row) => row.mouseDeclared === true).length,
-    coldTapDeclared: ROWS.filter((row) => row.coldTapDeclared === true).length,
-    warmTapDeclared: ROWS.filter((row) => row.warmTapDeclared === true).length,
-    keyboardDeclared: ROWS.filter((row) => row.keyboardDeclared === true).length
+    totals: {
+      smallestPanelButton: smallest('smallestPanelButton'),
+      smallestCardSide: smallest('smallestCardSide'),
+      maxOverflowPx: Math.max(0, ...ROWS.map((row) => Number(row.horizontalOverflow) || 0)),
+      maxPanelHeightRatio: Math.max(0, ...ROWS.map((row) => Number(row.panelHeightRatio) || 0)),
+      revealedByScroller: ROWS.filter((row) => typeof row.scrolledBy === 'number' && row.scrolledBy > 0).length,
+      zeroHittableRows: ROWS.filter((row) => Array.isArray(row.cardHittable) && row.cardHittable.every((value) => value === 0)).length,
+      mouseDeclared: ROWS.filter((row) => row.mouseDeclared === true).length,
+      coldTapDeclared: ROWS.filter((row) => row.coldTapDeclared === true).length,
+      warmTapDeclared: ROWS.filter((row) => row.warmTapDeclared === true).length,
+      keyboardDeclared: ROWS.filter((row) => row.keyboardDeclared === true).length
+    },
+    data: ROWS
   });
 });
