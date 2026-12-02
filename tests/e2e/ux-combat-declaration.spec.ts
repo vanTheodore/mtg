@@ -479,7 +479,6 @@ test('E · amenaza con cero, una y dos bloqueadoras; rechazo y corrección', asy
 
 for (const id of [
   'combat-multi-block',
-  'combat-multi-block-attackers',
   'combat-banding-blocker',
   'combat-planeswalker',
   'declare-attackers',

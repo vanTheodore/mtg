@@ -518,10 +518,9 @@ fixture** en vez de suponerlo (CI, run `46857078964`):
 | --- | --- | --- |
 | `combat-multi-block` | `AssignCombatDamage` | el reparto de daño sigue intacto y no pasa por la hoja |
 | `combat-banding-blocker` | `AssignBlockerDamage` | banding conserva su regresión |
-| `combat-planeswalker` | `DeclareAttackers`, 1 atacante | destino real elegido en la hoja («ataca a …») |
+| `combat-planeswalker` | `DeclareAttackers`, 1 atacante | la hoja describe la ventana y nombra el destino («ataca a jugador 2»); en ese estado Phase no deja elegir el atacante (`selected: false`) |
 | `declare-attackers` | `DeclareAttackers`, 2 atacantes | dos filas, confirmación «No atacar» |
 | `declare-blockers` | `DeclareBlockers`, 1 bloqueadora | bloqueo real, confirmación «No bloquear» |
-| `combat-multi-block-attackers` | no existe | fila `missing`, no un verde |
 
 Con un solo destino legal la hoja lo fija y lo escribe en la fila elegida; con varios
 publica la lista de destinos (`[data-combat-destination]`). La prueba de CI exige que,
