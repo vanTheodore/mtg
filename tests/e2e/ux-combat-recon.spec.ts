@@ -175,34 +175,32 @@ const readGeometry = (page: Page) =>
 
 /** Compacta una lectura de geometría para que quepa en un aviso de ~4 KB. */
 function geometryRow(viewport: string, step: 'open' | 'scrolled' | 'rival', read: Awaited<ReturnType<typeof readGeometry>>, extra: Row): Row {
-  const field = (side: { cards: { id: string; w: number; h: number; onScreen: boolean; hits: number; samples: number; attackOptions: number; blockOptions: number; role: string }[]; scroller: string | null; scrollTop: number; scrollRoom: number } | null) => {
+  const field = (side: typeof read.own) => {
     if (!side) return null;
+    const hit = (card: { hits: number; samples: number }) => (card.samples ? Number((card.hits / card.samples).toFixed(2)) : null);
     return {
       n: side.cards.length,
-      ids: side.cards.map((card) => card.id),
       minSide: side.cards.length ? Math.min(...side.cards.map((card) => Math.min(card.w, card.h))) : null,
-      hittable: side.cards.map((card) => (card.samples ? Number((card.hits / card.samples).toFixed(2)) : null)),
+      hit: side.cards.map(hit),
       onScreen: side.cards.map((card) => card.onScreen),
-      attackOptions: side.cards.map((card) => card.attackOptions),
-      blockOptions: side.cards.map((card) => card.blockOptions),
-      roles: side.cards.map((card) => card.role),
+      attack: side.cards.filter((card) => card.attackOptions > 0).length,
+      block: side.cards.filter((card) => card.blockOptions > 0).length,
+      attacking: side.cards.filter((card) => card.role === 'Atacando').length,
       scroller: side.scroller,
-      scrollTop: side.scrollTop,
-      scrollRoom: side.scrollRoom
+      top: side.scrollTop,
+      room: side.scrollRoom
     };
   };
   return {
     viewport,
     step,
     waiting: read.waiting,
-    phase: read.phase,
     viewer: read.viewer,
-    actionsApplied: read.actionsApplied,
+    applied: read.actionsApplied,
+    panel: read.panel?.ratio ?? null,
     overflow: read.horizontalOverflow,
-    windowScrollY: read.windowScrollY,
-    panelRatio: read.panel?.ratio ?? null,
-    panelButtons: read.panelButtons.length,
-    smallestPanelButton: read.smallestPanelButton === null ? null : Math.round(read.smallestPanelButton),
+    buttons: read.panelButtons.length,
+    minButton: read.smallestPanelButton === null ? null : Math.round(read.smallestPanelButton),
     sub44: read.panelButtons
       .filter((button) => Math.min(button.w, button.h) < 44)
       .map((button) => `${button.label}(${button.w}x${button.h})`),
@@ -468,6 +466,9 @@ for (const viewport of VIEWPORTS) {
         bothOnScreen:
           Boolean(afterRival.own?.cards.some((card) => card.onScreen)) &&
           Boolean(afterRival.rival?.cards.some((card) => card.onScreen)),
+        bothReachable:
+          Boolean(afterRival.own?.cards.some((card) => card.point)) &&
+          Boolean(afterRival.rival?.cards.some((card) => card.point)),
         stateDrift: afterRival.actionsApplied !== atOpen.actionsApplied || afterRival.waiting !== atOpen.waiting
       })
     );
@@ -729,8 +730,8 @@ test.afterAll(() => {
   notice('modalities', { sha, rows: group('modalities') });
 
   const openRows = ROWS.filter((row) => row.step === 'open');
-  const ownHittable = (row: Row) => ((row.own as { hittable: (number | null)[] } | null)?.hittable ?? []);
-  const measured = ROWS.map((row) => Number(row.smallestPanelButton)).filter((value) => Number.isFinite(value) && value > 0);
+  const ownHittable = (row: Row) => ((row.own as { hit: (number | null)[] } | null)?.hit ?? []);
+  const measured = ROWS.map((row) => Number(row.minButton)).filter((value) => Number.isFinite(value) && value > 0);
   notice('totals', {
     sha,
     rows: ROWS.length,
@@ -748,7 +749,7 @@ test.afterAll(() => {
     revealedByScroller: ROWS.filter((row) => row.step === 'scrolled' && Number(row.scrolledBy) > 0).length,
     stateDrift: ROWS.filter((row) => row.stateDrift === true).length,
     smallestPanelButton: measured.length ? Math.min(...measured) : null,
-    maxPanelRatio: Math.max(0, ...ROWS.map((row) => Number(row.panelRatio) || 0)),
+    maxPanelRatio: Math.max(0, ...ROWS.map((row) => Number(row.panel) || 0)),
     maxOverflow: Math.max(0, ...ROWS.map((row) => Number(row.overflow) || 0)),
     mouseConfirmed: ROWS.filter((row) => row.modality === 'mouse' && row.confirmed === true).length,
     mouseRows: ROWS.filter((row) => row.modality === 'mouse').length,
