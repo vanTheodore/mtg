@@ -17,7 +17,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  BUN_VERSION: "1.4.4"
+  BUN_VERSION: "1.4.5"
   RUST_TOOLCHAIN: "nightly-2025-03-02"
   MESA_E2E_SHARDS: "4"
   MESA_E2E_WORKERS: "2"
@@ -65,6 +65,10 @@ jobs:
         run: bun run check
       - name: Unit & CI contract tests
         run: bun test src/lib
+      - name: Dependency audit (native, no extra tooling)
+        # TECH-DEPS: `bun audit` is built in, so security advisories cost one step
+        # and zero dependencies.
+        run: bun audit
       - name: Build static bundle
         run: bun run build
 
@@ -285,6 +289,12 @@ jobs:
 
       - name: Verify certified GameScenario fixtures
         run: bun scripts/engine-cache.ts verify --kind game-scenario-fixtures --dir static/e2e-scenarios --require-ci
+
+      - name: Re-derive combat fixtures and compare bytes
+        # TECH-DEPS: the bundle identity does not include the JS runtime, so this
+        # proves the current Bun still reproduces the derived fixtures exactly —
+        # without invalidating the Rust/WASM caches.
+        run: bun scripts/verify-derived-fixtures.ts --dir static/e2e-scenarios
 
       - name: Save content-addressed GameScenario fixtures cache
         if: steps.check.outputs.game_scenario_fixtures_hit != 'true' && steps.id.outputs.trusted_context == 'true'

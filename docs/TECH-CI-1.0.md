@@ -436,7 +436,7 @@ Es fundamental distinguir entre **identidad criptográfica** (`inputKey` calcula
 2. **Matriz verificada de garantías de frontera de confianza**:
    - **Procedencia de todas las entradas ejecutables**:
      - Fuentes Phase (`crates/phase-*`): verificadas contra `docs/PHASE-UPSTREAM-PIN.json` por `bun scripts/verify-engine.ts` en `scope` antes de cualquier job consumidor.
-     - Dependencias Rust y JS: bloqueadas por `Cargo.lock` (`--locked`) y `bun.lock` (`bun install --frozen-lockfile`), con versiones fijas `BUN_VERSION=1.4.4` y `RUST_TOOLCHAIN=nightly-2025-03-02`.
+     - Dependencias Rust y JS: bloqueadas por `Cargo.lock` (`--locked`) y `bun.lock` (`bun install --frozen-lockfile`), con versiones fijas `BUN_VERSION=1.4.5` y `RUST_TOOLCHAIN=nightly-2025-03-02`.
      - Acciones de workflow: tras retirar los jobs temporales de benchmark en `e2e-diagnose.yml` (eliminando `mozilla-actions/sccache-action`), los workflows modificados usan exclusivamente `actions/{checkout,cache,upload-artifact,download-artifact}@v4`, `oven-sh/setup-bun@v2` y `dtolnay/rust-toolchain@master`, sin interpolaciones `${{ ... }}` de entradas de usuario dentro de bloques `run:`.
    - **Forks no escriben ni contaminan cachés reutilizables**: GitHub Actions impide que un PR desde un fork escriba en la caché del repositorio base; adicionalmente, `evaluateTrustContext` en `scripts/engine-cache.ts` exige `repository === 'vanTheodore/mtg'`, `headRepoFullName === 'vanTheodore/mtg'` y `event !== 'pull_request_target'`, rechazando *fail-closed* tanto `pack` como `verify` en contextos no confiables y deshabilitando `actions/cache/save` (`steps.id.outputs.trusted_context == 'true'`).
    - **Ningún workflow promociona automáticamente artefactos fuera de `main`**:

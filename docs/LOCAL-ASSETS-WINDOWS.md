@@ -1,6 +1,6 @@
 # Instalar Mesa en Windows 11 sin compilar Rust
 
-**Bun 1.4.4 + Git + GitHub CLI** bastan para correr Mesa localmente. Si ya tienes Edge, también sirve para los E2E. No hace falta instalar Rust ni construir WASM en un PC de pocos recursos.
+**Bun 1.4.5 + Git + GitHub CLI** bastan para correr Mesa localmente. Si ya tienes Edge, también sirve para los E2E. No hace falta instalar Rust ni construir WASM en un PC de pocos recursos.
 
 ## Comandos PowerShell 7
 

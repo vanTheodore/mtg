@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
-      BUN_VERSION: '1.4.4'
+      BUN_VERSION: '1.4.5'
       CARGO_TARGET_DIR: target-phase-regressions
       CARGO_BUILD_JOBS: '1'
       CARGO_INCREMENTAL: '0'

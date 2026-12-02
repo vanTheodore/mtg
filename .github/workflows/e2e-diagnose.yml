@@ -63,7 +63,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  BUN_VERSION: "1.4.4"
+  BUN_VERSION: "1.4.5"
   RUST_TOOLCHAIN: "nightly-2025-03-02"
   CARGO_TERM_COLOR: always
 

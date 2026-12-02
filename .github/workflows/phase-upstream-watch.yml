@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.4
+          bun-version: 1.4.5
       - name: Verify tracker classification
         run: bun test scripts/phase-upstream-watch.test.ts
       - name: Compare pinned Phase source with main
@@ -44,7 +44,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.4
+          bun-version: 1.4.5
       - name: Synchronize tracker (no source imports)
         env:
           GITHUB_TOKEN: ${{ github.token }}
