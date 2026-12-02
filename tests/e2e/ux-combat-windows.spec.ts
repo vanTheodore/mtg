@@ -339,9 +339,10 @@ test('autoridad por asiento · cuatro ventanas, un estado cada una', async ({ pa
        * primario de declaración en absoluto.
        */
       const declarationWindow = key === 'declararAtaques' || key === 'declararBloqueos';
-      const deciderSeat = window.decider === 0 ? 'own' : 'away';
+      // Los fixtures base proyectan al asiento que decide (`data.player`) y los
+      // gemelos `*-away` al otro, sea cual sea el número de asiento.
       if (declarationWindow) {
-        const expectsPrimary = seat === deciderSeat;
+        const expectsPrimary = seat === 'own';
         if (expectsPrimary) {
           expect(before.primary, `${window[seat]} debería ofrecer la declaración a quien decide`).not.toBeNull();
         } else {
