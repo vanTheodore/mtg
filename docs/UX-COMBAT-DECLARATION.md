@@ -347,6 +347,11 @@ sin un solo control de declaración (`declarationControls: 0`) y el panel deja d
 publicar la lista de opciones de la mesa: pasa a un desplegable
 (`[data-combat-inert-controls]`), que es lo que ocupaba el 90 % de la ventana.
 
+**Medido en CI** (run `46852557700`, 390×844, `declare-blockers-away`):
+`declarationControls: 0`, `waitingNote: true`, `inertControls: true`,
+`panelRatio: 0.286` — el 0.904 de 1.0 era, efectivamente, la lista de opciones de la
+mesa ocupando la ventana.
+
 **Lo que no se pudo medir en local**: el asiento ajeno real. El visor de la app se
 deriva del mismo campo que publica el actor (`authorized_submitter`), así que sin el
 *socket* `viewer` del WASM (fixtures `*-away`, que sí genera CI) no existe en local
@@ -472,7 +477,7 @@ Medición completa (hoja de bloqueo con dos bloqueadoras, sin desplazamiento):
 | Desplazamiento entre superficies para bloquear | dependía del campo | 2 toques, 0 px |
 | Alto de hoja | 101–249 px | 101–313 px |
 | Alto de panel (asiento que decide) | 0.489–0.635 | 0.358–0.710 |
-| Panel del asiento que **no** decide | 0.904 | pendiente de la fila de CI (§10.1); la lista de mesa ya está plegada y la prueba exige < 0.6 |
+| Panel del asiento que **no** decide | 0.904 | **0.286** (CI, `declare-blockers-away`, 390×844): lista de mesa plegada y cero controles de declaración |
 | Controles < 44 px | 0 | 0 |
 | Desbordamiento horizontal | 0 | 0 |
 | Latencia de la confirmación táctil | n/d | 152 ms |

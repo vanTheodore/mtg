@@ -467,34 +467,51 @@ test('E · amenaza con cero, una y dos bloqueadoras; rechazo y corrección', asy
 /* F · fixtures canónicos de CI: superficie real, no sólo la ventana   */
 /* ------------------------------------------------------------------ */
 
-test('F · la hoja describe el combate real de los fixtures canónicos', async ({ page }) => {
+test('F · fixtures canónicos de CI: qué ventana publica cada uno', async ({ page }) => {
+  // No todos los escenarios de combate de Phase declaran: `combat-multi-block`,
+  // por ejemplo, publica `AssignCombatDamage`. La fila certifica qué ventana es
+  // y, cuando es de declaración, que la hoja la describe con datos reales.
   const canonical = [
-    { id: 'combat-multi-block', expect: 'blocks' },
-    { id: 'combat-banding-blocker', expect: 'any' },
-    { id: 'combat-planeswalker', expect: 'destinations' }
-  ] as const;
-  for (const fixture of canonical) {
+    'combat-multi-block',
+    'combat-multi-block-attackers',
+    'combat-banding-blocker',
+    'combat-planeswalker',
+    'declare-attackers',
+    'declare-blockers'
+  ];
+  let declarations = 0;
+  for (const id of canonical) {
     await page.setViewportSize({ width: 1280, height: 720 });
-    const waiting = await open(page, fixture.id);
+    const waiting = await open(page, id);
     if (!waiting) {
-      ROWS.push({ group: 'canonical-fixtures', fixture: fixture.id, missing: true });
+      ROWS.push({ group: 'canonical-fixtures', fixture: id, missing: true });
       continue;
     }
     const surface = await readSurface(page);
-    const rows = await page.locator('ul[aria-label="Atacantes a bloquear"] > li, ul[aria-label="Atacantes elegibles"] > li').count();
+    const rows = await page.locator('[data-combat-list] > li').count();
+    const declaration = waiting === 'DeclareAttackers' || waiting === 'DeclareBlockers';
+    if (declaration) {
+      declarations += 1;
+      expect(surface.waitingNote, `${id}: el asiento que decide no debe ver un aviso de espera`).toBe(false);
+      expect(surface.confirm, `${id}: falta la confirmación de la declaración`).not.toBeNull();
+      expect(rows, `${id}: la hoja no describe ninguna fila`).toBeGreaterThan(0);
+    }
     ROWS.push({
       group: 'canonical-fixtures',
-      fixture: fixture.id,
+      fixture: id,
       waiting,
+      declaration,
       rows,
       blockers: await page.locator('[data-combat-blocker]').count(),
+      attackers: await page.locator('[data-combat-attacker]').count(),
+      destinations: await page.locator('[data-combat-destination]').count(),
       conditions: surface.conditions.length,
-      confirm: surface.confirm,
-      expect: fixture.expect
+      confirm: surface.confirm
     });
-    expect(surface.waitingNote).toBe(false);
-    expect(rows).toBeGreaterThan(0);
   }
+  // La matriz conserva al menos las dos ventanas que declaran y que la hoja nueva
+  // certifica a fondo; el resto se registra con su tipo real.
+  if (process.env.CI) expect(declarations, 'ninguna ventana de declaración en los fixtures canónicos').toBeGreaterThanOrEqual(2);
 });
 
 /* ------------------------------------------------------------------ */
