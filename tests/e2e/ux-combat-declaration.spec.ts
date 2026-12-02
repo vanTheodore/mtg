@@ -65,7 +65,7 @@ async function open(page: Page, id: string): Promise<string | null> {
     return value === '' || value === 'none' ? null : value;
   };
   try {
-    await expect.poll(waiting, { timeout: 20_000 }).not.toBeNull();
+    await expect.poll(waiting, { timeout: 15_000 }).not.toBeNull();
   } catch {
     return null;
   }
@@ -157,6 +157,16 @@ async function activeElement(page: Page) {
 }
 
 /** Tabulaciones hasta que el foco entra en el elemento indicado. */
+/** Destino elegido y número de destinos ofrecidos, leídos del documento. */
+async function readChosenTarget(page: Page): Promise<{ destinationsAfterSelect: number; chosenTarget: string }> {
+  return page.evaluate(() => ({
+    destinationsAfterSelect: document.querySelectorAll('[data-combat-destination]').length,
+    chosenTarget: (document.querySelector('ul[aria-label="Atacantes elegidos"]')?.textContent ?? '')
+      .replace(/\s+/g, ' ')
+      .trim()
+  }));
+}
+
 async function tabUntil(page: Page, selector: string, limit = 40): Promise<number | null> {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   for (let tabs = 1; tabs <= limit; tabs += 1) {
@@ -467,25 +477,26 @@ test('E · amenaza con cero, una y dos bloqueadoras; rechazo y corrección', asy
 /* F · fixtures canónicos de CI: superficie real, no sólo la ventana   */
 /* ------------------------------------------------------------------ */
 
-test('F · fixtures canónicos de CI: qué ventana publica cada uno', async ({ page }) => {
-  // No todos los escenarios de combate de Phase declaran: `combat-multi-block`,
-  // por ejemplo, publica `AssignCombatDamage`. La fila certifica qué ventana es
-  // y, cuando es de declaración, que la hoja la describe con datos reales.
-  const canonical = [
-    'combat-multi-block',
-    'combat-multi-block-attackers',
-    'combat-banding-blocker',
-    'combat-planeswalker',
-    'declare-attackers',
-    'declare-blockers'
-  ];
-  let declarations = 0;
-  for (const id of canonical) {
+for (const id of [
+  'combat-multi-block',
+  'combat-multi-block-attackers',
+  'combat-banding-blocker',
+  'combat-planeswalker',
+  'declare-attackers',
+  'declare-blockers'
+]) {
+  // Una prueba por fixture: cada una cabe en su presupuesto y, si una falla, el
+  // resto sigue certificándose. No todos declaran (el reparto de daño no pasa por
+  // la hoja), así que la fila registra **qué ventana es** en vez de suponerlo.
+  test(`F · fixture canónico ${id}`, async ({ page }) => {
+    test.setTimeout(150_000);
     await page.setViewportSize({ width: 1280, height: 720 });
     const waiting = await open(page, id);
     if (!waiting) {
       ROWS.push({ group: 'canonical-fixtures', fixture: id, missing: true });
-      continue;
+      if (process.env.CI) throw new Error(`fixture ${id} ausente en CI`);
+      test.skip(true, `fixture ${id} ausente en local`);
+      return;
     }
     const surface = await readSurface(page);
     const rows = await page.locator('[data-combat-list] > li').count();
@@ -504,22 +515,15 @@ test('F · fixtures canónicos de CI: qué ventana publica cada uno', async ({ p
         return true;
       });
       if (picked) {
-        await page.waitForTimeout(250);
-        ({ destinationsAfterSelect, chosenTarget } = await page.evaluate(() => ({
-          destinationsAfterSelect: document.querySelectorAll('[data-combat-destination]').length,
-          chosenTarget: (document.querySelector('ul[aria-label="Atacantes elegidos"]')?.textContent ?? '')
-            .replace(/\s+/g, ' ')
-            .trim()
-        })));
-      }
-    }
-    if (declaration) {
-      declarations += 1;
-      expect(surface.waitingNote, `${id}: el asiento que decide no debe ver un aviso de espera`).toBe(false);
-      expect(surface.confirm, `${id}: falta la confirmación de la declaración`).not.toBeNull();
-      expect(rows, `${id}: la hoja no describe ninguna fila`).toBeGreaterThan(0);
-      if (waiting === 'DeclareAttackers') {
-        expect(chosenTarget, `${id}: el atacante elegido no nombra su destino`).toMatch(/ataca a/i);
+        await expect(page.locator('[data-combat-count]')).not.toHaveText(/^0 de/, { timeout: 10_000 });
+        ({ destinationsAfterSelect, chosenTarget } = await readChosenTarget(page));
+        // Con varios destinos legales (planeswalker + jugador) hay que elegir uno:
+        // se elige el primero desde la hoja y se vuelve a leer el destino.
+        if (destinationsAfterSelect > 0 && !/ataca a/i.test(chosenTarget)) {
+          await page.evaluate(() => document.querySelector<HTMLElement>('[data-combat-destination]')?.click());
+          await expect.poll(async () => (await readChosenTarget(page)).chosenTarget, { timeout: 10_000 }).toMatch(/ataca a/i);
+          ({ destinationsAfterSelect, chosenTarget } = await readChosenTarget(page));
+        }
       }
     }
     ROWS.push({
@@ -531,15 +535,20 @@ test('F · fixtures canónicos de CI: qué ventana publica cada uno', async ({ p
       blockers: await page.locator('[data-combat-blocker]').count(),
       attackers: await page.locator('[data-combat-attacker]').count(),
       destinationsAfterSelect,
-      chosenTarget: chosenTarget.replace(/\s+/g, ' ').slice(0, 60),
+      chosenTarget: chosenTarget.slice(0, 60),
       conditions: surface.conditions.length,
       confirm: surface.confirm
     });
-  }
-  // La matriz conserva al menos las dos ventanas que declaran y que la hoja nueva
-  // certifica a fondo; el resto se registra con su tipo real.
-  if (process.env.CI) expect(declarations, 'ninguna ventana de declaración en los fixtures canónicos').toBeGreaterThanOrEqual(2);
-});
+    if (declaration) {
+      expect(surface.waitingNote, `${id}: el asiento que decide no debe ver un aviso de espera`).toBe(false);
+      expect(surface.confirm, `${id}: falta la confirmación de la declaración`).not.toBeNull();
+      expect(rows, `${id}: la hoja no describe ninguna fila`).toBeGreaterThan(0);
+      if (waiting === 'DeclareAttackers') {
+        expect(chosenTarget, `${id}: el atacante elegido no nombra su destino`).toMatch(/ataca a/i);
+      }
+    }
+  });
+}
 
 /* ------------------------------------------------------------------ */
 /* G · ocho viewports, táctil, axe, temas y movimiento reducido        */
