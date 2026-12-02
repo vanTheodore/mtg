@@ -490,18 +490,27 @@ test('F · fixtures canónicos de CI: qué ventana publica cada uno', async ({ p
     const surface = await readSurface(page);
     const rows = await page.locator('[data-combat-list] > li').count();
     const declaration = waiting === 'DeclareAttackers' || waiting === 'DeclareBlockers';
-    // En una ventana de ataque, elegir un atacante publica sus destinos legales:
-    // así se ve un planeswalker y un jugador en la misma lista. No despacha nada.
+    // En una ventana de ataque, elegir un atacante publica su destino: con uno
+    // solo legal lo escribe en la fila elegida; con varios, la lista de destinos.
+    // La interacción va por el elemento (no por el puntero) para que la medición
+    // no dependa de qué está encima en ese viewport.
     let destinationsAfterSelect = 0;
     let chosenTarget = '';
-    if (waiting === 'DeclareAttackers' && (await page.locator('[data-combat-attacker]').count()) > 0) {
-      await page.locator('[data-combat-attacker]').first().click();
-      destinationsAfterSelect = await page.locator('[data-combat-destination]').count();
-      // Con un único destino legal la hoja lo fija y lo escribe en la fila
-      // elegida («ataca a jugador 2»); con varios, publica la lista de destinos.
-      chosenTarget = ((await page.locator('ul[aria-label="Atacantes elegidos"]').innerText().catch(() => '')) ?? '').trim();
-      if (declaration) {
-        expect(chosenTarget, `${id}: el atacante elegido no nombra su destino`).toMatch(/ataca a/i);
+    if (waiting === 'DeclareAttackers') {
+      const picked = await page.evaluate(() => {
+        const first = document.querySelector<HTMLElement>('[data-combat-attacker]');
+        if (!first) return false;
+        first.click();
+        return true;
+      });
+      if (picked) {
+        await page.waitForTimeout(250);
+        ({ destinationsAfterSelect, chosenTarget } = await page.evaluate(() => ({
+          destinationsAfterSelect: document.querySelectorAll('[data-combat-destination]').length,
+          chosenTarget: (document.querySelector('ul[aria-label="Atacantes elegidos"]')?.textContent ?? '')
+            .replace(/\s+/g, ' ')
+            .trim()
+        })));
       }
     }
     if (declaration) {
@@ -509,6 +518,9 @@ test('F · fixtures canónicos de CI: qué ventana publica cada uno', async ({ p
       expect(surface.waitingNote, `${id}: el asiento que decide no debe ver un aviso de espera`).toBe(false);
       expect(surface.confirm, `${id}: falta la confirmación de la declaración`).not.toBeNull();
       expect(rows, `${id}: la hoja no describe ninguna fila`).toBeGreaterThan(0);
+      if (waiting === 'DeclareAttackers') {
+        expect(chosenTarget, `${id}: el atacante elegido no nombra su destino`).toMatch(/ataca a/i);
+      }
     }
     ROWS.push({
       group: 'canonical-fixtures',
