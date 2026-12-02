@@ -1,9 +1,14 @@
-# UX-COMBAT-DECLARATION 1.0 → 1.1 · declaración de combate
+# UX-COMBAT-DECLARATION 1.0 → 1.2 · declaración de combate
 
-> **1.1 · Interaction Completeness & Final Certification** (misma PR #95, en Draft).
-> La arquitectura de 1.0 no cambia; se cierran sus deficiencias con hechos medidos.
-> Lo nuevo está en **§10** y en la **§6.1**; lo anterior se conserva como historia de
-> 1.0 y sigue siendo válido salvo donde §10 diga lo contrario.
+> **1.2 · Final Integrity Gate** (misma PR #95). No hay rediseño: se cierran la
+> procedencia de las fixtures, la identidad de la ventana en el límite de despacho,
+> la cobertura de TECH-CI y la certificación positiva del motor. Lo nuevo está en
+> **§11**; §10 (1.1) y §6.1 se conservan íntegras, y 1.0 queda como historia.
+
+> **1.1 · Interaction Completeness & Final Certification.** La arquitectura de 1.0
+> no cambia; se cierran sus deficiencias con hechos medidos. Lo nuevo de 1.1 está en
+> **§10** y en la **§6.1**; lo anterior se conserva como historia de 1.0 y sigue
+> siendo válido salvo donde §10 diga lo contrario.
 
 Estado: **implementado en rama, PR independiente en *draft***. Base: `main` `33098bd`
 (Phase 0.138.0, cuatro iniciativas UX cerradas). No hay despliegue ni *merge*: esta
@@ -648,6 +653,46 @@ El registro de la partida pasa a nombrar el destino **publicado por atacante**
 ataque a un planeswalker se leía como si hubiera ido al asiento. La línea sale del
 evento del motor; no se deduce de la desaparición de una fila.
 
-Medición de esta corrida: pendiente de la ejecución completa del gate (§11.5);
-las cifras concretas de las filas `canonical` se publican con el run que cierra la
-misión y se citan aquí sin redondear.
+### 11.5 · Medición de la corrida que cierra el gate
+
+Run **`46947184926`** (HEAD `1d59436`, `workflow_dispatch` del mismo `ci.yml`),
+**15/15 jobs `success`**. Filas `canonical` publicadas por el arnés:
+
+| Fixture | Medido |
+| --- | --- |
+| `combat-live-attack-two` | Destinos publicados `["jugador 2", "Jace Beleren"]`; se elige **Jace**; `applied 2 → 3`; registro del motor: «2/2 Vanilla ataca a Jace Beleren.» |
+| `combat-live-blockers-two` | 2 pares en una declaración; `applied 2 → 5`; 3 líneas de bloqueo en el registro; re-proyección real (`viewer 1 → 0`) con `reViewed: true` y `applied` sin cambiar |
+| `combat-live-wide-blocker` | La misma bloqueadora en 2 pares; `applied 2 → 5`; 3 líneas de bloqueo |
+| `combat-live-menace` | Cero bloqueos aceptado, uno rechazado conservando el borrador, dos aceptados; `appliedAfter 5` |
+
+Las filas totales del arnés pasan de 17 a 21: cuatro son contratos de Phase
+(categoría 1) y el resto son fixtures derivadas (categoría 2) con su etiqueta.
+
+### 11.6 · Matriz de aceptación 1.2
+
+| Punto | Exigencia | Estado | Evidencia |
+| --- | --- | --- | --- |
+| A | Fixtures derivadas reclasificadas, no presentadas como contratos | ✅ | §11.1, `origin` en cada fila |
+| A | Escenarios canónicos: dos atacantes, destinos distintos con planeswalker, dos bloqueadoras sobre un atacante, amenaza, bloqueadora multi-atacante | ✅ | §11.4, cuatro `combat-live-*` afirmados en Rust |
+| B | Identidad y revalidación en el límite de envío | ✅ | §11.2, `combatBoundaryRefusal` |
+| B | Seis regresiones (ventana, asiento, revisión, dos confirmaciones, acción antigua, rechazo legítimo) | ✅ | `combat.test.ts` (32 pruebas) + bloque E |
+| B | Prioridad y protecciones intactas | ✅ | la guarda de pase automático conserva ancla y ticket; `bun test src/lib` 952 pass |
+| C | `derive-combat-fixtures.ts` en la identidad de fixtures, sin invalidar WASM de producción | ✅ | `Exp 12` |
+| C | Fixtures reconstruidos y procedencia verificada | ✅ | job `GameScenario fixtures` verde; `REQUIRED_SCENARIO_FIXTURES` con los cuatro |
+| D | Planeswalker: seleccionar, confirmar y ver el destino registrado por el motor | ✅ | §11.5, `logLine` de la corrida |
+| D | Multi-bloqueo, dos bloqueadoras, amenaza 0/1/2, persistencia | ✅ | §11.5 |
+| D | Sin `element.click()` para afirmar alcanzabilidad; funcional separado de interacción | ✅ | puntero/tacto/teclado reales; el registro y `actions_applied` son la capa funcional |
+| E | Matriz de cuatro categorías, §10 y las ocho resoluciones conservadas | ✅ | §11.1 y §10.8 |
+| F | Merge autorizado sólo con todo verde | ⏳ | este run |
+
+### 11.7 · Límites de 1.2
+
+- La certificación canónica se ejecuta en CI, donde el generador Rust produce los
+  `combat-live-*`; en local esas cuatro pruebas se marcan como *skipped* y las
+  filas lo dicen.
+- Las fixtures derivadas siguen siendo la vía para probar **estados** que el juego
+  local no alcanza (asiento ajeno, cupos, densidad); su etiqueta impide leerlas
+  como contratos.
+- `combat-live-*` fija un asiento por ventana: el gemelo `away` sigue siendo
+  trabajo de CI, no de local.
+- Nada de esto se despliega: el cierre es documental y de certificación.
