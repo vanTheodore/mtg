@@ -556,7 +556,7 @@ fixture es de daño, lo registra como tal en vez de fallar por no ser lo que no 
 | G | `panelRatio 0.904` del asiento pasivo | ✅ causa identificada y corregida | §10.1 (lista de mesa plegada) |
 | H | Antes/después con magnitudes separadas | ✅ | §10.6 |
 | H | Capturas escritorio, móvil vertical y horizontal | ✅ | §10.6 |
-| I | Doc + matriz + certificación en CI | ✅ | HEAD `66750c3`, run `46869099006`: 15/15 jobs `success` (`gh pr checks 95` → 15 pass) |
+| I | Doc + matriz + certificación en CI | ✅ | 15/15 jobs `success` en `46869099006` (HEAD `66750c3`) y en `46871043024` (HEAD `e5853a6`); `gh pr checks 95` → 15 pass |
 
 ## 10.9 · Límites que siguen en pie
 
