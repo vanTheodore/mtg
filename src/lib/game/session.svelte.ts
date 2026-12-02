@@ -30,8 +30,12 @@ import {
   blockAssignmentCheck,
   blockCapacity,
   combatAuthority,
-  combatDispatchRefusal,
-  type BlockDraft
+  combatBoundaryRefusal,
+  combatDeclarationGuard,
+  combatWindowAnchor,
+  isCombatDeclarationAction,
+  type BlockDraft,
+  type CombatWindowAnchor
 } from './combat.ts';
 import {
   autoPassUntilBoundaryAction, cancelAutoPassAction, nextPhaseStopScope, phaseStopApplies, phaseStopsAction, PRIORITY_PHASES,
@@ -80,6 +84,14 @@ class GameSession {
    * es una lista de pares).
    */
   blocks = $state<BlockDraft>({});
+  /**
+   * Ventana (partida, asiento, revisión, tipo) en la que nació el borrador de
+   * combate. Vincula la declaración a **esa** ventana: si la mesa cambió, el
+   * borrador no se envía. Se toma en la primera edición y se descarta con el
+   * borrador.
+   */
+  combatDraftAnchor = $state<CombatWindowAnchor | null>(null);
+
   history = $state<HistoryEntry[]>([]);
   lifeChanges = $state<Record<string, { amount: number; revision: number }>>({});
   /** Persistent mode and scoped phase stops are saved separately for each local seat. */
@@ -750,7 +762,26 @@ class GameSession {
         || (options.autoGuard && !options.autoGuard())
         || (anchor && !priorityWindowMatches(anchor, this.currentPriorityAnchor()))) return outcome;
       const expected = options.expectedSnapshot;
-      if (expected && !dispatchExpectationMatches(expected, current)) {
+      const boundary = combatBoundaryRefusal({
+        snapshot: current,
+        game: this.gameGeneration,
+        action,
+        expected
+      });
+      if (boundary) {
+        // Ni el asiento ni la ventana del borrador siguen siendo los mismos: la
+        // acción no sale hacia Phase y el borrador muerto se descarta.
+        this.error = boundary.message;
+        if (boundary.clearDraft) this.clearCombatDraft();
+        outcome = { kind: boundary.kind, code: boundary.code, message: boundary.message, revision: current?.revision };
+        return outcome;
+      }
+      if (expected && !dispatchExpectationMatches(expected, current ? {
+        viewer: current.viewer,
+        revision: current.revision,
+        window: current.state.waiting_for.type,
+        game: this.gameGeneration
+      } : null)) {
         outcome = {
           kind: 'stale',
           code: 'snapshot_changed_before_dispatch',
@@ -807,10 +838,28 @@ class GameSession {
     // Autoridad y obsolescencia se deciden en un solo sitio (`combat.ts`), tanto
     // para la declaración enviada desde el asiento equivocado como para la que
     // el asiento correcto confirma cuando la ventana ya cambió o desapareció.
-    const refusal = combatDispatchRefusal(this.snapshot, action);
-    if (refusal) {
-      this.error = refusal.message;
-      return Promise.resolve(refusal as DispatchOutcome);
+    if (isCombatDeclarationAction(action)) {
+      // El borrador se vincula a la ventana en la que nació; sin borrador (por
+      // ejemplo «No atacar») el ancla es la ventana actual, que es exactamente
+      // lo que se está confirmando.
+      const anchor = this.combatDraftAnchor ?? combatWindowAnchor(this.snapshot, this.gameGeneration);
+      const guard = combatDeclarationGuard({
+        snapshot: this.snapshot,
+        game: this.gameGeneration,
+        action,
+        anchor
+      });
+      if (guard) {
+        this.error = guard.message;
+        if (guard.clearDraft) this.clearCombatDraft();
+        return Promise.resolve({ kind: guard.kind, code: guard.code, message: guard.message } as DispatchOutcome);
+      }
+      expectedSnapshot = expectedSnapshot ?? {
+        viewer: anchor!.viewer,
+        revision: anchor!.revision,
+        window: anchor!.window,
+        game: anchor!.game
+      };
     }
     // A user action takes precedence over an unsent recommendation. The gate's
     // ticket is checked again at the queue's send boundary, not just when its
@@ -840,6 +889,7 @@ class GameSession {
     const current = this.blocks[String(blocker)] ?? [];
     if (current.includes(attacker)) return true;
     this.blocks = { ...this.blocks, [String(blocker)]: [...current, attacker] };
+    this.noteCombatDraftAnchor();
     // Si a la bloqueadora le queda cupo se mantiene seleccionada: encadenar
     // varios atacantes no exige volver a elegirla, ni aquí ni en el campo.
     const used = (this.blocks[String(blocker)] ?? []).length;
@@ -863,6 +913,17 @@ class GameSession {
     this.attacks = {};
     this.blocks = {};
     this.selected = null;
+    this.combatDraftAnchor = null;
+  }
+
+  /**
+   * Fija el ancla de la ventana la primera vez que el jugador edita el borrador.
+   * No se re-ancla al editar: la declaración pertenece a la ventana en la que
+   * empezó, no a la última que se vio.
+   */
+  private noteCombatDraftAnchor() {
+    if (this.combatDraftAnchor !== null) return;
+    this.combatDraftAnchor = combatWindowAnchor(this.snapshot, this.gameGeneration);
   }
 
   openCardMenu(id: ObjectId) { this.cardMenu = id; }
@@ -908,7 +969,10 @@ class GameSession {
       // mismo gesto; con varios destinos el gesto reabre la elección de destino.
       if (declared && destinations.length === 1) { this.removeAttack(id); return; }
       this.selected = id;
-      if (destinations.length === 1 && !declared) this.attacks = { ...this.attacks, [id]: destinations[0] };
+      if (destinations.length === 1 && !declared) {
+        this.attacks = { ...this.attacks, [id]: destinations[0] };
+        this.noteCombatDraftAnchor();
+      }
       return;
     }
     const mana = manaActions(s, id);
@@ -928,12 +992,18 @@ class GameSession {
     const selected = this.selected;
     if (selected !== null && this.snapshot?.state.waiting_for.type === 'DeclareAttackers') {
       const destination = attackTargets(this.snapshot, selected).find((t) => t.type === 'Player' && t.data === id);
-      if (destination) { this.attacks = { ...this.attacks, [selected]: destination }; this.selected = null; }
+      if (destination) {
+        this.attacks = { ...this.attacks, [selected]: destination };
+        this.noteCombatDraftAnchor();
+        this.selected = null;
+      }
     }
   }
   chooseAttackDestination(id: ObjectId, target: AttackTarget) {
     if (attackTargets(this.snapshot, id).some((t) => JSON.stringify(t) === JSON.stringify(target))) {
-      this.attacks = { ...this.attacks, [id]: target }; this.selected = null;
+      this.attacks = { ...this.attacks, [id]: target };
+      this.noteCombatDraftAnchor();
+      this.selected = null;
     }
   }
   removeAttack(id: ObjectId) { const next = { ...this.attacks }; delete next[id]; this.attacks = next; }
@@ -2860,7 +2930,8 @@ class GameSession {
       // cambió, o la carta ya no ofrece nada en la nueva, no puede sobrevivir.
       const windowChanged = this.snapshot?.state.waiting_for.type !== reply.state.waiting_for.type;
       if (this.selected !== null && (windowChanged || !canSelectObject(reply, this.selected))) this.selected = null;
-      this.attacks = {}; this.blocks = {}; this.choosing = []; this.searched = []; this.dug = []; this.zonePick = [];
+      this.attacks = {}; this.blocks = {}; this.combatDraftAnchor = null;
+      this.choosing = []; this.searched = []; this.dug = []; this.zonePick = [];
       this.optionalRemember = false; this.optionalSameCard = false; this.payEntry = null; this.revealPick = null; this.revealPicks = []; this.pairPick = null; this.untapSubsetPick = []; this.payCostPick = []; this.phyrexianPick = [];
       this.scryKeep = [];
       this.tapPick = [];

@@ -8,6 +8,7 @@ import type {
   ObjectId,
   PlayerId
 } from '#lib/engine/types.ts';
+import { dispatchExpectationMatches } from './dispatchOutcome.ts';
 
 /**
  * UX-COMBAT-DECLARATION · contrato de combate, en un solo sitio.
@@ -150,6 +151,159 @@ export function staleDeclaration(
   if (!isCombatDeclarationAction(action)) return 'ok';
   if (!isCombatWindow(s)) return 'no-window';
   return s.state.waiting_for.type === action.type ? 'ok' : 'window-changed';
+}
+
+/* ------------------------------------------------------------------ */
+/* Identidad de la ventana de combate (1.2)                           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Lo que identifica **una** ventana de combate concreta: la partida, el asiento
+ * que la ve, la revisión de Phase en la que se abrió, su tipo y su actor.
+ *
+ * El tipo solo no basta: dos `DeclareBlockers` de dos combates distintos —o del
+ * mismo combate en dos revisiones— son ventanas diferentes, y una declaración
+ * construida en la primera no puede viajar a la segunda.
+ */
+export interface CombatWindowAnchor {
+  game: number;
+  viewer: number;
+  revision: number;
+  window: string;
+  actor: number | null;
+}
+
+export type CombatWindowStatus =
+  | 'ok'
+  | 'no-window'
+  | 'game-changed'
+  | 'seat-changed'
+  | 'window-changed'
+  | 'revision-changed';
+
+/** Ancla de la ventana viva, o `null` si no hay estado. */
+export function combatWindowAnchor(s: EngineSnapshot | null, game: number): CombatWindowAnchor | null {
+  if (!s) return null;
+  return {
+    game,
+    viewer: s.viewer,
+    revision: s.revision,
+    window: s.state.waiting_for.type,
+    actor: combatWindowActor(s)
+  };
+}
+
+/** ¿Sigue viva la ventana en la que se originó el borrador? */
+export function combatWindowStatus(
+  anchor: CombatWindowAnchor,
+  s: EngineSnapshot | null,
+  game: number
+): CombatWindowStatus {
+  if (anchor.game !== game) return 'game-changed';
+  if (!s || !isCombatWindow(s)) return 'no-window';
+  if (s.state.waiting_for.type !== anchor.window) return 'window-changed';
+  if (s.viewer !== anchor.viewer) return 'seat-changed';
+  if (s.revision !== anchor.revision) return 'revision-changed';
+  return 'ok';
+}
+
+const WINDOW_MESSAGES: Record<Exclude<CombatWindowStatus, 'ok'>, string> = {
+  'no-window': 'La ventana de combate ya no está viva: la declaración es obsoleta y el borrador se descartó.',
+  'game-changed': 'La partida cambió: la declaración pertenecía a otra sesión del motor y no se envía.',
+  'seat-changed': 'El asiento de la mesa cambió: la declaración pertenecía a otro asiento y no se envía.',
+  'window-changed': 'La ventana de combate cambió: ese borrador ya no corresponde. La declaración no se envía.',
+  'revision-changed': 'Phase avanzó desde que empezaste el borrador: esa ventana ya no es la misma y la declaración no se envía.'
+};
+
+/** Lo que se rechaza en el límite de envío, y si el borrador debe descartarse. */
+export interface DeclarationRefusal {
+  kind: 'rejected' | 'stale';
+  code: 'not_your_window' | 'stale_window' | 'window_changed' | 'seat_changed' | 'game_changed' | 'obsolete_window';
+  message: string;
+  /** `true` cuando el borrador pertenece a una ventana que ya no existe. */
+  clearDraft: boolean;
+}
+
+/**
+ * Guardia completa de una declaración: autoridad **y** vigencia de la ventana
+ * desde la que se construyó el borrador. Se evalúa dos veces —al encolar y en el
+ * límite efectivo de envío— porque entre ambas cosas puede cambiar el asiento, la
+ * revisión o la partida.
+ *
+ * Un rechazo del motor por ilegalidad **no** pasa por aquí: eso conserva el
+ * borrador para corregirlo. Sólo se descarta lo que ya no puede enviarse.
+ */
+export function combatDeclarationGuard(input: {
+  snapshot: EngineSnapshot | null;
+  game: number;
+  action: GameAction;
+  anchor: CombatWindowAnchor | null;
+}): DeclarationRefusal | null {
+  const { snapshot, game, action, anchor } = input;
+  if (!isCombatDeclarationAction(action)) return null;
+  const refusal = combatRefusal(combatAuthority(snapshot));
+  if (refusal) return { kind: 'rejected', code: 'not_your_window', message: refusal, clearDraft: false };
+  if (!anchor) {
+    // Sin ancla no hay identidad que comparar: se conserva la comprobación
+    // histórica por tipo de ventana, que sigue siendo fail-closed.
+    const staleness = staleDeclaration(snapshot, action);
+    if (staleness === 'ok') return null;
+    const status: Exclude<CombatWindowStatus, 'ok'> = staleness === 'no-window' ? 'no-window' : 'window-changed';
+    return {
+      kind: 'stale',
+      code: status === 'no-window' ? 'obsolete_window' : 'window_changed',
+      message: WINDOW_MESSAGES[status],
+      clearDraft: true
+    };
+  }
+  const status = combatWindowStatus(anchor, snapshot, game);
+  if (status === 'ok') return null;
+  const code = {
+    'no-window': 'obsolete_window',
+    'window-changed': 'window_changed',
+    'seat-changed': 'seat_changed',
+    'game-changed': 'game_changed',
+    'revision-changed': 'stale_window'
+  }[status] as DeclarationRefusal['code'];
+  return { kind: 'stale', code, message: WINDOW_MESSAGES[status], clearDraft: true };
+}
+
+/**
+ * Última comprobación, en el mismo instante en que la acción sale hacia Phase:
+ * la expectativa con la que se encoló (asiento, revisión, ventana y partida) y la
+ * autoridad vigente. Nada de esto se puede saltar por haber cambiado de asiento
+ * mientras la acción esperaba en la cola.
+ */
+export function combatBoundaryRefusal(input: {
+  snapshot: EngineSnapshot | null;
+  game: number;
+  action: GameAction;
+  expected?: { viewer: number; revision: number; window?: string; game?: number };
+}): DeclarationRefusal | null {
+  const { snapshot, action, expected, game } = input;
+  if (!isCombatDeclarationAction(action)) return null;
+  const refusal = combatRefusal(combatAuthority(snapshot));
+  if (refusal) return { kind: 'rejected', code: 'not_your_window', message: refusal, clearDraft: false };
+  if (!expected) return null;
+  const current = snapshot
+    ? { viewer: snapshot.viewer, revision: snapshot.revision, window: snapshot.state.waiting_for.type, game }
+    : null;
+  if (dispatchExpectationMatches(expected, current)) return null;
+  const status: Exclude<CombatWindowStatus, 'ok'> = !snapshot || !isCombatWindow(snapshot)
+    ? 'no-window'
+    : snapshot.state.waiting_for.type !== expected.window
+      ? 'window-changed'
+      : snapshot.viewer !== expected.viewer
+        ? 'seat-changed'
+        : 'revision-changed';
+  const code = {
+    'no-window': 'obsolete_window',
+    'window-changed': 'window_changed',
+    'seat-changed': 'seat_changed',
+    'game-changed': 'game_changed',
+    'revision-changed': 'stale_window'
+  }[status] as DeclarationRefusal['code'];
+  return { kind: 'stale', code, message: WINDOW_MESSAGES[status], clearDraft: true };
 }
 
 /**

@@ -3,32 +3,31 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 /**
- * UX-COMBAT-DECLARATION 1.1 · dos vías completas, autoridad estricta y combate
- * complejo declarado desde un teléfono.
+ * UX-COMBAT-DECLARATION 1.2 · integridad de fixtures y certificación positiva.
  *
- * Qué certifica esta matriz (y con qué la certifica):
+ * **Procedencia de cada fixture** (lo que la fila de evidencia dice y lo que no):
  *
- * A · La hoja es una vía **completa** de ataque: lista de atacantes elegibles
- *     derivada de Phase, destino elegido y cambiado dentro de la hoja, contador,
- *     restricciones y confirmación, sin tocar el campo.
- * B · *Roving tabindex* real: se comprueba `document.activeElement`, no el
- *     `tabindex`; flechas/Inicio/Fin/Enter/Espacio y supervivencia del foco.
- * C · Autoridad estricta: el asiento ajeno no recibe ni un control y el panel
- *     de espera no monopoliza la ventana.
- * D · Selección intermedia compartida: una bloqueadora elegida en la hoja se
- *     completa en el campo y al revés; quitar y limpiar desde ambas superficies.
- * E · Semántica: `block_requirements` de amenaza es una condición, no una
- *     obligación; el veredicto lo da Phase y la prueba lo lee del motor.
- * F · Escenarios reales: multi-bloqueo, amenaza con 0/1/2 bloqueadoras,
- *     capacidad múltiple, rechazo y corrección.
- * G · Ocho viewports canónicos, táctil real, axe, temas y movimiento reducido.
- * H · Capturas y filas comparativas.
+ *  - `combat-live-*` — **contrato producido por Phase**. `GameScenario` pone las
+ *    cartas, `GameRunner` conduce el turno y la ventana se escribe tal como el
+ *    motor la abrió (`crates/mtg-engine-wasm/src/bin/e2e_scenarios.rs`). Aquí se
+ *    certifica además que **la acción fue aceptada** y que el motor la registró.
+ *  - `combat-decl-*` — **fixture derivada** por `scripts/derive-combat-fixtures.ts`
+ *    para pruebas controladas del consumidor (una hoja concreta, un mínimo
+ *    publicado, un asiento intercambiado). No son contratos de Phase y las filas
+ *    las marcan como `derived`.
+ *  - `declare-*`, `combat-*` — fixtures previas del generador canónico.
  *
- * Los fixtures canónicos los escribe el generador Rust en CI; los `combat-decl-*`
- * los deriva `scripts/derive-combat-fixtures.ts` a partir de estados que Phase
- * serializó (ver el encabezado de ese script). Cuando un fixture no existe en el
- * entorno, la prueba se marca como *skipped* y publica la fila: nunca un verde
- * falso.
+ * **Dos clases de prueba, separadas a propósito**:
+ *
+ *  - *Interacción real*: puntero, `touchscreen.tap` y teclado del usuario, con
+ *    hit-testing. Es donde se certifica que una superficie es alcanzable; nunca
+ *    se simula el clic desde el DOM para afirmar alcanzabilidad.
+ *  - *Funcional*: qué acción recibió y aplicó el motor (`data-actions-applied`,
+ *    registro de la partida y roles de combate publicados por Phase).
+ *
+ * Bloques: A (hoja completa), B (foco real), C (autoridad), D (selección
+ * compartida), E (semántica de restricciones), F (contratos canónicos con
+ * veredicto del motor), G (ocho viewports, táctil, axe, temas), H (capturas).
  */
 
 const CANONICAL = [
@@ -76,12 +75,32 @@ async function open(page: Page, id: string): Promise<string | null> {
  * Un fixture ausente no es un verde: en CI la prueba falla. En local, donde el
  * generador Rust puede no estar disponible, se publica la fila y se marca.
  */
-function requireFixture(id: string, waiting: string | null): void {
+function requireFixture(id: string, waiting: string | null, origin: 'canonical' | 'derived' = 'derived'): void {
   if (waiting) return;
-  ROWS.push({ group: 'fixture', id, missing: true });
+  ROWS.push({ group: 'fixture', id, origin, missing: true });
   const message = `fixture ${id} ausente: ejecuta bun run e2e:scenarios`;
   if (process.env.CI) throw new Error(message);
   test.skip(true, message);
+}
+
+/**
+ * Nueva proyección del motor sin salir de la partida: un botón de mesa
+ * (`SetAutoPass`) devuelve un snapshot fresco del mismo estado. Devuelve `false`
+ * si la mesa no ofrece ninguno —nunca fabrica una re-lectura—.
+ */
+async function reView(page: Page): Promise<boolean> {
+  const before = await page.locator('.app').getAttribute('data-revision');
+  const action = page.locator('[data-decision-tiers] button[data-decision-action]:enabled').first();
+  if (!(await action.count())) return false;
+  await action.click();
+  try {
+    await expect
+      .poll(async () => page.locator('.app').getAttribute('data-revision'), { timeout: 15_000 })
+      .not.toBe(before);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const sheet = (page: Page) => page.locator('section[aria-label^="Declaración"]');
@@ -181,7 +200,13 @@ test.beforeAll(() => {
 });
 
 test.afterAll(() => {
-  const payload = { rows: ROWS.length, canonical: CANONICAL.map((viewport) => viewport.slug), data: ROWS };
+  // Toda fila declara de dónde viene: `canonical` (la ventana la produjo Phase),
+  // `derived` (fixture controlada del consumidor) o `fixture` (ausencia).
+  const payload = {
+    rows: ROWS.length,
+    canonical: CANONICAL.map((viewport) => viewport.slug),
+    data: ROWS.map((row) => ({ origin: 'derived', ...row }))
+  };
   try {
     writeFileSync(`${EVIDENCE}/rows.json`, `${JSON.stringify(payload, null, 2)}\n`);
   } catch {
@@ -477,84 +502,192 @@ test('E · amenaza con cero, una y dos bloqueadoras; rechazo y corrección', asy
 /* F · fixtures canónicos de CI: superficie real, no sólo la ventana   */
 /* ------------------------------------------------------------------ */
 
-for (const id of [
-  'combat-multi-block',
-  'combat-banding-blocker',
-  'combat-planeswalker',
-  'declare-attackers',
-  'declare-blockers'
-]) {
-  // Una prueba por fixture: cada una cabe en su presupuesto y, si una falla, el
-  // resto sigue certificándose. No todos declaran (el reparto de daño no pasa por
-  // la hoja), así que la fila registra **qué ventana es** en vez de suponerlo.
-  test(`F · fixture canónico ${id}`, async ({ page }) => {
-    test.setTimeout(150_000);
+test.describe('F · contratos canónicos: el motor acepta y registra', () => {
+  /**
+   * Certificación positiva del destino: la hoja publica los destinos que Phase
+   * calculó, se elige **el planeswalker** con el puntero y el motor registra ese
+   * destino en el evento `AttackersDeclared`. No basta con encontrar filas.
+   */
+  test('F1 · el ataque al planeswalker se acepta y queda registrado', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
-    const waiting = await open(page, id);
-    if (!waiting) {
-      ROWS.push({ group: 'canonical-fixtures', fixture: id, missing: true });
-      if (process.env.CI) throw new Error(`fixture ${id} ausente en CI`);
-      test.skip(true, `fixture ${id} ausente en local`);
-      return;
-    }
-    const surface = await readSurface(page);
-    const rows = await page.locator('[data-combat-list] > li').count();
-    const declaration = waiting === 'DeclareAttackers' || waiting === 'DeclareBlockers';
-    // En una ventana de ataque, elegir un atacante publica su destino: con uno
-    // solo legal lo escribe en la fila elegida; con varios, la lista de destinos.
-    // La interacción va por el elemento (no por el puntero) para que la medición
-    // no dependa de qué está encima en ese viewport.
-    let destinationsAfterSelect = 0;
-    let chosenTarget = '';
-    let selected = false;
-    if (waiting === 'DeclareAttackers') {
-      const picked = await page.evaluate(() => {
-        const first = document.querySelector<HTMLElement>('[data-combat-attacker]');
-        if (!first) return false;
-        first.click();
-        return true;
-      });
-      if (picked) {
-        // Un atacante puede estar en la lista y no ser seleccionable en este
-        // estado (restricción publicada por Phase). La fila registra si se pudo
-        // elegir; sólo entonces se certifica el destino.
-        await page.waitForTimeout(500);
-        const countText = (await page.locator('[data-combat-count]').innerText().catch(() => '')).trim();
-        selected = countText !== '' && !/^0 de/.test(countText);
-        ({ destinationsAfterSelect, chosenTarget } = await readChosenTarget(page));
-        // Con varios destinos legales (planeswalker + jugador) hay que elegir uno:
-        // se elige el primero desde la hoja y se vuelve a leer el destino.
-        if (destinationsAfterSelect > 0 && !/ataca a/i.test(chosenTarget)) {
-          await page.evaluate(() => document.querySelector<HTMLElement>('[data-combat-destination]')?.click());
-          await expect.poll(async () => (await readChosenTarget(page)).chosenTarget, { timeout: 10_000 }).toMatch(/ataca a/i);
-          ({ destinationsAfterSelect, chosenTarget } = await readChosenTarget(page));
-        }
-      }
-    }
+    const waiting = await open(page, 'combat-live-attack-two');
+    requireFixture('combat-live-attack-two', waiting, 'canonical');
+    expect(waiting, 'la ventana canónica debe ser la declaración de atacantes').toBe('DeclareAttackers');
+
+    const attackers = page.locator('[data-combat-attacker]');
+    await expect(attackers).toHaveCount(2);
+
+    // Interacción real: puntero sobre la hoja, un solo toque por paso.
+    await attackers.nth(0).click();
+    await expect(attackers.nth(0)).toHaveAttribute('aria-pressed', 'true');
+    const destinations = page.locator('[data-combat-destination]');
+    expect(await destinations.count(), 'Phase debe publicar jugador y planeswalker como destinos').toBeGreaterThanOrEqual(2);
+    const labels = await destinations.allInnerTexts();
+    const planeswalker = labels.findIndex((label) => /jace/i.test(label));
+    expect(planeswalker, `destinos publicados: ${labels.join(' | ')}`).toBeGreaterThanOrEqual(0);
+
+    // Se elige el planeswalker, no el jugador.
+    await destinations.nth(planeswalker).click();
+    await expect(pairs(page, 'Atacantes elegidos')).toContainText(/jace/i);
+
+    const before = await applied(page);
+    await confirmButton(page).click();
+    await expect.poll(() => applied(page), { timeout: 25_000 }).toBeGreaterThan(before);
+
+    // El motor registró ESE destino: el registro sale del evento del motor.
+    await expect(log(page)).toContainText(/ataca a Jace/i);
+    await expect(page.locator('[data-card-id][data-combat-role="Atacando"]').first()).toBeVisible();
+
     ROWS.push({
-      group: 'canonical-fixtures',
-      fixture: id,
-      waiting,
-      declaration,
-      rows,
-      blockers: await page.locator('[data-combat-blocker]').count(),
-      attackers: await page.locator('[data-combat-attacker]').count(),
-      destinationsAfterSelect,
-      selected,
-      chosenTarget: chosenTarget.slice(0, 60),
-      conditions: surface.conditions.length,
-      confirm: surface.confirm
+      group: 'canonical',
+      origin: 'canonical',
+      fixture: 'combat-live-attack-two',
+      step: 'planeswalker-destination',
+      viewport: '1280x720',
+      destinations: labels,
+      chosen: labels[planeswalker],
+      before,
+      after: await applied(page),
+      logLine: (await log(page).innerText()).split('\n').filter((line) => /ataca a/i.test(line)).slice(-1)[0] ?? null
     });
-    if (declaration) {
-      expect(surface.waitingNote, `${id}: el asiento que decide no debe ver un aviso de espera`).toBe(false);
-      expect(surface.confirm, `${id}: falta la confirmación de la declaración`).not.toBeNull();
-      expect(rows, `${id}: la hoja no describe ninguna fila`).toBeGreaterThan(0);
-      if (waiting === 'DeclareAttackers' && selected) {
-        expect(chosenTarget, `${id}: el atacante elegido no nombra su destino`).toMatch(/ataca a/i);
-      }
-    }
   });
-}
+
+  /**
+   * Persistencia: una declaración aceptada sigue en el estado que Phase proyecta
+   * después de una nueva lectura (los ajustes de mesa fuerzan una proyección
+   * nueva). No se re-simula: se mira el motor otra vez.
+   */
+  test('F2 · dos bloqueadoras sobre un atacante: aceptado y persistente', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const waiting = await open(page, 'combat-live-blockers-two');
+    requireFixture('combat-live-blockers-two', waiting, 'canonical');
+    expect(waiting).toBe('DeclareBlockers');
+
+    const blockers = page.locator('[data-combat-blocker]');
+    await expect(blockers).toHaveCount(2);
+    // Dos pares, con puntero: elegir bloqueadora y su atacante.
+    await blockers.nth(0).click();
+    await page.locator('[data-combat-assign]').first().click();
+    await blockers.nth(1).click();
+    await page.locator('[data-combat-assign]').first().click();
+    await expect(pairs(page, 'Bloqueos elegidos').locator('li')).toHaveCount(2);
+
+    const before = await applied(page);
+    await confirmButton(page).click();
+    await expect.poll(() => applied(page), { timeout: 25_000 }).toBeGreaterThan(before);
+    const lines = (await log(page).innerText()).split('\n').filter((line) => /bloquea a/i.test(line));
+    expect(lines.length, `registro: ${lines.join(' | ')}`).toBeGreaterThanOrEqual(2);
+
+    // Nueva proyección del motor: el estado aceptado no se pierde.
+    const appliedAfter = await applied(page);
+    const reViewed = await reView(page);
+    expect(await applied(page), 'la re-lectura no reaplica la declaración').toBe(appliedAfter);
+    await expect(log(page)).toContainText(/bloquea a/i);
+    expect(reViewed).toBe(true);
+    await expect(page.locator('[data-combat-role="Bloqueando"]').first()).toBeVisible();
+
+    ROWS.push({
+      group: 'canonical',
+      origin: 'canonical',
+      fixture: 'combat-live-blockers-two',
+      step: 'two-blockers-persisted',
+      viewport: '1280x720',
+      pairs: 2,
+      logLines: lines.length,
+      appliedBefore: before,
+      appliedAfter,
+      reViewed
+    });
+  });
+
+  test('F3 · una bloqueadora sobre dos atacantes: capacidad publicada y aceptada', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const waiting = await open(page, 'combat-live-wide-blocker');
+    requireFixture('combat-live-wide-blocker', waiting, 'canonical');
+    expect(waiting).toBe('DeclareBlockers');
+
+    const wide = page.locator('[data-combat-blocker]').first();
+    await expect(wide).toHaveAttribute('aria-label', /cualquier bloqueo/i);
+    await wide.click();
+    // La misma bloqueadora se queda elegida mientras le quede cupo.
+    await page.locator('[data-combat-assign]').first().click();
+    await expect(pairs(page, 'Bloqueos elegidos').locator('li')).toHaveCount(1);
+    await page.locator('[data-combat-assign]').first().click();
+    await expect(pairs(page, 'Bloqueos elegidos').locator('li')).toHaveCount(2);
+
+    const before = await applied(page);
+    await confirmButton(page).click();
+    await expect.poll(() => applied(page), { timeout: 25_000 }).toBeGreaterThan(before);
+    const lines = (await log(page).innerText()).split('\n').filter((line) => /bloquea a/i.test(line));
+    expect(lines.length, `registro: ${lines.join(' | ')}`).toBeGreaterThanOrEqual(2);
+
+    ROWS.push({
+      group: 'canonical',
+      origin: 'canonical',
+      fixture: 'combat-live-wide-blocker',
+      step: 'one-blocker-two-attackers',
+      viewport: '1280x720',
+      pairs: 2,
+      logLines: lines.length,
+      appliedBefore: before,
+      appliedAfter: await applied(page)
+    });
+  });
+
+  /**
+   * Menace (CR 702.111b) con el mínimo **publicado por Phase**:
+   *  - cero bloqueos: se acepta (no bloquear es legal);
+   *  - uno: el motor lo rechaza y el borrador se conserva;
+   *  - dos: se acepta.
+   */
+  test('F4 · amenaza: cero aceptado, uno rechazado, dos aceptados', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+
+    // 1 · Cero bloqueos.
+    let waiting = await open(page, 'combat-live-menace');
+    requireFixture('combat-live-menace', waiting, 'canonical');
+    expect(waiting).toBe('DeclareBlockers');
+    expect(await page.locator('[data-combat-condition]').count(), 'Phase debe publicar el mínimo').toBeGreaterThan(0);
+    const zeroBefore = await applied(page);
+    await confirmButton(page).click();
+    await expect.poll(() => applied(page), { timeout: 25_000 }).toBeGreaterThan(zeroBefore);
+    const zeroApplied = true;
+
+    // 2 · Un bloqueo: el motor lo rechaza y el borrador sigue en pie.
+    waiting = await open(page, 'combat-live-menace');
+    await page.locator('[data-combat-blocker]').first().click();
+    await page.locator('[data-combat-assign]').first().click();
+    const oneBefore = await applied(page);
+    await confirmButton(page).click();
+    await expect
+      .poll(async () => page.evaluate(() => [...document.querySelectorAll('[role="alert"]')].map((node) => (node.textContent ?? '').trim()).join(' | ')), { timeout: 25_000 })
+      .toMatch(/Phase no acepta esa elección/);
+    const rejected = (await applied(page)) === oneBefore;
+    await expect(pairs(page, 'Bloqueos elegidos').locator('li')).toHaveCount(1);
+
+    // 3 · Dos bloqueos sobre el mismo atacante: se acepta.
+    await page.locator('[data-combat-blocker]').nth(1).click();
+    await page.locator('[data-combat-assign]').first().click();
+    await expect(pairs(page, 'Bloqueos elegidos').locator('li')).toHaveCount(2);
+    const twoBefore = await applied(page);
+    await confirmButton(page).click();
+    await expect.poll(() => applied(page), { timeout: 25_000 }).toBeGreaterThan(twoBefore);
+
+    expect(zeroApplied).toBe(true);
+    expect(rejected, 'un solo bloqueo no puede ser aceptado con amenaza').toBe(true);
+    ROWS.push({
+      group: 'canonical',
+      origin: 'canonical',
+      fixture: 'combat-live-menace',
+      step: 'zero-one-two',
+      viewport: '1280x720',
+      zeroAccepted: zeroApplied,
+      oneRejected: rejected,
+      twoAccepted: true,
+      appliedAfter: await applied(page)
+    });
+  });
+});
 
 /* ------------------------------------------------------------------ */
 /* G · ocho viewports, táctil, axe, temas y movimiento reducido        */

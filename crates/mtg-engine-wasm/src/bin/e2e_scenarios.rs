@@ -476,6 +476,265 @@ fn ux_combat_fixtures(out: &Path) {
     }
 }
 
+// ---- UX-COMBAT-DECLARATION 1.2 · fixtures canónicos ---------------------
+//
+// Los `combat-live-*` no parchean nada: `GameScenario` pone las cartas, el turno
+// se conduce con `GameRunner` y la ventana que se escribe es la que Phase abrió,
+// con sus contratos (atacantes legales, destinos por atacante, bloqueadoras
+// legales, destinos por bloqueadora, mínimos de bloqueo y capacidades). Cada
+// escenario **afirma** el contrato que la prueba de Chromium va a leer: si Phase
+// deja de publicarlo, el job de fixtures falla aquí y no en el navegador.
+
+/// CR 508.1b: dos atacantes y un planeswalker del defensor como destino, todo
+/// publicado por Phase en la ventana real de declaración de atacantes.
+fn live_attack_two(out: &Path) {
+    const JACE_ORACLE: &str = "[+2]: Each player draws a card.\n[\u{2212}1]: Target player draws a card.\n[\u{2212}10]: Target player mills twenty cards.";
+    let mut board = scenario();
+    let first = board.add_vanilla(P0, 2, 2);
+    let second = board.add_vanilla(P0, 3, 3);
+    let jace = board
+        .add_planeswalker_from_oracle(P1, "Jace Beleren", "Jace", 3, JACE_ORACLE)
+        .as_planeswalker_with_loyalty("Jace", 3)
+        .id();
+    let _guard = board.add_vanilla(P1, 2, 2);
+    let _held_p0 = board.add_card_to_hand(P0, "Carta de la mano de P0");
+    let _held_p1 = board.add_card_to_hand(P1, "Carta de la mano de P1");
+    let mut runner = board.build();
+    runner.advance_to_combat();
+    let reached = drive_until(&mut runner, "DeclareAttackers", 8);
+    assert_eq!(
+        reached, "DeclareAttackers",
+        "combat-live-attack-two: Phase no abrió la ventana de atacantes"
+    );
+    let (valid, per_attacker, aggregate) = match &runner.state().waiting_for {
+        WaitingFor::DeclareAttackers {
+            valid_attacker_ids,
+            valid_attack_targets,
+            valid_attack_targets_by_attacker,
+            ..
+        } => (
+            valid_attacker_ids.clone(),
+            valid_attack_targets_by_attacker.clone(),
+            valid_attack_targets.clone(),
+        ),
+        other => panic!("combat-live-attack-two: ventana inesperada {other:?}"),
+    };
+    assert!(
+        valid.contains(&first) && valid.contains(&second),
+        "combat-live-attack-two: Phase no publicó los dos atacantes: {valid:?}"
+    );
+    let per_attacker = per_attacker
+        .unwrap_or_else(|| panic!("combat-live-attack-two: Phase no publicó los destinos por atacante"));
+    for attacker in [first, second] {
+        let targets = per_attacker
+            .get(&attacker)
+            .unwrap_or_else(|| panic!("combat-live-attack-two: sin destinos para {attacker:?}"));
+        assert!(
+            targets.contains(&AttackTarget::Player(P1)),
+            "combat-live-attack-two: el jugador no es destino legal de {attacker:?}: {targets:?}"
+        );
+        assert!(
+            targets.contains(&AttackTarget::Planeswalker(jace)),
+            "combat-live-attack-two: el planeswalker no es destino legal de {attacker:?}: {targets:?}"
+        );
+    }
+    assert!(
+        !aggregate.is_empty(),
+        "combat-live-attack-two: Phase no publicó ningún destino agregado"
+    );
+    let facts = json!({
+        "attackers": [first.0, second.0],
+        "planeswalker": jace.0,
+        "validAttackers": valid.iter().map(|id| id.0).collect::<Vec<_>>(),
+        "targetsByAttacker": per_attacker.iter().map(|(id, targets)| {
+            (id.0.to_string(), serde_json::to_value(targets).unwrap_or(Value::Null))
+        }).collect::<serde_json::Map<String, Value>>(),
+    });
+    combat_notice("live-attack-two", &facts);
+    write_runner_fixture(out, "combat-live-attack-two", runner);
+}
+
+/// CR 509.1a: un atacante real y dos bloqueadoras reales; Phase publica los dos
+/// conjuntos legales y el destino de cada bloqueadora.
+fn live_blockers_two(out: &Path) {
+    let mut board = scenario();
+    let attacker = board.add_vanilla(P0, 2, 2);
+    let blocker_a = board.add_vanilla(P1, 2, 3);
+    let blocker_b = board.add_vanilla(P1, 3, 2);
+    let _held_p0 = board.add_card_to_hand(P0, "Carta de la mano de P0");
+    let _held_p1 = board.add_card_to_hand(P1, "Carta de la mano de P1");
+    let mut runner = board.build();
+    runner.advance_to_combat();
+    let _ = drive_until(&mut runner, "DeclareAttackers", 8);
+    runner
+        .declare_attackers(&[(attacker, AttackTarget::Player(P1))])
+        .unwrap_or_else(|error| panic!("combat-live-blockers-two: Phase rechazó el ataque real: {error:?}"));
+    let reached = drive_until(&mut runner, "DeclareBlockers", 8);
+    assert_eq!(
+        reached, "DeclareBlockers",
+        "combat-live-blockers-two: Phase no abrió la ventana de bloqueos"
+    );
+    let (player, valid, targets) = match &runner.state().waiting_for {
+        WaitingFor::DeclareBlockers {
+            player,
+            valid_blocker_ids,
+            valid_block_targets,
+            ..
+        } => (*player, valid_blocker_ids.clone(), valid_block_targets.clone()),
+        other => panic!("combat-live-blockers-two: ventana inesperada {other:?}"),
+    };
+    assert_eq!(player, P1, "el defensor decide los bloqueos");
+    for blocker in [blocker_a, blocker_b] {
+        assert!(
+            valid.contains(&blocker),
+            "combat-live-blockers-two: {blocker:?} no es bloqueadora legal: {valid:?}"
+        );
+        assert!(
+            targets.get(&blocker).is_some_and(|list| list.contains(&attacker)),
+            "combat-live-blockers-two: {blocker:?} no publica al atacante como destino"
+        );
+    }
+    let facts = json!({
+        "attacker": attacker.0,
+        "blockers": [blocker_a.0, blocker_b.0],
+        "validBlockers": valid.iter().map(|id| id.0).collect::<Vec<_>>(),
+        "targetsByBlocker": targets.iter().map(|(id, list)| {
+            (id.0.to_string(), json!(list.iter().map(|a| a.0).collect::<Vec<_>>()))
+        }).collect::<serde_json::Map<String, Value>>(),
+    });
+    combat_notice("live-blockers-two", &facts);
+    write_runner_fixture(out, "combat-live-blockers-two", runner);
+}
+
+/// CR 702.111b: la amenaza no la declara el fixture; Phase publica el mínimo de
+/// dos bloqueadoras para el atacante con la palabra clave.
+fn live_menace(out: &Path) {
+    let mut board = scenario();
+    let bully = board
+        .add_creature(P0, "2/2 Amenaza", 2, 2)
+        .with_keyword(Keyword::Menace)
+        .id();
+    let guard_a = board.add_vanilla(P1, 2, 2);
+    let guard_b = board.add_vanilla(P1, 2, 2);
+    let _held_p0 = board.add_card_to_hand(P0, "Carta de la mano de P0");
+    let _held_p1 = board.add_card_to_hand(P1, "Carta de la mano de P1");
+    let mut runner = board.build();
+    runner.advance_to_combat();
+    let _ = drive_until(&mut runner, "DeclareAttackers", 8);
+    runner
+        .declare_attackers(&[(bully, AttackTarget::Player(P1))])
+        .unwrap_or_else(|error| panic!("combat-live-menace: Phase rechazó el ataque real: {error:?}"));
+    let reached = drive_until(&mut runner, "DeclareBlockers", 8);
+    assert_eq!(
+        reached, "DeclareBlockers",
+        "combat-live-menace: Phase no abrió la ventana de bloqueos"
+    );
+    let (valid, requirements) = match &runner.state().waiting_for {
+        WaitingFor::DeclareBlockers {
+            valid_blocker_ids,
+            block_requirements,
+            ..
+        } => (valid_blocker_ids.clone(), block_requirements.clone()),
+        other => panic!("combat-live-menace: ventana inesperada {other:?}"),
+    };
+    for guard in [guard_a, guard_b] {
+        assert!(
+            valid.contains(&guard),
+            "combat-live-menace: {guard:?} no es bloqueadora legal: {valid:?}"
+        );
+    }
+    let requirement = requirements
+        .get(&bully)
+        .unwrap_or_else(|| panic!("combat-live-menace: Phase no publicó el mínimo de bloqueo"));
+    assert_eq!(
+        requirement.count, 2,
+        "combat-live-menace: el mínimo publicado no es 2: {requirement:?}"
+    );
+    let facts = json!({
+        "attacker": bully.0,
+        "blockers": [guard_a.0, guard_b.0],
+        "requirement": {
+            "count": requirement.count,
+            "sources": requirement.sources.iter().map(|id| id.0).collect::<Vec<_>>(),
+        },
+    });
+    combat_notice("live-menace", &facts);
+    write_runner_fixture(out, "combat-live-menace", runner);
+}
+
+/// CR 509.1a + CR 101.1: una bloqueadora con `ExtraBlockers` publica capacidad
+/// sin límite (`null`) y los dos atacantes como destinos legales.
+fn live_wide_blocker(out: &Path) {
+    let mut board = scenario();
+    let first = board.add_vanilla(P0, 2, 2);
+    let second = board.add_vanilla(P0, 2, 2);
+    let wide = board
+        .add_creature(P1, "3/3 Bloquea a varios", 3, 3)
+        .with_static(StaticMode::ExtraBlockers { count: None })
+        .id();
+    let _held_p0 = board.add_card_to_hand(P0, "Carta de la mano de P0");
+    let _held_p1 = board.add_card_to_hand(P1, "Carta de la mano de P1");
+    let mut runner = board.build();
+    runner.advance_to_combat();
+    let _ = drive_until(&mut runner, "DeclareAttackers", 8);
+    runner
+        .declare_attackers(&[
+            (first, AttackTarget::Player(P1)),
+            (second, AttackTarget::Player(P1)),
+        ])
+        .unwrap_or_else(|error| panic!("combat-live-wide-blocker: Phase rechazó el ataque real: {error:?}"));
+    let reached = drive_until(&mut runner, "DeclareBlockers", 8);
+    assert_eq!(
+        reached, "DeclareBlockers",
+        "combat-live-wide-blocker: Phase no abrió la ventana de bloqueos"
+    );
+    let (valid, targets, capacities) = match &runner.state().waiting_for {
+        WaitingFor::DeclareBlockers {
+            valid_blocker_ids,
+            valid_block_targets,
+            block_capacities,
+            ..
+        } => (
+            valid_blocker_ids.clone(),
+            valid_block_targets.clone(),
+            block_capacities.clone(),
+        ),
+        other => panic!("combat-live-wide-blocker: ventana inesperada {other:?}"),
+    };
+    assert!(
+        valid.contains(&wide),
+        "combat-live-wide-blocker: la bloqueadora ancha no es legal: {valid:?}"
+    );
+    let destinations = targets
+        .get(&wide)
+        .unwrap_or_else(|| panic!("combat-live-wide-blocker: sin destinos para la bloqueadora ancha"));
+    for attacker in [first, second] {
+        assert!(
+            destinations.contains(&attacker),
+            "combat-live-wide-blocker: {attacker:?} no es destino de la bloqueadora ancha"
+        );
+    }
+    assert!(
+        matches!(capacities.get(&wide), Some(None)),
+        "combat-live-wide-blocker: Phase no publicó capacidad sin límite: {capacities:?}"
+    );
+    let facts = json!({
+        "attackers": [first.0, second.0],
+        "blocker": wide.0,
+        "capacity": capacities.get(&wide).map(|value| json!(value)),
+        "targets": destinations.iter().map(|id| id.0).collect::<Vec<_>>(),
+    });
+    combat_notice("live-wide-blocker", &facts);
+    write_runner_fixture(out, "combat-live-wide-blocker", runner);
+}
+
+fn ux_combat_canonical_fixtures(out: &Path) {
+    live_attack_two(out);
+    live_blockers_two(out);
+    live_menace(out);
+    live_wide_blocker(out);
+}
+
 /// Sonda de la asignación de daño (D3). No es un fixture: no escribe estado.
 ///
 /// Distingue lo que el generador de candidatos enumera de lo que la acción
@@ -1058,6 +1317,8 @@ fn main() {
     // ---- UX-COMBAT (fase 3) ---------------------------------------------
     // Ventanas de combate reales y sus pares proyectados al otro asiento.
     ux_combat_fixtures(out);
+    // UX-COMBAT-DECLARATION 1.2 · contratos producidos por Phase, sin parches.
+    ux_combat_canonical_fixtures(out);
     ux_combat_damage_probe();
     // Un estado, dos visores: el par prueba qué ve cada asiento en cada una de
     // las cuatro ventanas de combate.

@@ -7,8 +7,12 @@ import {
   blockersOf,
   blockPairsOf,
   combatAuthority,
+  combatBoundaryRefusal,
+  combatDeclarationGuard,
   combatDispatchRefusal,
   combatRefusal,
+  combatWindowAnchor,
+  combatWindowStatus,
   combatWindowActor,
   declarationModel,
   eligibleAttackers,
@@ -325,5 +329,106 @@ describe('modelo de la declaración', () => {
     expect(attackTargetLabel({ type: 'Planeswalker', data: 30 }, objects)).toBe('Ajani, Caller of the Pride');
     expect(attackTargetLabel({ type: 'Battle', data: 99 }, objects)).toBe('Objeto 99');
     expect(attackTargetLabel(undefined, objects)).toBe('sin destino');
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* 1.2 · la declaración queda atada a su ventana                      */
+/* ------------------------------------------------------------------ */
+
+describe('identidad de la ventana y límite de despacho', () => {
+  const declaration = { type: 'DeclareBlockers', data: {} } as never;
+
+  test('la ventana es partida + asiento + revisión + tipo, no sólo el tipo', () => {
+    const original = blockersState();
+    const anchor = combatWindowAnchor(original, 1);
+    expect(anchor).toMatchObject({ game: 1, viewer: 0, revision: 12, window: 'DeclareBlockers', actor: 0 });
+    expect(combatWindowStatus(anchor!, original, 1)).toBe('ok');
+    // Mismo tipo, otra revisión: es otra ventana.
+    const later = { ...original, revision: 13 } as EngineSnapshot;
+    expect(combatWindowStatus(anchor!, later, 1)).toBe('revision-changed');
+    // Otra partida.
+    expect(combatWindowStatus(anchor!, original, 2)).toBe('game-changed');
+    // Otro asiento.
+    const away = { ...original, viewer: 1 } as EngineSnapshot;
+    expect(combatWindowStatus(anchor!, away, 1)).toBe('seat-changed');
+    // Otra ventana.
+    const attack = snap('DeclareAttackers', { player: 0, valid_attacker_ids: [10] }, 0);
+    expect(combatWindowStatus(anchor!, attack, 1)).toBe('window-changed');
+    // Ventana desaparecida.
+    const priority = snap('Priority', { player: 0 }, 0);
+    expect(combatWindowStatus(anchor!, priority, 1)).toBe('no-window');
+  });
+
+  test('cambio de ventana, de asiento y de revisión se rechazan al despachar', () => {
+    const original = blockersState();
+    const anchor = combatWindowAnchor(original, 1)!;
+
+    // Cambio de ventana: el borrador de bloqueos en una ventana de ataque.
+    const attack = snap('DeclareAttackers', { player: 0, valid_attacker_ids: [10] }, 0);
+    expect(combatDeclarationGuard({ snapshot: attack, game: 1, action: declaration, anchor })).toMatchObject({
+      kind: 'stale', code: 'window_changed', clearDraft: true
+    });
+
+    // Cambio de asiento: la mesa ahora la ve el otro y la autoridad cae primero.
+    const away = { ...original, viewer: 1 } as EngineSnapshot;
+    expect(combatDeclarationGuard({ snapshot: away, game: 1, action: declaration, anchor })).toMatchObject({
+      kind: 'rejected', code: 'not_your_window', clearDraft: false
+    });
+
+    // Cambio de revisión **conservando el mismo tipo de ventana**.
+    const later = { ...original, revision: 13 } as EngineSnapshot;
+    expect(combatDeclarationGuard({ snapshot: later, game: 1, action: declaration, anchor })).toMatchObject({
+      kind: 'stale', code: 'stale_window', clearDraft: true
+    });
+
+    // Misma ventana intacta: la declaración pasa.
+    expect(combatDeclarationGuard({ snapshot: original, game: 1, action: declaration, anchor })).toBeNull();
+  });
+
+  test('una acción antigua no entra en una ventana posterior del mismo tipo', () => {
+    const first = blockersState();
+    const anchor = combatWindowAnchor(first, 1)!;
+    // El borrador nació en la revisión 12. El combate siguiente vuelve a abrir
+    // `DeclareBlockers`, pero en la revisión 40: es una ventana nueva.
+    const second = { ...blockersState(), revision: 40 } as EngineSnapshot;
+    expect(combatWindowStatus(anchor, second, 1)).toBe('revision-changed');
+    expect(combatDeclarationGuard({ snapshot: second, game: 1, action: declaration, anchor })?.code).toBe('stale_window');
+  });
+
+  test('dos confirmaciones encoladas: la segunda ya no es de esta ventana', () => {
+    const made = blockersState();
+    const anchor = combatWindowAnchor(made, 1)!;
+    const expected = { viewer: anchor.viewer, revision: anchor.revision, window: anchor.window, game: anchor.game };
+    // Primera: sale con el estado intacto.
+    expect(combatBoundaryRefusal({ snapshot: made, game: 1, action: declaration, expected })).toBeNull();
+    // La primera fue aceptada y Phase avanzó a prioridad del activo: la segunda,
+    // que ya estaba en la cola, encuentra otra ventana.
+    const afterFirst = snap('Priority', { player: 0 }, 0);
+    expect(combatBoundaryRefusal({ snapshot: afterFirst, game: 1, action: declaration, expected })).toMatchObject({
+      kind: 'stale', code: 'obsolete_window', clearDraft: true
+    });
+  });
+
+  test('el límite de envío vuelve a comprobar la autoridad, no sólo la revisión', () => {
+    const made = blockersState();
+    const expected = { viewer: 0, revision: 12, window: 'DeclareBlockers', game: 1 };
+    const away = { ...made, viewer: 1 } as EngineSnapshot;
+    expect(combatBoundaryRefusal({ snapshot: away, game: 1, action: declaration, expected })).toMatchObject({
+      kind: 'rejected', code: 'not_your_window', clearDraft: false
+    });
+    // Una acción que no es de combate no pasa por esta puerta.
+    expect(combatBoundaryRefusal({ snapshot: away, game: 1, action: { type: 'PassPriority' } as never, expected })).toBeNull();
+  });
+
+  test('un rechazo legítimo de Phase no pasa por la guardia: conserva el borrador', () => {
+    const made = blockersState();
+    const anchor = combatWindowAnchor(made, 1)!;
+    // La guardia sólo conoce autoridad y vigencia; el veredicto de legalidad es
+    // del motor, y esta función no lo emite.
+    expect(combatDeclarationGuard({ snapshot: made, game: 1, action: declaration, anchor })).toBeNull();
+    expect(combatBoundaryRefusal({ snapshot: made, game: 1, action: declaration, expected: {
+      viewer: 0, revision: 12, window: 'DeclareBlockers', game: 1
+    } })).toBeNull();
   });
 });

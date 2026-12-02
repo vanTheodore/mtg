@@ -39,3 +39,52 @@ describe('stack history feedback', () => {
     expect(entries).toEqual([]);
   });
 });
+
+describe('combat history feedback', () => {
+  const objects = {
+    '10': { id: 10, name: '2/2 Vanilla', zone: 'Battlefield', owner: 0, controller: 0, card_id: 1 },
+    '11': { id: 11, name: '3/3 Vanilla', zone: 'Battlefield', owner: 0, controller: 0, card_id: 2 },
+    '30': { id: 30, name: 'Jace Beleren', zone: 'Battlefield', owner: 1, controller: 1, card_id: 3 },
+    '21': { id: 21, name: '2/3 Vanilla', zone: 'Battlefield', owner: 1, controller: 1, card_id: 4 }
+  };
+
+  test('names the published destination when an attacker goes to a planeswalker', () => {
+    let id = 0;
+    const entries = summarizeEvents([
+      {
+        type: 'AttackersDeclared',
+        data: {
+          attacker_ids: [10, 11],
+          defending_player: 1,
+          attacks: [
+            [10, { type: 'Planeswalker', data: 30 }],
+            [11, { type: 'Player', data: 1 }]
+          ]
+        }
+      }
+    ], objects, 5, () => ++id);
+    expect(entries.map((entry) => entry.text)).toEqual([
+      'Atacan 2/2 Vanilla, 3/3 Vanilla (Jugador 2).',
+      '2/2 Vanilla ataca a Jace Beleren.'
+    ]);
+  });
+
+  test('a player destination is already named by the declaration line', () => {
+    let id = 0;
+    const entries = summarizeEvents([
+      { type: 'AttackersDeclared', data: { attacker_ids: [11], defending_player: 1, attacks: [[11, { type: 'Player', data: 1 }]] } }
+    ], objects, 6, () => ++id);
+    expect(entries.map((entry) => entry.text)).toEqual(['Atacan 3/3 Vanilla (Jugador 2).']);
+  });
+
+  test('blockers are published as (blocker, attacker) pairs, one line each', () => {
+    let id = 0;
+    const entries = summarizeEvents([
+      { type: 'BlockersDeclared', data: { assignments: [[21, 10], [21, 11]] } }
+    ], objects, 7, () => ++id);
+    expect(entries.map((entry) => entry.text)).toEqual([
+      '2/3 Vanilla bloquea a 2/2 Vanilla.',
+      '2/3 Vanilla bloquea a 3/3 Vanilla.'
+    ]);
+  });
+});

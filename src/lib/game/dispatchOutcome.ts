@@ -30,18 +30,41 @@ export interface DispatchOutcome {
   message?: string;
 }
 
-/** Snapshot identity required by callers that must not send a stale action. */
+/**
+ * Snapshot identity required by callers that must not send a stale action.
+ *
+ * `viewer` + `revision` are the historical pair. `window` y `game` se añadieron
+ * en UX-COMBAT-DECLARATION 1.2: dos ventanas del **mismo tipo** en revisiones
+ * distintas son instancias distintas, y una acción no puede cruzar a otra
+ * partida. Son opcionales para no cambiar el contrato de quien ya las omite.
+ */
 export interface DispatchExpectation {
   viewer: number;
   revision: number;
+  /** Tipo de `waiting_for` desde el que se originó la acción. */
+  window?: string;
+  /** Generación de partida (sesión del motor) desde la que se originó. */
+  game?: number;
+}
+
+/** Snapshot actual contra el que se comparan las expectativas. */
+export interface DispatchSnapshot {
+  viewer: number;
+  revision: number;
+  window?: string;
+  game?: number;
 }
 
 /** Exact identity check used at the serial queue's send boundary. */
 export function dispatchExpectationMatches(
   expected: DispatchExpectation,
-  current: { viewer: number; revision: number } | null
+  current: DispatchSnapshot | null
 ): boolean {
-  return !!current && current.viewer === expected.viewer && current.revision === expected.revision;
+  if (!current) return false;
+  if (current.viewer !== expected.viewer || current.revision !== expected.revision) return false;
+  if (expected.window !== undefined && current.window !== expected.window) return false;
+  if (expected.game !== undefined && current.game !== expected.game) return false;
+  return true;
 }
 
 const STALE_MESSAGE = 'La partida cambió mientras elegías. La vista se actualizó; vuelve a intentarlo.';
