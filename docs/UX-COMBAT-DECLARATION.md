@@ -347,7 +347,7 @@ sin un solo control de declaración (`declarationControls: 0`) y el panel deja d
 publicar la lista de opciones de la mesa: pasa a un desplegable
 (`[data-combat-inert-controls]`), que es lo que ocupaba el 90 % de la ventana.
 
-**Medido en CI** (run `46852557700`, 390×844, `declare-blockers-away`):
+**Medido en CI** (runs `46852557700` y `46869099006`, 390×844, `declare-blockers-away`):
 `declarationControls: 0`, `waitingNote: true`, `inertControls: true`,
 `panelRatio: 0.286` — el 0.904 de 1.0 era, efectivamente, la lista de opciones de la
 mesa ocupando la ventana.
@@ -512,7 +512,8 @@ publican lo que Phase publicaría, no un veredicto.
 
 La matriz canónica de combate se sigue ejerciendo en `ux-combat-windows.spec.ts` (54
 filas) y en las pruebas de daño. La fila de la hoja nueva dice **qué publica cada
-fixture** en vez de suponerlo (CI, run `46857078964`):
+fixture** en vez de suponerlo (CI, runs `46857078964` y `46869099006`, filas
+idénticas):
 
 | Fixture canónico | Ventana que publica | Qué aporta |
 | --- | --- | --- |
@@ -555,7 +556,7 @@ fixture es de daño, lo registra como tal en vez de fallar por no ser lo que no 
 | G | `panelRatio 0.904` del asiento pasivo | ✅ causa identificada y corregida | §10.1 (lista de mesa plegada) |
 | H | Antes/después con magnitudes separadas | ✅ | §10.6 |
 | H | Capturas escritorio, móvil vertical y horizontal | ✅ | §10.6 |
-| I | Doc + matriz + certificación en CI | ✅ | run `46857078964`, HEAD `a38c60c`: 15/15 jobs `success` |
+| I | Doc + matriz + certificación en CI | ✅ | HEAD `66750c3`, run `46869099006`: 15/15 jobs `success` (`gh pr checks 95` → 15 pass) |
 
 ## 10.9 · Límites que siguen en pie
 
