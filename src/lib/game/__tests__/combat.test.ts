@@ -17,6 +17,7 @@ import {
   declarationModel,
   eligibleAttackers,
   eligibleBlockers,
+  publishedDamageTotal,
   isAssigned,
   isCombatDeclarationAction,
   isCombatWindow,
@@ -430,5 +431,23 @@ describe('identidad de la ventana y límite de despacho', () => {
     expect(combatBoundaryRefusal({ snapshot: made, game: 1, action: declaration, expected: {
       viewer: 0, revision: 12, window: 'DeclareBlockers', game: 1
     } })).toBeNull();
+  });
+});
+
+describe('UP-140 · total publicado del reparto de daño', () => {
+  test('el número de Phase manda sobre la fuerza del prompt, incluso cuando es 0', () => {
+    // Atacante bloqueado cuyas bloqueadoras abandonaron el combate y sin
+    // arrollar: el prompt conserva 6 y Phase publica 0 (CR 510.1c + 702.19b).
+    expect(publishedDamageTotal({ combat_damage_normal_total: 0 }, { total_damage: 6 })).toBe(0);
+    expect(publishedDamageTotal({ combat_damage_normal_total: 4 }, { total_damage: 6 })).toBe(4);
+  });
+
+  test('sin número publicado se conserva el total del prompt', () => {
+    expect(publishedDamageTotal({}, { total_damage: 6 })).toBe(6);
+    expect(publishedDamageTotal(null, { total_damage: 3 })).toBe(3);
+    expect(publishedDamageTotal(undefined, null)).toBe(0);
+    // Un valor que no es número no se interpreta: no se inventan totales.
+    expect(publishedDamageTotal({ combat_damage_normal_total: '4' }, { total_damage: 6 })).toBe(6);
+    expect(publishedDamageTotal({ combat_damage_normal_total: Number.NaN }, { total_damage: 6 })).toBe(6);
   });
 });

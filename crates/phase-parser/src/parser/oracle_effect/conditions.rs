@@ -1237,6 +1237,7 @@ fn strip_this_way_head(
             Some(AbilityCondition::ZoneChangedThisWay {
                 filter,
                 destination: Some(Zone::Battlefield),
+                arrival_controller: None,
             }),
             Some(head),
             text[offset..].to_string(),
@@ -1260,6 +1261,7 @@ fn strip_this_way_head(
             Some(AbilityCondition::ZoneChangedThisWay {
                 filter,
                 destination: Some(Zone::Graveyard),
+                arrival_controller: None,
             }),
             Some(head),
             text[offset..].to_string(),
@@ -1283,6 +1285,7 @@ fn strip_this_way_head(
             Some(AbilityCondition::ZoneChangedThisWay {
                 filter,
                 destination: None,
+                arrival_controller: None,
             }),
             Some(head),
             text[offset..].to_string(),
@@ -1300,6 +1303,7 @@ fn strip_this_way_head(
             Some(AbilityCondition::ZoneChangedThisWay {
                 filter,
                 destination,
+                arrival_controller: None,
             }),
             Some(head),
             text[offset..].to_string(),
@@ -1322,6 +1326,7 @@ fn strip_this_way_head(
             Some(AbilityCondition::ZoneChangedThisWay {
                 filter,
                 destination: None,
+                arrival_controller: None,
             }),
             Some(head),
             text[offset..].to_string(),
@@ -1342,6 +1347,7 @@ fn strip_this_way_head(
             Some(AbilityCondition::ZoneChangedThisWay {
                 filter,
                 destination: None,
+                arrival_controller: None,
             }),
             Some(head),
             text[offset..].to_string(),
@@ -1807,6 +1813,7 @@ pub(super) fn card_type_condition_as_entry_this_way(
     Some(AbilityCondition::ZoneChangedThisWay {
         filter: TargetFilter::Typed(TypedFilter::new(type_filter)),
         destination: Some(Zone::Battlefield),
+        arrival_controller: None,
     })
 }
 
@@ -1829,6 +1836,7 @@ pub(super) fn parse_compound_anaphoric_entry_counter_body(
         AbilityCondition::ZoneChangedThisWay {
             filter,
             destination: Some(Zone::Battlefield),
+            ..
         } => filter.clone(),
         _ => card_type_condition_as_entry_this_way(cond).and_then(|condition| {
             let AbilityCondition::ZoneChangedThisWay { filter, .. } = condition else {
@@ -1915,6 +1923,7 @@ pub(super) fn anaphoric_entry_counter_gate(
         return Some(AbilityCondition::ZoneChangedThisWay {
             filter: second_filter,
             destination: Some(Zone::Battlefield),
+            arrival_controller: None,
         });
     }
     nom_parse_lower(&body.trim().to_lowercase(), |i| {
@@ -2467,6 +2476,7 @@ pub(super) fn try_parse_moved_card_subtype_attach_followup(
     let condition = AbilityCondition::ZoneChangedThisWay {
         filter,
         destination: None,
+        arrival_controller: None,
     };
     let attach = Effect::Attach {
         attachment: TargetFilter::SelfRef,
@@ -3202,6 +3212,42 @@ fn parse_entered_this_turn_subject(input: &str) -> OracleResult<'_, TargetFilter
     }
     let (rest, _) = parse_target_anaphoric_subject(input)?;
     Ok((rest, TargetFilter::Typed(TypedFilter::creature())))
+}
+
+#[cfg(test)]
+#[test]
+fn arrival_controller_condition_is_distinct_from_entry_history() {
+    for text in [
+        "it entered under your control",
+        "that card entered under your control",
+    ] {
+        assert!(matches!(
+            parse_condition_text(text),
+            Some(AbilityCondition::ZoneChangedThisWay {
+                arrival_controller: Some(ControllerRef::You),
+                ..
+            })
+        ));
+    }
+    assert!(parse_target_entered_this_turn_condition_text("it entered this turn").is_some());
+    assert!(all_consuming(parse_target_entered_under_control_condition)
+        .parse("it entered this turn")
+        .is_err());
+}
+
+/// CR 110.2 + CR 608.2c: the preceding entry supplies the controller being tested.
+fn parse_target_entered_under_control_condition(input: &str) -> OracleResult<'_, AbilityCondition> {
+    let (rest, _) = (parse_target_anaphoric_subject, tag(" entered")).parse(input)?;
+    let (rest, controller) =
+        super::super::oracle_nom::quantity::parse_entry_event_controller(rest)?;
+    Ok((
+        rest,
+        AbilityCondition::ZoneChangedThisWay {
+            filter: TargetFilter::Any,
+            destination: Some(Zone::Battlefield),
+            arrival_controller: Some(controller),
+        },
+    ))
 }
 
 /// CR 400.7 + CR 608.2c: per-target "if <subject> entered this turn" gate — the
@@ -6470,6 +6516,12 @@ pub(super) fn reads_cast_time_snapshot(condition: &AbilityCondition) -> bool {
 pub(super) fn parse_condition_text(text: &str) -> Option<AbilityCondition> {
     let text = text.trim().trim_end_matches('.');
 
+    if let Some(condition) = nom_parse_lower(&text.to_lowercase(), |input| {
+        all_consuming(parse_target_entered_under_control_condition).parse(input)
+    }) {
+        return Some(condition);
+    }
+
     if let Some(condition) = parse_no_mana_spent_to_cast_target_condition_text(text) {
         return Some(condition);
     }
@@ -7054,6 +7106,7 @@ pub(super) fn try_parse_generic_instead_clause(
     kind: AbilityKind,
     ctx: &mut ParseContext,
     parent_target_available: bool,
+    body_pronoun_override: Option<TargetFilter>,
 ) -> InsteadLowering {
     // Forward form: "If <cond>, [body] instead." — split on the leading "If, "
     // and strip a trailing/leading "instead" from the body.
@@ -7064,6 +7117,7 @@ pub(super) fn try_parse_generic_instead_clause(
             kind,
             ctx,
             parent_target_available,
+            body_pronoun_override,
             order,
         );
     }
@@ -7080,6 +7134,7 @@ pub(super) fn try_parse_generic_instead_clause(
             kind,
             ctx,
             parent_target_available,
+            body_pronoun_override,
             InsteadClauseOrder::Inverted,
         );
     }
@@ -7233,6 +7288,7 @@ fn build_instead_def(
     kind: AbilityKind,
     ctx: &mut ParseContext,
     parent_target_available: bool,
+    body_pronoun_override: Option<TargetFilter>,
     order: InsteadClauseOrder,
 ) -> InsteadLowering {
     // CR 608.2c: An additional-cost-paid "instead" fold ("if it/this spell was
@@ -7273,12 +7329,25 @@ fn build_instead_def(
         };
     };
 
-    let instead_def = super::parse_child_ability_with_parent_target(
-        &effect_text,
-        kind,
-        parent_target_available,
-        ctx,
-    );
+    // CR 201.5 + CR 608.2c: Keep `ctx` untouched for `lower_instead_condition`
+    // above so condition pronouns still read the trigger's referent, and scope
+    // any self-antecedent override strictly to the replacement body parse.
+    let instead_def = match body_pronoun_override {
+        Some(antecedent) => ctx.with_object_pronoun_ref(antecedent, |body_ctx| {
+            super::parse_child_ability_with_parent_target(
+                &effect_text,
+                kind,
+                parent_target_available,
+                body_ctx,
+            )
+        }),
+        None => super::parse_child_ability_with_parent_target(
+            &effect_text,
+            kind,
+            parent_target_available,
+            ctx,
+        ),
+    };
     let mut result = super::instead_override_definition(
         instead_def,
         AbilityCondition::ConditionInstead {
@@ -9396,6 +9465,7 @@ fn try_unrouted_nom_condition_tail(text: &str, ctx: &mut ParseContext) -> Option
             condition: Box::new(AbilityCondition::ZoneChangedThisWay {
                 filter: TargetFilter::Any,
                 destination: None,
+                arrival_controller: None,
             }),
         });
     }
@@ -10550,6 +10620,7 @@ fn parse_effect_discard_instant_or_sorcery_condition(lower: &str) -> Option<Abil
             TypeFilter::Sorcery,
         ]))),
         destination: None,
+        arrival_controller: None,
     })
 }
 
@@ -10918,6 +10989,7 @@ fn parse_outcome_this_way_condition(lower: &str) -> Option<AbilityCondition> {
         AbilityCondition::ZoneChangedThisWay {
             filter,
             destination,
+            arrival_controller: None,
         },
         negated,
     ))
@@ -11401,6 +11473,7 @@ mod tests {
             AbilityCondition::ZoneChangedThisWay {
                 filter: TargetFilter::ParentTarget,
                 destination: None,
+                arrival_controller: None,
             },
             // `And` compositions, even ones CONTAINING the outcome signal.
             AbilityCondition::And {
@@ -11999,6 +12072,7 @@ mod tests {
         let Some(AbilityCondition::ZoneChangedThisWay {
             filter: TargetFilter::Typed(TypedFilter { type_filters, .. }),
             destination: Some(Zone::Battlefield),
+            arrival_controller: None,
         }) = cond
         else {
             panic!("expected ZoneChangedThisWay Artifact, got {cond:?}");
@@ -12018,6 +12092,7 @@ mod tests {
         let Some(AbilityCondition::ZoneChangedThisWay {
             filter: TargetFilter::Typed(TypedFilter { type_filters, .. }),
             destination: Some(Zone::Hand),
+            arrival_controller: None,
         }) = cond
         else {
             panic!("expected ZoneChangedThisWay Town, got {cond:?}");
@@ -12078,6 +12153,7 @@ mod tests {
         let Some(AbilityCondition::ZoneChangedThisWay {
             filter: TargetFilter::Typed(TypedFilter { properties, .. }),
             destination: None,
+            arrival_controller: None,
         }) = cond
         else {
             panic!("expected ZoneChangedThisWay, got {cond:?}");
@@ -12098,6 +12174,7 @@ mod tests {
         let Some(AbilityCondition::ZoneChangedThisWay {
             filter: TargetFilter::Or { filters },
             destination: None,
+            arrival_controller: None,
         }) = cond
         else {
             panic!("expected ZoneChangedThisWay Or, got {cond:?}");
@@ -15093,6 +15170,7 @@ mod tests {
         let Some(AbilityCondition::ZoneChangedThisWay {
             filter,
             destination: None,
+            ..
         }) = condition
         else {
             panic!("expected ZoneChangedThisWay condition, got {condition:?}");
@@ -15119,6 +15197,7 @@ mod tests {
         let Some(AbilityCondition::ZoneChangedThisWay {
             filter,
             destination: Some(Zone::Battlefield),
+            ..
         }) = condition
         else {
             panic!("expected ZoneChangedThisWay condition, got {condition:?}");
@@ -15146,6 +15225,7 @@ mod tests {
         let Some(AbilityCondition::ZoneChangedThisWay {
             filter,
             destination: Some(Zone::Battlefield),
+            ..
         }) = condition.zone_changed_this_way_head().cloned()
         else {
             panic!("expected ZoneChangedThisWay event, got {condition:?}");
@@ -15179,6 +15259,7 @@ mod tests {
         let Some(AbilityCondition::ZoneChangedThisWay {
             filter,
             destination: Some(Zone::Battlefield),
+            ..
         }) = condition
         else {
             panic!("expected ZoneChangedThisWay condition, got {condition:?}");
@@ -15208,6 +15289,7 @@ mod tests {
         let AbilityCondition::ZoneChangedThisWay {
             filter,
             destination: Some(Zone::Battlefield),
+            ..
         } = condition
         else {
             panic!("expected ZoneChangedThisWay condition, got {condition:?}");
@@ -15244,6 +15326,7 @@ mod tests {
         let Some(AbilityCondition::ZoneChangedThisWay {
             filter,
             destination: None,
+            ..
         }) = condition.zone_changed_this_way_head().cloned()
         else {
             panic!("expected ZoneChangedThisWay event, got {condition:?}");
@@ -15275,6 +15358,7 @@ mod tests {
         let Some(AbilityCondition::ZoneChangedThisWay {
             filter,
             destination: None,
+            ..
         }) = condition
         else {
             panic!("expected ZoneChangedThisWay condition, got {condition:?}");
@@ -15318,6 +15402,7 @@ mod tests {
                     condition: Box::new(AbilityCondition::ZoneChangedThisWay {
                         filter: TargetFilter::Any,
                         destination: None,
+                        arrival_controller: None,
                     }),
                 }),
                 "expected Not {{ ZoneChangedThisWay {{ Any }} }} for {text:?}",
@@ -17910,6 +17995,7 @@ mod tests {
             AbilityCondition::ZoneChangedThisWay {
                 filter,
                 destination: None,
+                ..
             } => match filter {
                 TargetFilter::Typed(t) => assert!(
                     t.type_filters.iter().any(|f| matches!(
@@ -18511,6 +18597,7 @@ mod tests {
             AbilityKind::Spell,
             &mut ParseContext::default(),
             false,
+            None,
         ) else {
             panic!("instead clause must lower to a conditional branch");
         };
@@ -18526,6 +18613,143 @@ mod tests {
             inner.as_ref(),
             AbilityCondition::Or { conditions } if conditions.len() == 2
         ));
+    }
+
+    /// CR 201.5 + CR 608.2c: `body_pronoun_override` applies strictly to the
+    /// replacement body so condition pronouns still read the untouched enclosing
+    /// trigger context, and `ctx` is restored after the call.
+    ///
+    /// Primary case grounded verbatim on **The Destined Black Mage** (FIC):
+    /// `"If you have a full party, it deals 3 damage to each opponent instead."`
+    ///
+    /// Second helper probe: no printed card simultaneously pairs a `TriggeringSource`
+    /// condition-side `"it"` pronoun (as in **Electrostatic Bolt**'s `"If it's an
+    /// artifact creature, ..."`) with a `SelfRef` `DamageEachPlayer` instead-override
+    /// body (as in **The Destined Black Mage**). We exercise the helper directly on
+    /// that minimal composition to verify `lower_instead_condition` still reads the
+    /// untouched enclosing trigger context (`ObjectScope::EventSource`) while the
+    /// override body obeys `body_pronoun_override`.
+    #[test]
+    fn try_parse_generic_instead_clause_scopes_body_pronoun_override_without_touching_condition() {
+        use crate::types::ability::{DamageSource, PlayerFilter};
+
+        let mut ctx = ParseContext {
+            in_trigger: true,
+            object_pronoun_ref: Some(TargetFilter::TriggeringSource),
+            ..ParseContext::default()
+        };
+
+        // (1) Printed card verbatim sentence — The Destined Black Mage (FIC).
+        let black_mage_clause =
+            "If you have a full party, it deals 3 damage to each opponent instead.";
+        let InsteadLowering::Branch(bm_overridden) = try_parse_generic_instead_clause(
+            black_mage_clause,
+            AbilityKind::Spell,
+            &mut ctx,
+            false,
+            Some(TargetFilter::SelfRef),
+        ) else {
+            panic!("The Destined Black Mage instead clause must lower to a branch");
+        };
+        assert_eq!(
+            ctx.object_pronoun_ref,
+            Some(TargetFilter::TriggeringSource),
+            "with_object_pronoun_ref must restore enclosing ctx.object_pronoun_ref"
+        );
+        assert!(
+            matches!(
+                bm_overridden.condition.as_ref(),
+                Some(AbilityCondition::ConditionInstead { .. })
+            ),
+            "expected ConditionInstead for full party, got {:?}",
+            bm_overridden.condition
+        );
+        assert!(
+            matches!(
+                bm_overridden.effect.as_ref(),
+                Effect::DamageEachPlayer {
+                    amount: QuantityExpr::Fixed { value: 3 },
+                    player_filter: PlayerFilter::Opponent,
+                    damage_source: None,
+                }
+            ),
+            "The Destined Black Mage override with Some(SelfRef) must bind 'it' to self (damage_source: None), got {:?}",
+            bm_overridden.effect
+        );
+
+        // Paired control on The Destined Black Mage's verbatim sentence: with
+        // `body_pronoun_override: None`, the exact same enclosing SpellCast ctx binds
+        // "it" in the override body to `TriggeringSource`.
+        let InsteadLowering::Branch(bm_unoverridden) = try_parse_generic_instead_clause(
+            black_mage_clause,
+            AbilityKind::Spell,
+            &mut ctx,
+            false,
+            None,
+        ) else {
+            panic!("control instead clause must lower to a branch");
+        };
+        assert!(
+            matches!(
+                bm_unoverridden.effect.as_ref(),
+                Effect::DamageEachPlayer {
+                    amount: QuantityExpr::Fixed { value: 3 },
+                    player_filter: PlayerFilter::Opponent,
+                    damage_source: Some(DamageSource::TriggeringSource),
+                }
+            ),
+            "control with None override must bind 'it' to TriggeringSource, got {:?}",
+            bm_unoverridden.effect
+        );
+
+        // (2) Direct helper probe combining condition-side "it" (cf. Electrostatic Bolt)
+        // with SelfRef DamageEachPlayer body override (cf. The Destined Black Mage) to
+        // verify condition lowering reads the untouched enclosing TriggeringSource context.
+        let probe_clause = "If it's a Saga spell, it deals 3 damage to each opponent instead.";
+        let InsteadLowering::Branch(probe_overridden) = try_parse_generic_instead_clause(
+            probe_clause,
+            AbilityKind::Spell,
+            &mut ctx,
+            false,
+            Some(TargetFilter::SelfRef),
+        ) else {
+            panic!("helper probe with body_pronoun_override must lower to a branch");
+        };
+        assert_eq!(
+            ctx.object_pronoun_ref,
+            Some(TargetFilter::TriggeringSource),
+            "with_object_pronoun_ref must restore enclosing ctx.object_pronoun_ref"
+        );
+        let Some(AbilityCondition::ConditionInstead { inner }) =
+            probe_overridden.condition.as_ref()
+        else {
+            panic!(
+                "expected ConditionInstead, got {:?}",
+                probe_overridden.condition
+            );
+        };
+        assert!(
+            matches!(
+                inner.as_ref(),
+                AbilityCondition::TargetMatchesFilter {
+                    subject: ObjectScope::EventSource,
+                    ..
+                }
+            ),
+            "lower_instead_condition must read untouched enclosing trigger context, got {inner:?}"
+        );
+        assert!(
+            matches!(
+                probe_overridden.effect.as_ref(),
+                Effect::DamageEachPlayer {
+                    amount: QuantityExpr::Fixed { value: 3 },
+                    player_filter: PlayerFilter::Opponent,
+                    damage_source: None,
+                }
+            ),
+            "override body with Some(SelfRef) must bind 'it' to self (damage_source: None), got {:?}",
+            probe_overridden.effect
+        );
     }
 
     /// L02 BB-FU4 narrowing fence (CR 601.2a + CR 707.10): the copy-correct
@@ -19167,6 +19391,7 @@ mod tests {
             Some(AbilityCondition::ZoneChangedThisWay {
                 filter: TargetFilter::Typed(TypedFilter::new(TypeFilter::Creature)),
                 destination: Some(Zone::Battlefield),
+                arrival_controller: None,
             })
         );
         assert_eq!(
@@ -19199,6 +19424,7 @@ mod tests {
                     TypeFilter::Creature,
                 ]))),
                 destination: Some(Zone::Battlefield),
+                arrival_controller: None,
             })
         );
         assert_eq!(
@@ -19215,6 +19441,7 @@ mod tests {
             card_type_condition_as_entry_this_way(&AbilityCondition::ZoneChangedThisWay {
                 filter: TargetFilter::Typed(TypedFilter::new(TypeFilter::Creature)),
                 destination: Some(Zone::Battlefield),
+                arrival_controller: None,
             }),
             None
         );
@@ -20012,6 +20239,7 @@ fn its_a_subtype_spell_in_a_cast_trigger_binds_the_event_spell() {
     let Effect::DamageEachPlayer {
         amount,
         player_filter,
+        ..
     } = &*printed_rider.effect
     else {
         panic!("expected DamageEachPlayer, got {:?}", printed_rider.effect);

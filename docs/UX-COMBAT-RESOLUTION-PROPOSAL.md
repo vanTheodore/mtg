@@ -4,6 +4,12 @@
 > entrega. 1.2 cierra la *declaración*; el **reparto de daño de combate**
 > (`AssignCombatDamage` / `AssignBlockerDamage`, CR 510.1c/d) queda como la próxima
 > iniciativa, y esta nota fija qué se sabe, qué se propone y qué no se va a repetir.
+>
+> **Actualizada en UP-140** contra Phase `0.139.0` (`a6c30f16`). Dos cosas cambian
+> respecto de la versión que acompañó a 1.2: (a) el pin publica el total del modo
+> normal (`combat_damage_normal_total`) y lo usa `DamageAssignment` para su
+> cabecera; (b) la afirmación sobre el orden letal obligatorio era **falsa** y está
+> corregida en §2.2. El editor interactivo sigue sin implementarse.
 
 ## 1 · Qué falta, exactamente
 
@@ -21,6 +27,9 @@ WaitingFor::AssignCombatDamage {
   defending_player, attack_target,                     // Player | Planeswalker | Battle
   pw_loyalty: Option<u32>, pw_controller: Option<PlayerId>
 }
+// y, en la vista derivada del mismo estado (0.139.0):
+derived_views.combat_damage_normal_total: Option<u32>  // el total que el modo
+                                                       // normal debe sumar, 0 incluido
 WaitingFor::AssignBlockerDamage { player, blocker_id, total_damage, attackers: Vec<ObjectId> }
 ```
 
@@ -42,12 +51,23 @@ queda con cero filas y sin confirmación — es lo que 1.0 midió en
 1. **«Sólo candidatos publicados» no basta.** `legal.actions` no siempre trae
    repartos (y cuando los trae, suele ser el de lethal-first). Una interfaz que sólo
    liste candidatos no puede expresar la decisión real del jugador.
-2. **El validador es la autoridad, no la interfaz.** CR 510.1b exige asignar daño
-   letal a una bloqueadora antes de pasar a la siguiente; el exceso de arrollar
-   (CR 702.19b) va al defensor; con arrollar sobre planeswalker el exceso cae en el
-   planeswalker hasta su lealtad y el resto al controlador (CR 702.19c). La
-   interfaz puede **mostrar** esas condiciones (`lethal_minimum`, `pw_loyalty`),
-   pero el veredicto es de Phase y un rechazo debe conservar el reparto editado.
+2. **El validador es la autoridad, no la interfaz — y el orden letal ya no es una
+   obligación.** Hasta el *Foundations* de 2024, CR 510.1b exigía asignar daño
+   letal a una bloqueadora antes de pasar a la siguiente; esa obligación **se
+   eliminó** ([Foundations update
+   bulletin](https://magic.wizards.com/en/news/announcements/foundations-update-bulletin)),
+   y el motor de `0.139.0` la refleja: el jugador reparte **libremente** entre las
+   bloqueadoras y el validador sólo exige que la suma sea el total publicado y que
+   cada destino sea una bloqueadora de ese atacante. El mínimo letal sigue siendo
+   el umbral del **exceso de arrollar** (CR 702.19b): con arrollar normal el exceso
+   va al defensor; con arrollar sobre planeswalker, al planeswalker hasta su
+   lealtad y el resto al controlador (CR 702.19c). Por eso `lethal_minimum` y
+   `pw_loyalty` se **muestran** como información, no como una regla que la hoja
+   aplique: el veredicto es de Phase y un rechazo debe conservar el reparto
+   editado.
+   La sonda `ux_combat_damage_0139_probe()` (UP-140) mide ese contrato en cada
+   corrida: publica el total del modo normal, comprueba que un reparto **no** letal
+   primero se acepta y exige el rechazo cuando la suma no es el total publicado.
 3. **`AssignBlockerDamage` no tiene dimensión de letal, arrollar ni planeswalker**:
    se reparte libremente entre los atacantes bloqueados (CR 510.1d). Es una tabla
    distinta y merece una superficie distinta, no una variante de la primera.
@@ -75,7 +95,10 @@ fila, no una lista de repartos ya cocinados:
 - Fila de arrollar: sólo si `trample` es `Some`, con el exceso y, cuando
   `pw_loyalty` existe, su parte al planeswalker y la del controlador.
 - Modo: selector cuando `assignment_modes` incluye `AsThoughUnblocked`; sin él, no
-  se ofrece.
+  se ofrece. Ese modo **no lleva reparto**: el motor enruta todo el daño y rechaza
+  cualquier `assignments`/`trample_damage`/`controller_damage` distinto de vacío
+  («As-though-unblocked assignment does not use blocker or trample splits»), así
+  que la hoja no debe habilitar las filas mientras esté seleccionado.
 - `AssignBlockerDamage`: misma estructura sin letal, sin arrollar y sin
   planeswalker; sólo la lista de atacantes y el resto.
 - Confirmar se habilita cuando **todo** el daño está colocado; el resto distinto de
@@ -111,16 +134,21 @@ exceso salen de la ventana. La interfaz no calcula «lo legal», sólo lo expone
 
 | Categoría | Contenido |
 | --- | --- |
-| Contrato de Phase | Cinco escenarios canónicos nuevos en `e2e_scenarios.rs`, con el propio generador afirmando el contrato: `combat-live-damage-lethal-first` (2 bloqueadoras, 5 de daño), `-trample-spill`, `-pw-spill` (`pw_loyalty`), `-blocker-band` (`AssignBlockerDamage`), `-as-though-unblocked` (modo publicado) |
+| Contrato de Phase | Cinco escenarios canónicos nuevos en `e2e_scenarios.rs`, con el propio generador afirmando el contrato: `combat-live-damage-free-split` (2 bloqueadoras, reparto libre), `-trample-spill`, `-pw-spill` (`pw_loyalty`), `-blocker-band` (`AssignBlockerDamage`), `-as-though-unblocked` (modo publicado) |
 | Fixture derivada | Sólo si hace falta densidad o un asiento ajeno; etiquetada `derived` |
 | Acción aceptada | `actions_applied` sube, el registro nombra el daño por destino y `state.combat`/`damage_marked` lo refleja |
 | Interacción | Puntero, tacto y teclado reales sobre la hoja; geometría en los ocho viewports y `sub44 0` |
 
-Casos obligatorios: lethal-first respetado y rechazo cuando no lo está; exceso de
-arrollar al defensor; exceso sobre planeswalker con remanente al controlador;
-reparto libre de una bloqueadora con banding; modo «como si no estuviera bloqueada»
-cuando el motor lo publica; dos confirmaciones encoladas; cambio de ventana con el
-mismo tipo; persistencia tras re-proyección real.
+Casos obligatorios (corregidos tras el *Foundations* de 2024): reparto **libre**
+aceptado aunque no asigne letal primero; rechazo cuando la suma no es el total
+publicado (`combat_damage_normal_total`), incluido el caso de un atacante bloqueado
+sin bloqueadoras y sin arrollar, cuyo total es **0**; exceso de arrollar al
+defensor; exceso sobre planeswalker con remanente al controlador; reparto libre de
+una bloqueadora con banding; modo «como si no estuviera bloqueada» cuando el motor
+lo publica, con reparto vacío; dos confirmaciones encoladas; cambio de ventana con
+el mismo tipo; persistencia tras re-proyección real. Arrollar normal y arrollar
+sobre planeswalker se verifican **por separado**: comparten el umbral letal, no el
+destino del exceso.
 
 ## 5 · Riesgos y no-alcance
 

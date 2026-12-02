@@ -1,6 +1,6 @@
 [package]
 name = "phase-ast"
-version = "0.138.0"
+version = "0.139.0"
 license.workspace = true
 edition = "2021"
 

@@ -12,6 +12,7 @@
    */
   import { session } from '#lib/game/session.svelte.ts';
   import { describeAction } from '#lib/game/actions.ts';
+  import { publishedDamageTotal } from '#lib/game/combat.ts';
   import type { GameAction, GameObject } from '#lib/engine/types.ts';
 
   type Slot = { blocker_id: number; lethal_minimum: number };
@@ -33,7 +34,10 @@
   const combat = $derived(waiting?.type === 'AssignCombatDamage');
   const source = $derived(objects[String(combat ? data.attacker_id : data.blocker_id)]);
   const slots = $derived(combat ? (data.blockers ?? []) : (data.attackers ?? []).map((id) => ({ blocker_id: id, lethal_minimum: 0 })));
-  const total = $derived(data.total_damage ?? 0);
+  // UP-140: Phase 0.139.0 publica el total del modo normal
+  // (`combat_damage_normal_total`), que puede ser 0 aunque el prompt conserve la
+  // fuerza del atacante. Se muestra el número que el motor va a aceptar.
+  const total = $derived(publishedDamageTotal(s?.derived, data));
 
   const candidates = $derived(
     (s?.legal.actions ?? []).filter((action) => action.type === 'AssignCombatDamage' || action.type === 'AssignBlockerDamage')
