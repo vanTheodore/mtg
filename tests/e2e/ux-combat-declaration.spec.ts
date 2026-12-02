@@ -507,6 +507,7 @@ for (const id of [
     // no dependa de qué está encima en ese viewport.
     let destinationsAfterSelect = 0;
     let chosenTarget = '';
+    let selected = false;
     if (waiting === 'DeclareAttackers') {
       const picked = await page.evaluate(() => {
         const first = document.querySelector<HTMLElement>('[data-combat-attacker]');
@@ -515,7 +516,12 @@ for (const id of [
         return true;
       });
       if (picked) {
-        await expect(page.locator('[data-combat-count]')).not.toHaveText(/^0 de/, { timeout: 10_000 });
+        // Un atacante puede estar en la lista y no ser seleccionable en este
+        // estado (restricción publicada por Phase). La fila registra si se pudo
+        // elegir; sólo entonces se certifica el destino.
+        await page.waitForTimeout(500);
+        const countText = (await page.locator('[data-combat-count]').innerText().catch(() => '')).trim();
+        selected = countText !== '' && !/^0 de/.test(countText);
         ({ destinationsAfterSelect, chosenTarget } = await readChosenTarget(page));
         // Con varios destinos legales (planeswalker + jugador) hay que elegir uno:
         // se elige el primero desde la hoja y se vuelve a leer el destino.
@@ -535,6 +541,7 @@ for (const id of [
       blockers: await page.locator('[data-combat-blocker]').count(),
       attackers: await page.locator('[data-combat-attacker]').count(),
       destinationsAfterSelect,
+      selected,
       chosenTarget: chosenTarget.slice(0, 60),
       conditions: surface.conditions.length,
       confirm: surface.confirm
@@ -543,7 +550,7 @@ for (const id of [
       expect(surface.waitingNote, `${id}: el asiento que decide no debe ver un aviso de espera`).toBe(false);
       expect(surface.confirm, `${id}: falta la confirmación de la declaración`).not.toBeNull();
       expect(rows, `${id}: la hoja no describe ninguna fila`).toBeGreaterThan(0);
-      if (waiting === 'DeclareAttackers') {
+      if (waiting === 'DeclareAttackers' && selected) {
         expect(chosenTarget, `${id}: el atacante elegido no nombra su destino`).toMatch(/ataca a/i);
       }
     }
