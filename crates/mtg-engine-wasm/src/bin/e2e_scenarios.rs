@@ -165,15 +165,61 @@ fn window_json(runner: &GameRunner) -> Value {
     serde_json::to_value(&runner.state().waiting_for).unwrap_or(Value::Null)
 }
 
+/// Un aviso por grupo: las anotaciones se limitan a ~10 por paso y compiten con
+/// las de UX-TARGETING, así que las filas se acumulan y se publican de una vez.
+static COMBAT_DIGEST: std::sync::Mutex<Vec<Value>> = std::sync::Mutex::new(Vec::new());
+
+/// Los campos de `waiting_for` que el reconocimiento necesita, por tipo de
+/// ventana. Se leen del propio JSON de Phase, no de una lista nuestra.
+fn waiting_facts(tag: &str, waiting: &Value) -> Value {
+    let data = waiting.get("data").cloned().unwrap_or(Value::Null);
+    match tag {
+        "AssignCombatDamage" => json!({
+            "total": data.get("total_damage"),
+            "blockers": data.get("blockers"),
+            "trample": data.get("trample"),
+            "modes": data.get("assignment_modes"),
+            "target": data.get("attack_target"),
+            "defender": data.get("defending_player"),
+        }),
+        "AssignBlockerDamage" => json!({
+            "total": data.get("total_damage"),
+            "attackers": data.get("attackers"),
+            "blocker": data.get("blocker_id"),
+            "player": data.get("player"),
+        }),
+        "DeclareBlockers" => json!({
+            "player": data.get("player"),
+            "valid": data.get("valid_blocker_ids"),
+            "requirements": data.get("block_requirements"),
+            "capacities": data.get("block_capacities"),
+        }),
+        "DeclareAttackers" => json!({
+            "player": data.get("player"),
+            "attackers": data.get("valid_attacker_ids"),
+            "targets": data.get("valid_attack_targets"),
+        }),
+        _ => json!({ "data": data }),
+    }
+}
+
 fn combat_fixture(out: &Path, id: &str, runner: GameRunner, facts: Value) {
-    let payload = json!({
-        "fixture": id,
-        "phase": format!("{:?}", runner.state().phase),
-        "window": window_tag(&runner.state().waiting_for),
-        "waiting": window_json(&runner),
-        "facts": facts,
-    });
-    combat_notice(&format!("fixture {id}"), &payload);
+    let tag = window_tag(&runner.state().waiting_for);
+    let waiting = window_json(&runner);
+    let phase = format!("{:?}", runner.state().phase);
+    println!(
+        "UX-COMBAT|{id}|{}",
+        json!({ "phase": phase, "window": tag, "waiting": waiting })
+    );
+    if let Ok(mut rows) = COMBAT_DIGEST.lock() {
+        rows.push(json!({
+            "fixture": id,
+            "phase": phase,
+            "window": tag,
+            "data": waiting_facts(&tag, &waiting),
+            "facts": facts,
+        }));
+    }
     write_runner_fixture(out, id, runner);
 }
 
@@ -184,6 +230,10 @@ fn multi_block_runner() -> (GameRunner, ObjectId, ObjectId, ObjectId) {
     let attacker = board.add_creature(P0, "6/6 Vanilla", 6, 6).id();
     let blocker_a = board.add_vanilla(P1, 3, 3);
     let blocker_b = board.add_vanilla(P1, 3, 3);
+    // Una carta en cada mano: el par proyectado necesita información privada
+    // real para medir qué enseña cada asiento.
+    let _held_by_attacker = board.add_card_to_hand(P0, "Carta de la mano de P0");
+    let _held_by_defender = board.add_card_to_hand(P1, "Carta de la mano de P1");
     let mut runner = board.build();
     runner.advance_to_combat();
     let at_combat = drive_until(&mut runner, "DeclareAttackers", 8);
@@ -197,6 +247,35 @@ fn multi_block_runner() -> (GameRunner, ObjectId, ObjectId, ObjectId) {
     let _ = (at_combat, attacked, at_blockers, blocked);
     let _ = runner.combat_damage();
     (runner, attacker, blocker_a, blocker_b)
+}
+
+/// Banding: un 2/2 normal y un 2/2 con banding atacan, y una bloqueadora 3/3
+/// con `ExtraBlockers` bloquea a los dos. CR 702.22k encarga ese reparto al
+/// jugador activo en vez de al controlador de la bloqueadora.
+fn banding_runner() -> (GameRunner, ObjectId, ObjectId, ObjectId) {
+    let mut board = scenario();
+    let plain = board.add_vanilla(P0, 2, 2);
+    let banded = board
+        .add_creature(P0, "2/2 Banding", 2, 2)
+        .with_keyword(Keyword::Banding)
+        .id();
+    let _held_0 = board.add_card_to_hand(P0, "Carta de la mano de P0");
+    let _held_1 = board.add_card_to_hand(P1, "Carta de la mano de P1");
+    let wide = board
+        .add_creature(P1, "3/3 Bloquea a varios", 3, 3)
+        .with_static(StaticMode::ExtraBlockers { count: None })
+        .id();
+    let mut runner = board.build();
+    runner.advance_to_combat();
+    let _ = drive_until(&mut runner, "DeclareAttackers", 8);
+    let _ = runner.declare_attackers(&[
+        (plain, AttackTarget::Player(P1)),
+        (banded, AttackTarget::Player(P1)),
+    ]);
+    let _ = drive_until(&mut runner, "DeclareBlockers", 8);
+    let _ = runner.declare_blockers(&[(wide, plain), (wide, banded)]);
+    let _ = runner.combat_damage();
+    (runner, plain, banded, wide)
 }
 
 fn ux_combat_fixtures(out: &Path) {
@@ -340,41 +419,14 @@ fn ux_combat_fixtures(out: &Path) {
         }),
     );
 
-    // 7 · Banding: CR 702.22k. Una bloqueadora con `ExtraBlockers` bloquea a dos
-    // atacantes y uno de ellos tiene banding, así que el jugador activo reparte
-    // el daño de la bloqueadora (`AssignBlockerDamage`).
-    let mut banding = scenario();
-    let plain = banding.add_vanilla(P0, 2, 2);
-    let banded = banding
-        .add_creature(P0, "2/2 Banding", 2, 2)
-        .with_keyword(Keyword::Banding)
-        .id();
-    let wide = banding
-        .add_creature(P1, "3/3 Bloquea a varios", 3, 3)
-        .with_static(StaticMode::ExtraBlockers { count: None })
-        .id();
-    let mut runner = banding.build();
-    runner.advance_to_combat();
-    let _ = drive_until(&mut runner, "DeclareAttackers", 8);
-    let attacked = runner
-        .declare_attackers(&[
-            (plain, AttackTarget::Player(P1)),
-            (banded, AttackTarget::Player(P1)),
-        ])
-        .is_ok();
-    let at_blockers = drive_until(&mut runner, "DeclareBlockers", 8);
-    let blocked = runner
-        .declare_blockers(&[(wide, plain), (wide, banded)])
-        .is_ok();
-    let _ = runner.combat_damage();
+    // 7 · Banding: CR 702.22k. Si Phase abre el reparto del daño de la
+    // bloqueadora, la ventana la decide el jugador activo, no el defensor.
+    let (runner, plain, banded, wide) = banding_runner();
     combat_fixture(
         out,
         "combat-banding-blocker",
         runner,
-        json!({
-            "attackers": [plain.0, banded.0], "blocker": wide.0,
-            "attacked": attacked, "reached": at_blockers, "blocked": blocked
-        }),
+        json!({ "attackers": [plain.0, banded.0], "blocker": wide.0 }),
     );
 
     // 8 · Fin del combate. Se conduce un combate completo y se avanza hasta
@@ -404,6 +456,12 @@ fn ux_combat_fixtures(out: &Path) {
             "attacked": attacked, "blocked": blocked, "afterCombat": at_combat
         }),
     );
+
+    let rows = COMBAT_DIGEST
+        .lock()
+        .map(|guard| guard.clone())
+        .unwrap_or_default();
+    combat_notice("fixtures", &json!({ "rows": rows }));
 }
 
 /// Sonda de la asignación de daño (D3). No es un fixture: no escribe estado.
@@ -412,76 +470,140 @@ fn ux_combat_fixtures(out: &Path) {
 /// acepta y el motor valida. Cada intento arranca de un runner nuevo en el
 /// mismo prompt, así que un reparto aceptado no contamina el siguiente.
 fn ux_combat_damage_probe() {
+    // ---- CR 510.1c: un atacante 6/6 contra dos bloqueadoras 3/3 ----------
     let (fresh, attacker, blocker_a, blocker_b) = multi_block_runner();
     let window = window_tag(&fresh.state().waiting_for);
-    let candidates: Vec<Value> = legal_actions(fresh.state())
-        .iter()
-        .filter(|action| matches!(action, GameAction::AssignCombatDamage { .. }))
-        .map(|action| serde_json::to_value(action).unwrap_or(Value::Null))
-        .collect();
+    let mut candidates = Vec::new();
+    for action in legal_actions(fresh.state()) {
+        if let GameAction::AssignCombatDamage {
+            mode,
+            assignments,
+            trample_damage,
+            controller_damage,
+        } = &action
+        {
+            candidates.push(json!({
+                "mode": format!("{mode:?}"),
+                "assignments": assignments.iter().map(|(id, amount)| json!([id.0, amount])).collect::<Vec<_>>(),
+                "trample": trample_damage,
+                "controller": controller_damage,
+            }));
+        }
+    }
+    let context = json!({
+        "window": window,
+        "phase": format!("{:?}", fresh.state().phase),
+        "attacker": attacker.0,
+        "blockers": [blocker_a.0, blocker_b.0],
+        "enumerated": candidates.len(),
+        "candidates": candidates,
+    });
+    let mut results = Vec::new();
+    if window == "AssignCombatDamage" {
+        let cases: Vec<(&str, Vec<(ObjectId, u32)>)> = vec![
+            ("letales primero 3+3", vec![(blocker_a, 3), (blocker_b, 3)]),
+            ("letales primero 4+2", vec![(blocker_a, 4), (blocker_b, 2)]),
+            ("todo en la primera 6", vec![(blocker_a, 6)]),
+            ("sin letal primero 2+4", vec![(blocker_a, 2), (blocker_b, 4)]),
+            ("sin letal primero 5+1", vec![(blocker_a, 5), (blocker_b, 1)]),
+            ("suma corta 3+2", vec![(blocker_a, 3), (blocker_b, 2)]),
+            ("bloqueadora desconocida 3+3", vec![(blocker_a, 3), (ObjectId(9999), 3)]),
+        ];
+        for (label, assignments) in cases {
+            let (mut runner, ..) = multi_block_runner();
+            if window_tag(&runner.state().waiting_for) != "AssignCombatDamage" {
+                results.push(json!({ "case": label, "skipped": true }));
+                continue;
+            }
+            // Se compara la ventana y la fase: `GameState` no cuenta acciones.
+            let before = (
+                format!("{:?}", runner.state().phase),
+                window_tag(&runner.state().waiting_for),
+            );
+            let outcome = runner.act(GameAction::AssignCombatDamage {
+                mode: CombatDamageAssignmentMode::Normal,
+                assignments: assignments.clone(),
+                trample_damage: 0,
+                controller_damage: 0,
+            });
+            results.push(json!({
+                "case": label,
+                "assignments": assignments.iter().map(|(id, amount)| json!([id.0, amount])).collect::<Vec<_>>(),
+                "accepted": outcome.is_ok(),
+                "error": match &outcome {
+                    Ok(_) => Value::Null,
+                    Err(error) => json!(format!("{error:?}")),
+                },
+                "advanced": (format!("{:?}", runner.state().phase), window_tag(&runner.state().waiting_for)) != before,
+                "windowAfter": window_tag(&runner.state().waiting_for),
+                "lifeP1": runner.state().players.iter().find(|p| p.id == P1).map(|p| p.life),
+                "markedA": runner.state().objects.get(&blocker_a).map(|o| o.damage_marked),
+                "markedB": runner.state().objects.get(&blocker_b).map(|o| o.damage_marked),
+            }));
+        }
+    } else {
+        results.push(json!({ "skipped": "Phase no abrió AssignCombatDamage" }));
+    }
+
+    // ---- CR 702.22k: el daño de la bloqueadora, repartido por el activo ---
+    let (blocker_state, plain, banded, wide) = banding_runner();
+    let blocker_window = window_tag(&blocker_state.state().waiting_for);
+    let blocker_context = json!({
+        "window": blocker_window,
+        "phase": format!("{:?}", blocker_state.state().phase),
+        "blocker": wide.0,
+        "attackers": [plain.0, banded.0],
+    });
+    let mut blocker_results = Vec::new();
+    let live = match &blocker_state.state().waiting_for {
+        WaitingFor::AssignBlockerDamage {
+            total_damage,
+            attackers,
+            ..
+        } => Some((*total_damage, attackers.clone())),
+        _ => None,
+    };
+    match live {
+        Some((total, attackers)) => {
+            let first = attackers[0];
+            let second = attackers.get(1).copied().unwrap_or(first);
+            let cases: Vec<(&str, Vec<(ObjectId, u32)>)> = vec![
+                ("reparto libre 2+1", vec![(first, 2), (second, 1)]),
+                ("reparto libre 1+2", vec![(first, 1), (second, 2)]),
+                ("todo al primero", vec![(first, total)]),
+                ("suma corta 1+1", vec![(first, 1), (second, 1)]),
+                ("suma larga 3+3", vec![(first, 3), (second, 3)]),
+            ];
+            for (label, assignments) in cases {
+                let (mut runner, ..) = banding_runner();
+                let outcome = runner.act(GameAction::AssignBlockerDamage {
+                    assignments: assignments.clone(),
+                });
+                blocker_results.push(json!({
+                    "case": label,
+                    "assignments": assignments.iter().map(|(id, amount)| json!([id.0, amount])).collect::<Vec<_>>(),
+                    "accepted": outcome.is_ok(),
+                    "error": match &outcome {
+                        Ok(_) => Value::Null,
+                        Err(error) => json!(format!("{error:?}")),
+                    },
+                    "windowAfter": window_tag(&runner.state().waiting_for),
+                }));
+            }
+        }
+        None => blocker_results.push(json!({
+            "skipped": "Phase no abrió AssignBlockerDamage",
+            "window": blocker_window,
+        })),
+    }
+
     combat_notice(
-        "damage-probe · context",
+        "damage-probe",
         &json!({
-            "window": window,
-            "phase": format!("{:?}", fresh.state().phase),
-            "waiting": window_json(&fresh),
-            "attacker": attacker.0,
-            "blockers": [blocker_a.0, blocker_b.0],
-            "enumerated": candidates.len(),
-            "candidates": candidates,
+            "combat": { "context": context, "results": results },
+            "blocker": { "context": blocker_context, "results": blocker_results },
         }),
     );
-    if window != "AssignCombatDamage" {
-        combat_notice(
-            "damage-probe · skipped",
-            &json!({ "reason": "Phase did not open AssignCombatDamage", "window": window }),
-        );
-        return;
-    }
-
-    let cases: Vec<(&str, Vec<(ObjectId, u32)>)> = vec![
-        ("lethal-first 3+3", vec![(blocker_a, 3), (blocker_b, 3)]),
-        ("lethal-first 4+2", vec![(blocker_a, 4), (blocker_b, 2)]),
-        ("all on first 6", vec![(blocker_a, 6)]),
-        ("not lethal first 2+4", vec![(blocker_a, 2), (blocker_b, 4)]),
-        ("not lethal first 5+1", vec![(blocker_a, 5), (blocker_b, 1)]),
-        ("short total 3+2", vec![(blocker_a, 3), (blocker_b, 2)]),
-        ("unknown blocker 3+3", vec![(blocker_a, 3), (ObjectId(9999), 3)]),
-    ];
-
-    let mut results = Vec::new();
-    for (label, assignments) in cases {
-        let (mut runner, ..) = multi_block_runner();
-        if window_tag(&runner.state().waiting_for) != "AssignCombatDamage" {
-            results.push(json!({ "case": label, "skipped": true }));
-            continue;
-        }
-        // El puente cuenta las acciones aplicadas; `GameState` no. Se compara
-        // la ventana y la fase antes y después, que es lo observable.
-        let before = (
-            format!("{:?}", runner.state().phase),
-            window_tag(&runner.state().waiting_for),
-        );
-        let outcome = runner.act(GameAction::AssignCombatDamage {
-            mode: CombatDamageAssignmentMode::Normal,
-            assignments: assignments.clone(),
-            trample_damage: 0,
-            controller_damage: 0,
-        });
-        results.push(json!({
-            "case": label,
-            "assignments": assignments.iter().map(|(id, amount)| json!({ "blocker": id.0, "damage": amount })).collect::<Vec<_>>(),
-            "accepted": outcome.is_ok(),
-            "error": match &outcome {
-                Ok(_) => Value::Null,
-                Err(error) => json!(format!("{error:?}")),
-            },
-            "advanced": (format!("{:?}", runner.state().phase), window_tag(&runner.state().waiting_for)) != before,
-            "windowAfter": window_tag(&runner.state().waiting_for),
-            "playerDamageToP1": runner.state().players.iter().find(|p| p.id == P1).map(|p| p.life),
-        }));
-    }
-    combat_notice("damage-probe · results", &json!({ "results": results }));
 }
 
 /// El mismo estado, proyectado al otro asiento. Es la técnica de
@@ -925,6 +1047,7 @@ fn main() {
     // Un estado, dos visores: el par prueba qué ve cada asiento en cada una de
     // las cuatro ventanas de combate.
     write_viewer_twin(out, "declare-attackers", "declare-attackers-away", P1.0);
+    write_viewer_twin(out, "combat-trample", "combat-trample-away", P1.0);
     write_viewer_twin(out, "declare-blockers", "declare-blockers-away", P0.0);
     write_viewer_twin(out, "combat-multi-block", "combat-multi-block-away", P1.0);
     write_viewer_twin(out, "combat-banding-blocker", "combat-banding-blocker-away", P1.0);
