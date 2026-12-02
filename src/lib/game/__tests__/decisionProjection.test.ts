@@ -226,7 +226,7 @@ describe('UX-DECISION · proyección de decisiones', () => {
 
   test('combate: confirma el borrador y conserva las declaraciones del motor', () => {
     const attackers = snapshot((v) => {
-      v.state.waiting_for = { type: 'DeclareAttackers', data: { player: 0, attacker_constraints: { '9': {} } } };
+      v.state.waiting_for = { type: 'DeclareAttackers', data: { player: 0, attacker_constraints: { '9': { kind: 'CantAttack' } } } };
       v.legal.actions = [{ type: 'DeclareAttackers', data: { attacks: [[9, { type: 'Player', data: 1 }]] } }];
     });
     const attackProjection = projectDecision({
@@ -242,7 +242,7 @@ describe('UX-DECISION · proyección de decisiones', () => {
       v.legal.actions = [{ type: 'DeclareBlockers', data: { assignments: [] } }];
     });
     expect(projectDecision({ snapshot: blockers })!.primary?.label).toBe('No bloquear');
-    expect(projectDecision({ snapshot: blockers, blockDraft: { '11': 9 } })!.primary?.label).toBe('Confirmar bloqueos (1)');
+    expect(projectDecision({ snapshot: blockers, blockDraft: { '11': [9] } })!.primary?.label).toBe('Confirmar bloqueos (1)');
   });
 
   test('KeepExactPermanentsChoice: el especialista conserva exacta y «hasta N»', () => {

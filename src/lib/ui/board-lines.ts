@@ -53,8 +53,8 @@ const KIND_LABEL: Record<LineKind, string> = {
 export interface BoardLinesOptions {
   /** Local attack draft: attacker id → destination (`session.attacks`). */
   attacks?: Record<string, AttackTarget>;
-  /** Local block draft: blocker id → attacker id (`session.blocks`). */
-  blocks?: Record<string, ObjectId>;
+  /** Local block draft: blocker id → attacker ids (`session.blocks`), one entry per pair. */
+  blocks?: Record<string, ObjectId[]>;
   /** Read-only stack inspection selection; filters the shown target arcs. */
   selectedStackEntryId?: ObjectId | null;
 }
@@ -281,20 +281,24 @@ export function combatLines(
     }
   }
 
-  for (const [blockerKey, attackerId] of Object.entries(options.blocks ?? {})) {
+  for (const [blockerKey, attackerIds] of Object.entries(options.blocks ?? {})) {
     const blockerId = Number(blockerKey);
     if (combat?.blocker_to_attacker && Object.prototype.hasOwnProperty.call(combat.blocker_to_attacker, String(blockerId))) continue;
     const from = objectPoint(anchors, blockerId);
-    const to = objectPoint(anchors, attackerId);
-    if (!from || !to) continue;
-    lines.push({
-      key: `block-draft:${blockerId}`,
-      kind: 'block-draft',
-      from,
-      to,
-      dashed: true,
-      label: `${KIND_LABEL['block-draft']}: ${snapshot.state.objects[String(attackerId)]?.name ?? 'atacante'}`
-    });
+    if (!from) continue;
+    // Una bloqueadora puede declarar varios pares: un arco por atacante.
+    for (const attackerId of attackerIds) {
+      const to = objectPoint(anchors, attackerId);
+      if (!to) continue;
+      lines.push({
+        key: `block-draft:${blockerId}:${attackerId}`,
+        kind: 'block-draft',
+        from,
+        to,
+        dashed: true,
+        label: `${KIND_LABEL['block-draft']}: ${snapshot.state.objects[String(attackerId)]?.name ?? 'atacante'}`
+      });
+    }
   }
 
   return lines;

@@ -362,6 +362,13 @@
 />
 
 <div class="app" data-board-style={session.boardStyle} data-chrome={session.boardStyle === 'arena' && snapshot && !needsHandoff ? 'arena' : undefined} style="--card-w: min({cardWidth}px, calc((100vw - 6rem) / 2)); --arena-base-card-w: {Math.round(cardWidth * 0.84)}px" data-density={session.density} data-actions-applied={snapshot?.actions_applied ?? 0} data-auto-passes={session.autoPasses} data-auto-pass-pending={String(session.autoPassPending)} data-priority-pass-pending={String(session.autoPassDispatchPending)} data-priority-sync-pending={String(session.prioritySyncPending)} data-priority-sync-failed={String(session.prioritySyncFailed)} data-viewer={viewer} data-active-player={snapshot?.state.active_player ?? ''} data-priority-player={snapshot?.state.priority_player ?? ''} data-busy={String(session.busy)} data-waiting={snapshot?.state.waiting_for.type ?? 'none'} data-phase={snapshot?.state.phase ?? 'none'} data-attacker-ids={JSON.stringify((snapshot?.state.waiting_for?.data as { valid_attacker_ids?: number[] } | undefined)?.valid_attacker_ids ?? [])}>
+  <!--
+    UX-COMBAT-DECLARATION · G: llegar a la decisión sin recorrer la mesa entera.
+    Antes había 23 paradas de tabulación entre el documento y el botón de
+    confirmación; un enlace de salto —la convención accesible para este caso— la
+    deja en unas pocas. Se dibuja sólo con foco, así que no ocupa espacio.
+  -->
+  <a class="skip-to-decision" href="#decision-pendiente" data-skip-to-decision>Ir a la decisión pendiente</a>
   {#if session.boardStyle === 'arena'}
     <ArenaSurface color={arenaColor} />
   {/if}
@@ -707,6 +714,14 @@
   .game-over strong { font: 700 20px var(--font-serif); }
   .game-over span { color: var(--text-secondary); font-size: 13px; }
   .app { min-height: 100vh; display: flex; flex-direction: column; gap: .8rem; padding: .8rem clamp(.6rem, 2vw, 1.4rem); max-width: 1600px; margin: 0 auto; }
+  /* Skip link: invisible hasta que recibe foco, entonces se coloca sobre la barra. */
+  .skip-to-decision {
+    position: absolute; left: -9999px; top: 0; z-index: 40;
+    padding: .55rem .9rem; border-radius: 0 .5rem .5rem 0;
+    background: var(--surface, #10141a); color: var(--ink, #e8edf4);
+    border: 1px solid var(--focus, #4f9cf9); font-weight: 600; text-decoration: none;
+  }
+  .skip-to-decision:focus-visible, .skip-to-decision:focus { left: 0; outline: 2px solid var(--focus, #4f9cf9); outline-offset: 2px; }
   .topbar { display: flex; justify-content: space-between; align-items: center; gap: .8rem; flex-wrap: wrap; }
   /* Engine status: one measured line instead of a full-width banner. The
      numbers are Phase's own report of what it loaded (never a UI guess). */

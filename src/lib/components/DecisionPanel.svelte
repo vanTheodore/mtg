@@ -83,7 +83,8 @@
   import PlayDrawPrompt from './PlayDrawPrompt.svelte';
   import BottomOrderPrompt from './BottomOrderPrompt.svelte';
   import { manaText } from '#lib/game/cards.ts';
-  import { actionObjectId, attackLabel, attackTargets, blockTargets, isManaAction, isManaPrompt, isTargetPrompt, manaActions, manualCast, targetLabel } from '#lib/game/interaction.ts';
+  import { actionObjectId, isManaAction, isManaPrompt, isTargetPrompt, manaActions, manualCast, targetLabel } from '#lib/game/interaction.ts';
+  import CombatDeclaration from './CombatDeclaration.svelte';
   import { projectDecision } from '#lib/game/decisionProjection.ts';
   import type { GameAction } from '#lib/engine/types.ts';
   import DecisionContext from './DecisionContext.svelte';
@@ -185,10 +186,6 @@
   const pendingCost = $derived(waiting?.data?.pending_cast?.cost ?? (pendingId !== undefined ? s?.legal.spell_costs[String(pendingId)] : undefined));
   const sources = $derived(manaActionsFor());
   const REPRESENTED = new Set(['Priority', 'MulliganDecision', 'DiscardToHandSize', 'ConniveDiscard', 'TargetSelection', 'TriggerTargetSelection', 'ManaPayment', 'ManaAbilityManaPayment', 'ManaSourceSelection', 'DeclareAttackers', 'DeclareBlockers', 'AssignCombatDamage', 'AssignBlockerDamage', 'DiscardChoice', 'WardDiscardChoice', 'ChooseXValue', 'OrderTriggers', 'ModeChoice', 'AbilityModeChoice', 'SearchChoice', 'DigChoice', 'OptionalEffectChoice', 'OpponentMayChoice', 'PayAmountChoice', 'RevealChoice', 'PairChoice', 'ChooseTokenHost', 'GameOver', 'UnlessPayment', 'UnlessPaymentChooseCost', 'TributeChoice', 'WardSacrificeChoice', 'ChooseStartingPlayer', 'ScryChoice', 'SurveilChoice', 'CrewVehicle', 'SaddleMount', 'EquipTarget', 'StationTarget', 'MultiTargetSelection', 'DistributeAmong', 'MoveCountersDistribution', 'RetargetChoice', 'ChooseObjectsSelection', 'ProliferateChoice', 'TimeTravelChoice', 'CategoryChoice', 'EachPlayerCopyChosenSelection', 'KeepWithinTotalPowerChoice', 'KeepExactPermanentsChoice', 'RemoveCountersChoice', 'CopyRetarget', 'VoteChoice', 'ExploreChoice', 'SeparatePilesChooseOpponent', 'SeparatePilesPartition', 'SeparatePilesChoice', 'MiracleReveal', 'CastOffer', 'MeldPairChoice', 'MeldAttackTargetChoice', 'EntryAttackTargetChoice', 'ReplacementChoice', 'CopyTargetChoice', 'ResolveAllConsent', 'UntapChoice', 'ChooseUntapSubset', 'ExertChoice', 'EnlistChoice', 'PayCost', 'PhyrexianPayment', 'CombatTaxPayment', 'OptionalCostChoice', 'DefilerPayment', 'ChooseFromZoneChoice', 'ModalFaceChoice', 'AlternativeCastChoice', 'CastingVariantChoice', 'ChoosePermanentTypeSlot', 'SpliceOffer', 'MutateMergeChoice', 'CipherEncodeChoice', 'OrderCostReductions', 'ResolutionOptionalPaymentChoice', 'ChooseGiftRecipient', 'TopOrBottomChoice', 'ClashChooseOpponent', 'ClashCardPlacement', 'BetweenGamesSideboard', 'BetweenGamesChoosePlayDraw', 'RippleBottomOrder', 'RevealUntilBottomOrder', 'DigBottomOrder', 'ChooseRingBearer', 'ChooseLegend', 'BattleProtectorChoice', 'ChooseDungeon', 'ChooseDungeonRoom', 'BeholdChoice', 'PopulateChoice', 'SpecializeColor', 'ChooseRoomDoor', 'BlightChoice', 'UnlessBlightChoice', 'HarmonizeTapChoice', 'UnlessBounceChoice', 'EffectZoneChoice', 'HeroEventChoice', 'DrawnThisTurnTopdeckChoice', 'SearchPartitionChoice', 'ReplacementDecisionOrder']);
-  const attackDraft = $derived(Object.entries(session.attacks));
-  const blockDraft = $derived(Object.entries(session.blocks));
-  const selectedDestinations = $derived(selected ? attackTargets(s, selected.id) : []);
-  const selectedBlockTargets = $derived(selected ? blockTargets(s, selected.id) : []);
   const discard = $derived(session.discardPrompt);
   // CR 107.3a: only the spell's controller announces X.
   const chooseX = $derived(session.chooseXPrompt);
@@ -317,7 +314,7 @@
   }
 </script>
 
-<section class="decision" aria-label="Decisión pendiente" data-waiting={kind ?? 'none'} bind:this={root}>
+<section class="decision" id="decision-pendiente" tabindex="-1" aria-label="Decisión pendiente" data-waiting={kind ?? 'none'} bind:this={root}>
   <!-- UX-DECISION: la cabecera es información contextual pura (turno, fase,
        prioridad, datos necesarios y consecuencia). Conserva los aria-label que
        el HUD y las pruebas de accesibilidad ya conocen. -->
@@ -495,32 +492,10 @@
           {/each}
         </div>
       </div>
-    {:else if kind === 'DeclareAttackers'}
-      <div class="prompt" aria-label="Preparar ataque">
-        <p>Selecciona tus criaturas válidas. Si hay varios destinos, elige después un jugador, planeswalker o batalla.</p>
-        {#if selected && selectedDestinations.length}
-          <strong>Destino de {selected.name}</strong>
-          <div class="actions">{#each selectedDestinations as destination, i (i)}<button type="button" onclick={() => session.chooseAttackDestination(selected.id, destination)}>Atacar a {attackLabel(destination, objects)}</button>{/each}</div>
-        {/if}
-        <ul class="draft" aria-label="Atacantes elegidos">
-          {#each attackDraft as [id, destination] (id)}<li>{objects[id]?.name} → {attackLabel(destination, objects)} <button type="button" class="link" aria-label={`Quitar ${objects[id]?.name} del ataque`} onclick={() => session.removeAttack(Number(id))}>Quitar</button></li>{/each}
-          {#if !attackDraft.length}<li>No has elegido atacantes.</li>{/if}
-        </ul>
-        {#if Object.keys(waiting?.data?.attacker_constraints ?? {}).length}<p class="muted">Hay criaturas con obligación de atacar; Phase indicará si falta alguna.</p>{/if}
-      </div>
-    {:else if kind === 'DeclareBlockers'}
-      <div class="prompt" aria-label="Preparar bloqueo">
-        <p>Selecciona una criatura atacante y después una bloqueadora válida, o al revés. Repite para asignar más bloqueadoras.</p>
-        {#if selected && selectedBlockTargets.length}
-          <strong>{selected.name} puede bloquear a:</strong>
-          <div class="actions">{#each selectedBlockTargets as id (id)}<button type="button" onclick={() => session.selectObject(id)}>{objects[String(id)]?.name}</button>{/each}</div>
-        {/if}
-        <ul class="draft" aria-label="Bloqueos elegidos">
-          {#each blockDraft as [blocker, attacker] (blocker)}<li>{objects[blocker]?.name} bloquea a {objects[String(attacker)]?.name} <button type="button" class="link" aria-label={`Quitar bloqueo de ${objects[blocker]?.name}`} onclick={() => session.removeBlock(Number(blocker))}>Quitar</button></li>{/each}
-          {#if !blockDraft.length}<li>No has elegido bloqueos.</li>{/if}
-        </ul>
-        {#each Object.entries(waiting?.data?.block_requirements ?? {}) as [id, requirement] (id)}<p class="muted">{objects[id]?.name}: necesita {requirement.count} bloqueadoras.</p>{/each}
-      </div>
+    {:else if kind === 'DeclareAttackers' || kind === 'DeclareBlockers'}
+      <!-- UX-COMBAT-DECLARATION 1.0: una sola superficie para las dos ventanas,
+           sobre el mismo borrador que el campo de batalla. -->
+      <CombatDeclaration />
     {:else if selected}
       <div class="prompt" aria-label={`Carta seleccionada: ${selected.name}`}>
         <strong>{selected.name}</strong>
@@ -598,7 +573,6 @@
   .actions button.manual { font-size: .76rem; color: var(--ink-muted); min-height: 44px; }
   .board-hint { color: var(--ink-muted); }
   .muted { color: var(--ink-muted); font-size: .82rem; }
-  .draft { margin: .2rem 0; padding-left: 1.1rem; font-size: .82rem; display: grid; gap: .3rem; }
   .finished { font-weight: 700; color: var(--ok); }
   button:disabled { opacity: .55; cursor: wait; }
 </style>

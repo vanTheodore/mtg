@@ -27,6 +27,14 @@ import {
 import { summarizeEvents, type HistoryEntry } from './events.ts';
 import { classifyDispatch, dispatchExpectationMatches, type DispatchExpectation, type DispatchOutcome } from './dispatchOutcome.ts';
 import {
+  blockAssignmentCheck,
+  combatAuthority,
+  combatRefusal,
+  isCombatDeclarationAction,
+  legalBlockTargets,
+  type BlockDraft
+} from './combat.ts';
+import {
   autoPassUntilBoundaryAction, cancelAutoPassAction, nextPhaseStopScope, phaseStopApplies, phaseStopsAction, PRIORITY_PHASES,
   priorityModeAction, priorityWindowMatches, PriorityPassGate, readSeatPriorityPreferences,
   resolveAllOwnAction, type AutoPassResult, type PhaseStopScope, type PriorityMode,
@@ -66,7 +74,13 @@ class GameSession {
    * from the engine's `valid_attack_targets_by_attacker`; nothing is invented.
    */
   attackPicker = $state<{ id: ObjectId; anchor: DOMRect | null } | null>(null);
-  blocks = $state<Record<string, ObjectId>>({});
+  /**
+   * UX-COMBAT-DECLARATION: el borrador de bloqueos es una relación
+   * bloqueadora → atacantes. Un mapa 1:1 no puede expresar a una bloqueadora que
+   * bloquea a dos atacantes, y el motor sí lo acepta (`DeclareBlockers.assignments`
+   * es una lista de pares).
+   */
+  blocks = $state<BlockDraft>({});
   history = $state<HistoryEntry[]>([]);
   lifeChanges = $state<Record<string, { amount: number; revision: number }>>({});
   /** Persistent mode and scoped phase stops are saved separately for each local seat. */
@@ -787,6 +801,16 @@ class GameSession {
   }
 
   dispatch(action: GameAction, expectedSnapshot?: DispatchExpectation): Promise<DispatchOutcome> {
+    // UX-COMBAT-DECLARATION · P0: una declaración de combate enviada desde el
+    // asiento equivocado no se manda a Phase. El motor la rechazaría igual, pero
+    // el jugador vería «Phase no acepta esa elección» sobre algo que nunca fue
+    // suyo; aquí el mensaje dice la verdad y el borrador queda intacto.
+    const authority = combatAuthority(this.snapshot);
+    const refusal = isCombatDeclarationAction(action) ? combatRefusal(authority) : null;
+    if (refusal) {
+      this.error = refusal;
+      return Promise.resolve({ kind: 'rejected', code: 'not_your_window', message: refusal } as DispatchOutcome);
+    }
     // A user action takes precedence over an unsent recommendation. The gate's
     // ticket is checked again at the queue's send boundary, not just when its
     // microtask is first scheduled. Tutorial actions also carry their source
@@ -795,6 +819,46 @@ class GameSession {
     this.autoPassGate.invalidate();
     this.autoPassGate.resume();
     return this.enqueueDispatch(action, { expectedSnapshot });
+  }
+
+  /** Quién decide la ventana de combate viva, según Phase. */
+  get combatAuthority() {
+    return combatAuthority(this.snapshot);
+  }
+
+  /**
+   * Asigna bloqueos desde el panel relacional: un par explícito, validado contra
+   * el conjunto legal del propio Phase. Devuelve si el par entró en el borrador.
+   */
+  assignBlock(attacker: ObjectId, blocker: ObjectId): boolean {
+    const s = this.snapshot;
+    if (!s || s.state.waiting_for.type !== 'DeclareBlockers' || !combatAuthority(s).canAct) return false;
+    // La legalidad y el cupo (CR 509.1a + `block_capacities`) los decide Phase y
+    // se leen en un solo sitio; aquí sólo se aplica la respuesta.
+    if (!blockAssignmentCheck(s, this.blocks, blocker, attacker).ok) return false;
+    const current = this.blocks[String(blocker)] ?? [];
+    if (current.includes(attacker)) return true;
+    this.blocks = { ...this.blocks, [String(blocker)]: [...current, attacker] };
+    this.selected = null;
+    return true;
+  }
+
+  /** Quita un par concreto del borrador; la bloqueadora sigue disponible. */
+  unassignBlock(attacker: ObjectId, blocker: ObjectId) {
+    const current = this.blocks[String(blocker)] ?? [];
+    if (!current.includes(attacker)) return;
+    const next = current.filter((id) => id !== attacker);
+    const draft = { ...this.blocks };
+    if (next.length) draft[String(blocker)] = next;
+    else delete draft[String(blocker)];
+    this.blocks = draft;
+  }
+
+  /** Vacía el borrador de combate sin tocar nada que Phase haya aceptado. */
+  clearCombatDraft() {
+    this.attacks = {};
+    this.blocks = {};
+    this.selected = null;
   }
 
   openCardMenu(id: ObjectId) { this.cardMenu = id; }
@@ -818,7 +882,13 @@ class GameSession {
     if (w.type === 'DeclareBlockers') {
       const next = nextBlockAssignment(this.selected, id, (s.state.combat?.attackers ?? []).map((a) => a.object_id), (blocker) => blockTargets(s, blocker));
       this.selected = next.selected;
-      if (next.assignment) this.blocks = { ...this.blocks, [next.assignment[0]]: next.assignment[1] };
+      if (next.assignment) {
+        // Un par ya asignado se desasigna con el mismo gesto: la edición es
+        // reversible antes de confirmar y nunca inventa un undo de Phase.
+        const [blocker, attacker] = next.assignment;
+        if ((this.blocks[String(blocker)] ?? []).includes(attacker)) this.unassignBlock(attacker, blocker);
+        else this.assignBlock(attacker, blocker);
+      }
       return;
     }
     if (w.type === 'DeclareAttackers' && attackTargets(s, id).length) {
@@ -854,7 +924,12 @@ class GameSession {
     }
   }
   removeAttack(id: ObjectId) { const next = { ...this.attacks }; delete next[id]; this.attacks = next; }
-  removeBlock(id: ObjectId) { const next = { ...this.blocks }; delete next[id]; this.blocks = next; }
+  /** Quita la bloqueadora entera del borrador (todas sus asignaciones). */
+  removeBlock(id: ObjectId) {
+    const next = { ...this.blocks };
+    delete next[String(id)];
+    this.blocks = next;
+  }
   confirmAttackers() {
     void this.dispatch(attackDeclaration(this.attacks));
   }

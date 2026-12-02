@@ -26,6 +26,55 @@ export interface TokenArtDescriptor {
 export type TargetRef = { Player: PlayerId } | { Object: ObjectId };
 /** AttackTarget has a tagged wire shape; TargetRef does not. */
 export type AttackTarget = { type: 'Player'; data: PlayerId } | { type: 'Planeswalker' | 'Battle'; data: ObjectId };
+
+/**
+ * CR 508.1c/d + CR 509.1b/c: per-creature combat requirement as Phase serializes
+ * it (`crates/phase-engine/src/game/combat.rs`, `#[serde(tag = "kind")]`).
+ *
+ * Display-only: each entry is derived by the same predicates that enforce
+ * legality, so the interface may badge a card and gate Confirm with it, and must
+ * never re-derive it. `sources` names the objects imposing the requirement.
+ */
+export type CombatRequirement =
+  | { kind: 'MustAttack'; defenders?: AttackTarget[]; sources?: ObjectId[] }
+  | { kind: 'MustBlock'; sources?: ObjectId[]; attackers?: ObjectId[] }
+  | { kind: 'CantAttack'; sources?: ObjectId[] }
+  | { kind: 'CantBlock'; sources?: ObjectId[] };
+
+/** CR 702.111b + CR 509.1b: minimum blocker count for one attacker (menace and friends). */
+export interface BlockRequirement {
+  count: number;
+  sources?: ObjectId[];
+}
+
+/** One blocker's slot in an `AssignCombatDamage` prompt. */
+export interface DamageSlot {
+  blocker_id: ObjectId;
+  lethal_minimum?: number;
+}
+
+/**
+ * `WaitingFor::AssignCombatDamage` / `WaitingFor::AssignBlockerDamage` payloads
+ * as Phase serializes them (`crates/phase-engine/src/game/combat_damage.rs`),
+ * verified against the pin in `docs/UX-COMBAT-RECON.md` §11.
+ */
+export interface AssignCombatDamageData {
+  player?: PlayerId;
+  attacker_id?: ObjectId;
+  total_damage?: number;
+  blockers?: DamageSlot[];
+  trample?: string | null;
+  defending_player?: PlayerId;
+  attack_target?: AttackTarget;
+  assignment_modes?: string[];
+}
+
+export interface AssignBlockerDamageData {
+  player?: PlayerId;
+  blocker_id?: ObjectId;
+  total_damage?: number;
+  attackers?: ObjectId[];
+}
 export interface TargetProgress {
   current_slot: number;
   selected_slots?: (TargetRef | null)[];
@@ -87,11 +136,18 @@ export interface WaitingFor {
     pending_cast?: { object_id: ObjectId; cost: unknown };
     valid_attacker_ids?: ObjectId[];
     valid_attack_targets_by_attacker?: Record<string, AttackTarget[]>;
-    attacker_constraints?: Record<string, unknown>;
+    /** CR 506.3: every destination the declaration may name, without the per-creature split. */
+    valid_attack_targets?: AttackTarget[];
+    /** CR 508.1c/d: must-attack / can't-attack, display-only. */
+    attacker_constraints?: Record<string, CombatRequirement>;
+    must_be_blocked_targets?: Record<string, ObjectId[]>;
     valid_blocker_ids?: ObjectId[];
     valid_block_targets?: Record<string, ObjectId[]>;
-    block_requirements?: Record<string, { count: number }>;
-    blocker_constraints?: Record<string, unknown>;
+    block_requirements?: Record<string, BlockRequirement>;
+    /** CR 509.1b/c: must-block / can't-block, display-only. */
+    blocker_constraints?: Record<string, CombatRequirement>;
+    /** CR 509.1a: how many attackers each blocker may block (`null` = any number). */
+    block_capacities?: Record<string, number | null>;
     [key: string]: unknown;
   };
 }

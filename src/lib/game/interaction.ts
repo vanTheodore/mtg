@@ -1,4 +1,5 @@
 import type { AttackTarget, EngineSnapshot, GameAction, GameObject, ObjectId, PlayerId, TargetRef } from '#lib/engine/types.ts';
+import { combatAuthority, blockPairsOf, type BlockDraft } from './combat.ts';
 import { manaText } from './cards.ts';
 
 /** Presentation of Phase's legal-action DTO. This module never evaluates rules. */
@@ -47,7 +48,15 @@ export function targetWindowPlayer(s: EngineSnapshot | null): PlayerId | null {
  */
 const SEAT_SCOPED_ACTIONS: Record<string, string[]> = {
   LibraryTopArrangement: ['ArrangeLibraryTop'],
-  ChooseDrawStepOrder: ['ChooseDrawStepPlayer']
+  ChooseDrawStepOrder: ['ChooseDrawStepPlayer'],
+  // UX-COMBAT-DECLARATION · P0: las cuatro ventanas de combate pertenecen al
+  // asiento que Phase nombra en `data.player`, y sólo a él. Sin esta entrada el
+  // asiento contrario recibía un primario habilitado («No atacar», «No
+  // bloquear») que el motor rechazaba — reproducido en §12 del reconocimiento.
+  DeclareAttackers: ['DeclareAttackers'],
+  DeclareBlockers: ['DeclareBlockers'],
+  AssignCombatDamage: ['AssignCombatDamage'],
+  AssignBlockerDamage: ['AssignBlockerDamage']
 };
 export function promptActor(s: EngineSnapshot | null): PlayerId | null {
   const waiting = s?.state.waiting_for;
@@ -103,11 +112,14 @@ export function targetAction(s: EngineSnapshot | null, target: TargetRef): GameA
   return s!.legal.actions.find((a) => a.type === 'ChooseTarget' && sameTarget(a.data?.target, target));
 }
 export function attackTargets(s: EngineSnapshot | null, id: ObjectId): AttackTarget[] {
+  // La ventana es de un asiento: al otro no se le marcan cartas como atacables.
+  if (!combatAuthority(s).canAct) return [];
   const w = s?.state.waiting_for;
   if (w?.type !== 'DeclareAttackers' || !w.data?.valid_attacker_ids?.includes(id)) return [];
   return w.data.valid_attack_targets_by_attacker?.[String(id)] ?? [];
 }
 export function blockTargets(s: EngineSnapshot | null, id: ObjectId): ObjectId[] {
+  if (!combatAuthority(s).canAct) return [];
   const w = s?.state.waiting_for;
   if (w?.type !== 'DeclareBlockers' || !w.data?.valid_blocker_ids?.includes(id)) return [];
   return w.data?.valid_block_targets?.[String(id)] ?? [];
@@ -5202,16 +5214,21 @@ export function attackDeclaration(attacks: Record<string, AttackTarget>): GameAc
   };
 }
 
-export function blockDeclaration(blocks: Record<string, ObjectId>): GameAction {
+/**
+ * UX-COMBAT-DECLARATION: el borrador es una relación, no un mapa 1:1.
+ * `DeclareBlockers.assignments` es la lista de pares que Phase valida; una
+ * bloqueadora con `ExtraBlockers` aparece tantas veces como atacantes bloquea.
+ */
+export function blockDeclaration(blocks: BlockDraft): GameAction {
   return {
     type: 'DeclareBlockers',
-    data: { assignments: Object.entries(blocks).map(([blocker, attacker]) => [Number(blocker), attacker]) }
+    data: { assignments: blockPairsOf(blocks) }
   };
 }
 
-/** Pairs as the log and the tests read them: `[[blocker, attacker], …]`. */
-export function blockPairs(blocks: Record<string, ObjectId>): [ObjectId, ObjectId][] {
-  return Object.entries(blocks).map(([blocker, attacker]) => [Number(blocker), attacker]);
+/** Pares como los leen el registro y las pruebas: `[[blocker, attacker], …]`. */
+export function blockPairs(blocks: BlockDraft): [ObjectId, ObjectId][] {
+  return blockPairsOf(blocks);
 }
 
 /**

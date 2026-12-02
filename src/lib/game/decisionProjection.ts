@@ -26,6 +26,7 @@
  */
 import type { AttackTarget, EngineSnapshot, GameAction, GameObject, ObjectId } from '#lib/engine/types.ts';
 import { actionObjectId, actionsForViewer, attackDeclaration, blockDeclaration, manualCast } from '#lib/game/interaction.ts';
+import { blockPairsOf, combatAuthority, type BlockDraft } from '#lib/game/combat.ts';
 import { describeAction, isKeepHand } from '#lib/game/actions.ts';
 
 export type DecisionTier = 'primary' | 'strategic' | 'secondary' | 'advanced' | 'cancel';
@@ -146,7 +147,8 @@ export interface ProjectionInput {
    * acciones por objeto se muestran en la superficie de la carta. */
   selectedId?: ObjectId | null;
   attackDraft?: Record<string, AttackTarget>;
-  blockDraft?: Record<string, ObjectId>;
+  /** Bloqueadora → atacantes: la declaración es una relación, no un mapa 1:1. */
+  blockDraft?: BlockDraft;
   /** El panel ya tiene un componente especializado activo para esta ventana. */
   specialistActive?: boolean;
   /** Hay una carta seleccionada: su propia superficie (inspeccionar / lanzar)
@@ -242,7 +244,7 @@ function engineSuggestions(snapshot: EngineSnapshot): DecisionContextInfo['engin
   };
 }
 
-function contextOf(snapshot: EngineSnapshot, attackDraft: Record<string, AttackTarget>, blockDraft: Record<string, ObjectId>): DecisionContextInfo {
+function contextOf(snapshot: EngineSnapshot, attackDraft: Record<string, AttackTarget>, blockDraft: BlockDraft): DecisionContextInfo {
   const state = snapshot.state;
   const kind = state.waiting_for.type;
   const stackCount = state.stack?.length ?? 0;
@@ -283,7 +285,7 @@ function contextOf(snapshot: EngineSnapshot, attackDraft: Record<string, AttackT
       : 'No atacas. Phase pasa a la siguiente ventana de combate cuando corresponda.';
   } else if (kind === 'DeclareBlockers') {
     intent = 'Bloquear';
-    const count = Object.keys(blockDraft).length;
+    const count = blockPairsOf(blockDraft).length;
     consequence = count
       ? `Confirmas ${count} bloqueo(s). Phase valida las asignaciones y los requisitos de bloqueo.`
       : 'No bloqueas. Phase continúa con el daño de combate cuando corresponda.';
@@ -304,7 +306,7 @@ function contextOf(snapshot: EngineSnapshot, attackDraft: Record<string, AttackT
 /** Etiqueta del botón principal. Conserva las palabras que las pruebas y los
  * jugadores ya conocen («Pasar», «Confirmar pago», «No atacar») y añade la
  * consecuencia como información separada, no como promesa de fase. */
-function primaryLabel(snapshot: EngineSnapshot, action: GameAction, attackDraft: Record<string, AttackTarget>, blockDraft: Record<string, ObjectId>): string {
+function primaryLabel(snapshot: EngineSnapshot, action: GameAction, attackDraft: Record<string, AttackTarget>, blockDraft: BlockDraft): string {
   const kind = snapshot.state.waiting_for.type;
   const stackCount = snapshot.state.stack?.length ?? 0;
   if (action.type === 'PassPriority') {
@@ -317,7 +319,7 @@ function primaryLabel(snapshot: EngineSnapshot, action: GameAction, attackDraft:
     return count ? `Confirmar ataque (${count})` : 'No atacar';
   }
   if (action.type === 'DeclareBlockers') {
-    const count = Object.keys(blockDraft).length;
+    const count = blockPairsOf(blockDraft).length;
     return count ? `Confirmar bloqueos (${count})` : 'No bloquear';
   }
   return describeAction(action);
@@ -348,12 +350,19 @@ export function projectDecision(input: ProjectionInput): DecisionProjection | nu
 
   const kind = context.waitingKind;
   const combatWindow = kind === 'DeclareAttackers' || kind === 'DeclareBlockers';
+  /**
+   * UX-COMBAT-DECLARATION · P0: la declaración es de un asiento. Antes, el
+   * panel le ofrecía al asiento contrario un primario «No atacar» / «No
+   * bloquear» sintetizado desde el borrador, y el motor lo rechazaba (o peor,
+   * avanzaba el combate de otro). Sin autoridad no se proyecta primario.
+   */
+  const canDeclare = !combatWindow || combatAuthority(snapshot).canAct;
   const manaWindow = ['ManaPayment', 'ManaAbilityManaPayment', 'ManaSourceSelection', 'UnlessPayment'].includes(kind);
 
   // 1 · Acción principal dominante. Sólo se construye cuando la ventana lo
   // permite y no sustituye a un componente especializado activo. En selección
   // de objetivos la decisión es estratégica: no se promueve «Pasar».
-  if (!specialistActive && !input.suppressPrimary) {
+  if (!specialistActive && !input.suppressPrimary && canDeclare) {
     if (combatWindow) {
       const draft = kind === 'DeclareAttackers' ? attackDeclaration(attackDraft) : blockDeclaration(blockDraft);
       primary = {
