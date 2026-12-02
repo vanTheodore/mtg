@@ -57,10 +57,15 @@ const readDom = (page: Page) => page.evaluate(() => {
     const rect = element.getBoundingClientRect();
     return style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
   };
-  const rect = (element: Element | null) => {
+  const box = (element: Element | null) => {
     if (!(element instanceof HTMLElement)) return null;
-    const box = element.getBoundingClientRect();
-    return { w: Math.round(box.width), h: Math.round(box.height) };
+    const rect = element.getBoundingClientRect();
+    const round = (value: number) => Math.round(value);
+    return { x: round(rect.x), y: round(rect.y), w: round(rect.width), h: round(rect.height) };
+  };
+  const rect = (element: Element | null) => {
+    const measured = box(element);
+    return measured ? { w: measured.w, h: measured.h } : null;
   };
   const panelButtons = panel ? [...panel.querySelectorAll('button')].filter(visible) : [];
   const cards = [...document.querySelectorAll('[data-card-id]')].filter(visible) as HTMLElement[];
@@ -82,13 +87,24 @@ const readDom = (page: Page) => page.evaluate(() => {
     horizontalOverflow: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
     verticalScroll: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
     panel: rect(panel),
+    panelBox: box(panel),
     panelText: (panel?.innerText ?? '').replace(/\s+/g, ' ').slice(0, 160),
     panelButtons: panelButtons.map(measure),
     smallestPanelButton: panelButtons.length
       ? Math.min(...panelButtons.map((button) => Math.min(rect(button)!.w, rect(button)!.h)))
       : 0,
     primary: primary && visible(primary) ? measure(primary) : null,
-    cards: cards.map((card) => ({ id: card.dataset.cardId ?? '', ...rect(card), tabIndex: card.tabIndex })),
+    cards: cards.map((card) => {
+      const rect = card.getBoundingClientRect();
+      return {
+        id: card.dataset.cardId ?? '',
+        x: Math.round(rect.x),
+        y: Math.round(rect.y),
+        w: Math.round(rect.width),
+        h: Math.round(rect.height),
+        tabIndex: card.tabIndex
+      };
+    }),
     // Fracción del área de cada carta que un dedo puede alcanzar de verdad:
     // 25 puntos de una rejilla 5×5, comprobando qué elemento queda encima.
     // Un `elementFromPoint` devuelve el panel de decisión cuando la hoja tapa
@@ -112,6 +128,54 @@ const readDom = (page: Page) => page.evaluate(() => {
     liveRegion: live ? { role: live.getAttribute('role'), text: (live.textContent ?? '').trim().slice(0, 80) } : null
   };
 });
+
+
+/** El contenedor que de verdad se desplaza y cuánto queda alcanzable tras hacerlo. */
+async function reveal(page: Page, cardIds: string[]) {
+  const before = await page.evaluate((ids) => {
+    const card = document.querySelector<HTMLElement>(`[data-card-id="${ids[0]}"]`);
+    let node: HTMLElement | null = card?.parentElement ?? null;
+    while (node) {
+      const style = getComputedStyle(node);
+      if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 4) break;
+      node = node.parentElement;
+    }
+    return { scroller: node ? `${node.tagName}.${node.className.toString().slice(0, 32)}` : null, scrollTop: node?.scrollTop ?? 0 };
+  }, cardIds);
+  await page.locator(`[data-card-id="${cardIds[0]}"]`).scrollIntoViewIfNeeded().catch(() => {});
+  await page.waitForTimeout(200);
+  const after = await page.evaluate((ids) => {
+    const card = document.querySelector<HTMLElement>(`[data-card-id="${ids[0]}"]`);
+    let node: HTMLElement | null = card?.parentElement ?? null;
+    while (node) {
+      const style = getComputedStyle(node);
+      if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 4) break;
+      node = node.parentElement;
+    }
+    let hits = 0;
+    let samples = 0;
+    if (card) {
+      const box = card.getBoundingClientRect();
+      for (let column = 1; column <= 5; column += 1) {
+        for (let row = 1; row <= 5; row += 1) {
+          const x = box.left + (box.width * column) / 6;
+          const y = box.top + (box.height * row) / 6;
+          if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) continue;
+          samples += 1;
+          const element = document.elementFromPoint(x, y);
+          if (element && (element === card || card.contains(element))) hits += 1;
+        }
+      }
+    }
+    return { scrollTop: node?.scrollTop ?? 0, hits, samples, pageScrollY: window.scrollY };
+  }, cardIds);
+  return {
+    scroller: before.scroller,
+    scrolledBy: Math.round(after.scrollTop - before.scrollTop),
+    pageScrollY: after.pageScrollY,
+    hittableAfterScroll: after.samples ? Number((after.hits / after.samples).toFixed(2)) : null
+  };
+}
 
 async function elapsed(page: Page, action: () => Promise<void>): Promise<number> {
   const started = Date.now();
@@ -138,6 +202,7 @@ for (const viewport of VIEWPORTS) {
       mouseDeclared = /confirmar ataque/i.test((await page.locator('[data-decision-primary]').innerText({ timeout: 2_000 })));
     } catch { /* se mide lo que ocurrió, no se exige */ }
     const afterMouse = await readDom(page);
+    const revealInfo = await reveal(page, before.cards.map((card) => card.id));
 
     // Coste de la declaración: pulsaciones que hacen falta para que el motor
     // avance desde la apertura de la ventana (una por criatura + confirmación).
@@ -161,6 +226,7 @@ for (const viewport of VIEWPORTS) {
       primaryHeight: before.primary?.h ?? null,
       panelButtons: before.panelButtons.length,
       smallestPanelButton: before.smallestPanelButton,
+      subFortyFour: before.panelButtons.filter((button) => Math.min(button.w ?? 0, button.h ?? 0) < 44).map((button) => `${button.label}(${button.w}x${button.h})`),
       battlefieldCards: before.cards.length,
       smallestCardSide: before.cards.length ? Math.min(...before.cards.map((c) => Math.min(c.w, c.h))) : null,
       cardTabIndex: before.cards[0]?.tabIndex ?? null,
@@ -170,7 +236,8 @@ for (const viewport of VIEWPORTS) {
       mouseDeclared,
       mouseMs,
       primaryAfterClick: afterMouse.primary?.label ?? null,
-      tapsToConfirm
+      tapsToConfirm,
+      ...revealInfo
     });
   });
 
@@ -184,6 +251,7 @@ for (const viewport of VIEWPORTS) {
       blockerDeclared = await driver.declareBlocker();
     } catch { /* ídem */ }
     const after = await readDom(page);
+    const revealInfo = await reveal(page, before.cards.map((card) => card.id));
 
     ROWS.push({
       scenario: 'declare-blockers',
@@ -197,11 +265,13 @@ for (const viewport of VIEWPORTS) {
       primaryHeight: before.primary?.h ?? null,
       panelButtons: before.panelButtons.length,
       smallestPanelButton: before.smallestPanelButton,
+      subFortyFour: before.panelButtons.filter((button) => Math.min(button.w ?? 0, button.h ?? 0) < 44).map((button) => `${button.label}(${button.w}x${button.h})`),
       battlefieldCards: before.cards.length,
       smallestCardSide: before.cards.length ? Math.min(...before.cards.map((c) => Math.min(c.w, c.h))) : null,
       cardHittable: before.hittable.map((entry) => (entry.samples ? Number((entry.hits / entry.samples).toFixed(2)) : null)),
       cardOnScreen: before.cards.map((c) => c.y >= 0 && c.y + c.h <= before.innerHeight),
       blockerDeclared,
+      ...revealInfo,
       primaryAfterDeclare: after.primary?.label ?? null
     });
   });
@@ -243,14 +313,35 @@ test.describe('combate · táctil', () => {
   test('combate · táctil · 390x844', async ({ page }) => {
     await open(page, 'declare-attackers');
     const driver = createBoardDriver(page);
-    const box = await driver.battlefield.locator('[data-card-id]').first().boundingBox();
-    let touchDeclared = false;
-    if (box) {
-      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2).catch(() => {});
+    const dom = await readDom(page);
+    const label = () => page.locator('[data-decision-primary]').innerText().catch(() => '');
+    let coldTapDeclared = false;
+    const coldBox = await driver.battlefield.locator('[data-card-id]').first().boundingBox();
+    if (coldBox) {
+      await page.touchscreen.tap(coldBox.x + coldBox.width / 2, coldBox.y + coldBox.height / 2).catch(() => {});
       await page.waitForTimeout(400);
-      touchDeclared = /confirmar ataque/i.test(await page.locator('[data-decision-primary]').innerText().catch(() => ''));
+      coldTapDeclared = /confirmar ataque/i.test(await label());
     }
-    ROWS.push({ scenario: 'declare-attackers', viewport: '390x844', modality: 'touch', tapTarget: box ? { w: Math.round(box.width), h: Math.round(box.height) } : null, touchDeclared });
+    // El mismo dedo, después de que el campo se desplace para dejar la carta a
+    // la vista. Si aquí sí declara, el gesto existe y lo que falta es alcance.
+    const revealInfo = await reveal(page, dom.cards.map((card) => card.id));
+    const warmBox = await driver.battlefield.locator('[data-card-id]').first().boundingBox();
+    let warmTapDeclared = false;
+    if (warmBox) {
+      await page.touchscreen.tap(warmBox.x + warmBox.width / 2, warmBox.y + warmBox.height / 2).catch(() => {});
+      await page.waitForTimeout(400);
+      warmTapDeclared = /confirmar ataque/i.test(await label());
+    }
+    ROWS.push({
+      scenario: 'declare-attackers',
+      viewport: '390x844',
+      modality: 'touch',
+      tapTarget: coldBox ? { w: Math.round(coldBox.width), h: Math.round(coldBox.height) } : null,
+      hittableAtOpen: dom.hittable.map((entry) => (entry.samples ? Number((entry.hits / entry.samples).toFixed(2)) : null)),
+      coldTapDeclared,
+      ...revealInfo,
+      warmTapDeclared
+    });
   });
 });
 
@@ -292,9 +383,11 @@ test.afterAll(() => {
     smallestCardSide: smallest('smallestCardSide'),
     maxOverflowPx: Math.max(0, ...ROWS.map((row) => Number(row.horizontalOverflow) || 0)),
     maxPanelHeightRatio: Math.max(0, ...ROWS.map((row) => Number(row.panelHeightRatio) || 0)),
+    revealedByScroller: ROWS.filter((row) => typeof row.scrolledBy === 'number' && row.scrolledBy > 0).length,
     zeroHittableRows: ROWS.filter((row) => Array.isArray(row.cardHittable) && row.cardHittable.every((value) => value === 0)).length,
     mouseDeclared: ROWS.filter((row) => row.mouseDeclared === true).length,
-    touchDeclared: ROWS.filter((row) => row.touchDeclared === true).length,
+    coldTapDeclared: ROWS.filter((row) => row.coldTapDeclared === true).length,
+    warmTapDeclared: ROWS.filter((row) => row.warmTapDeclared === true).length,
     keyboardDeclared: ROWS.filter((row) => row.keyboardDeclared === true).length
   });
 });
