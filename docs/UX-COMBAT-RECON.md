@@ -525,9 +525,17 @@ Lo que esto demuestra, y lo que no:
    proyecciones de los fixtures de daño —que llevan una carta en cada mano— enseñan una
    carta cada una. Ninguna superficie publica la mano del otro asiento, y el registro no
    nombra cartas que el visor no deba ver.
-5. **Lo que no se demuestra**: que la autoridad del asiento ajeno esté *certificada*. Se
-   demuestra que el motor la aplica y que la interfaz no la respeta. Corregir la interfaz
-   es trabajo de UX-COMBAT-DECLARATION, no de este reconocimiento.
+5. **Un dato que no se repite igual en dos corridas idénticas**: al pulsar el primer
+   control habilitado del asiento ajeno en las ventanas de daño, el motor avanzó **1** vez
+   en la última corrida y **0** en la anterior. Ese control es de automatización de Phase
+   (`SetAutoPass`), no una acción de combate: el reparto nunca se le ofrece al asiento
+   ajeno. Se publica el rango, no una constante, y se deja anotado que la automatización
+   acepta pulsaciones de cualquier asiento — es una cuestión aparte, ya existente, que este
+   reconocimiento no abre.
+6. **Lo que no se demuestra**: que la autoridad del asiento ajeno esté *certificada*. Se
+   demuestra que el motor la aplica y que la interfaz no la respeta en las ventanas de
+   declaración. Corregir la interfaz es trabajo de UX-COMBAT-DECLARATION, no de este
+   reconocimiento.
 
 ## §14 Matriz de viewports canónicos (D4)
 
