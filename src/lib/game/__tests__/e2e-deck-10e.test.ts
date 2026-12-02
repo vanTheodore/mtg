@@ -116,7 +116,7 @@ describe('the 10E end-to-end deck', () => {
       ['Tu campo de batalla', 'Tu campo de batalla · Jugador', 'src/lib/components/Board.svelte'],
       ['Campo de batalla', 'Campo de batalla · Jugador', 'src/lib/components/Board.svelte'],
       ['Decisión pendiente', 'Decisión pendiente', 'src/lib/components/DecisionPanel.svelte'],
-      ['Bloqueos elegidos', 'Bloqueos elegidos', 'src/lib/components/DecisionPanel.svelte'],
+      ['Bloqueos elegidos', 'Bloqueos elegidos', 'src/lib/components/CombatDeclaration.svelte'],
       // UX-DECISION: la etiqueta de confirmación la produce la proyección
       // pura y la pinta PrimaryAction; el panel ya sólo orquesta superficies.
       ['Confirmar bloqueos', 'Confirmar bloqueos', 'src/lib/game/decisionProjection.ts'],

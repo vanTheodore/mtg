@@ -3,7 +3,7 @@ import { SvelteMap } from 'svelte/reactivity';
 import { EngineClient, isSnapshot } from '#lib/engine/client.ts';
 import { ENGINE_PROTOCOL_VERSION, type AttackTarget, type EnginePhaseStop, type EnginePriorityPassingMode, type EngineReply, type EngineSnapshot, type GameAction, type ObjectId, type PlayerId, type StoredAutoPassMode, type TargetRef } from '#lib/engine/types.ts';
 import {
-  attackDeclaration, attackTargets, blockDeclaration, blockTargets, cancelCastAction, chooseXAction,
+  attackDeclaration, attackTargets, blockDeclaration, blockTargets, canSelectObject, cancelCastAction, chooseXAction,
   decideOptionalEffect, decideTribute, defaultOrder, defaultX, digPrompt as readDigPrompt, digReady as isDigReady,
   discardSelection,
   discardPrompt as readDiscardPrompt, manaActions,
@@ -26,6 +26,17 @@ import {
 } from './interaction.ts';
 import { summarizeEvents, type HistoryEntry } from './events.ts';
 import { classifyDispatch, dispatchExpectationMatches, type DispatchExpectation, type DispatchOutcome } from './dispatchOutcome.ts';
+import {
+  blockAssignmentCheck,
+  blockCapacity,
+  combatAuthority,
+  combatBoundaryRefusal,
+  combatDeclarationGuard,
+  combatWindowAnchor,
+  isCombatDeclarationAction,
+  type BlockDraft,
+  type CombatWindowAnchor
+} from './combat.ts';
 import {
   autoPassUntilBoundaryAction, cancelAutoPassAction, nextPhaseStopScope, phaseStopApplies, phaseStopsAction, PRIORITY_PHASES,
   priorityModeAction, priorityWindowMatches, PriorityPassGate, readSeatPriorityPreferences,
@@ -66,7 +77,21 @@ class GameSession {
    * from the engine's `valid_attack_targets_by_attacker`; nothing is invented.
    */
   attackPicker = $state<{ id: ObjectId; anchor: DOMRect | null } | null>(null);
-  blocks = $state<Record<string, ObjectId>>({});
+  /**
+   * UX-COMBAT-DECLARATION: el borrador de bloqueos es una relación
+   * bloqueadora → atacantes. Un mapa 1:1 no puede expresar a una bloqueadora que
+   * bloquea a dos atacantes, y el motor sí lo acepta (`DeclareBlockers.assignments`
+   * es una lista de pares).
+   */
+  blocks = $state<BlockDraft>({});
+  /**
+   * Ventana (partida, asiento, revisión, tipo) en la que nació el borrador de
+   * combate. Vincula la declaración a **esa** ventana: si la mesa cambió, el
+   * borrador no se envía. Se toma en la primera edición y se descarta con el
+   * borrador.
+   */
+  combatDraftAnchor = $state<CombatWindowAnchor | null>(null);
+
   history = $state<HistoryEntry[]>([]);
   lifeChanges = $state<Record<string, { amount: number; revision: number }>>({});
   /** Persistent mode and scoped phase stops are saved separately for each local seat. */
@@ -737,7 +762,26 @@ class GameSession {
         || (options.autoGuard && !options.autoGuard())
         || (anchor && !priorityWindowMatches(anchor, this.currentPriorityAnchor()))) return outcome;
       const expected = options.expectedSnapshot;
-      if (expected && !dispatchExpectationMatches(expected, current)) {
+      const boundary = combatBoundaryRefusal({
+        snapshot: current,
+        game: this.gameGeneration,
+        action,
+        expected
+      });
+      if (boundary) {
+        // Ni el asiento ni la ventana del borrador siguen siendo los mismos: la
+        // acción no sale hacia Phase y el borrador muerto se descarta.
+        this.error = boundary.message;
+        if (boundary.clearDraft) this.clearCombatDraft();
+        outcome = { kind: boundary.kind, code: boundary.code, message: boundary.message, revision: current?.revision };
+        return outcome;
+      }
+      if (expected && !dispatchExpectationMatches(expected, current ? {
+        viewer: current.viewer,
+        revision: current.revision,
+        window: current.state.waiting_for.type,
+        game: this.gameGeneration
+      } : null)) {
         outcome = {
           kind: 'stale',
           code: 'snapshot_changed_before_dispatch',
@@ -787,6 +831,36 @@ class GameSession {
   }
 
   dispatch(action: GameAction, expectedSnapshot?: DispatchExpectation): Promise<DispatchOutcome> {
+    // UX-COMBAT-DECLARATION · P0: una declaración de combate enviada desde el
+    // asiento equivocado no se manda a Phase. El motor la rechazaría igual, pero
+    // el jugador vería «Phase no acepta esa elección» sobre algo que nunca fue
+    // suyo; aquí el mensaje dice la verdad y el borrador queda intacto.
+    // Autoridad y obsolescencia se deciden en un solo sitio (`combat.ts`), tanto
+    // para la declaración enviada desde el asiento equivocado como para la que
+    // el asiento correcto confirma cuando la ventana ya cambió o desapareció.
+    if (isCombatDeclarationAction(action)) {
+      // El borrador se vincula a la ventana en la que nació; sin borrador (por
+      // ejemplo «No atacar») el ancla es la ventana actual, que es exactamente
+      // lo que se está confirmando.
+      const anchor = this.combatDraftAnchor ?? combatWindowAnchor(this.snapshot, this.gameGeneration);
+      const guard = combatDeclarationGuard({
+        snapshot: this.snapshot,
+        game: this.gameGeneration,
+        action,
+        anchor
+      });
+      if (guard) {
+        this.error = guard.message;
+        if (guard.clearDraft) this.clearCombatDraft();
+        return Promise.resolve({ kind: guard.kind, code: guard.code, message: guard.message } as DispatchOutcome);
+      }
+      expectedSnapshot = expectedSnapshot ?? {
+        viewer: anchor!.viewer,
+        revision: anchor!.revision,
+        window: anchor!.window,
+        game: anchor!.game
+      };
+    }
     // A user action takes precedence over an unsent recommendation. The gate's
     // ticket is checked again at the queue's send boundary, not just when its
     // microtask is first scheduled. Tutorial actions also carry their source
@@ -795,6 +869,61 @@ class GameSession {
     this.autoPassGate.invalidate();
     this.autoPassGate.resume();
     return this.enqueueDispatch(action, { expectedSnapshot });
+  }
+
+  /** Quién decide la ventana de combate viva, según Phase. */
+  get combatAuthority() {
+    return combatAuthority(this.snapshot);
+  }
+
+  /**
+   * Asigna bloqueos desde el panel relacional: un par explícito, validado contra
+   * el conjunto legal del propio Phase. Devuelve si el par entró en el borrador.
+   */
+  assignBlock(attacker: ObjectId, blocker: ObjectId): boolean {
+    const s = this.snapshot;
+    if (!s || s.state.waiting_for.type !== 'DeclareBlockers' || !combatAuthority(s).canAct) return false;
+    // La legalidad y el cupo (CR 509.1a + `block_capacities`) los decide Phase y
+    // se leen en un solo sitio; aquí sólo se aplica la respuesta.
+    if (!blockAssignmentCheck(s, this.blocks, blocker, attacker).ok) return false;
+    const current = this.blocks[String(blocker)] ?? [];
+    if (current.includes(attacker)) return true;
+    this.blocks = { ...this.blocks, [String(blocker)]: [...current, attacker] };
+    this.noteCombatDraftAnchor();
+    // Si a la bloqueadora le queda cupo se mantiene seleccionada: encadenar
+    // varios atacantes no exige volver a elegirla, ni aquí ni en el campo.
+    const used = (this.blocks[String(blocker)] ?? []).length;
+    this.selected = used < blockCapacity(s, blocker) ? blocker : null;
+    return true;
+  }
+
+  /** Quita un par concreto del borrador; la bloqueadora sigue disponible. */
+  unassignBlock(attacker: ObjectId, blocker: ObjectId) {
+    const current = this.blocks[String(blocker)] ?? [];
+    if (!current.includes(attacker)) return;
+    const next = current.filter((id) => id !== attacker);
+    const draft = { ...this.blocks };
+    if (next.length) draft[String(blocker)] = next;
+    else delete draft[String(blocker)];
+    this.blocks = draft;
+  }
+
+  /** Vacía el borrador de combate sin tocar nada que Phase haya aceptado. */
+  clearCombatDraft() {
+    this.attacks = {};
+    this.blocks = {};
+    this.selected = null;
+    this.combatDraftAnchor = null;
+  }
+
+  /**
+   * Fija el ancla de la ventana la primera vez que el jugador edita el borrador.
+   * No se re-ancla al editar: la declaración pertenece a la ventana en la que
+   * empezó, no a la última que se vio.
+   */
+  private noteCombatDraftAnchor() {
+    if (this.combatDraftAnchor !== null) return;
+    this.combatDraftAnchor = combatWindowAnchor(this.snapshot, this.gameGeneration);
   }
 
   openCardMenu(id: ObjectId) { this.cardMenu = id; }
@@ -818,14 +947,32 @@ class GameSession {
     if (w.type === 'DeclareBlockers') {
       const next = nextBlockAssignment(this.selected, id, (s.state.combat?.attackers ?? []).map((a) => a.object_id), (blocker) => blockTargets(s, blocker));
       this.selected = next.selected;
-      if (next.assignment) this.blocks = { ...this.blocks, [next.assignment[0]]: next.assignment[1] };
+      if (next.assignment) {
+        // Un par ya asignado se desasigna con el mismo gesto: la edición es
+        // reversible antes de confirmar y nunca inventa un undo de Phase.
+        const [blocker, attacker] = next.assignment;
+        if ((this.blocks[String(blocker)] ?? []).includes(attacker)) this.unassignBlock(attacker, blocker);
+        else this.assignBlock(attacker, blocker);
+        // `assignBlock` conserva la bloqueadora si le queda cupo; el campo debe
+        // reflejar lo mismo que la hoja, sin una segunda regla.
+        if (this.selected === null && (this.blocks[String(blocker)] ?? []).length < blockCapacity(s, blocker) && combatAuthority(s).canAct) {
+          this.selected = blocker;
+        }
+      }
       return;
     }
     if (w.type === 'DeclareAttackers' && attackTargets(s, id).length) {
-      if (this.selected === id) { this.selected = null; return; }
-      this.selected = id;
       const destinations = attackTargets(s, id);
-      if (destinations.length === 1) this.attacks = { ...this.attacks, [id]: destinations[0] };
+      const declared = Object.prototype.hasOwnProperty.call(this.attacks, String(id));
+      if (this.selected === id) { this.selected = null; return; }
+      // Un atacante ya declarado con un único destino se deselecciona con el
+      // mismo gesto; con varios destinos el gesto reabre la elección de destino.
+      if (declared && destinations.length === 1) { this.removeAttack(id); return; }
+      this.selected = id;
+      if (destinations.length === 1 && !declared) {
+        this.attacks = { ...this.attacks, [id]: destinations[0] };
+        this.noteCombatDraftAnchor();
+      }
       return;
     }
     const mana = manaActions(s, id);
@@ -845,16 +992,27 @@ class GameSession {
     const selected = this.selected;
     if (selected !== null && this.snapshot?.state.waiting_for.type === 'DeclareAttackers') {
       const destination = attackTargets(this.snapshot, selected).find((t) => t.type === 'Player' && t.data === id);
-      if (destination) { this.attacks = { ...this.attacks, [selected]: destination }; this.selected = null; }
+      if (destination) {
+        this.attacks = { ...this.attacks, [selected]: destination };
+        this.noteCombatDraftAnchor();
+        this.selected = null;
+      }
     }
   }
   chooseAttackDestination(id: ObjectId, target: AttackTarget) {
     if (attackTargets(this.snapshot, id).some((t) => JSON.stringify(t) === JSON.stringify(target))) {
-      this.attacks = { ...this.attacks, [id]: target }; this.selected = null;
+      this.attacks = { ...this.attacks, [id]: target };
+      this.noteCombatDraftAnchor();
+      this.selected = null;
     }
   }
   removeAttack(id: ObjectId) { const next = { ...this.attacks }; delete next[id]; this.attacks = next; }
-  removeBlock(id: ObjectId) { const next = { ...this.blocks }; delete next[id]; this.blocks = next; }
+  /** Quita la bloqueadora entera del borrador (todas sus asignaciones). */
+  removeBlock(id: ObjectId) {
+    const next = { ...this.blocks };
+    delete next[String(id)];
+    this.blocks = next;
+  }
   confirmAttackers() {
     void this.dispatch(attackDeclaration(this.attacks));
   }
@@ -2768,7 +2926,12 @@ class GameSession {
       this.attackPicker = null;
     }
     if (this.snapshot?.revision !== reply.revision) {
-      this.attacks = {}; this.blocks = {}; this.choosing = []; this.searched = []; this.dug = []; this.zonePick = [];
+      // `selected` es la única selección intermedia de la mesa: si la ventana
+      // cambió, o la carta ya no ofrece nada en la nueva, no puede sobrevivir.
+      const windowChanged = this.snapshot?.state.waiting_for.type !== reply.state.waiting_for.type;
+      if (this.selected !== null && (windowChanged || !canSelectObject(reply, this.selected))) this.selected = null;
+      this.attacks = {}; this.blocks = {}; this.combatDraftAnchor = null;
+      this.choosing = []; this.searched = []; this.dug = []; this.zonePick = [];
       this.optionalRemember = false; this.optionalSameCard = false; this.payEntry = null; this.revealPick = null; this.revealPicks = []; this.pairPick = null; this.untapSubsetPick = []; this.payCostPick = []; this.phyrexianPick = [];
       this.scryKeep = [];
       this.tapPick = [];

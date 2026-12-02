@@ -331,6 +331,24 @@ test('autoridad por asiento · cuatro ventanas, un estado cada una', async ({ pa
       await open(page, window[seat]);
       const before = await read(page);
       expect(before.waiting, `${window[seat]} no cargó`).not.toBe('none');
+      /**
+       * UX-COMBAT-DECLARATION · P0: en las dos ventanas que declaran, el panel
+       * sólo publica primario para el asiento que Phase nombró. En la fase de
+       * reconocimiento este campo medía «No atacar» en los dos asientos y el
+       * motor rechazaba el del ajeno; ahora el asiento que mira no recibe
+       * primario de declaración en absoluto.
+       */
+      const declarationWindow = key === 'declararAtaques' || key === 'declararBloqueos';
+      // Los fixtures base proyectan al asiento que decide (`data.player`) y los
+      // gemelos `*-away` al otro, sea cual sea el número de asiento.
+      if (declarationWindow) {
+        const expectsPrimary = seat === 'own';
+        if (expectsPrimary) {
+          expect(before.primary, `${window[seat]} debería ofrecer la declaración a quien decide`).not.toBeNull();
+        } else {
+          expect(before.primary, `${window[seat]} no debe ofrecer una declaración al asiento que no decide`).toBeNull();
+        }
+      }
       // El botón primario si existe; si no (las ventanas de daño no tienen uno),
       // el primero habilitado del panel. Sin esto no se puede distinguir «no
       // ofrece control» de «ofrece control y el motor lo rechaza».
@@ -367,6 +385,8 @@ test('autoridad por asiento · cuatro ventanas, un estado cada una', async ({ pa
           perspectiveCorrect: before.viewer === (seat === 'own' ? window.decider : 1 - window.decider),
           actedOnPrimary: pressed,
           pressedLabel: pressedLabel || null,
+          declarationPrimary: declarationWindow ? before.primary?.label ?? 'none' : null,
+          declarationWindow,
           advanced: after.applied !== before.applied,
           rejected: after.alert.length > 0,
           afterWaiting: after.waiting,

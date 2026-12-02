@@ -48,3 +48,20 @@ if (result.exitCode !== 0) {
   console.error('E2E scenario generation failed');
   process.exit(result.exitCode ?? 1);
 }
+
+/**
+ * UX-COMBAT-DECLARATION 1.1 · los fixtures de combate que la interfaz nueva
+ * necesita (atacantes elegibles, bloqueos múltiples, amenaza, capacidad amplia)
+ * se derivan de los estados que Phase acaba de serializar. Se generan aquí para
+ * que CI y el entorno local vean exactamente el mismo conjunto: si un escenario
+ * faltara, las pruebas de la hoja se marcan y no se certifican por omisión.
+ */
+const derive = Bun.spawnSync(['bun', resolve(import.meta.dir, 'derive-combat-fixtures.ts'), outDir], {
+  stdout: 'inherit',
+  stderr: 'inherit',
+  env: process.env
+});
+if (derive.exitCode !== 0) {
+  console.error('Combat fixture derivation failed');
+  process.exit(derive.exitCode ?? 1);
+}

@@ -245,7 +245,7 @@ describe('combat lines', () => {
   test('local drafts are drawn separately and never duplicate a committed line', () => {
     const lines = combatLines(inCombat, anchors, {
       attacks: { '100': { type: 'Player', data: 1 }, '101': { type: 'Player', data: 1 } },
-      blocks: { '201': 100 }
+      blocks: { '201': [100] }
     });
     expect(lines.filter((line) => line.kind === 'attack-draft')).toEqual([]);
     expect(lines.filter((line) => line.kind === 'block-draft')).toEqual([]);
@@ -255,7 +255,7 @@ describe('combat lines', () => {
   test('draft-only combat produces dashed preview arcs', () => {
     const lines = combatLines(snapshot(), anchors, {
       attacks: { '100': { type: 'Player', data: 1 } },
-      blocks: { '200': 100 }
+      blocks: { '200': [100] }
     });
     expect(lines.map((line) => line.kind).sort()).toEqual(['attack-draft', 'block-draft']);
     expect(lines.every((line) => line.dashed)).toBe(true);

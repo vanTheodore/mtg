@@ -576,6 +576,18 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      # UX-COMBAT-DECLARATION 1.1 · H: las capturas y las filas medidas por la
+      # matriz de combate se adjuntan al run aunque no haya fallos. Si el shard
+      # no ejecutó la matriz, no hay artefacto y no se inventa uno vacío.
+      - name: Upload combat declaration evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ux-combat-declaration-shard-${{ matrix.shard }}
+          path: evidence/ux-combat-declaration/
+          if-no-files-found: ignore
+          retention-days: 7
+
   browser-gate:
     name: Chromium global gate
     needs: [scope, browser]

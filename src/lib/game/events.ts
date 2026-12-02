@@ -36,6 +36,21 @@ export function summarizeEvents(events: unknown[], objects: Record<string, GameO
       const attackers = (Array.isArray(d.attacker_ids) ? d.attacker_ids : []) as unknown[];
       const names = attackers.map((id) => objects[String(id)]?.name ?? 'una criatura');
       if (names.length) push({ kind: 'combat', text: `Atacan ${names.join(', ')} (Jugador ${Number(d.defending_player) + 1}).` });
+      // CR 508.1b: Phase publishes the destination chosen for each attacker. A
+      // destination that is not the defending player is named on its own line:
+      // that is what proves the attack went to a planeswalker and not to the
+      // seat. Nothing is inferred — a line appears only for a published attack.
+      const attacks = (Array.isArray(d.attacks) ? d.attacks : []) as unknown[];
+      for (const entry of attacks) {
+        if (!Array.isArray(entry) || entry.length < 2) continue;
+        const [attackerId, target] = entry;
+        const tagged = target as { type?: string; data?: unknown } | null;
+        if (!tagged || tagged.type === 'Player' || tagged.type === undefined) continue;
+        const destination = objects[String(tagged.data)]?.name;
+        if (!destination) continue;
+        const attacker = objects[String(attackerId)]?.name ?? 'Una criatura';
+        push({ kind: 'combat', text: `${attacker} ataca a ${destination}.` });
+      }
     } else if (e.type === 'BlockersDeclared') {
       // CR 509: `assignments` is (blocker, attacker) in Phase's order.
       const pairs = (Array.isArray(d.assignments) ? d.assignments : []) as unknown[];

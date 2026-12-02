@@ -83,8 +83,10 @@
   import PlayDrawPrompt from './PlayDrawPrompt.svelte';
   import BottomOrderPrompt from './BottomOrderPrompt.svelte';
   import { manaText } from '#lib/game/cards.ts';
-  import { actionObjectId, attackLabel, attackTargets, blockTargets, isManaAction, isManaPrompt, isTargetPrompt, manaActions, manualCast, targetLabel } from '#lib/game/interaction.ts';
+  import { actionObjectId, isManaAction, isManaPrompt, isTargetPrompt, manaActions, manualCast, targetLabel } from '#lib/game/interaction.ts';
+  import CombatDeclaration from './CombatDeclaration.svelte';
   import { projectDecision } from '#lib/game/decisionProjection.ts';
+  import { combatAuthority } from '#lib/game/combat.ts';
   import type { GameAction } from '#lib/engine/types.ts';
   import DecisionContext from './DecisionContext.svelte';
   import PrimaryAction from './PrimaryAction.svelte';
@@ -159,6 +161,13 @@
   }));
 
   const objects = $derived(s?.state.objects ?? {});
+  /**
+   * La ventana de combate viva pertenece a otro asiento (o no tiene actor
+   * conocido): el panel no debe monopolizar la ventana con opciones de mesa.
+   */
+  const inertCombat = $derived(
+    (kind === 'DeclareAttackers' || kind === 'DeclareBlockers') && !combatAuthority(s ?? null).canAct
+  );
   const actions = $derived.by(() => {
     const seen = new Set<string>();
     // UP-139: un prompt que sólo puede responder un asiento (ordenar la
@@ -185,10 +194,6 @@
   const pendingCost = $derived(waiting?.data?.pending_cast?.cost ?? (pendingId !== undefined ? s?.legal.spell_costs[String(pendingId)] : undefined));
   const sources = $derived(manaActionsFor());
   const REPRESENTED = new Set(['Priority', 'MulliganDecision', 'DiscardToHandSize', 'ConniveDiscard', 'TargetSelection', 'TriggerTargetSelection', 'ManaPayment', 'ManaAbilityManaPayment', 'ManaSourceSelection', 'DeclareAttackers', 'DeclareBlockers', 'AssignCombatDamage', 'AssignBlockerDamage', 'DiscardChoice', 'WardDiscardChoice', 'ChooseXValue', 'OrderTriggers', 'ModeChoice', 'AbilityModeChoice', 'SearchChoice', 'DigChoice', 'OptionalEffectChoice', 'OpponentMayChoice', 'PayAmountChoice', 'RevealChoice', 'PairChoice', 'ChooseTokenHost', 'GameOver', 'UnlessPayment', 'UnlessPaymentChooseCost', 'TributeChoice', 'WardSacrificeChoice', 'ChooseStartingPlayer', 'ScryChoice', 'SurveilChoice', 'CrewVehicle', 'SaddleMount', 'EquipTarget', 'StationTarget', 'MultiTargetSelection', 'DistributeAmong', 'MoveCountersDistribution', 'RetargetChoice', 'ChooseObjectsSelection', 'ProliferateChoice', 'TimeTravelChoice', 'CategoryChoice', 'EachPlayerCopyChosenSelection', 'KeepWithinTotalPowerChoice', 'KeepExactPermanentsChoice', 'RemoveCountersChoice', 'CopyRetarget', 'VoteChoice', 'ExploreChoice', 'SeparatePilesChooseOpponent', 'SeparatePilesPartition', 'SeparatePilesChoice', 'MiracleReveal', 'CastOffer', 'MeldPairChoice', 'MeldAttackTargetChoice', 'EntryAttackTargetChoice', 'ReplacementChoice', 'CopyTargetChoice', 'ResolveAllConsent', 'UntapChoice', 'ChooseUntapSubset', 'ExertChoice', 'EnlistChoice', 'PayCost', 'PhyrexianPayment', 'CombatTaxPayment', 'OptionalCostChoice', 'DefilerPayment', 'ChooseFromZoneChoice', 'ModalFaceChoice', 'AlternativeCastChoice', 'CastingVariantChoice', 'ChoosePermanentTypeSlot', 'SpliceOffer', 'MutateMergeChoice', 'CipherEncodeChoice', 'OrderCostReductions', 'ResolutionOptionalPaymentChoice', 'ChooseGiftRecipient', 'TopOrBottomChoice', 'ClashChooseOpponent', 'ClashCardPlacement', 'BetweenGamesSideboard', 'BetweenGamesChoosePlayDraw', 'RippleBottomOrder', 'RevealUntilBottomOrder', 'DigBottomOrder', 'ChooseRingBearer', 'ChooseLegend', 'BattleProtectorChoice', 'ChooseDungeon', 'ChooseDungeonRoom', 'BeholdChoice', 'PopulateChoice', 'SpecializeColor', 'ChooseRoomDoor', 'BlightChoice', 'UnlessBlightChoice', 'HarmonizeTapChoice', 'UnlessBounceChoice', 'EffectZoneChoice', 'HeroEventChoice', 'DrawnThisTurnTopdeckChoice', 'SearchPartitionChoice', 'ReplacementDecisionOrder']);
-  const attackDraft = $derived(Object.entries(session.attacks));
-  const blockDraft = $derived(Object.entries(session.blocks));
-  const selectedDestinations = $derived(selected ? attackTargets(s, selected.id) : []);
-  const selectedBlockTargets = $derived(selected ? blockTargets(s, selected.id) : []);
   const discard = $derived(session.discardPrompt);
   // CR 107.3a: only the spell's controller announces X.
   const chooseX = $derived(session.chooseXPrompt);
@@ -317,7 +322,7 @@
   }
 </script>
 
-<section class="decision" aria-label="Decisión pendiente" data-waiting={kind ?? 'none'} bind:this={root}>
+<section class="decision" id="decision-pendiente" tabindex="-1" aria-label="Decisión pendiente" data-waiting={kind ?? 'none'} bind:this={root}>
   <!-- UX-DECISION: la cabecera es información contextual pura (turno, fase,
        prioridad, datos necesarios y consecuencia). Conserva los aria-label que
        el HUD y las pruebas de accesibilidad ya conocen. -->
@@ -495,32 +500,10 @@
           {/each}
         </div>
       </div>
-    {:else if kind === 'DeclareAttackers'}
-      <div class="prompt" aria-label="Preparar ataque">
-        <p>Selecciona tus criaturas válidas. Si hay varios destinos, elige después un jugador, planeswalker o batalla.</p>
-        {#if selected && selectedDestinations.length}
-          <strong>Destino de {selected.name}</strong>
-          <div class="actions">{#each selectedDestinations as destination, i (i)}<button type="button" onclick={() => session.chooseAttackDestination(selected.id, destination)}>Atacar a {attackLabel(destination, objects)}</button>{/each}</div>
-        {/if}
-        <ul class="draft" aria-label="Atacantes elegidos">
-          {#each attackDraft as [id, destination] (id)}<li>{objects[id]?.name} → {attackLabel(destination, objects)} <button type="button" class="link" aria-label={`Quitar ${objects[id]?.name} del ataque`} onclick={() => session.removeAttack(Number(id))}>Quitar</button></li>{/each}
-          {#if !attackDraft.length}<li>No has elegido atacantes.</li>{/if}
-        </ul>
-        {#if Object.keys(waiting?.data?.attacker_constraints ?? {}).length}<p class="muted">Hay criaturas con obligación de atacar; Phase indicará si falta alguna.</p>{/if}
-      </div>
-    {:else if kind === 'DeclareBlockers'}
-      <div class="prompt" aria-label="Preparar bloqueo">
-        <p>Selecciona una criatura atacante y después una bloqueadora válida, o al revés. Repite para asignar más bloqueadoras.</p>
-        {#if selected && selectedBlockTargets.length}
-          <strong>{selected.name} puede bloquear a:</strong>
-          <div class="actions">{#each selectedBlockTargets as id (id)}<button type="button" onclick={() => session.selectObject(id)}>{objects[String(id)]?.name}</button>{/each}</div>
-        {/if}
-        <ul class="draft" aria-label="Bloqueos elegidos">
-          {#each blockDraft as [blocker, attacker] (blocker)}<li>{objects[blocker]?.name} bloquea a {objects[String(attacker)]?.name} <button type="button" class="link" aria-label={`Quitar bloqueo de ${objects[blocker]?.name}`} onclick={() => session.removeBlock(Number(blocker))}>Quitar</button></li>{/each}
-          {#if !blockDraft.length}<li>No has elegido bloqueos.</li>{/if}
-        </ul>
-        {#each Object.entries(waiting?.data?.block_requirements ?? {}) as [id, requirement] (id)}<p class="muted">{objects[id]?.name}: necesita {requirement.count} bloqueadoras.</p>{/each}
-      </div>
+    {:else if kind === 'DeclareAttackers' || kind === 'DeclareBlockers'}
+      <!-- UX-COMBAT-DECLARATION 1.0: una sola superficie para las dos ventanas,
+           sobre el mismo borrador que el campo de batalla. -->
+      <CombatDeclaration />
     {:else if selected}
       <div class="prompt" aria-label={`Carta seleccionada: ${selected.name}`}>
         <strong>{selected.name}</strong>
@@ -560,10 +543,24 @@
       <p class="muted discard-count">{discard.upTo ? `Puedes descartar hasta ${discard.count} carta(s).` : `Elige exactamente ${discard.count} carta(s).`}</p>
     {/if}
     {#if projection}
-      <div class="decision-surface confirmations" data-decision-surface data-visible-controls={projection.counters.visible}>
-        <div class="primary-slot"><PrimaryAction action={projection.primary} disabled={session.busy} onplay={play} /></div>
-        <div class="tiers-slot"><DecisionTiers {projection} disabled={session.busy} onplay={play} /></div>
-      </div>
+      {#if inertCombat}
+        <!-- UX-COMBAT-DECLARATION 1.1 · G: en una ventana de combate que no es de
+             este asiento no hay nada que confirmar. Antes el panel seguía
+             publicando la lista de opciones de la mesa y ocupaba el 90 % de la
+             altura de la ventana; ahora esa lista vive en un desplegable y la
+             espera deja el tablero a la vista. Ninguna acción desaparece. -->
+        <div class="decision-surface confirmations" data-decision-surface data-visible-controls={projection.counters.visible}>
+          <details class="inert-controls" data-combat-inert-controls>
+            <summary>Opciones de la mesa</summary>
+            <div class="tiers-slot"><DecisionTiers {projection} disabled={session.busy} onplay={play} /></div>
+          </details>
+        </div>
+      {:else}
+        <div class="decision-surface confirmations" data-decision-surface data-visible-controls={projection.counters.visible}>
+          <div class="primary-slot"><PrimaryAction action={projection.primary} disabled={session.busy} onplay={play} /></div>
+          <div class="tiers-slot"><DecisionTiers {projection} disabled={session.busy} onplay={play} /></div>
+        </div>
+      {/if}
     {/if}
     {#if s.outcome}<p class="finished">{s.outcome.draw ? 'La partida terminó en empate.' : `Jugador ${s.outcome.winner! + 1} gana la partida.`}</p>{/if}
   {:else}<p class="muted">Inicia una partida para jugar.</p>{/if}
@@ -593,12 +590,16 @@
   }
   .primary-slot { flex: 1 1 190px; min-width: 0; }
   .tiers-slot { flex: 1 1 160px; min-width: 0; }
+  .inert-controls { flex: 1 1 100%; }
+  .inert-controls > summary {
+    cursor: pointer; font-size: .82rem; color: var(--ink-muted);
+    min-height: 44px; display: flex; align-items: center;
+  }
   .discard-count { margin: .35rem 0 0; }
   .link { background: none; border: none; color: var(--focus); font-size: .78rem; padding: .2rem; text-align: left; }
   .actions button.manual { font-size: .76rem; color: var(--ink-muted); min-height: 44px; }
   .board-hint { color: var(--ink-muted); }
   .muted { color: var(--ink-muted); font-size: .82rem; }
-  .draft { margin: .2rem 0; padding-left: 1.1rem; font-size: .82rem; display: grid; gap: .3rem; }
   .finished { font-weight: 700; color: var(--ok); }
   button:disabled { opacity: .55; cursor: wait; }
 </style>

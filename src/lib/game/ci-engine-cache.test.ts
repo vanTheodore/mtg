@@ -176,6 +176,7 @@ function createSyntheticWorkspace(): string {
   writeRel(root, 'scripts/optimize-wasm.ts', '// optimize-wasm\n');
   writeRel(root, 'scripts/build-native-bins.ts', '// build-native-bins\n');
   writeRel(root, 'scripts/e2e-scenarios.ts', '// e2e-scenarios\n');
+  writeRel(root, 'scripts/derive-combat-fixtures.ts', '// derive-combat-fixtures\n');
   writeRel(root, 'static/data/cards.json', '{"cards":[]}');
   writeRel(root, 'fixtures/adapter-contract/sample.json', '{}');
   writeRel(root, 'src/routes/arena.css', '.board { color: #fff; }\n');
@@ -305,6 +306,35 @@ describe('Content-addressed engine artifacts & mandatory invalidation/corruption
     for (const k of ARTIFACT_KINDS) {
       expect(afterPinChange[k]).not.toBe(afterLockChange[k]);
     }
+  });
+
+  test('Exp 12: the combat fixture derivation invalidates ONLY the GameScenario fixture identity', () => {
+    const ws = createSyntheticWorkspace();
+    const snapshot = () =>
+      Object.fromEntries(
+        ARTIFACT_KINDS.map((k) => [
+          k,
+          computeArtifactIdentity(k, { root: ws, hostPlatform: 'linux-x64' }).inputKey
+        ])
+      );
+
+    const base = snapshot();
+    writeRel(ws, 'scripts/derive-combat-fixtures.ts', '// derive-combat-fixtures v2\n');
+    const derived = snapshot();
+
+    // The derived fixtures are part of the fixture bundle and of nothing else:
+    // production WASM, E2E WASM and the native binaries must stay identical, so
+    // a documentation-sized change never triggers a Rust rebuild downstream.
+    expect(derived['game-scenario-fixtures']).not.toBe(base['game-scenario-fixtures']);
+    expect(derived['wasm-prod']).toBe(base['wasm-prod']);
+    expect(derived['wasm-e2e']).toBe(base['wasm-e2e']);
+    expect(derived['native-bins']).toBe(base['native-bins']);
+
+    // And the generator itself keeps its own, separate effect.
+    writeRel(ws, 'crates/mtg-engine-wasm/src/bin/e2e_scenarios.rs', 'fn main() { /* v3 */ }\n');
+    const generated = snapshot();
+    expect(generated['game-scenario-fixtures']).not.toBe(derived['game-scenario-fixtures']);
+    expect(generated['wasm-prod']).toBe(derived['wasm-prod']);
   });
 
   test('Exp 1, 2, 9, 10 & 11: Cold build -> warm restore -> prod/E2E separation -> corrupt/missing artifact fail-closed & clean rebuild', async () => {

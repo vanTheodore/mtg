@@ -62,10 +62,10 @@ describe('a second activation commits only when the choice is unambiguous', () =
 
 describe('combat declarations carry the pairs Phase expects', () => {
   test('blockers are sent as [blocker, attacker]', () => {
-    const action = blockDeclaration({ '20': 10, '21': 11 });
+    const action = blockDeclaration({ '20': [10], '21': [11] });
     expect(action.type).toBe('DeclareBlockers');
     expect(action.data).toEqual({ assignments: [[20, 10], [21, 11]] });
-    expect(blockPairs({ '20': 10 })).toEqual([[20, 10]]);
+    expect(blockPairs({ '20': [10] })).toEqual([[20, 10]]);
   });
 
   test('attackers keep the engine-authored target, with an empty band list', () => {

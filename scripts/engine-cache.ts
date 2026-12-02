@@ -31,6 +31,12 @@ export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
 
 export const REQUIRED_SCENARIO_FIXTURES = [
   'cancel-cast.json',
+  // UX-COMBAT-DECLARATION 1.2 · contratos producidos por Phase (GameScenario +
+  // GameRunner). Si el generador deja de emitirlos, el gate de CI lo dice aquí.
+  'combat-live-attack-two.json',
+  'combat-live-blockers-two.json',
+  'combat-live-menace.json',
+  'combat-live-wide-blocker.json',
   'declare-attackers.json',
   'declare-blockers.json',
   'manual-payment.json',
@@ -365,6 +371,9 @@ function inputSpecsForKind(kind: ArtifactKind, optimizeWasm: boolean): InputSpec
     ...core,
     { label: 'bin-e2e-scenarios-src', relPath: 'crates/mtg-engine-wasm/src/bin/e2e_scenarios.rs' },
     { label: 'e2e-scenarios-script', relPath: 'scripts/e2e-scenarios.ts' },
+    // UX-COMBAT-DECLARATION 1.2 · el derivador escribe fixtures del bundle
+    // `game-scenario-fixtures`; si cambia, el conjunto deja de ser el mismo.
+    { label: 'derive-combat-fixtures-script', relPath: 'scripts/derive-combat-fixtures.ts' },
     { label: 'cards-catalog', relPath: 'static/data/cards.json' },
     {
       label: 'integration-cards-fixtures',
