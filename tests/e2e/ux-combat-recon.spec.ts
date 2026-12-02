@@ -373,13 +373,20 @@ test('combate · autoridad por asiento · 390x844', async ({ page }) => {
 });
 
 test.afterAll(() => {
-  // Un solo aviso, completo. GitHub recorta a diez anotaciones por paso, así que
-  // publicar una por fila dejaba fuera justo las últimas (horizontal, teclado,
-  // táctil, autoridad y totales). Aquí cabe todo y el documento puede citarlo.
+  // GitHub recorta cada anotación a ~4 KB y a diez por paso, así que la
+  // medición se publica en cuatro avisos pequeños: atacantes, bloqueadoras,
+  // modalidades y totales. Cada uno cabe entero y se lee por la API.
   const numeric = (key: string) => ROWS.map((row) => Number(row[key])).filter((value) => Number.isFinite(value) && value > 0);
   const smallest = (key: string) => (numeric(key).length ? Math.min(...numeric(key)) : null);
-  notice('all', {
-    sha: process.env.MESA_EVIDENCE_SHA ?? process.env.GITHUB_SHA ?? 'local',
+  const sha = process.env.MESA_EVIDENCE_SHA ?? process.env.GITHUB_SHA ?? 'local';
+  const byViewport = (scenario: string) =>
+    ROWS.filter((row) => row.scenario === scenario && !row.modality).sort((a, b) => String(a.viewport).localeCompare(String(b.viewport)));
+
+  notice('attackers', { sha, rows: byViewport('declare-attackers') });
+  notice('blockers', { sha, rows: byViewport('declare-blockers') });
+  notice('modalities', { sha, rows: ROWS.filter((row) => Boolean(row.modality)) });
+  notice('totals', {
+    sha,
     rows: ROWS.length,
     totals: {
       smallestPanelButton: smallest('smallestPanelButton'),
@@ -392,7 +399,6 @@ test.afterAll(() => {
       coldTapDeclared: ROWS.filter((row) => row.coldTapDeclared === true).length,
       warmTapDeclared: ROWS.filter((row) => row.warmTapDeclared === true).length,
       keyboardDeclared: ROWS.filter((row) => row.keyboardDeclared === true).length
-    },
-    data: ROWS
+    }
   });
 });
