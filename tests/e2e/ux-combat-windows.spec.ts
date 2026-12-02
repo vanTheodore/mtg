@@ -331,11 +331,20 @@ test('autoridad por asiento · cuatro ventanas, un estado cada una', async ({ pa
       await open(page, window[seat]);
       const before = await read(page);
       expect(before.waiting, `${window[seat]} no cargó`).not.toBe('none');
+      // El botón primario si existe; si no (las ventanas de daño no tienen uno),
+      // el primero habilitado del panel. Sin esto no se puede distinguir «no
+      // ofrece control» de «ofrece control y el motor lo rechaza».
       const primary = page.locator('[data-decision-primary]').first();
       const hasPrimary = (await primary.count()) > 0;
-      const pressed = hasPrimary ? !(await primary.isDisabled()) : false;
+      const control = hasPrimary
+        ? primary
+        : page.locator('section[aria-label="Decisión pendiente"] button:not([disabled])').first();
+      const hasControl = (await control.count()) > 0;
+      const pressed = hasControl ? !(await control.isDisabled()) : false;
+      let pressedLabel = '';
       if (pressed) {
-        await primary.click({ timeout: 5_000 }).catch(() => 'blocked');
+        pressedLabel = ((await control.textContent()) ?? '').trim().slice(0, 40);
+        await control.click({ timeout: 5_000 }).catch(() => 'blocked');
         // Se espera el cambio efectivo (revisión del motor o alerta), no un plazo fijo.
         await expect
           .poll(
@@ -357,6 +366,7 @@ test('autoridad por asiento · cuatro ventanas, un estado cada una', async ({ pa
           deciderSeat: window.decider === 0 ? 'own' : 'away',
           perspectiveCorrect: before.viewer === (seat === 'own' ? window.decider : 1 - window.decider),
           actedOnPrimary: pressed,
+          pressedLabel: pressedLabel || null,
           advanced: after.applied !== before.applied,
           rejected: after.alert.length > 0,
           afterWaiting: after.waiting,
@@ -453,7 +463,7 @@ test.afterAll(() => {
 
   for (const entry of group('authority')) {
     lines.push(
-      `A|${short[String(entry.window)] ?? String(entry.window)}|${entry.seat}|${entry.viewer}|${entry.waiting}|${entry.buttons}|${entry.enabled}|${entry.primary ?? 'none'}|${entry.advanced ? 1 : 0}|${entry.rejected ? 1 : 0}|h${entry.handoff ? 1 : 0}|ap${entry.applied}`
+      `A|${short[String(entry.window)] ?? String(entry.window)}|${entry.seat}|${entry.viewer}|${entry.waiting}|${entry.buttons}|${entry.enabled}|${entry.primary ?? 'none'}|${entry.advanced ? 1 : 0}|${entry.rejected ? 1 : 0}|h${entry.handoff ? 1 : 0}|ap${entry.applied}|${entry.pressedLabel ?? '-'}`
     );
   }
 
@@ -476,7 +486,9 @@ test.afterAll(() => {
     // Sin directorio escribible la medición sigue valiendo: el aviso va igual.
   }
 
-  const offSeat = group('authority').filter((entry) => entry.seat !== entry.deciderSeat);
+  // Fuera de asiento = la proyección no es la del asiento que decide, medido por
+  // el visor y no por el nombre de la fixture.
+  const offSeat = group('authority').filter((entry) => Number(entry.viewer) !== Number(entry.decider));
   notice('evidence', {
     sha: sha(),
     rows: ROWS.length,

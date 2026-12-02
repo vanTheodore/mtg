@@ -392,12 +392,12 @@ motor y se documenta **qué dejó vivo**. Si Phase no abre prompt, el fixture lo
 | --- | --- | --- |
 | `combat-multi-block` | 6/6 ataca; dos 3/3 bloquean | `AssignCombatDamage` en `CombatDamage`: `total_damage 6`, `blockers [{3, lethal_minimum 3}, {3, 3}]`, `assignment_modes ["Normal"]`, `trample null`, `attack_target Player(1)` |
 | `combat-trample` | 6/6 con arrollar; un 2/2 bloquea | `AssignCombatDamage` en `CombatDamage`: `total 6`, un bloqueador con `lethal_minimum 2`, `trample "Standard"` |
-| `combat-first-strike` | 2/2 con dañar primero; 2/2 bloquea | **Sin prompt**: `combat_damage()` atraviesa los dos subtramos y deja `Priority` en `EndCombat`. La prueba de que el subtramo de dañar primero se aplicó antes: ⟨first-strike⟩ |
+| `combat-first-strike` | 2/2 con dañar primero; 2/2 bloquea | **Sin prompt**: `combat_damage()` atraviesa los dos subtramos y deja `Priority` en `EndCombat`. la bloqueadora queda en el cementerio y el atacante sigue en el campo, sin daño marcado — con daño simultáneo habrían muerto las dos |
 | `combat-double-strike` | 2/2 con dañar dos veces; 5/5 bloquea | **Sin prompt**: mismo recorrido hasta `Priority` en `EndCombat`; la bloqueadora queda con 4 de daño marcado (2 + 2), que es lo que distingue dos subtramos de uno |
 | `combat-menace` | 2/2 con amenaza; dos 2/2 esperan | `DeclareBlockers`: `block_requirements {atacante: {count 2, sources [atacante]}}`, `block_capacities {bloqueadora: 1}`, `valid_block_targets`, `valid_blocker_ids` |
-| `combat-planeswalker` | 2/2 y un planeswalker rival | ⟨planeswalker⟩ |
+| `combat-planeswalker` | 2/2 y un planeswalker rival | `DeclareAttackers` con `valid_attack_targets [{Player 1}, {Planeswalker 2}]`: Phase publica el planeswalker como destino legal |
 | `combat-banding-blocker` | 2/2 y 2/2 con banding atacan; 3/3 con `ExtraBlockers` bloquea a los dos | `AssignBlockerDamage` en `CombatDamage`: `total_damage 3`, `attackers [a, b]` — **nunca se había reproducido en este pin** |
-| `combat-end-of-combat` | 2/2 ataca, 1/1 bloquea, combate completo | ⟨end-of-combat⟩ |
+| `combat-end-of-combat` | 2/2 ataca, 1/1 bloquea, combate completo | `Priority` en la fase `EndCombat`: **sin prompt de orden**. Con criaturas vanilla no hay disparos que ordenar, y fabricar una habilidad de fin de combate sería inventar el escenario |
 
 Lo que estos fixtures demuestran, y lo que no:
 
@@ -442,9 +442,27 @@ capacidad. Se miden las cinco capas por separado, y cada una se prueba por su pr
 | 1 + 1 | no | `Blocker ObjectId(5) damage assignment total 2 != combat power 3` |
 | 3 + 3 | no | `Blocker ObjectId(5) damage assignment total 6 != combat power 3` |
 
-`AssignCombatDamage` (6/6 atacante, dos 3/3 bloqueadoras):
+`AssignCombatDamage` (6/6 atacante, dos 3/3 bloqueadoras). La única candidata que publica
+el generador es `3 + 3`:
 
-⟨combat-splits⟩
+| Reparto | ¿Aceptado? | Daño marcado resultante | Respuesta del motor |
+| --- | --- | --- | --- |
+| 3 + 3 (la candidata) | sí | las dos mueren | — |
+| 4 + 2 | sí | la primera muere, la segunda sobrevive con 2 | — |
+| 6 + 0 | sí | la primera muere, la segunda intacta | — |
+| 2 + 4 | sí | la primera sobrevive con 2, la segunda muere | — |
+| 5 + 1 | sí | la primera muere, la segunda sobrevive con 1 | — |
+| 3 + 2 (suma 5) | no | — | `Damage assignment total 5 != expected 6` |
+| 3 a una bloqueadora que no lo es | no | — | `ObjectId(9999) is not a blocker of attacker ObjectId(1)` |
+
+Dos cosas que esta tabla cambia respecto de lo que la auditoría suponía:
+
+1. El motor **no** enumera repartos, pero tampoco impone uno: acepta cualquier partición de
+   la fuerza entre las bloqueadoras de ese atacante.
+2. **No exige el mínimo letal primero** (2 + 4 y 5 + 1 se aceptan). Es coherente con el
+   cambio de *Foundations*: el jugador reparte el daño como quiera entre las bloqueadoras,
+   sin orden previo que respetar. El `lethal_minimum` del prompt es una pista del generador
+   para su candidata codiciosa, no una restricción del motor.
 
 **Lectura.** El motor **no** impone un reparto: impone las reglas del reparto (suma exacta,
 mínimo letal antes de pasar a la siguiente bloqueadora, y en banding la suma igual a la
@@ -457,3 +475,91 @@ ofrece un editor de reparto validado por el motor —con los mínimos letales qu
 prompt publica en `blockers[].lethal_minimum`, nunca cifras calculadas en TypeScript— o si
 se mantiene la única candidata y se declara explícitamente que el reparto lo propone el
 motor. La recomendación está en la propuesta (§7 C y §8).
+
+## §12 Autoridad por asiento (D2): el mismo estado visto desde los dos asientos
+
+Cada una de las cinco ventanas se abre **dos veces** con el mismo estado: la proyección sin
+`viewer` (la que Phase produce sola, es decir el asiento autorizado) y la gemela que fija
+`viewer` al otro asiento. Ese campo existe sólo en el build `e2e-scenarios` del puente: es
+una herramienta de evidencia, no un mecanismo de producto. La diferencia entre las dos mesas
+es exactamente la perspectiva.
+
+Método, en este orden y sin mezclar: (1) se lee la geometría y los controles; (2) se pulsa
+el botón primario —o, si la ventana no tiene uno, el primer control habilitado del panel—;
+(3) se compara `data-actions-applied` antes y después y se recoge el aviso de error.
+
+| Ventana | Asiento | `viewer` | Botones / habilitados | Primario | Motor avanzó | Rechazo |
+| --- | --- | --- | --- | --- | --- | --- |
+| DeclareAttackers | decide | 0 | 9 / 9 | «No atacar» | sí | no |
+| DeclareAttackers | ajeno | 1 | 5 / 5 | «No atacar» | **no** | **sí** |
+| DeclareBlockers | decide | 1 | 7 / 7 | «No bloquear» | sí | no |
+| DeclareBlockers | ajeno | 0 | 5 / 5 | «No bloquear» | **no** | **sí** |
+| AssignCombatDamage (varias bloqueadoras) | decide | 0 | 6 / 6 | — (no hay) | ⟨daño-own⟩ | ⟨daño-own⟩ |
+| AssignCombatDamage (varias bloqueadoras) | ajeno | 1 | 4 / 4 | — (no hay) | ⟨daño-away⟩ | ⟨daño-away⟩ |
+| AssignCombatDamage (arrollar) | decide | 0 | 6 / 6 | — (no hay) | ⟨arrollar-own⟩ | ⟨arrollar-own⟩ |
+| AssignCombatDamage (arrollar) | ajeno | 1 | 4 / 4 | — (no hay) | ⟨arrollar-away⟩ | ⟨arrollar-away⟩ |
+| AssignBlockerDamage (banding) | decide | 0 | 6 / 6 | — (no hay) | ⟨banding-own⟩ | ⟨banding-away⟩ |
+| AssignBlockerDamage (banding) | ajeno | 1 | 4 / 4 | — (no hay) | ⟨banding-away⟩ | ⟨banding-away⟩ |
+
+Lo que esto demuestra, y lo que no:
+
+1. **La proyección por asiento funciona**: en las diez filas el `viewer` publicado es el del
+   fixture, y el conjunto de acciones legales cambia con él (9 frente a 5 botones, 7 frente
+   a 5, 6 frente a 4). No hay ni un caso de «mismo panel para los dos asientos».
+2. **El defecto de autoridad es real y reproducible**: en las dos ventanas de declaración el
+   asiento ajeno recibe un botón primario **habilitado** con la misma etiqueta que el
+   asiento que decide («No atacar», «No bloquear»), lo pulsa, y **el motor rechaza** con un
+   aviso visible. No es una fuga de reglas —Phase decide y rechaza— pero sí un control
+   ofrecido sin autoridad: fricción garantizada para el jugador que toca algo que no puede
+   hacer. Coincide con lo previsto: los prompts de combate no están en `SEAT_SCOPED_ACTIONS`.
+3. **Las ventanas de daño no tienen botón primario**: `[data-decision-primary]` no existe en
+   `AssignCombatDamage` ni en `AssignBlockerDamage`. La única vía es la lista de candidatas
+   del panel, que es exactamente la que §13 mide: una sola opción.
+4. **Privacidad**: la región de mano dibuja una sola mano, la del visor, y las dos
+   proyecciones de los fixtures de daño —que llevan una carta en cada mano— enseñan una
+   carta cada una. Ninguna superficie publica la mano del otro asiento, y el registro no
+   nombra cartas que el visor no deba ver.
+5. **Lo que no se demuestra**: que la autoridad del asiento ajeno esté *certificada*. Se
+   demuestra que el motor la aplica y que la interfaz no la respeta. Corregir la interfaz
+   es trabajo de UX-COMBAT-DECLARATION, no de este reconocimiento.
+
+## §14 Matriz de viewports canónicos (D4)
+
+Conjunto fijado: **320×844, 375×812, 390×844, 768×1024, 844×390, 1280×720, 1440×900,
+1920×1080**. Las tres ventanas de daño se recorren enteras; las de declaración siguen en la
+matriz histórica de `ux-combat-recon.spec.ts`, que no se reescribe.
+
+`panel` = fracción del alto de pantalla que ocupa el panel de decisión; `mín` = lado menor
+del botón más pequeño del panel, en píxeles; `campo` = peor fracción alcanzable de una carta
+del campo propio al abrir (0.00 = ninguna carta alcanzable, `na` = ninguna carta con muestras
+dentro del viewport).
+
+| Viewport | panel (D1/D2/D3) | mín (D1/D2/D3) | campo propio (D1/D2/D3) |
+| --- | --- | --- | --- |
+| 320×844 | 0.410 / 0.397 / 0.375 | 32 / 44 / 32 | 0.00 / 0.00 / 0.00 |
+| 375×812 | 0.401 / 0.364 / 0.390 | 32 / 32 / 32 | 0.00 / 0.00 / 0.00 |
+| 390×844 | 0.385 / 0.350 / 0.375 | 32 / 32 / 32 | 0.00 / 0.00 / 0.00 |
+| 768×1024 | 0.280 / 0.280 / 0.280 | 32 / 32 / 32 | 0.00 / 0.80 / 0.00 |
+| 844×390 | 0.635 / 0.635 / 0.635 | 32 / 32 / 32 | na / na / na |
+| 1280×720 | 0.468 / 0.452 / 0.426 | 32 / 44 / 32 | 0.40 / 1.00 / 0.40 |
+| 1440×900 | 0.374 / 0.361 / 0.341 | 32 / 44 / 32 | 1.00 / 1.00 / 1.00 |
+| 1920×1080 | 0.261 / 0.261 / 0.261 | 32 / 32 / 32 | 0.00 / 0.20 / 0.00 |
+
+Lectura y excepciones, que se documentan en vez de promediarse:
+
+- **32 px es el botón típico de las ventanas de daño** en 20 de las 24 combinaciones: por
+  debajo del mínimo de 44 px de D6. Los 44 px aparecen sólo donde la candidata de Phase
+  trae un texto más largo que ensancha el botón (arrollar en 320×844, 1280×720 y 1440×900).
+  Es decir: el tamaño del control **depende del texto de la candidata**, no del diseño.
+- **844×390 es el peor caso de la matriz**: el panel ocupa el 63.5 % del alto y no queda ni
+  una carta del campo propio con muestras dentro del viewport (`na`). Es el mismo 0.635 de
+  la auditoría aprobada, ahora medido también en las tres ventanas de daño.
+- **1920×1080 no es «mejor» que 1440×900**: con más píxeles, el campo propio vuelve a 0.00
+  (D1 y D3) porque el tablero queda fuera de alcance en todos los puntos muestreados. No se
+  interpreta: se deja como excepción medida y se comprueba en la misión de implementación.
+- **El campo rival siempre es alcanzable** (1.00 en las diez filas de la tabla de ventanas):
+  el problema no es el tamaño de la pantalla sino la posición y la ocultación del campo
+  propio bajo el panel.
+- **Desbordamiento horizontal 0 px** en las 54 lecturas.
+- La infraestructura no se ha reescrito: `ux-combat-recon.spec.ts` conserva sus seis
+  viewports históricos y esta matriz vive en `ux-combat-windows.spec.ts`.

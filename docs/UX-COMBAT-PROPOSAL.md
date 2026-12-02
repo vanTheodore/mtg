@@ -51,11 +51,11 @@ Archenemy. Tampoco se toca el motor.
   320×844, 375×812, 390×844, 768×1024, 844×390, 1280×720, 1440×900 y 1920×1080; las
   dimensiones históricas (1440×900 ya estaba, 375×844 y 768×900 de UX-DECISION) se
   conservan donde hacen falta y no se reescribe la infraestructura existente.
-- **Autoridad**: el asiento que no declara no ve botones de declaración; la prueba del
-  asiento ajeno se ejecuta en Chromium contra el WASM real, como en 1.1. **Hoy no está
-  verificado para combate**: los prompts de combate no están en `SEAT_SCOPED_ACTIONS` y
-  no existe fixture proyectado; el reconocimiento sólo mide que el traspaso no está
-  disponible durante la ventana (D2).
+- **Autoridad**: el asiento que no declara no ve botones de declaración. **Medido en el
+  reconocimiento (D2)**: con el mismo estado abierto para los dos asientos, el asiento
+  ajeno recibe un botón primario habilitado con la misma etiqueta («No atacar», «No
+  bloquear»), lo pulsa y **el motor lo rechaza** con aviso visible. El defecto está
+  reproducido; corregirlo es criterio de salida de UX-COMBAT-DECLARATION.
 - **Legalidad**: la lista de atacantes/bloqueadores se toma de `legal.actions`; ninguna
   criatura se añade o quita por regla propia.
 - **Determinismo**: mismos `seed` y `GameScenario`; el reporte publica el `sha` del commit,
@@ -71,12 +71,18 @@ Archenemy. Tampoco se toca el motor.
 - **Riesgo principal**: la geometría de bloqueo en 320 px. Mitigación: la decisión se puede
   responder siempre por lista legal, así que la geometría táctil es una mejora, no un
   camino único — exactamente el criterio con el que UX-TARGETING 1.1 cerró la pila.
-- **Riesgo de alcance**: convertir el resumen de daño en una calculadora. No: el motor
-  publica la asignación y Mesa la muestra. Matiz medido: lo que publica es el conjunto
-  acotado de candidatas (`candidate_actions_exact` → `legal_actions_full`), que para
-  `AssignCombatDamage` es **un** reparto codicioso (letal primero) más, si aplica,
-  `AsThoughUnblocked`. No es la enumeración de repartos legales, así que «mostrar» no
-  puede prometer una elección que el motor no ofrece (D3).
+- **Riesgo medido, ya no supuesto**: en 844×390 el panel ocupa el **63.5 %** del alto y no
+  queda ni una carta del campo propio alcanzable; en 20 de las 24 combinaciones de las
+  ventanas de daño el botón más pequeño mide **32 px** (D6 pide 44). Y en 1920×1080 el campo
+  propio vuelve a 0.00: el problema no es el ancho, es la ocultación bajo el panel.
+- **Riesgo de alcance**: convertir el resumen de daño en una calculadora. La auditoría
+  supuso que el motor imponía un único reparto; **D3 lo corrige**: el generador publica
+  **un** reparto codicioso, pero el motor acepta cualquier partición de la fuerza entre las
+  bloqueadoras de ese atacante (medido: 3+3, 4+2, 6+0, 2+4 y 5+1 aceptados; sólo se rechazan
+  la suma incorrecta y una bloqueadora que no lo es). El riesgo, por tanto, ya no es
+  «prometer una elección que el motor no ofrece» —sí la ofrece— sino **dónde** se calcula:
+  las cifras deben salir del prompt de Phase y el motor debe validar al confirmar. Nada de
+  esto exige tocar Phase.
 
 ## 5. Primer paso propuesto (si se autoriza)
 
