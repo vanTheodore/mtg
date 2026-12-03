@@ -686,6 +686,13 @@ jobs:
           for m in support rules "${modules[@]}"; do
             printf '#[path = "integration/%s.rs"]\nmod %s;\n' "$m" "$m"
           done > crates/phase-engine/tests/mesa_phase_up141.rs
+          # `layer_boundary_census` and `loop_shortcut_offer_writer_census` read
+          # `super::source_census::code`. Upstream's `main.rs` reaches it with
+          # `#[path = "../../src/source_census.rs"]` because it lives one
+          # directory deeper; this target sits in `tests/`, so the same file is
+          # one level up. Without it the target does not compile — measured.
+          printf '#[path = "../src/source_census.rs"]\nmod source_census;\n' \
+            >> crates/phase-engine/tests/mesa_phase_up141.rs
           set -o pipefail
           cargo test --locked -p phase-engine --test mesa_phase_up141 -- --list 2>&1 \
             | tee /tmp/up141-list.log > /tmp/up141-list.txt
