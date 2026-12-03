@@ -259,8 +259,10 @@ motivo y la suite **falla en CI si falta la fixture** (`requireFixture`).
     en un solo aviso.
 11. `Mesa CI` **47178400955** — **verde (15/15)** sobre `8f9873e`, con las
     evidencias de §9.4.
+12. `Mesa CI` **47181429941** — **verde (15/15)** sobre `531b25f`, el HEAD
+    documental que fija estas cifras.
 
-## 7. Gates preservados
+## 7. Gates preservados (cifras de 1.0; las de 1.1 están en §9.J)
 
 `bun test src/lib` 997 pruebas / 0 fallos · `bun run check` 0 errores ·
 `engine:verify` 6/6 · UX-PRIORITY, UX-DECISION, UX-STACK, UX-TARGETING y
