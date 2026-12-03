@@ -150,7 +150,7 @@
 
 <section
   class="resolution"
-  aria-labelledby="resolution-title"
+  aria-label="Asignación de daño de combate"
   data-damage-window={window_?.kind ?? ''}
   data-window-identity={window_?.identity ?? ''}
   data-damage-remaining={remaining}
@@ -217,7 +217,7 @@
               <span class="status" id={`row-status-${destination.id}`} data-damage-status={destination.id}>
                 {#if minimum !== null}
                   <span data-damage-lethal={minimum}>
-                    {amount >= minimum ? `letal (mínimo ${minimum})` : `faltan ${minimum - amount} (mínimo ${minimum})`}
+                    {amount >= minimum ? `letal (mínimo letal ${minimum})` : `faltan ${minimum - amount} (mínimo letal ${minimum})`}
                   </span>
                 {/if}
               </span>

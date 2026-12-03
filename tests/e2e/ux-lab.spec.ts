@@ -3489,18 +3489,24 @@ test('el menú también se abre con el botón derecho y respeta un diálogo abie
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('la vista de asignación de daño nombra los repartos que propone Phase', async ({ page }) => {
+test('la vista de asignación de daño edita el reparto sobre el contrato de Phase', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/ux?scene=damage');
 
+  // UX-COMBAT-RESOLUTION 1.0: la hoja ya no nombra los candidatos de
+  // `legal.actions`; edita el reparto con lo que la ventana publica (fuente,
+  // total, destinos, mínimo letal y arrollar).
   const view = page.getByRole('region', { name: 'Asignación de daño de combate' });
   await expect(view).toBeVisible();
   await expect(view).toContainText('reparte 3');
   await expect(view).toContainText('mínimo letal 2');
-  await expect(view.getByRole('button', { name: '2 a Grizzly Bears, 1 de exceso a Jugador 2' })).toBeVisible();
-  await expect(view.getByRole('button', { name: 'Repartir como si no estuviera bloqueada' })).toBeVisible();
-  // It says who proposed the numbers: the UI does not invent splits.
-  await expect(view).toContainText('Las cantidades las propone Phase');
+  await expect(view).toHaveAttribute('data-damage-window', 'AssignCombatDamage');
+  await expect(view.locator('[data-damage-row="200"] input[type="number"]')).toHaveValue('0');
+  await expect(view.locator('[data-damage-row="trample"]')).toBeVisible();
+  await expect(view).toContainText('Exceso a Jugador 2');
+  await expect(view.locator('[data-damage-confirm]')).toBeDisabled();
+  // It says who decides: the engine validates, the sheet only edits.
+  await expect(view).toContainText('El motor valida el reparto al confirmar');
 
   const board = await new AxeBuilder({ page }).analyze();
   const serious = board.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''));

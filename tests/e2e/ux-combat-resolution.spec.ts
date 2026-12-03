@@ -139,10 +139,31 @@ const readSheet = (page: Page) =>
 /* Interacción sin `element.click()`                                  */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Clic real por coordenadas, sin `element.click()`.
+ *
+ * El objetivo se desplaza a la vista antes de pulsar —el panel de decisión tiene
+ * su propio desplazamiento— y se comprueba con `elementFromPoint` que el punto
+ * que se pulsa es el control: si no lo es, el error lo dice en vez de dejar una
+ * aserción muda veinte segundos después.
+ */
 async function clickAt(page: Page, selector: string) {
-  const box = await page.locator(selector).first().boundingBox();
+  const target = page.locator(selector).first();
+  await target.scrollIntoViewIfNeeded();
+  const box = await target.boundingBox();
   if (!box) throw new Error(`sin caja para ${selector}`);
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const hit = await page.evaluate(
+    ({ selector: query, x: px, y: py }) => {
+      const element = document.querySelector(query);
+      const top = document.elementFromPoint(px, py);
+      return { inside: Boolean(element && top && (top === element || element.contains(top))), top: top?.tagName ?? null };
+    },
+    { selector, x, y }
+  );
+  if (!hit.inside) throw new Error(`el punto central de ${selector} no es el control (encima hay ${hit.top})`);
+  await page.mouse.click(x, y);
 }
 
 async function typeAmount(page: Page, row: string, value: number) {
@@ -350,21 +371,30 @@ async function resolveByInterface(page: Page, testInfo: TestInfo) {
       localGate = short.issues.join(' ');
     }
   }
-  // 2) Atajo del mínimo letal y del resto: rellenan el editor sin confirmar.
-  if (await page.locator('[data-damage-shortcut="lethal"]').count()) await clickAt(page, '[data-damage-shortcut="lethal"]');
-  const afterLethal = await readSheet(page);
-  if (afterLethal.remaining > 0) {
-    if (await page.locator('[data-damage-shortcut="remainder"]').count()) await clickAt(page, '[data-damage-shortcut="remainder"]');
-    if (afterLethal.remaining > 0 && (await page.locator('[data-damage-shortcut="trample-remainder"]').count())) {
-      await clickAt(page, '[data-damage-shortcut="trample-remainder"]');
-    }
+  // 2) La sugerencia del motor se aplica primero: es un reparto que Phase ya
+  //    publicó para esta ventana y, por construcción, encaja. Si no la hay, el
+  //    atajo del mínimo letal más el resto rellena el editor igual.
+  if (await page.locator('[data-damage-shortcut="suggestion"]').count()) {
+    await clickAt(page, '[data-damage-shortcut="suggestion"]');
+  } else {
+    if (await page.locator('[data-damage-shortcut="lethal"]').count()) await clickAt(page, '[data-damage-shortcut="lethal"]');
+  }
+  for (const shortcut of ['remainder', 'trample-remainder']) {
+    const selector = `[data-damage-shortcut="${shortcut}"]`;
+    if (!(await page.locator(selector).count())) continue;
+    if ((await readSheet(page)).remaining === 0) break;
+    await clickAt(page, selector);
   }
   const filled = await readSheet(page);
   expect(filled.identity).toBe(before.identity);
   expect(await waitingOf(page)).toBe(waitingBefore);
-  expect(filled.confirmDisabled).toBe(false);
+  expect(
+    filled.confirmDisabled,
+    `el editor no llega a confirmable: restante ${filled.remaining}, incidencias ${JSON.stringify(filled.issues)}, filas ${JSON.stringify(filled.rows.map((row) => [row.id, row.value]))}`
+  ).toBe(false);
 
   // 3) Confirmación: se lee la respuesta, el estado y el registro.
+  expect(await page.locator('[data-damage-confirm]').isEnabled(), 'la confirmación no está habilitada').toBe(true);
   const started = Date.now();
   await clickAt(page, '[data-damage-confirm]');
   await expect
@@ -430,6 +460,9 @@ test('arrollar: exceso sólo tras el mínimo letal', async ({ page }, testInfo) 
   const wrong = await readSheet(page);
   expect(wrong.confirmDisabled).toBe(true);
   expect(wrong.issues.join(' ')).toMatch(/mínimo letal/);
+  // Se limpia el exceso inválido: el editor conserva el borrador, y el reparto
+  // que se ejecuta después es el que Phase acepta.
+  await clickAt(page, '[data-damage-row="trample"] .clear');
 
   // Con el mínimo cubierto, el mismo exceso es legal y se confirma.
   const evidence = await resolveByInterface(page, testInfo);
@@ -442,8 +475,10 @@ test('daño de bloqueadora: semántica sin arrollar', async ({ page }, testInfo)
   requireFixture('combat-banding-blocker', opened);
   const sheet = await readSheet(page);
   test.skip(sheet.window !== 'AssignBlockerDamage', 'la fixture no abre `AssignBlockerDamage` en este entorno');
-  expect(sheet.modes).toEqual([]);
+  // La semántica de la bloqueadora no tiene arrollar ni exceso al controlador.
+  expect(sheet.mode).toBe('Normal');
   expect(await page.locator('[data-damage-row="trample"]').count()).toBe(0);
+  expect(await page.locator('[data-damage-row="controller"]').count()).toBe(0);
   const evidence = await resolveByInterface(page, testInfo);
   notice('blocker-damage', evidence);
 });
