@@ -234,8 +234,12 @@ motivo y la suite **falla en CI si falta la fixture** (`requireFixture`).
 3. `Mesa CI` **47060026711** — **verde** (15/15).
 4. `Mesa CI` **47063153589** — **falló** por una prueba ajena a esta entrega
    (`arena-card-tools-reachability.spec.ts`, herramienta de mano fuera del
-   scrollport), verde en el intento anterior; se relanzó sin tocar aserciones.
-   Las evidencias de RC-4 de este documento salen de este intento.
+   scrollport), que estaba verde en el intento anterior. De ahí salen las
+   evidencias de RC-4 de este documento.
+5. El relanzamiento de ese intento quedó **`cancelled`** al empujar la
+   documentación que lo cita (47065514411 lo sustituyó): no se contabiliza como
+   verde.
+6. `Mesa CI` **47065514411** — **verde** (15/15) sobre este árbol.
 
 ## 7. Gates preservados
 
