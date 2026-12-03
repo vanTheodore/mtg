@@ -38,6 +38,15 @@ import {
   type CombatWindowAnchor
 } from './combat.ts';
 import {
+  damageAssignmentGuard,
+  damageBoundaryRefusal,
+  damageWindowAnchor,
+  projectDamageWindow,
+  toGameAction,
+  type DamageDraft,
+  type DamageWindow
+} from './resolution.ts';
+import {
   autoPassUntilBoundaryAction, cancelAutoPassAction, nextPhaseStopScope, phaseStopApplies, phaseStopsAction, PRIORITY_PHASES,
   priorityModeAction, priorityWindowMatches, PriorityPassGate, readSeatPriorityPreferences,
   resolveAllOwnAction, type AutoPassResult, type PhaseStopScope, type PriorityMode,
@@ -91,6 +100,15 @@ class GameSession {
    * borrador.
    */
   combatDraftAnchor = $state<CombatWindowAnchor | null>(null);
+  /**
+   * UX-COMBAT-RESOLUTION: identidad de la ventana de daño en la que ya se
+   * confirmó un reparto. Una segunda confirmación contra la misma identidad no
+   * se manda a Phase —ni por doble clic, ni por un atajo de teclado repetido—,
+   * y el borrador se descarta cuando el snapshot avanza.
+   */
+  damageConfirmedIdentity = $state<string | null>(null);
+  /** Último rechazo del editor de daño, listo para mostrarse (o `null`). */
+  damageNotice = $state<string | null>(null);
 
   history = $state<HistoryEntry[]>([]);
   lifeChanges = $state<Record<string, { amount: number; revision: number }>>({});
@@ -767,13 +785,17 @@ class GameSession {
         game: this.gameGeneration,
         action,
         expected
-      });
+      }) ?? this.damageBoundary(action, current, expected);
       if (boundary) {
         // Ni el asiento ni la ventana del borrador siguen siendo los mismos: la
         // acción no sale hacia Phase y el borrador muerto se descarta.
         this.error = boundary.message;
         if (boundary.clearDraft) this.clearCombatDraft();
-        outcome = { kind: boundary.kind, code: boundary.code, message: boundary.message, revision: current?.revision };
+        // La guarda del daño distingue `duplicate` de `rejected`; el resultado de
+        // despacho sólo conoce las cinco clases de `dispatchOutcome.ts`, así que
+        // una confirmación duplicada se informa como rechazo con su código.
+        const kind = boundary.kind === 'stale' ? 'stale' : 'rejected';
+        outcome = { kind, code: boundary.code, message: boundary.message, revision: current?.revision };
         return outcome;
       }
       if (expected && !dispatchExpectationMatches(expected, current ? {
@@ -869,6 +891,70 @@ class GameSession {
     this.autoPassGate.invalidate();
     this.autoPassGate.resume();
     return this.enqueueDispatch(action, { expectedSnapshot });
+  }
+
+  /**
+   * UX-COMBAT-RESOLUTION: envía el reparto del editor.
+   *
+   * El reparto viaja con la identidad de la ventana en la que se construyó y se
+   * comprueba tres veces —antes de encolar, en el límite de envío y cuando
+   * Phase responde—. Un rechazo del motor **conserva** el borrador: el jugador
+   * puede corregir el importe y volver a intentarlo. Una ventana muerta, un
+   * asiento distinto o una confirmación duplicada no llegan a Phase.
+   */
+  submitDamageAssignment(window: DamageWindow, draft: DamageDraft): Promise<DispatchOutcome> {
+    const current = this.snapshot;
+    const guard = damageAssignmentGuard({
+      snapshot: current,
+      game: this.gameGeneration,
+      anchor: damageWindowAnchor(current, this.gameGeneration),
+      confirmedIdentity: this.damageConfirmedIdentity
+    });
+    if (guard) {
+      this.damageNotice = guard.message;
+      if (guard.clearDraft) this.clearDamageDraft();
+      return Promise.resolve({ kind: guard.kind === 'stale' ? 'stale' : 'rejected', code: guard.code, message: guard.message } as DispatchOutcome);
+    }
+    const action = toGameAction(window, draft);
+    if (!action) {
+      const message = 'El reparto no está completo: revisa la suma y las condiciones de la ventana.';
+      this.damageNotice = message;
+      return Promise.resolve({ kind: 'rejected', code: 'incomplete_assignment', message } as DispatchOutcome);
+    }
+    const expected: DispatchExpectation = {
+      viewer: current!.viewer,
+      revision: current!.revision,
+      window: current!.state.waiting_for.type,
+      game: this.gameGeneration
+    };
+    this.damageNotice = null;
+    const sent = this.enqueueDispatch(action, { expectedSnapshot: expected });
+    return sent.then((outcome) => {
+      if (outcome.kind === 'accepted') {
+        this.damageConfirmedIdentity = window.identity;
+        this.damageNotice = null;
+      } else if (outcome.message) {
+        this.damageNotice = outcome.message;
+      }
+      return outcome;
+    });
+  }
+
+  /** El borrador de daño se descarta: ninguna fila sobrevive a su ventana. */
+  clearDamageDraft() {
+    this.damageConfirmedIdentity = null;
+    this.damageNotice = null;
+  }
+
+  /** Rechazo de límite específico del daño (asiento, identidad, duplicado). */
+  private damageBoundary(action: GameAction, current: EngineSnapshot | null, expected?: DispatchExpectation) {
+    if (action.type !== 'AssignCombatDamage' && action.type !== 'AssignBlockerDamage') return null;
+    return damageBoundaryRefusal({
+      snapshot: current,
+      game: this.gameGeneration,
+      expected,
+      confirmedIdentity: this.damageConfirmedIdentity
+    });
   }
 
   /** Quién decide la ventana de combate viva, según Phase. */
@@ -2931,6 +3017,8 @@ class GameSession {
       const windowChanged = this.snapshot?.state.waiting_for.type !== reply.state.waiting_for.type;
       if (this.selected !== null && (windowChanged || !canSelectObject(reply, this.selected))) this.selected = null;
       this.attacks = {}; this.blocks = {}; this.combatDraftAnchor = null;
+      // La identidad de la ventana anterior no autoriza nada en la nueva.
+      this.damageConfirmedIdentity = null;
       this.choosing = []; this.searched = []; this.dug = []; this.zonePick = [];
       this.optionalRemember = false; this.optionalSameCard = false; this.payEntry = null; this.revealPick = null; this.revealPicks = []; this.pairPick = null; this.untapSubsetPick = []; this.payCostPick = []; this.phyrexianPick = [];
       this.scryKeep = [];

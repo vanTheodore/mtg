@@ -292,7 +292,7 @@ en TypeScript), **acción aceptada** (el motor acepta el envío exacto) e
 | Decisiones complejas: objetivos por jugador | #11714 | producido | no hay modelo propio | **sí** | no hay UI propia | 12 pruebas de `for_each_player_choose_target_group` |
 | Decisiones complejas: Colfenor's Urn | #11730 | producido | no hay modelo propio | **sí** | no hay UI propia | 9 pruebas de `colfenors_urn` |
 | Datos derivados nuevos | #11730, fichas en #11719, #11530, #11501, #11714 | producido | — | — | — | `test_fixture.json` refrescado desde el pin; 30 fichas del catálogo (24 altas, 6 refrescos) sobre 8 876 filas; el pin tiene 9 196 claves, así que quedan **320 fichas de brecha medida** |
-| Ventana de reparto de daño | #11691, #11565 | producido | **pendiente** | **sí** (los cuatro tableros canónicos, ejercitados desde Rust) | **pendiente** | propuesta revalidada en UP-141: ninguna forma de ventana cambia; el reanudado tras pausa sí (wire 19) |
+| Ventana de reparto de daño | #11691, #11565 | producido | **sí** (`resolution.ts`, `resolution.test.ts`) | **sí** (los cuatro tableros canónicos, ejercitados desde Rust) | **parcial** (UX-COMBAT-RESOLUTION 1.0 §7.3) | propuesta revalidada en UP-141; editor propio entregado sin fusionar |
 | Archenemy Commander | #11566 | — | — | — | — | medido: el commit sólo publica `client/public/changelog*.json` y `scripts/changelog/state.json`; ningún código importable. Fuera de alcance |
 
 **Lo que «motor certificado» no significa.** Las cuatro filas de decisiones
@@ -301,3 +301,22 @@ ejecuta las pruebas originales de upstream contra él. Ninguna es todavía una
 **interacción de cliente certificada**: Mesa no tiene superficie propia para esas
 decisiones y este documento no la reclama. La primera fila que sí distingue los
 cuatro niveles es la ventana de reparto de daño, y sólo cuando exista la hoja.
+
+### 7.3 UX-COMBAT-RESOLUTION 1.0 (sobre `main` `ce0511ef`, sin fusionar)
+
+| Superficie | Contrato | Modelo | Acción aceptada | Interacción | Evidencia |
+| --- | --- | --- | --- | --- | --- |
+| Ventana de reparto (`AssignCombatDamage`) | producido y **afirmado** | `resolution.ts` + 33 pruebas | **pendiente de ejecución local** | **parcial**: 8 viewports, teclado, táctil y axe sobre la escena del laboratorio | `scripts/derive-damage-resolution-fixtures.ts` (afirma tipo, identidad, actor, destinos, total incluido 0, modos, coherencia de candidatos y sugerencia) |
+| Reparto libre y no letal | publicado (`lethal_minimum` por bloqueadora) | **sí**: sin orden obligatorio | pendiente | sí (escena) | `resolution.test.ts`; la hoja no impone orden y el mensaje dice el mínimo, no una regla |
+| Arrollar y exceso | publicado (`trample`, `lethal_minimum`) | **sí**: umbral letal antes del exceso | pendiente | sí (escena de `trample: "Normal"`) | CR 702.19b comprobado en el modelo; no se certificó el caso inverso (motor aceptando lo que la hoja no ofrece) |
+| `AsThoughUnblocked` | publicado (`assignment_modes`) | **sí**: `assignments: []`, ambos excesos 0 | pendiente | **no** (la escena del laboratorio no lo ofrece) | contrato del pin + pruebas del modelo |
+| Total normal cero | publicado (`combat_damage_normal_total: 0`) | **sí**: cero explícito ≠ ausente | pendiente | **no** (sin tablero canónico de bloqueadoras que abandonan el combate) | pruebas del modelo; el generador afirma el caso cuando exista tablero |
+| `AssignBlockerDamage` | publicado (`attackers`, sin arrollar ni mínimo) | **sí**: acción propia | pendiente | **no** en local (fixture `combat-banding-blocker` se genera en CI) | modelo + suite que la declara `pending` con motivo |
+| Autoridad y duplicados | publicado (`player`, `waiting_for_identity`) | **sí** (ancla, límite de envío, `duplicate_confirmation`) | pendiente | sí (aviso y editor oculto en la escena) | `damageAssignmentGuard` / `damageBoundaryRefusal` |
+| A11Y-1 | — | — | — | **sí** en los 8 viewports | `sub44 === 0`, `overflow ≤ 1`, Tab hasta confirmar, `tap()`, axe 0 graves, `transition: 0s` |
+
+**Lo que esta fila no dice.** «Modelo» e «interacción» no son «acción aceptada»:
+el reparto enviado a Phase sólo se certifica con las fixtures canónicas del
+generador Rust, que en este entorno no existen. La suite publica esos seis casos
+como `pending` y **falla en CI si falta la fixture**; no se declaran verdes.
+

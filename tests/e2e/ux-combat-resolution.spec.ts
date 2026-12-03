@@ -1,0 +1,474 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+
+/**
+ * UX-COMBAT-RESOLUTION · certificación del editor de daño de combate.
+ *
+ * Dos clases de evidencia, separadas a propósito:
+ *
+ * 1. **Escena del laboratorio** (`/ux?scene=damage`, disponible en cualquier
+ *    entorno): geometría, teclado, táctil, movimiento reducido y axe sobre la
+ *    hoja real. Certifica **la interfaz**, no la ventana del motor: la escena es
+ *    una instantánea de desarrollo, y así se registra.
+ * 2. **Ventanas canónicas** (`combat-multi-block`, `combat-trample`,
+ *    `combat-banding-blocker`, `combat-first-strike`, `combat-double-strike`):
+ *    las produce `GameScenario`+`GameRunner` en el job de fixtures. Aquí se
+ *    ejecuta el reparto y se lee la respuesta de Phase. En CI su ausencia es un
+ *    fallo; en local se publica como `pending` con el motivo, nunca como verde.
+ *
+ * Reglas de la medición:
+ *  - nada de `element.click()`: ratón por coordenadas, teclado real y `tap()`;
+ *  - un contador de casos verdes no acredita nada: cada fila guarda la ventana
+ *    de entrada, lo que el editor mostraba, lo que respondió Phase y el estado
+ *    resultante;
+ *  - un impedimento local por forma o aritmética se clasifica `local`; un
+ *    rechazo de Phase, `engine`;
+ *  - los ocho viewports canónicos con `sub44 === 0` como gate.
+ */
+
+const CANONICAL = [
+  { width: 320, height: 844, slug: '320x844', touch: true },
+  { width: 375, height: 812, slug: '375x812', touch: true },
+  { width: 390, height: 844, slug: '390x844', touch: true },
+  { width: 768, height: 1024, slug: '768x1024', touch: true },
+  { width: 844, height: 390, slug: '844x390', touch: true },
+  { width: 1280, height: 720, slug: '1280x720', touch: false },
+  { width: 1440, height: 900, slug: '1440x900', touch: false },
+  { width: 1920, height: 1080, slug: '1920x1080', touch: false }
+] as const;
+
+type Row = Record<string, unknown>;
+const ROWS: Row[] = [];
+
+function notice(label: string, value: unknown) {
+  console.log(`::notice title=UX-COMBAT-RESOLUTION ${label}::${JSON.stringify(value)}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Lectura del DOM (sin pulsar nada)                                  */
+/* ------------------------------------------------------------------ */
+
+interface SheetReading {
+  present: boolean;
+  window: string;
+  identity: string;
+  mode: string;
+  modes: string[];
+  confirmable: boolean;
+  confirmDisabled: boolean;
+  confirmVisible: boolean;
+  remainingVisible: boolean;
+  remaining: number;
+  rows: { id: string; value: number; label: string; status: string }[];
+  issues: string[];
+  foreign: string | null;
+  sub44: { tag: string; width: number; height: number; label: string }[];
+  overflow: number;
+  controls: number;
+}
+
+const readSheet = (page: Page) =>
+  page.evaluate<SheetReading>(() => {
+    const sheet = document.querySelector<HTMLElement>('[data-damage-window]');
+    const visible = (element: Element | null): element is HTMLElement => {
+      if (!(element instanceof HTMLElement)) return false;
+      const style = getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      return style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
+    };
+    if (!sheet) {
+      return {
+        present: false, window: '', identity: '', mode: '', modes: [], confirmable: false,
+        confirmDisabled: true, confirmVisible: false, remainingVisible: false, remaining: 0,
+        rows: [], issues: [], foreign: null, sub44: [], overflow: 0, controls: 0
+      };
+    }
+    const rows = [...sheet.querySelectorAll<HTMLElement>('[data-damage-row]')].map((row) => {
+      const field = row.querySelector<HTMLInputElement>('input[type="number"]');
+      return {
+        id: row.getAttribute('data-damage-row') ?? '',
+        value: Number(field?.value ?? 0),
+        label: (field?.getAttribute('aria-label') ?? '').trim(),
+        status: (row.querySelector('[data-damage-status], .status')?.textContent ?? '').replace(/\s+/g, ' ').trim()
+      };
+    });
+    const confirm = sheet.querySelector<HTMLButtonElement>('[data-damage-confirm]');
+    const remainingLabel = sheet.querySelector('[data-damage-remaining-label]');
+    // Objetivos: botones y campos numéricos; los radios cuentan por su etiqueta,
+    // que es el objetivo real del dedo.
+    const targets: HTMLElement[] = [
+      ...sheet.querySelectorAll<HTMLElement>('button'),
+      ...sheet.querySelectorAll<HTMLElement>('input[type="number"]')
+    ].filter((element) => visible(element));
+    for (const radio of sheet.querySelectorAll('input[type="radio"]')) {
+      const label = radio.closest('label');
+      if (visible(label)) targets.push(label as HTMLElement);
+    }
+    const sub44 = targets
+      .map((element) => {
+        const rect = element.getBoundingClientRect();
+        return {
+          tag: element.tagName.toLowerCase(),
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+          label: (element.getAttribute('aria-label') ?? element.textContent ?? '').trim().slice(0, 40)
+        };
+      })
+      .filter((entry) => entry.width < 44 || entry.height < 44);
+    return {
+      present: true,
+      window: sheet.getAttribute('data-damage-window') ?? '',
+      identity: sheet.getAttribute('data-window-identity') ?? '',
+      mode: sheet.getAttribute('data-damage-mode') ?? '',
+      modes: [...sheet.querySelectorAll('[data-damage-mode-option]')].map((node) => node.getAttribute('data-damage-mode-option') ?? ''),
+      confirmable: sheet.getAttribute('data-damage-confirmable') === 'true',
+      confirmDisabled: confirm ? confirm.disabled : true,
+      confirmVisible: visible(confirm),
+      remainingVisible: visible(remainingLabel),
+      remaining: Number(sheet.getAttribute('data-damage-remaining') ?? 0),
+      rows,
+      issues: [...sheet.querySelectorAll('[data-damage-issues] li')].map((item) => (item.textContent ?? '').trim()),
+      foreign: (sheet.querySelector('[data-damage-foreign]')?.textContent ?? '').trim() || null,
+      sub44,
+      overflow: Math.round(document.documentElement.scrollWidth - window.innerWidth),
+      controls: targets.length
+    };
+  });
+
+/* ------------------------------------------------------------------ */
+/* Interacción sin `element.click()`                                  */
+/* ------------------------------------------------------------------ */
+
+async function clickAt(page: Page, selector: string) {
+  const box = await page.locator(selector).first().boundingBox();
+  if (!box) throw new Error(`sin caja para ${selector}`);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+async function typeAmount(page: Page, row: string, value: number) {
+  const field = page.locator(`[data-damage-row="${row}"] input[type="number"]`).first();
+  await field.focus();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type(String(value));
+  await page.keyboard.press('Tab');
+}
+
+/* ------------------------------------------------------------------ */
+/* Escena del laboratorio con la hoja de daño                         */
+/* ------------------------------------------------------------------ */
+
+async function openGallery(page: Page) {
+  await page.route('**/api.scryfall.com/**', (route) => route.abort());
+  await page.goto('/ux?scene=damage');
+  await expect(page.locator('[data-damage-window]')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-damage-window]')).toHaveAttribute('data-damage-window', /.+/);
+}
+
+for (const profile of CANONICAL) {
+  test.describe(`${profile.width}×${profile.height}`, () => {
+  // El táctil exige un contexto con `hasTouch`: se declara por perfil para que
+  // el `tap()` sea de verdad un dedo y no un clic disfrazado.
+  test.use({ viewport: { width: profile.width, height: profile.height }, hasTouch: profile.touch, isMobile: profile.touch });
+  test(`hoja de daño: geometría, teclado y táctil a ${profile.width}×${profile.height}`, async ({ page }, testInfo) => {
+    testInfo.setTimeout(180_000);
+    await openGallery(page);
+    const sheet = await readSheet(page);
+
+    expect(sheet.present).toBe(true);
+    expect(sheet.rows.length).toBeGreaterThan(0);
+    // Gate A11Y-1: ningún objetivo por debajo de 44 px.
+    expect(sheet.sub44, `objetivos <44 px a ${profile.slug}`).toEqual([]);
+    // Nada se desborda horizontalmente.
+    expect(sheet.overflow, `desbordamiento a ${profile.slug}`).toBeLessThanOrEqual(1);
+    // Restante y confirmación siempre visibles con la hoja ocupada.
+    expect(sheet.remainingVisible).toBe(true);
+    expect(sheet.confirmVisible).toBe(true);
+    // El pie (restante + confirmación) está pegado al borde inferior de su
+    // contenedor: con muchas filas sigue a la vista sin volver a buscar el
+    // botón. Se comprueba la propiedad de estilo, no una posición accidental,
+    // porque el laboratorio apila la hoja dentro de una página que sí desplaza.
+    const footPosition = await page.evaluate(
+      () => getComputedStyle(document.querySelector('[data-damage-window] .foot') as Element).position
+    );
+    expect(footPosition).toBe('sticky');
+    await page.locator('[data-damage-window]').scrollIntoViewIfNeeded();
+    const confirmBox = await page.locator('[data-damage-confirm]').boundingBox();
+    expect(confirmBox).not.toBeNull();
+    expect(confirmBox!.y + confirmBox!.height).toBeLessThanOrEqual(profile.height + 1);
+
+    // Aritmética visible: repartir por debajo del mínimo letal deja el restante
+    // a la vista y no habilita la confirmación hasta cubrir el total.
+    const first = sheet.rows[0].id;
+    await typeAmount(page, first, 1);
+    const partial = await readSheet(page);
+    expect(partial.rows[0].value).toBe(1);
+    expect(partial.remaining).toBeGreaterThan(0);
+    expect(partial.confirmDisabled).toBe(true);
+    expect(partial.confirmable).toBe(false);
+    expect(partial.issues.join(' ')).toMatch(/Faltan \d+ de daño/);
+
+    // Los atajos sólo escriben el borrador: el restante baja y el estado no se
+    // mueve. Con el mínimo letal y el resto repartidos la confirmación queda
+    // habilitada —y por tanto entra en el orden de tabulación.
+    if (await page.locator('[data-damage-shortcut="lethal"]').count()) {
+      await clickAt(page, '[data-damage-shortcut="lethal"]');
+      const lethal = await readSheet(page);
+      expect(lethal.rows[0].value).toBeGreaterThanOrEqual(1);
+      expect(lethal.identity).toBe(sheet.identity);
+    }
+    for (const shortcut of ['remainder', 'trample-remainder']) {
+      const selector = `[data-damage-shortcut="${shortcut}"]`;
+      if (!(await page.locator(selector).count())) continue;
+      const current = await readSheet(page);
+      if (current.remaining === 0) break;
+      await clickAt(page, selector);
+    }
+    const ready = await readSheet(page);
+    expect(ready.confirmDisabled, `la confirmación sigue deshabilitada a ${profile.slug} con el reparto completo`).toBe(false);
+
+    // Teclado: desde la última fila se alcanza la confirmación con Tab.
+    const last = sheet.rows[sheet.rows.length - 1].id;
+    await page.locator(`[data-damage-row="${last}"] input[type="number"]`).focus();
+    let reached = false;
+    for (let step = 0; step < 12 && !reached; step += 1) {
+      await page.keyboard.press('Tab');
+      reached = await page.evaluate(() => document.activeElement?.hasAttribute('data-damage-confirm') ?? false);
+    }
+    expect(reached, `la confirmación no es alcanzable con Tab a ${profile.slug}`).toBe(true);
+
+    // Táctil: limpiar el reparto responde a un dedo.
+    if (profile.touch) {
+      if (await page.locator('[data-damage-shortcut="clear"]').count()) {
+        await page.locator('[data-damage-shortcut="clear"]').tap();
+        const cleared = await readSheet(page);
+        expect(cleared.rows.every((row) => row.value === 0)).toBe(true);
+      }
+    }
+
+    await page.screenshot({ path: testInfo.outputPath(`damage-${profile.slug}.png`), fullPage: false });
+    ROWS.push({
+      group: 'gallery',
+      viewport: profile.slug,
+      rows: sheet.rows.length,
+      controls: sheet.controls,
+      sub44: sheet.sub44.length,
+      overflow: sheet.overflow,
+      keyboardReachesConfirm: reached,
+      touch: profile.touch
+    });
+    notice(`geometria ${profile.slug}`, {
+      rows: sheet.rows.map((row) => row.id),
+      controls: sheet.controls,
+      sub44: sheet.sub44.length,
+      overflow: sheet.overflow,
+      keyboard: reached,
+      touch: profile.touch
+    });
+  });
+  });
+}
+
+test('axe y movimiento reducido sobre la hoja de daño', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openGallery(page);
+  const results = await new AxeBuilder({ page }).include('[data-damage-window]').analyze();
+  const serious = results.violations
+    .filter((violation) => violation.impact === 'critical' || violation.impact === 'serious')
+    .map((violation) => `${violation.id} (${violation.nodes.length})`);
+  expect(serious).toEqual([]);
+  const transition = await page.evaluate(() => {
+    const button = document.querySelector('[data-damage-window] button') as HTMLElement;
+    return getComputedStyle(button).transitionDuration;
+  });
+  expect(['0s', '0s, 0s']).toContain(transition);
+  notice('axe', { violations: results.violations.map((violation) => violation.id), serious, transition });
+});
+
+/* ------------------------------------------------------------------ */
+/* Ventanas canónicas del motor                                       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Un fixture ausente no es un verde. En CI es un fallo; en local se publica la
+ * fila con el motivo y se salta el caso.
+ */
+function requireFixture(informative: string, present: boolean): void {
+  if (present) return;
+  ROWS.push({ group: 'engine', id: informative, missing: true });
+  const message = `${informative}: fixture canónica ausente; ejecuta bun run e2e:scenarios (generador Rust)`;
+  if (process.env.CI) throw new Error(message);
+  test.skip(true, message);
+}
+
+async function openFixture(page: Page, id: string): Promise<boolean> {
+  await page.addInitScript(() => {
+    localStorage.setItem('mesa:autoPass', 'off');
+    localStorage.setItem('mesa:handoffMode', 'turn');
+  });
+  await page.route('**/api.scryfall.com/**', (route) => route.abort());
+  await page.goto(`/?e2e-scenario=${id}`);
+  const app = page.locator('.app');
+  await expect(app).toBeVisible({ timeout: 30_000 });
+  const waiting = async () => {
+    const value = ((await app.getAttribute('data-waiting')) ?? '').trim();
+    return value === '' || value === 'none' ? null : value;
+  };
+  try {
+    await expect.poll(waiting, { timeout: 15_000 }).not.toBeNull();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const waitingOf = async (page: Page) => ((await page.locator('.app').getAttribute('data-waiting')) ?? '').trim();
+const appliedOf = async (page: Page) => Number((await page.locator('.app').getAttribute('data-actions-applied')) ?? '-1');
+
+/**
+ * Reparto completo por la interfaz y lectura de la respuesta de Phase.
+ *
+ * Se adapta a lo que la ventana publique (filas, modos, exceso) en vez de
+ * suponer un tablero: el objetivo es que la acción salga y que el motor la
+ * acepte, y que el estado posterior lo demuestre.
+ */
+async function resolveByInterface(page: Page, testInfo: TestInfo) {
+  const before = await readSheet(page);
+  const waitingBefore = await waitingOf(page);
+  const appliedBefore = await appliedOf(page);
+  if (!before.present) {
+    return { classification: 'no-window', waitingBefore, sheet: before };
+  }
+  // 1) Suma incompleta: un punto a la primera fila deja daño sin repartir y el
+  //    editor no deja confirmar (impedimento local por aritmética).
+  const first = before.rows[0]?.id;
+  let localGate: string | null = null;
+  if (first !== undefined) {
+    await typeAmount(page, first, 1);
+    const short = await readSheet(page);
+    if (short.remaining > 0) {
+      expect(short.confirmDisabled, 'confirmar con daño sin repartir').toBe(true);
+      localGate = short.issues.join(' ');
+    }
+  }
+  // 2) Atajo del mínimo letal y del resto: rellenan el editor sin confirmar.
+  if (await page.locator('[data-damage-shortcut="lethal"]').count()) await clickAt(page, '[data-damage-shortcut="lethal"]');
+  const afterLethal = await readSheet(page);
+  if (afterLethal.remaining > 0) {
+    if (await page.locator('[data-damage-shortcut="remainder"]').count()) await clickAt(page, '[data-damage-shortcut="remainder"]');
+    if (afterLethal.remaining > 0 && (await page.locator('[data-damage-shortcut="trample-remainder"]').count())) {
+      await clickAt(page, '[data-damage-shortcut="trample-remainder"]');
+    }
+  }
+  const filled = await readSheet(page);
+  expect(filled.identity).toBe(before.identity);
+  expect(await waitingOf(page)).toBe(waitingBefore);
+  expect(filled.confirmDisabled).toBe(false);
+
+  // 3) Confirmación: se lee la respuesta, el estado y el registro.
+  const started = Date.now();
+  await clickAt(page, '[data-damage-confirm]');
+  await expect
+    .poll(async () => `${await waitingOf(page)}/${await appliedOf(page)}`, { timeout: 20_000 })
+    .not.toBe(`${waitingBefore}/${appliedBefore}`);
+  const elapsed = Date.now() - started;
+  const after = { waiting: await waitingOf(page), applied: await appliedOf(page) };
+  const log = await page.locator('body').innerText();
+  const evidence = {
+    classification: 'engine',
+    waitingBefore,
+    waitingAfter: after.waiting,
+    actionsApplied: [appliedBefore, after.applied],
+    distribution: filled.rows.map((row) => [row.id, row.value]),
+    remaining: filled.remaining,
+    localGate: localGate ? 'local' : null,
+    msToResponse: elapsed,
+    logMentionsDamage: /daño|combate/i.test(log)
+  };
+  expect(after.applied).toBeGreaterThan(appliedBefore);
+  await testInfo.attach('resolution.json', { body: JSON.stringify(evidence, null, 2), contentType: 'application/json' });
+  ROWS.push({ group: 'engine', id: waitingBefore, ...evidence });
+  return evidence;
+}
+
+test('ventana de reparto con varias bloqueadoras', async ({ page }, testInfo) => {
+  const opened = await openFixture(page, 'combat-multi-block');
+  requireFixture('combat-multi-block', opened);
+  const sheet = await readSheet(page);
+  expect(sheet.window).toBe('AssignCombatDamage');
+  expect(sheet.rows.length).toBeGreaterThanOrEqual(2);
+  const evidence = await resolveByInterface(page, testInfo);
+  expect((evidence as { classification: string }).classification).toBe('engine');
+  notice('multi-block', evidence);
+});
+
+test('el asiento que no decide no recibe el editor', async ({ page }) => {
+  const opened = await openFixture(page, 'combat-multi-block-away');
+  requireFixture('combat-multi-block-away', opened);
+  const sheet = await readSheet(page);
+  expect(sheet.foreign).not.toBeNull();
+  expect(sheet.confirmVisible).toBe(false);
+  expect(sheet.rows).toEqual([]);
+  ROWS.push({ group: 'engine', id: 'autoridad', foreign: sheet.foreign });
+  notice('autoridad', { foreign: sheet.foreign, editorHidden: sheet.rows.length === 0 });
+});
+
+test('arrollar: exceso sólo tras el mínimo letal', async ({ page }, testInfo) => {
+  const opened = await openFixture(page, 'combat-trample');
+  requireFixture('combat-trample', opened);
+  const sheet = await readSheet(page);
+  test.skip(sheet.window !== 'AssignCombatDamage', 'la fixture no abre la ventana de reparto en este entorno');
+  const trampleRow = page.locator('[data-damage-row="trample"]');
+  test.skip(!(await trampleRow.count()), 'la ventana no publica arrollar');
+
+  // Exceso con las bloqueadoras por debajo del mínimo: impedimento local con
+  // mensaje explícito, sin que Phase llegue a verlo.
+  const input = trampleRow.locator('input[type="number"]').first();
+  await input.focus();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('1');
+  await page.keyboard.press('Tab');
+  const wrong = await readSheet(page);
+  expect(wrong.confirmDisabled).toBe(true);
+  expect(wrong.issues.join(' ')).toMatch(/mínimo letal/);
+
+  // Con el mínimo cubierto, el mismo exceso es legal y se confirma.
+  const evidence = await resolveByInterface(page, testInfo);
+  notice('trample', { ...(evidence as object), wrongIssues: wrong.issues });
+  ROWS.push({ group: 'engine', id: 'trample-exceso', wrongIssues: wrong.issues });
+});
+
+test('daño de bloqueadora: semántica sin arrollar', async ({ page }, testInfo) => {
+  const opened = await openFixture(page, 'combat-banding-blocker');
+  requireFixture('combat-banding-blocker', opened);
+  const sheet = await readSheet(page);
+  test.skip(sheet.window !== 'AssignBlockerDamage', 'la fixture no abre `AssignBlockerDamage` en este entorno');
+  expect(sheet.modes).toEqual([]);
+  expect(await page.locator('[data-damage-row="trample"]').count()).toBe(0);
+  const evidence = await resolveByInterface(page, testInfo);
+  notice('blocker-damage', evidence);
+});
+
+for (const id of ['combat-first-strike', 'combat-double-strike']) {
+  test(`transiciones posteriores: ${id}`, async ({ page }, testInfo) => {
+    const opened = await openFixture(page, id);
+    requireFixture(id, opened);
+    // La fixture puede abrir la ventana de reparto o el estado posterior al
+    // daño: se certifica lo que se ve, no lo que se espera.
+    const sheet = await readSheet(page);
+    const evidence = sheet.present ? await resolveByInterface(page, testInfo) : null;
+    const after = await readSheet(page);
+    const waiting = await waitingOf(page);
+    expect(['Priority', 'DeclareAttackers', 'EndCombat', 'PostCombatMain', 'None', 'AssignCombatDamage']).toContain(waiting || 'None');
+    ROWS.push({ group: 'engine', id, window: sheet.window, resolved: Boolean(evidence), after: after.window, waiting });
+    notice(id, { window: sheet.window, resolved: Boolean(evidence), waiting });
+  });
+}
+
+test('resumen de la certificación', () => {
+  const executed = ROWS.filter((row) => row.group === 'engine' && !row.missing).length;
+  const pending = ROWS.filter((row) => row.missing).length;
+  const gallery = ROWS.filter((row) => row.group === 'gallery').length;
+  notice('resumen', { executed, pending, gallery });
+  // El resumen no certifica: sólo publica cuánto se ejecutó y cuánto no.
+  expect(ROWS.length).toBeGreaterThan(0);
+});
