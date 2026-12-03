@@ -509,11 +509,255 @@ for (const id of ['combat-first-strike', 'combat-double-strike']) {
   });
 }
 
+/* ------------------------------------------------------------------ */
+/* RESOLUTION 1.1 · arrollar tipado, lealtad y destinos efectivos      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Geometría e interacción sobre el panel de una **partida real**.
+ *
+ * La escena del laboratorio prueba la hoja; esto prueba la hoja donde vive: el
+ * panel de decisión de una ventana del motor, con su propio scroll. Se mide
+ * intersección real con viewport y con el scrollport, `elementFromPoint` sobre
+ * la confirmación, que el pie siga alcanzable tras desplazar la lista densa,
+ * cero desbordamiento horizontal y objetivos ≥ 44 px. El desplazamiento que
+ * introduce `scrollIntoViewIfNeeded` se registra: llegar automáticamente no es
+ * estar alcanzable.
+ */
+test('partida real: geometría y alcance en los ocho viewports', async ({ page }, testInfo) => {
+  testInfo.setTimeout(300_000);
+  const opened = await openFixture(page, 'combat-multi-block');
+  requireFixture('combat-multi-block', opened);
+  const rows: Row[] = [];
+  for (const profile of CANONICAL) {
+    await page.setViewportSize({ width: profile.width, height: profile.height });
+    await page.locator('[data-damage-window]').scrollIntoViewIfNeeded();
+    const measured = await page.evaluate(
+      ({ height, width }) => {
+        const sheet = document.querySelector<HTMLElement>('[data-damage-window]');
+        const confirm = document.querySelector<HTMLElement>('[data-damage-confirm]');
+        const foot = document.querySelector<HTMLElement>('[data-damage-window] .foot');
+        if (!sheet || !confirm || !foot) return null;
+        const rect = confirm.getBoundingClientRect();
+        const sheetRect = sheet.getBoundingClientRect();
+        // Scrollport real: el primer ancestro con scroll propio.
+        let scrollport: HTMLElement | null = sheet.parentElement;
+        while (scrollport && scrollport !== document.body) {
+          const style = getComputedStyle(scrollport);
+          if (/(auto|scroll)/.test(style.overflowY) && scrollport.scrollHeight > scrollport.clientHeight) break;
+          scrollport = scrollport.parentElement;
+        }
+        const port = scrollport && scrollport !== document.body ? scrollport.getBoundingClientRect() : { top: 0, bottom: height };
+        const targets = [
+          ...sheet.querySelectorAll<HTMLElement>('button'),
+          ...sheet.querySelectorAll<HTMLElement>('input[type="number"]')
+        ];
+        const small = targets
+          .map((element) => element.getBoundingClientRect())
+          .filter((box) => box.width > 0 && (box.width < 44 || box.height < 44)).length;
+        const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        return {
+          viewportWidth: width,
+          inViewport: rect.top >= -1 && rect.bottom <= height + 1 && rect.left >= -1 && rect.right <= width + 1,
+          inScrollport: rect.top >= port.top - 1 && rect.bottom <= port.bottom + 1,
+          sheetVisible: sheetRect.bottom > 0 && sheetRect.top < height,
+          hitConfirm: Boolean(hit && (hit === confirm || confirm.contains(hit))),
+          footPosition: getComputedStyle(foot).position,
+          smallTargets: small,
+          overflow: Math.round(document.documentElement.scrollWidth - width),
+          scrollTop: scrollport && scrollport !== document.body ? scrollport.scrollTop : window.scrollY
+        };
+      },
+      { height: profile.height, width: profile.width }
+    );
+    expect(measured, `sin medidas a ${profile.slug}`).not.toBeNull();
+    const value = measured!;
+    expect(value.sheetVisible, `la hoja no se ve a ${profile.slug}`).toBe(true);
+    expect(value.smallTargets, `objetivos <44 px en partida real a ${profile.slug}`).toBe(0);
+    expect(value.overflow, `desbordamiento horizontal a ${profile.slug}`).toBeLessThanOrEqual(1);
+    expect(value.hitConfirm, `el centro de la confirmación no es el control a ${profile.slug}`).toBe(true);
+    expect(value.inViewport, `la confirmación sale del viewport a ${profile.slug}`).toBe(true);
+    expect(value.inScrollport, `la confirmación sale del scrollport a ${profile.slug}`).toBe(true);
+    // El pie debe ser fijo **y** seguir alcanzable tras desplazar la lista.
+    expect(value.footPosition).toBe('sticky');
+    const scrolled = await page.evaluate(() => {
+      const sheet = document.querySelector<HTMLElement>('[data-damage-window]');
+      const confirm = document.querySelector<HTMLElement>('[data-damage-confirm]');
+      if (!sheet || !confirm) return null;
+      let scrollport: HTMLElement | null = sheet.parentElement;
+      while (scrollport && scrollport !== document.body) {
+        const style = getComputedStyle(scrollport);
+        if (/(auto|scroll)/.test(style.overflowY) && scrollport.scrollHeight > scrollport.clientHeight) break;
+        scrollport = scrollport.parentElement;
+      }
+      const before = scrollport && scrollport !== document.body ? scrollport.scrollTop : window.scrollY;
+      if (scrollport && scrollport !== document.body) scrollport.scrollTop = scrollport.scrollHeight;
+      else window.scrollTo(0, document.documentElement.scrollHeight);
+      const after = scrollport && scrollport !== document.body ? scrollport.scrollTop : window.scrollY;
+      const rect = confirm.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      return {
+        moved: Math.round(after - before),
+        reachable: rect.bottom <= window.innerHeight + 1 && rect.top >= -1,
+        hit: Boolean(hit && (hit === confirm || confirm.contains(hit)))
+      };
+    });
+    expect(scrolled, `sin scroll medido a ${profile.slug}`).not.toBeNull();
+    expect(scrolled!.reachable, `la confirmación se pierde al desplazar a ${profile.slug}`).toBe(true);
+    expect(scrolled!.hit, `la confirmación queda tapada tras el scroll a ${profile.slug}`).toBe(true);
+    // `scrollIntoViewIfNeeded` sí desplaza: se registra cuánto, no se da por hecho.
+    const step = await page.evaluate(() => {
+      const sheet = document.querySelector<HTMLElement>('[data-damage-window]');
+      let scrollport: HTMLElement | null = sheet?.parentElement ?? null;
+      while (scrollport && scrollport !== document.body) {
+        const style = getComputedStyle(scrollport);
+        if (/(auto|scroll)/.test(style.overflowY) && scrollport.scrollHeight > scrollport.clientHeight) break;
+        scrollport = scrollport.parentElement;
+      }
+      const before = scrollport && scrollport !== document.body ? scrollport.scrollTop : window.scrollY;
+      return { before: Math.round(before), container: scrollport && scrollport !== document.body };
+    });
+    await page.locator('[data-damage-confirm]').scrollIntoViewIfNeeded();
+    const afterStep = await page.evaluate(() => {
+      const sheet = document.querySelector<HTMLElement>('[data-damage-window]');
+      let scrollport: HTMLElement | null = sheet?.parentElement ?? null;
+      while (scrollport && scrollport !== document.body) {
+        const style = getComputedStyle(scrollport);
+        if (/(auto|scroll)/.test(style.overflowY) && scrollport.scrollHeight > scrollport.clientHeight) break;
+        scrollport = scrollport.parentElement;
+      }
+      const after = scrollport && scrollport !== document.body ? scrollport.scrollTop : window.scrollY;
+      return Math.round(after);
+    });
+    rows.push({
+      viewport: profile.slug,
+      inViewport: value.inViewport,
+      inScrollport: value.inScrollport,
+      hitConfirm: value.hitConfirm,
+      footPosition: value.footPosition,
+      smallTargets: value.smallTargets,
+      overflow: value.overflow,
+      scrollDisplacement: afterStep - step.before,
+      scrollMoved: scrolled!.moved
+    });
+  }
+  notice('geometria-partida-real', { viewports: rows });
+  ROWS.push(...rows.map((row) => ({ group: 'real', ...row })));
+  expect(rows.every((row) => row.smallTargets === 0 && row.hitConfirm === true && Number(row.overflow) <= 1)).toBe(true);
+});
+
+test('arrollar sobre planeswalkers: la lealtad se cubre antes del controlador', async ({ page }, testInfo) => {
+  const opened = await openFixture(page, 'resolution-over-planeswalkers');
+  requireFixture('resolution-over-planeswalkers', opened);
+  const sheet = await readSheet(page);
+  test.skip(sheet.window !== 'AssignCombatDamage', 'la fixture no abre el reparto en este entorno');
+  const sheetEl = page.locator('[data-damage-window]');
+  expect(await sheetEl.getAttribute('data-damage-excess')).toBe('planeswalker');
+  expect(await sheetEl.getAttribute('data-damage-total-state')).toBe('published');
+  // La lealtad publicada (3) aparece como condición del derrame.
+  expect(await page.locator('[data-damage-row="controller"]').count()).toBe(1);
+  expect((await page.locator('[data-damage-row="controller"] .status').first().innerText())).toMatch(/lealtad/);
+
+  // 1) Derrame sin cubrir la lealtad: impedimento local, Phase no lo ve.
+  await typeAmount(page, sheet.rows[0].id, 2);
+  await typeAmount(page, 'trample', 1);
+  await typeAmount(page, 'controller', 3);
+  const wrong = await readSheet(page);
+  expect(wrong.confirmDisabled).toBe(true);
+  expect(wrong.issues.join(' ')).toMatch(/lealtad/);
+  const appliedBefore = await appliedOf(page);
+  const waitingBefore = await waitingOf(page);
+
+  // 2) Cubrir la lealtad y derramar el resto: el mismo borrador es confirmable.
+  await typeAmount(page, 'trample', 3);
+  await typeAmount(page, 'controller', 1);
+  const ready = await readSheet(page);
+  expect(ready.confirmDisabled, `no llega a confirmable: ${JSON.stringify(ready.issues)}`).toBe(false);
+  expect(await appliedOf(page)).toBe(appliedBefore);
+  expect(await waitingOf(page)).toBe(waitingBefore);
+  await clickAt(page, '[data-damage-confirm]');
+  await expect.poll(async () => `${await waitingOf(page)}/${await appliedOf(page)}`, { timeout: 20_000 })
+    .not.toBe(`${waitingBefore}/${appliedBefore}`);
+  const evidence = {
+    classification: 'engine',
+    waitingBefore,
+    waitingAfter: await waitingOf(page),
+    actionsApplied: [appliedBefore, await appliedOf(page)],
+    localGate: wrong.issues.join(' '),
+    distribution: ready.rows.map((row) => [row.id, row.value])
+  };
+  notice('over-planeswalkers', evidence);
+  ROWS.push({ group: 'engine', id: 'resolution-over-planeswalkers', ...evidence });
+  expect(evidence.actionsApplied[1]).toBeGreaterThan(appliedBefore);
+});
+
+test('arrollar normal sobre planeswalker: no hay daño al controlador', async ({ page }) => {
+  const opened = await openFixture(page, 'resolution-trample-planeswalker');
+  requireFixture('resolution-trample-planeswalker', opened);
+  const sheet = await readSheet(page);
+  test.skip(sheet.window !== 'AssignCombatDamage', 'la fixture no abre el reparto en este entorno');
+  const sheetEl = page.locator('[data-damage-window]');
+  // Atacar un planeswalker no basta para ofrecer el controlador.
+  expect(await page.locator('[data-damage-row="controller"]').count()).toBe(0);
+  expect(await sheetEl.getAttribute('data-damage-excess')).toBe('planeswalker');
+  const attribution = (await page.locator('[data-damage-destination]').first().innerText()).trim();
+  expect(attribution).toMatch(/exceso/i);
+  const appliedBefore = await appliedOf(page);
+  const waitingBefore = await waitingOf(page);
+  await typeAmount(page, sheet.rows[0].id, 2);
+  if (await page.locator('[data-damage-shortcut="trample-remainder"]').count()) {
+    await clickAt(page, '[data-damage-shortcut="trample-remainder"]');
+  }
+  const ready = await readSheet(page);
+  expect(ready.confirmDisabled, `no llega a confirmable: ${JSON.stringify(ready.issues)}`).toBe(false);
+  await clickAt(page, '[data-damage-confirm]');
+  await expect.poll(async () => `${await waitingOf(page)}/${await appliedOf(page)}`, { timeout: 20_000 })
+    .not.toBe(`${waitingBefore}/${appliedBefore}`);
+  const evidence = {
+    attribution,
+    distribution: ready.rows.map((row) => [row.id, row.value]),
+    actionsApplied: [appliedBefore, await appliedOf(page)]
+  };
+  notice('trample-planeswalker', evidence);
+  ROWS.push({ group: 'engine', id: 'resolution-trample-planeswalker', ...evidence });
+  expect(evidence.actionsApplied[1]).toBeGreaterThan(appliedBefore);
+});
+
+test('«como si no estuviera bloqueada»: cambiar de modo no despacha', async ({ page }) => {
+  const opened = await openFixture(page, 'resolution-as-though-unblocked');
+  requireFixture('resolution-as-though-unblocked', opened);
+  const sheet = await readSheet(page);
+  test.skip(sheet.modes.length < 2, 'la ventana no publica los dos modos');
+  const appliedBefore = await appliedOf(page);
+  const waitingBefore = await waitingOf(page);
+  await clickAt(page, '[data-damage-mode-option="AsThoughUnblocked"]');
+  const switched = await readSheet(page);
+  expect(switched.mode).toBe('AsThoughUnblocked');
+  // Sin filas, sin reparto pendiente y sin acción enviada.
+  expect(switched.rows).toEqual([]);
+  expect(switched.remaining).toBe(0);
+  expect(await appliedOf(page)).toBe(appliedBefore);
+  expect(await waitingOf(page)).toBe(waitingBefore);
+  expect(switched.confirmDisabled).toBe(false);
+  await clickAt(page, '[data-damage-confirm]');
+  await expect.poll(async () => `${await waitingOf(page)}/${await appliedOf(page)}`, { timeout: 20_000 })
+    .not.toBe(`${waitingBefore}/${appliedBefore}`);
+  const evidence = {
+    mode: switched.mode,
+    actionsApplied: [appliedBefore, await appliedOf(page)],
+    waitingAfter: await waitingOf(page)
+  };
+  notice('as-though-unblocked', evidence);
+  ROWS.push({ group: 'engine', id: 'resolution-as-though-unblocked', ...evidence });
+  expect(evidence.actionsApplied[1]).toBeGreaterThan(appliedBefore);
+});
+
 test('resumen de la certificación', () => {
   const executed = ROWS.filter((row) => row.group === 'engine' && !row.missing).length;
   const pending = ROWS.filter((row) => row.missing).length;
   const gallery = ROWS.filter((row) => row.group === 'gallery').length;
-  notice('resumen', { executed, pending, gallery });
+  const real = ROWS.filter((row) => row.group === 'real').length;
+  notice('resumen', { executed, pending, gallery, realGeometry: real });
   // El resumen no certifica: sólo publica cuánto se ejecutó y cuánto no.
   expect(ROWS.length).toBeGreaterThan(0);
 });

@@ -477,6 +477,325 @@ fn ux_combat_fixtures(out: &Path) {
     }
 }
 
+// ---- UX-COMBAT-RESOLUTION 1.1 · arrollar, planeswalker y total cero -------
+//
+// Escenarios canónicos de la ventana de reparto que faltaban: arrollar normal
+// sobre un planeswalker, «arrollar sobre planeswalkers» con derrame al
+// controlador, y el contrato del total normal **cero**. Todos se producen con
+// `GameScenario` + `GameRunner` (o, en el caso del cero, con la proyección de
+// Phase sobre una ventana real), y cada uno **afirma** lo que Phase publica
+// antes de escribir el fixture: si el pin deja de publicar `trample`,
+// `pw_loyalty` o `pw_controller`, el job Rust falla aquí y no en Chromium.
+
+const PLANESWALKER_ORACLE: &str =
+    "[+2]: Each player draws a card.\n[\u{2212}1]: Target player draws a card.\n[\u{2212}10]: Target player mills twenty cards.";
+
+/// Un 6/6 con arrollar (normal u «sobre planeswalkers») atacando un
+/// planeswalker del defensor, bloqueado por un 2/2. Con eso el exceso es 4 y el
+/// umbral letal de la bloqueadora es 2.
+fn trample_planeswalker_runner(
+    over_planeswalkers: bool,
+    loyalty: u32,
+) -> (GameRunner, ObjectId, ObjectId, ObjectId) {
+    let mut board = scenario();
+    let keyword = if over_planeswalkers {
+        Keyword::TrampleOverPlaneswalkers
+    } else {
+        Keyword::Trample
+    };
+    let attacker = board
+        .add_creature(
+            P0,
+            if over_planeswalkers {
+                "6/6 Arrolla sobre planeswalkers"
+            } else {
+                "6/6 Arrolla"
+            },
+            6,
+            6,
+        )
+        .with_keyword(keyword)
+        .id();
+    let blocker = board.add_vanilla(P1, 2, 2);
+    let walker = board
+        .add_planeswalker_from_oracle(P1, "Jace Beleren", "Jace", loyalty, PLANESWALKER_ORACLE)
+        .as_planeswalker_with_loyalty("Jace", loyalty)
+        .id();
+    let _held_by_attacker = board.add_card_to_hand(P0, "Carta de la mano de P0");
+    let _held_by_defender = board.add_card_to_hand(P1, "Carta de la mano de P1");
+    let mut runner = board.build();
+    runner.advance_to_combat();
+    let _ = drive_until(&mut runner, "DeclareAttackers", 8);
+    let _ = runner
+        .declare_attackers(&[(attacker, AttackTarget::Planeswalker(walker))])
+        .is_ok();
+    let _ = drive_until(&mut runner, "DeclareBlockers", 8);
+    let _ = runner.declare_blockers(&[(blocker, attacker)]).is_ok();
+    let _ = runner.combat_damage();
+    (runner, attacker, blocker, walker)
+}
+
+fn assign_normal(
+    runner: &mut GameRunner,
+    assignments: Vec<(ObjectId, u32)>,
+    trample_damage: u32,
+    controller_damage: u32,
+) -> Result<(), String> {
+    runner
+        .act(GameAction::AssignCombatDamage {
+            mode: CombatDamageAssignmentMode::Normal,
+            assignments,
+            trample_damage,
+            controller_damage,
+        })
+        .map(|_| ())
+        .map_err(|error| format!("{error:?}"))
+}
+
+fn ux_combat_resolution_fixtures(out: &Path) {
+    // 1 · Arrollar normal sobre un planeswalker: el exceso va al planeswalker
+    //     atacado, nunca a su controlador.
+    let (runner, attacker, blocker, walker) = trample_planeswalker_runner(false, 6);
+    let mut facts = damage_window_facts(&runner, P0);
+    facts["attacker"] = json!(attacker.0);
+    facts["blocker"] = json!(blocker.0);
+    facts["planeswalker"] = json!(walker.0);
+    combat_notice("resolution-trample-pw-facts", &facts);
+    assert_eq!(
+        facts.get("window"),
+        Some(&json!("AssignCombatDamage")),
+        "resolution-trample-pw: Phase no abrió el reparto normal: {facts}"
+    );
+    assert_eq!(
+        facts.get("prompt_trample"),
+        Some(&json!("Standard")),
+        "resolution-trample-pw: el pin dejó de distinguir el arrollar normal: {facts}"
+    );
+    assert_eq!(
+        facts.get("prompt_pw_loyalty"),
+        Some(&Value::Null),
+        "resolution-trample-pw: el arrollar normal no debe publicar umbral de lealtad: {facts}"
+    );
+    assert_eq!(
+        facts.get("prompt_pw_controller"),
+        Some(&Value::Null),
+        "resolution-trample-pw: el arrollar normal no debe publicar controlador: {facts}"
+    );
+    combat_fixture(
+        out,
+        "resolution-trample-planeswalker",
+        runner,
+        json!({
+            "attacker": attacker.0, "blocker": blocker.0, "planeswalker": walker.0,
+            "expect": { "trample": "Standard", "excessTo": "planeswalker", "controllerOffered": false }
+        }),
+    );
+
+    // Probes: el exceso al planeswalker se acepta; el controlador no existe.
+    let (mut probe, _attacker, probe_blocker, probe_walker) = trample_planeswalker_runner(false, 6);
+    let started = (format!("{:?}", probe.state().phase), window_tag(&probe.state().waiting_for));
+    let to_planeswalker = assign_normal(&mut probe, vec![(probe_blocker, 2)], 4, 0);
+    let loyalty_after = probe.state().objects.get(&probe_walker).and_then(|o| o.loyalty);
+    let advanced = (format!("{:?}", probe.state().phase), window_tag(&probe.state().waiting_for)) != started;
+    let standard_probe = json!({
+        "windowBefore": started.1,
+        "excessToPlaneswalker": to_planeswalker.is_ok(),
+        "error": to_planeswalker.as_ref().err(),
+        "advanced": advanced,
+        "loyaltyAfter": loyalty_after,
+    });
+    combat_notice("resolution-trample-pw-excess", &standard_probe);
+    assert_eq!(
+        standard_probe.get("excessToPlaneswalker"),
+        Some(&json!(true)),
+        "resolution-trample-pw: Phase rechazó el exceso al planeswalker: {standard_probe}"
+    );
+    assert_eq!(
+        standard_probe.get("loyaltyAfter"),
+        Some(&json!(2)),
+        "resolution-trample-pw: la lealtad no bajó por el exceso: {standard_probe}"
+    );
+
+    let (mut ctrl, _attacker, ctrl_blocker, _walker) = trample_planeswalker_runner(false, 6);
+    let controller_refused = assign_normal(&mut ctrl, vec![(ctrl_blocker, 2)], 3, 1);
+    let ctrl_facts = json!({
+        "accepted": controller_refused.is_ok(),
+        "error": controller_refused.as_ref().err(),
+    });
+    combat_notice("resolution-trample-pw-controller", &ctrl_facts);
+    assert_eq!(
+        ctrl_facts.get("accepted"),
+        Some(&json!(false)),
+        "resolution-trample-pw: Phase aceptó daño al controlador con arrollar normal: {ctrl_facts}"
+    );
+
+    // 2 · Arrollar sobre planeswalkers: umbral de lealtad publicado y derrame
+    //     al controlador sólo después de cubrirlo.
+    let (runner, attacker, blocker, walker) = trample_planeswalker_runner(true, 3);
+    let mut facts = damage_window_facts(&runner, P0);
+    facts["attacker"] = json!(attacker.0);
+    facts["blocker"] = json!(blocker.0);
+    facts["planeswalker"] = json!(walker.0);
+    combat_notice("resolution-over-pw-facts", &facts);
+    assert_eq!(
+        facts.get("prompt_trample"),
+        Some(&json!("OverPlaneswalkers")),
+        "resolution-over-pw: el pin dejó de publicar la variante de arrollar: {facts}"
+    );
+    assert_eq!(
+        facts.get("prompt_pw_loyalty"),
+        Some(&json!(3)),
+        "resolution-over-pw: falta el umbral de lealtad publicado: {facts}"
+    );
+    assert_eq!(
+        facts.get("prompt_pw_controller"),
+        Some(&json!(P1.0)),
+        "resolution-over-pw: falta el controlador publicado: {facts}"
+    );
+    combat_fixture(
+        out,
+        "resolution-over-planeswalkers",
+        runner,
+        json!({
+            "attacker": attacker.0, "blocker": blocker.0, "planeswalker": walker.0,
+            "expect": { "trample": "OverPlaneswalkers", "loyalty": 3, "controller": P1.0 }
+        }),
+    );
+
+    // Probe A: el controlador antes de cubrir la lealtad se rechaza.
+    let (mut short, _attacker, short_blocker, _walker) = trample_planeswalker_runner(true, 3);
+    let short_of_loyalty = assign_normal(&mut short, vec![(short_blocker, 2)], 1, 3);
+    let short_facts = json!({
+        "accepted": short_of_loyalty.is_ok(),
+        "error": short_of_loyalty.as_ref().err(),
+    });
+    combat_notice("resolution-over-pw-short-loyalty", &short_facts);
+    assert_eq!(
+        short_facts.get("accepted"),
+        Some(&json!(false)),
+        "resolution-over-pw: Phase aceptó el derrame sin cubrir la lealtad: {short_facts}"
+    );
+
+    // Probe B: cubrir la lealtad y derramar el resto al controlador se acepta.
+    let (mut spill, _attacker, spill_blocker, spill_walker) = trample_planeswalker_runner(true, 3);
+    let started = (format!("{:?}", spill.state().phase), window_tag(&spill.state().waiting_for));
+    let spill_outcome = assign_normal(&mut spill, vec![(spill_blocker, 2)], 3, 1);
+    let claimed = (
+        (format!("{:?}", spill.state().phase), window_tag(&spill.state().waiting_for)) != started,
+        spill.state().players.iter().find(|p| p.id == P1).map(|p| p.life),
+        spill
+            .state()
+            .objects
+            .get(&spill_walker)
+            .map(|o| format!("{:?}", o.zone)),
+    );
+    let spill_facts = json!({
+        "accepted": spill_outcome.is_ok(),
+        "error": spill_outcome.as_ref().err(),
+        "advanced": claimed.0,
+        "lifeP1": claimed.1,
+        "planeswalkerZone": claimed.2,
+    });
+    combat_notice("resolution-over-pw-spill", &spill_facts);
+    assert_eq!(
+        spill_facts.get("accepted"),
+        Some(&json!(true)),
+        "resolution-over-pw: Phase rechazó el derrame legal al controlador: {spill_facts}"
+    );
+    assert_eq!(
+        spill_facts.get("lifeP1"),
+        Some(&json!(19)),
+        "resolution-over-pw: el controlador no perdió la vida del derrame: {spill_facts}"
+    );
+
+    // 3 · AsThoughUnblocked: Phase ofrece los dos modos en la misma ventana y
+    //     la acción de ese modo no lleva reparto ni exceso.
+    let (runner, unblocked_attacker, unblocked_blocker) = as_though_unblocked_runner();
+    let mut atu_facts = damage_window_facts(&runner, P0);
+    atu_facts["attacker"] = json!(unblocked_attacker.0);
+    atu_facts["blocker"] = json!(unblocked_blocker.0);
+    combat_notice("resolution-atu-facts", &atu_facts);
+    assert_eq!(
+        atu_facts.get("prompt_modes"),
+        Some(&json!(["Normal", "AsThoughUnblocked"])),
+        "resolution-atu: Phase no ofrece los dos modos: {atu_facts}"
+    );
+    assert_eq!(
+        atu_facts.get("published_normal_total"),
+        Some(&json!(7)),
+        "resolution-atu: el total normal publicado no es la fuerza del atacante: {atu_facts}"
+    );
+    combat_fixture(
+        out,
+        "resolution-as-though-unblocked",
+        runner,
+        json!({
+            "attacker": unblocked_attacker.0, "blocker": unblocked_blocker.0,
+            "expect": { "modes": ["Normal", "AsThoughUnblocked"], "normalTotal": 7 }
+        }),
+    );
+
+    let (mut atu, _attacker, _blocker) = as_though_unblocked_runner();
+    let atu_outcome = atu
+        .act(GameAction::AssignCombatDamage {
+            mode: CombatDamageAssignmentMode::AsThoughUnblocked,
+            assignments: Vec::new(),
+            trample_damage: 0,
+            controller_damage: 0,
+        })
+        .map(|_| ())
+        .map_err(|error| format!("{error:?}"));
+    let atu_result = json!({
+        "accepted": atu_outcome.is_ok(),
+        "error": atu_outcome.as_ref().err(),
+        "lifeP1": atu.state().players.iter().find(|p| p.id == P1).map(|p| p.life),
+        "markedBlocker": atu.state().objects.get(&_blocker).map(|o| o.damage_marked),
+    });
+    combat_notice("resolution-atu-executed", &atu_result);
+    assert_eq!(
+        atu_result.get("accepted"),
+        Some(&json!(true)),
+        "resolution-atu: Phase rechazó el modo «como si no estuviera bloqueada»: {atu_result}"
+    );
+    assert_eq!(
+        atu_result.get("lifeP1"),
+        Some(&json!(13)),
+        "resolution-atu: el daño no llegó al defensor: {atu_result}"
+    );
+
+    // 4 · Total normal cero: contrato de la proyección, no una partida.
+    //     Un atacante con fuerza 0 no reparte (`power == 0` se salta) y un
+    //     atacante bloqueado sin bloqueadoras no abre ventana, así que la
+    //     partida no puede producir esta ventana: lo que sí se puede afirmar es
+    //     qué publica Phase si la ventana llega sin bloqueadoras, que es 0 —y no
+    //     la fuerza—. Se prueba sobre una ventana real, proyectada por Phase.
+    let (fresh, _attacker, _blocker_a, _blocker_b) = multi_block_runner();
+    let mut patched: GameState =
+        serde_json::from_value(serde_json::to_value(fresh.state()).expect("state json"))
+            .expect("state round-trip");
+    if let WaitingFor::AssignCombatDamage {
+        blockers, trample, ..
+    } = &mut patched.waiting_for
+    {
+        blockers.clear();
+        *trample = None;
+    }
+    let views = engine::game::derived_views::derive_filtered_views(&patched, &patched, Some(P0));
+    let zero = json!({
+        "published_normal_total": views.combat_damage_normal_total,
+        "prompt_total": 6,
+        "window": window_tag(&patched.waiting_for),
+        "play_reachable": false,
+        "why": "un atacante con fuerza 0 no reparte y un atacante bloqueado sin bloqueadoras no abre ventana",
+    });
+    combat_notice("resolution-zero-total", &zero);
+    assert_eq!(
+        zero.get("published_normal_total"),
+        Some(&json!(0)),
+        "resolution-zero-total: Phase no publica el cero del total normal: {zero}"
+    );
+}
+
 // ---- UX-COMBAT-DECLARATION 1.2 · fixtures canónicos ---------------------
 //
 // Los `combat-live-*` no parchean nada: `GameScenario` pone las cartas, el turno
@@ -925,6 +1244,12 @@ fn damage_window_facts(runner: &GameRunner, viewer: PlayerId) -> Value {
         "prompt_blockers": data.get("blockers"),
         "prompt_modes": data.get("assignment_modes"),
         "prompt_trample": data.get("trample"),
+        // RESOLUTION 1.1 §B: la variante de arrollar y el derrame al controlador
+        // se leen del prompt; el destino vivo, de la proyección.
+        "prompt_attack_target": data.get("attack_target"),
+        "prompt_pw_loyalty": data.get("pw_loyalty"),
+        "prompt_pw_controller": data.get("pw_controller"),
+        "derived_attack_targets": serde_json::to_value(&views.attack_targets).unwrap_or(Value::Null),
         "published_normal_total": views.combat_damage_normal_total,
     })
 }
@@ -1552,6 +1877,7 @@ fn main() {
 
     // ---- UX-COMBAT (fase 3) ---------------------------------------------
     // Ventanas de combate reales y sus pares proyectados al otro asiento.
+    ux_combat_resolution_fixtures(out);
     ux_combat_fixtures(out);
     // UX-COMBAT-DECLARATION 1.2 · contratos producidos por Phase, sin parches.
     ux_combat_canonical_fixtures(out);

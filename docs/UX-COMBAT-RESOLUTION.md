@@ -1,4 +1,4 @@
-# UX-COMBAT-RESOLUTION 1.0 — resolución del daño de combate
+# UX-COMBAT-RESOLUTION 1.0 / 1.1 — resolución del daño de combate
 
 Entrega sobre `main` certificado (`ce0511ef`, pin Phase `3a8a5db3`, 0.139.0, wire 19),
 independiente de UP-141 y **sin fusionar**. Sustituye la lista de candidatos de
@@ -263,3 +263,137 @@ escenarios de DECLARATION 1.2 conservados.
    de decisión real el contenedor es propio.
 4. No se tocó el registro de la partida ni la pila: las transiciones posteriores
    (daño, muertes, disparos) se leen, no se rediseñan.
+
+## 9. RESOLUTION 1.1 — completitud del contrato e integridad de la interacción
+
+La versión 1.0 certificó que la hoja mueve el reparto correcto en las ventanas
+que ya existían. 1.1 cierra los huecos que 1.0 dejó por escrito en §8, con el
+mismo principio: **la interfaz no calcula reglas, lee lo que Phase publica**.
+
+### §A · Total publicado, cero y ausente
+
+`publishedDamageTotal()` dejó de tener respaldo. Antes devolvía
+`data.total_damage ?? 0` cuando el pin no publicaba el derivado; eso mezclaba
+tres cosas distintas. Ahora:
+
+| Estado | Origen | Efecto en el editor |
+| --- | --- | --- |
+| Total normal **positivo** | `derived.combat_damage_normal_total` | se confirma contra ese número |
+| Total normal **cero** | el mismo campo, con `0` | reparto vacío confirmable; el cero **no** es «ausente» |
+| Total normal **ausente** | el campo falta o no es número | `no-total`: no se confirma por aritmética propia |
+| Fuerza publicada | `data.total_damage` | se muestra como fuerza; **nunca** sustituye al total |
+| Total propio de `AssignBlockerDamage` | `data.total_damage` de esa ventana | total de la bloqueadora, sin dimensión de arrollar |
+
+Regresiones: `combat.test.ts` (el número de Phase manda, también 0; sin número
+no se interpreta) y `resolution.test.ts` §A, que prueba **`AssignCombatDamage`
+sin el campo derivado** —no sólo `AssignBlockerDamage`, que tiene otro total—.
+
+### §B · Arrollar tipado y destinos efectivos
+
+`TrampleKind` del pin (`Standard` / `OverPlaneswalkers`) se conserva en la
+ventana junto con `pw_loyalty`, `pw_controller`, el destino **vivo** publicado en
+`derived.attack_targets` y el destino declarado en el prompt. Con eso:
+
+1. el destino del exceso sale de `resolve_damage_target`: jugador, planeswalker
+   o **battle** —un battle es un permanente y nunca se etiqueta como jugador—;
+2. si el atacante ya no apunta a nada, no hay exceso: la única excepción es
+   `OverPlaneswalkers` sobre un planeswalker, que conserva al jugador defensor
+   (CR 702.19e); no se inventa destinatario;
+3. atacar un planeswalker **no** basta para ofrecer el controlador: se exigen
+   `OverPlaneswalkers`, planeswalker declarado, controlador publicado y lealtad
+   publicada;
+4. el derrame exige cubrir antes la lealtad publicada;
+5. el mínimo letal de cada bloqueadora sólo condiciona el exceso
+   (CR 702.19b), sin imponer orden (Foundations 2024).
+
+### §C · Ancla original del borrador
+
+`beginDamageDraft()` captura el ancla **al crear el borrador** —partida, asiento,
+actor publicado, revisión, tipo de ventana e identidad— y esa ancla viaja hasta
+el límite de envío. `submitDamageAssignment()` ya no construye el ancla con el
+snapshot del momento: detecta cambio de partida, de asiento, de tipo de ventana,
+de revisión y de identidad aunque `waiting_for_identity` coincida. Un reparto en
+vuelo no se duplica.
+
+Pruebas de **ciclo de sesión** (`damage-session.test.ts`): importa la clase
+`GameSession` real con un `EngineClient` falso y ejecuta el flujo de producción —
+doble confirmación antes de la primera respuesta, borrador de ventana anterior,
+otra ventana del mismo tipo, cambio de partida con identidad coincidente, cambio
+de asiento, rechazo real que conserva el borrador y se corrige, y respuesta
+aceptada seguida de una asignación nueva.
+
+### §D · La sugerencia pasa por el mismo predicado
+
+`draftFromSuggestion()` convierte la sugerencia en un borrador con la misma
+forma que el manual (destinos publicados, enteros no negativos, sin duplicados) y
+`suggestionFits()` lo pasa por **el mismo** `draftIssues` que usa el editor. Se
+rechazan destinos desconocidos o repetidos, importes inválidos, sumas de otra
+ventana, exceso sin arrollar y controlador no permitido. Si no hay sugerencia
+válida, el editor manual sigue disponible; la sugerencia nunca confirma.
+
+### §E · Escenarios canónicos añadidos (`e2e_scenarios.rs`)
+
+`ux_combat_resolution_fixtures()` produce y **afirma** antes de serializar:
+
+| Fixture | Ventana | Hecho afirmado |
+| --- | --- | --- |
+| `resolution-trample-planeswalker` | `AssignCombatDamage` | `trample: "Standard"`, sin `pw_loyalty` ni `pw_controller`; el exceso va al planeswalker (lealtad 6→2) y el controlador se rechaza |
+| `resolution-over-planeswalkers` | `AssignCombatDamage` | `trample: "OverPlaneswalkers"`, `pw_loyalty: 3`, `pw_controller: P1`; derrame sin cubrir lealtad rechazado; `3+1` aceptado y P1 pierde 1 vida |
+| `resolution-as-though-unblocked` | `AssignCombatDamage` | modos `Normal` y `AsThoughUnblocked`; el modo alternativo se ejecuta y hace 7 al defensor |
+| `resolution-zero-total` (probe, sin fixture) | proyección | con la ventana sin bloqueadoras, Phase publica `0` y no la fuerza |
+
+Los doce casos de la misión se cubren así: reparto libre 6+0 / 4+2 y no letal
+(probes existentes de `ux_combat_damage_probe` + editor en Chromium), total cero
+(§A en modelo, proyección en Rust: **la partida no abre esa ventana**, porque
+`power == 0` se salta y un atacante bloqueado sin bloqueadoras no es
+interactivo), `AsThoughUnblocked`, cambio de modo sin despacho, arrollar normal
+sobre planeswalker y `OverPlaneswalkers` con y sin lealtad cubierta. El destino
+que abandonó el combate y la pausa de reemplazo wire 19 no se pueden producir
+desde una partida en este pin: quedan como deuda declarada, con la regla leída en
+el código del motor y cubierta por el modelo.
+
+### §F · Rechazos y corrección
+
+`damageNotice` muestra el rechazo tal cual; el editor conserva el borrador, el
+ancla sigue viva y la corrección se reenvía (probado en sesión: segundo envío con
+otro reparto, aceptado). La hoja anuncia éxito **sólo** cuando el despacho
+devuelve `accepted`. No se añadió ningún «deshacer»: una acción aplicada no se
+revierte desde el editor.
+
+### §G · Interacción y geometría sobre una partida real
+
+`partida real: geometría y alcance en los ocho viewports` abre
+`combat-multi-block` y, en cada viewport, mide intersección real con viewport y
+scrollport, `elementFromPoint` sobre la confirmación, `position` del pie, que la
+confirmación siga alcanzable **tras desplazar** la lista, objetivos < 44 px,
+desbordamiento horizontal y el desplazamiento que introduce
+`scrollIntoViewIfNeeded` (se registra, no se da por hecho).
+
+### §H · Refinamiento visual acotado
+
+Cada destino muestra nombre, estadísticas cuando existen y su mínimo letal; el
+importe es la cifra dominante de la fila; «Resto a …» nombra el destino; el
+controlador aparece con la lealtad que hay que cubrir; los mensajes no dicen
+«faltan -2» (el exceso se informa como «Te pasas por N»); cuando no hay destino
+vivo no se afirma que el daño llegará al defensor, se dice que Phase no publica
+destino. La hoja no se rediseñó.
+
+### §I · TECH-CI
+
+`scripts/derive-damage-resolution-fixtures.ts` escribe en
+`.cache/combat-resolution/` y **no** participa en los gates ni genera fixtures
+canónicas: es evidencia diagnóstica declarada. `engine:verify` reconcilia el
+histórico «6/6» con lo que el script hace hoy: recorre **cinco** árboles
+vendorizados (`crates/phase-engine/src`, `phase-ast/src`, `phase-ast/data`,
+`phase-parser/src`, `phase-engine/data`) y añade una comprobación de cabecera con
+el commit del pin; la suma es la que se contaba como 6. No hay una sexta
+comprobación oculta ni una cacheada: el script recalcula cada sha256 en cada
+ejecución. No se cachean artefactos del generador TS.
+
+### §J · Gates con este árbol
+
+`bun test src/lib` **1012** pruebas / 0 fallos (antes 997: +39 del modelo y +9 de
+ciclo de sesión menos duplicados) · `bun run check` 0 errores / 2 avisos
+preexistentes · `engine:verify` 6/6 · superficies DECLARATION, TARGETING, STACK,
+PRIORITY, DECISION y las diez selecciones Phase sin cambios · sin dependencias
+nuevas, sin actualizar Phase.
