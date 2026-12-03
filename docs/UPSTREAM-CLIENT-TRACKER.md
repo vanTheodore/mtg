@@ -254,6 +254,14 @@ cerró con el merge de **PR #99** (`0a2c30e`, padres `9042e0b` + `a9abdb1`): dos
 commits, cuatro archivos, sin cambio de producto — tres documentos y un test
 diagnóstico. `Mesa CI` del HEAD exacto `a9abdb1`: **15/15**.
 
+Certificación de `main` tras el merge (run `47034380013`, intento 3): **15/15**.
+Los intentos 1 y 2 fallaron en **dos pruebas Chromium distintas** (una aserción de
+44 px y un *timeout* de checkpoint) sobre un árbol idéntico al que había pasado
+15/15 en el PR; se declara inestabilidad del banco, no regresión, y no se oculta.
+`Phase source regressions` `47034391847`: nueve selecciones, **1 830 ejecutadas /
+1 830 aprobadas**. Windows smoke `47039895949`: success con la descarga y
+verificación del WASM del mismo HEAD.
+
 Dos afirmaciones se corrigieron antes de fusionar, y quedan corregidas aquí:
 
 - **RC-4 avanza sólo en su parte diagnóstica.** `damage-fixture-contract.test.ts`
