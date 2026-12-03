@@ -1,19 +1,26 @@
 import { describe, expect, test } from 'bun:test';
 
 /**
- * UP-CLIENT-AUDIT 1.0 — prueba **diagnóstica**, no de conducta.
+ * UP-CLIENT-AUDIT 1.0 — prueba **diagnóstica sobre los datos**, no de conducta.
  *
  * `fixtures/adapter-contract/combat_damage_submissions.json` es el banco canónico
- * del reparto de daño: cuatro tableros impresos que el cliente oficial de Phase
- * usa para exigir que **cada modo ofrecido** funcione en **cada** tablero. El
- * fichero lo comparte el motor (lo lee `adapter_contract_fixtures.rs`), así que si
- * el pin cambia su forma, este test lo dice antes que nadie y sin depender de una
- * corrida de Rust.
+ * del reparto de daño: cuatro tableros impresos con la ventana que el motor abre y
+ * los casos que declara. El fichero lo comparte el motor (lo lee
+ * `adapter_contract_fixtures.rs`), así que si el pin cambia su forma, este test lo
+ * dice sin depender de una corrida de Rust.
  *
- * Lo que **no** es: no prueba que `DamageAssignment.svelte` sepa editar esos
- * tableros. Hoy sólo nombra las distribuciones que publica el motor; la
- * certificación de la hoja es de UX-COMBAT-RESOLUTION (ver
- * `docs/UX-COMBAT-RESOLUTION-PROPOSAL.md` §2.7 y §4).
+ * Alcance exacto, para no venderlo de más:
+ *
+ * - **Comprueba** que la fixture declara los cuatro tableros, de qué tipo es cada
+ *   ventana, qué modos ofrece cada una y qué casos declara por modo.
+ * - **No comprueba** que un caso se ejecute bien: que una lista de casos *nombre*
+ *   un modo no demuestra que el motor acepte ese envío ni que la hoja sepa
+ *   componerlo. La certificación funcional es de **UX-COMBAT-RESOLUTION**
+ *   (`docs/UX-COMBAT-RESOLUTION-PROPOSAL.md` §4) y hoy **no existe**.
+ * - **No cubre** `AssignBlockerDamage`: los cuatro tableros son
+ *   `AssignCombatDamage` —incluido el que se llama `bandingBlocker`, cuyo nombre
+ *   alude a banding pero cuya ventana es la del atacante—, así que la división de
+ *   bloqueadora sigue **sin escenario canónico propio** (RC-1, §4).
  */
 
 type Mode = 'Normal' | 'AsThoughUnblocked';
@@ -35,12 +42,17 @@ interface Prompt {
   };
 }
 
+interface Case {
+  action: { type: string; data: { mode?: Mode; assignments?: [number, number][]; trample_damage?: number; controller_damage?: number } };
+  submission?: { interactionId?: string; response?: { type: string; data?: Record<string, unknown> } };
+}
+
 interface Board {
   board: string;
   prompt: Prompt;
-  responseSpec?: unknown;
+  responseSpec?: { type: string; data?: { total?: number; modes?: string[]; confirm?: string } };
   candidateIds?: number[];
-  cases?: unknown[];
+  cases?: Case[];
 }
 
 const boards = (await Bun.file(
@@ -91,22 +103,46 @@ describe('contrato de la fixture canónica de reparto de daño', () => {
     expect(prompt.data.assignment_modes).toContain('AsThoughUnblocked');
   });
 
-  test('bandingBlocker: la división de bloqueadora también lista sus modos', () => {
+  test('bandingBlocker: pese al nombre, es una ventana del **atacante** con letal 1', () => {
     const { prompt } = byName('bandingBlocker');
+    expect(prompt.type).toBe('AssignCombatDamage');
     expect(prompt.data.assignment_modes).toEqual(['Normal', 'AsThoughUnblocked']);
     expect(prompt.data.blockers?.[0]?.lethal_minimum).toBe(1);
   });
 
-  test('todo modo ofrecido en un tablero tiene su caso declarado', () => {
-    // El test de referencia del cliente oficial exige cobertura por modo y tablero.
-    // Aquí sólo se comprueba que la fixture lo declara: si un modo se ofrece sin
-    // caso, el banco de pruebas de la hoja no podría exigirlo.
+  test('los cuatro tableros son ventanas del atacante: no hay escenario de división de bloqueadora', () => {
+    // El nombre `bandingBlocker` alude a banding, no al tipo de ventana. Medido en
+    // el pin: los cuatro son `AssignCombatDamage`. Se afirma a propósito, para que
+    // nadie lea la fixture como cobertura de `AssignBlockerDamage`: ese escenario
+    // canónico sigue pendiente (RC-1).
+    expect(boards.map((board) => board.prompt.type)).toEqual([
+      'AssignCombatDamage',
+      'AssignCombatDamage',
+      'AssignCombatDamage',
+      'AssignCombatDamage'
+    ]);
+    expect(boards.some((board) => board.prompt.type === 'AssignBlockerDamage')).toBe(false);
+  });
+
+  test('cada modo ofrecido tiene al menos un caso declarado (declaración, no ejecución)', () => {
+    // Estructural, no una búsqueda de texto: se leen los `action.data.mode` de los
+    // casos y se comparan con los modos que la ventana ofrece. Que el caso exista
+    // NO demuestra que el motor lo acepte; sólo que el banco de pruebas lo declara.
     for (const board of boards) {
-      const modes = board.prompt.data.assignment_modes ?? ['Normal'];
-      const declared = JSON.stringify(board.cases ?? []);
-      for (const mode of modes) {
-        expect(declared).toContain(mode);
+      const offered = board.prompt.data.assignment_modes ?? ['Normal'];
+      const declared = new Set((board.cases ?? []).map((entry) => entry.action.data.mode));
+      for (const mode of offered) {
+        expect(declared.has(mode)).toBe(true);
       }
+      expect(declared.size).toBe(offered.length);
     }
+  });
+
+  test('responseSpec declara el total que el modo normal debe sumar, el cero incluido', () => {
+    const totals = boards.map((board) => board.responseSpec?.data?.total);
+    expect(totals).toEqual([2, 2, 0, 2]);
+    const lastBlockerGone = byName('lastBlockerGone');
+    expect(lastBlockerGone.responseSpec?.data?.total).toBe(0);
+    expect(lastBlockerGone.prompt.data.blockers).toEqual([]);
   });
 });

@@ -133,14 +133,18 @@ y estas garantías entran en la propuesta. No se copia código: se copian las
    el cliente oficial. En Mesa, `DamageAssignment.svelte` pinta sus botones a
    **32 px** y la matriz de `ux-combat-windows.spec.ts` ya **registra** `sub44`
    sin exigirlo: es el defecto medido que esta iniciativa cierra, no una opinión.
-10. **Los cuatro tableros canónicos son el banco de pruebas.**
-    `fixtures/adapter-contract/combat_damage_submissions.json` trae
+10. **Los cuatro tableros canónicos son el banco de pruebas — y ninguno es de
+    bloqueadora.** `fixtures/adapter-contract/combat_damage_submissions.json` trae
     `loneWolfBlocked` (2 de daño, letal 4: reparto no letal), `bearsDoubleBlocked`
-    (dos bloqueadoras, sólo `Normal`), `lastBlockerGone` (sin bloqueadoras, dos
-    modos: la vía neutral) y `bandingBlocker` (división de bloqueadora). El test de
-    referencia exige que **cada modo ofrecido** funcione en **cada** tablero. Hoy
-    Mesa sólo los usa desde Rust (`adapter_contract_fixtures.rs`); la propuesta los
-    convierte en la base de las pruebas de la hoja.
+    (dos bloqueadoras, sólo `Normal`), `lastBlockerGone` (sin bloqueadoras, total
+    publicado **0**, dos modos: la vía neutral) y `bandingBlocker` (letal 1, dos
+    modos). Los **cuatro** son `AssignCombatDamage`: `bandingBlocker` alude a
+    banding en el nombre y su ventana es la del atacante, así que **no** demuestra
+    la división de bloqueadora. El test de referencia exige que **cada modo
+    ofrecido** funcione en **cada** tablero; hoy Mesa los usa sólo desde Rust, y
+    `damage-fixture-contract.test.ts` (UP-CLIENT-AUDIT) ya comprueba su forma —
+    declaración, no ejecución. El escenario canónico de `AssignBlockerDamage` hay
+    que **crearlo** (§4).
 
 ## 3 · Diseño propuesto
 
@@ -218,7 +222,11 @@ Banco canónico obligatorio: los cuatro tableros de
 `fixtures/adapter-contract/combat_damage_submissions.json` (`loneWolfBlocked`,
 `bearsDoubleBlocked`, `lastBlockerGone`, `bandingBlocker`), cada uno con **todos**
 los modos que ofrece, y la sugerencia del motor aplicada y confirmada en los dos
-tableros de arrollar.
+tableros de arrollar. **Falta uno**: los cuatro son `AssignCombatDamage`, así que
+`AssignBlockerDamage` (banding, CR 510.1e) necesita su propio escenario canónico —
+dos atacantes bloqueados por una bloqueadora, reparto libre que sume
+`total_damage` sin mínimos letales— generado por el generador y afirmado por él,
+no derivado de un tablero del atacante.
 
 Casos obligatorios (corregidos tras el *Foundations* de 2024): reparto **libre**
 aceptado aunque no asigne letal primero; rechazo cuando la suma no es el total
