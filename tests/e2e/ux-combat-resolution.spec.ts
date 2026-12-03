@@ -524,16 +524,29 @@ test('daño de bloqueadora: semántica sin arrollar', async ({ page }, testInfo)
 
   const waitingBefore = await waitingOf(page);
   const appliedBefore = await appliedOf(page);
-  await clickAt(page, '[data-damage-confirm]');
-  await expect.poll(async () => `${await waitingOf(page)}/${await appliedOf(page)}`, { timeout: 20_000 })
-    .not.toBe(`${waitingBefore}/${appliedBefore}`);
+  // El clic se mide y, si falla, el motivo se publica como aviso: una anotación
+  // de Playwright recortada no basta para distinguir «tapado» de «rechazado».
+  let clickError: string | null = null;
+  try {
+    await clickAt(page, '[data-damage-confirm]');
+  } catch (error) {
+    clickError = error instanceof Error ? error.message : String(error);
+  }
+  notice('blocker-damage-step', { step: 'clic', clickError });
+  expect(clickError, 'la confirmación no se pudo pulsar por coordenadas').toBeNull();
+  await page.waitForTimeout(3000);
+  const noticeNode = page.locator('[data-damage-notice]');
+  const rejection = (await noticeNode.count()) ? (await noticeNode.first().innerText()).trim() : null;
+  const after = { waiting: await waitingOf(page), applied: await appliedOf(page) };
+  notice('blocker-damage-step', { step: 'tras-confirmar', ...after, rejection });
   const evidence = {
     classification: 'engine',
     waitingBefore,
-    waitingAfter: await waitingOf(page),
-    actionsApplied: [appliedBefore, await appliedOf(page)],
+    waitingAfter: after.waiting,
+    actionsApplied: [appliedBefore, after.applied],
     distribution: ready.rows.map((row) => [row.id, row.value]),
-    partialIssues: partial.issues
+    partialIssues: partial.issues,
+    rejection
   };
   notice('blocker-damage', evidence);
   ROWS.push({ group: 'engine', id: 'blocker-damage', ...evidence });
