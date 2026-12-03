@@ -279,10 +279,25 @@ Dos afirmaciones se corrigieron antes de fusionar, y quedan corregidas aquí:
 
 ### 7.2 UP-141 (`3a8a5db3`)
 
-| Superficie | Commits | Estado en Mesa | Evidencia |
-| --- | --- | --- | --- |
-| Impresiones y acabados de comandantes | #11700 | **no aplicable hoy** | el crate WASM de Mesa no expone `get_face_by_name`; `resolve_deck_list` / `load_and_hydrate_decks` ya usan `round_trip_name` internamente; no hay UI que elija impresión |
-| Contratos de decisión compleja | #11703, #11501, #11714, #11730 | **verificados** | selección `mesa_phase_up141`: `plumb_*`, `liberated_livestock_*`, `aura_explicit_host_entry_legality`, `for_each_player_choose_target_group`, `colfenors_urn` |
-| Datos derivados nuevos | #11730 (`data/mtgjson`), fichas en #11719, #11530, #11501, #11714 | **adaptados parcialmente** | `test_fixture.json` refrescado desde el pin; 30 fichas del catálogo de integración (24 altas, 6 refrescos); el resto es deuda declarada |
-| Correcciones de presentación ligadas a reglas | #11691 (ventana de reparto), #11565 (pausas de reemplazo) | **pendiente** | `docs/UX-COMBAT-RESOLUTION-PROPOSAL.md` revalidada contra el pin: ninguna forma de ventana cambia; el reanudado tras pausa sí, y exige prueba cuando la hoja exista |
-| Archenemy Commander | #11566 | **fuera de alcance** | medido: el commit sólo publica `client/public/changelog*.json` y `scripts/changelog/state.json`; ningún código importable |
+Cuatro niveles, y una fila sólo sube un nivel cuando hay evidencia de ese nivel:
+**contrato** (lo que Phase produce), **modelo** (lo que Mesa representa y prueba
+en TypeScript), **acción aceptada** (el motor acepta el envío exacto) e
+**interacción** (una persona completa la decisión en Chromium real).
+
+| Superficie | Commits | Contrato | Modelo | Acción aceptada | Interacción | Evidencia |
+| --- | --- | --- | --- | --- | --- | --- |
+| Impresiones y acabados de comandantes | #11700 | producido | no aplica | no aplica | no aplica | el crate WASM de Mesa no expone `get_face_by_name`; `resolve_deck_list` / `load_and_hydrate_decks` ya usan `round_trip_name` internamente; no hay UI que elija impresión |
+| Decisiones complejas: Plumb the Forbidden | #11703 | producido | no hay modelo propio | **sí** | no hay UI propia | `mesa_phase_up141`: 17 pruebas de `plumb_the_forbidden_sacrifice` |
+| Decisiones complejas: Liberated Livestock y sus Auras | #11501 | producido | no hay modelo propio | **sí** | no hay UI propia | 31 pruebas de `liberated_livestock_token_run` y 35 de `aura_explicit_host_entry_legality` |
+| Decisiones complejas: objetivos por jugador | #11714 | producido | no hay modelo propio | **sí** | no hay UI propia | 12 pruebas de `for_each_player_choose_target_group` |
+| Decisiones complejas: Colfenor's Urn | #11730 | producido | no hay modelo propio | **sí** | no hay UI propia | 9 pruebas de `colfenors_urn` |
+| Datos derivados nuevos | #11730, fichas en #11719, #11530, #11501, #11714 | producido | — | — | — | `test_fixture.json` refrescado desde el pin; 30 fichas del catálogo (24 altas, 6 refrescos) sobre 8 876 filas; el pin tiene 9 196 claves, así que quedan **320 fichas de brecha medida** |
+| Ventana de reparto de daño | #11691, #11565 | producido | **pendiente** | **sí** (los cuatro tableros canónicos, ejercitados desde Rust) | **pendiente** | propuesta revalidada en UP-141: ninguna forma de ventana cambia; el reanudado tras pausa sí (wire 19) |
+| Archenemy Commander | #11566 | — | — | — | — | medido: el commit sólo publica `client/public/changelog*.json` y `scripts/changelog/state.json`; ningún código importable. Fuera de alcance |
+
+**Lo que «motor certificado» no significa.** Las cuatro filas de decisiones
+complejas tienen el **motor** certificado: el pin resuelve esas reglas y Mesa
+ejecuta las pruebas originales de upstream contra él. Ninguna es todavía una
+**interacción de cliente certificada**: Mesa no tiene superficie propia para esas
+decisiones y este documento no la reclama. La primera fila que sí distingue los
+cuatro niveles es la ventana de reparto de daño, y sólo cuando exista la hoja.
