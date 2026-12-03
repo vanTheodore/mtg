@@ -189,12 +189,53 @@ con movimiento reducido.
 
 ### RC-4 · acción aceptada e interacción con el motor
 
-**Pendiente de ejecución en este entorno.** Las fixtures canónicas de daño
-(`combat-multi-block`, `combat-multi-block-away`, `combat-trample`,
-`combat-banding-blocker`, `combat-first-strike`, `combat-double-strike`) las
-produce el generador Rust en CI; en local no existen. La suite las declara
-`pending` con el motivo y **falla en CI si faltan** (`requireFixture`). No se
-declara verdes.
+Ejecutado en Chromium real contra las fixtures canónicas del generador Rust
+(`Mesa CI` **47063153589**, shard `browser (2)`); evidencia publicada como
+anotaciones del job, no como un contador:
+
+| Caso | Ventana de entrada | Reparto enviado | Respuesta de Phase | Tiempo hasta respuesta visible |
+| --- | --- | --- | --- | --- |
+| `combat-multi-block` | `AssignCombatDamage` (total 6, 2 bloqueadoras de mínimo 3) | `[[2,3],[3,3]]` | **aceptada**: `actions_applied` 2→3, ventana → `Priority`, registro con daño | 171 ms |
+| `combat-trample` | `AssignCombatDamage` (total 6, 1 bloqueadora, arrollar) | `[[2,2]]` + `4` de exceso | **aceptada**: 2→3, → `Priority` | 95 ms |
+| `combat-banding-blocker` | `AssignBlockerDamage` (total 3, 2 atacantes) | `[[1,3],[2,0]]` | **aceptada**: 2→3, → `Priority` | 112 ms |
+| `combat-multi-block-away` | `AssignCombatDamage` vista por el asiento que no decide | — | editor oculto, aviso «pertenece a otro asiento» | — |
+
+Antes de cada envío, el mismo caso comprobó el **impedimento local**: con un
+punto asignado y cinco sin repartir la confirmación estaba deshabilitada, y en
+`combat-trample` el exceso sin cubrir el mínimo letal produjo
+`Faltan 5 de daño por repartir.` y
+`Con arrollar, cada bloqueadora debe recibir al menos su mínimo letal antes del
+exceso.` sin que Phase llegase a recibir nada.
+
+**Lo que no quedó cubierto en este intento** (el estado lo dice, no se supone):
+
+- `combat-first-strike` y `combat-double-strike` abren en `Priority/EndCombat`,
+  no en una ventana de reparto: la fila se publica como «sin ventana» y no
+  certifica nada de la hoja.
+- `combat-planeswalker` abre `DeclareAttackers`; el reparto sobre planeswalker
+  sigue sin tablero propio.
+- Total normal `0` (bloqueadoras que abandonaron el combate) y la reanudación
+  tras pausa de reemplazo (wire 19) no tienen fixture en este pin.
+
+En local, sin esas fixtures, los seis casos se publican como `pending` con el
+motivo y la suite **falla en CI si falta la fixture** (`requireFixture`).
+
+## 6-bis. Historial de intentos de CI (no se oculta)
+
+1. `Mesa CI` **47057486035** — **falló**: tres aserciones de esta suite y una
+   prueba del laboratorio que todavía afirmaba la lista de candidatos eliminada
+   (`ux-lab.spec.ts`). Causas: el clic por coordenadas no desplazaba el panel
+   hasta el control, y la certificación no usaba la sugerencia del motor antes
+   de los atajos.
+2. Correcciones: `clickAt` con `scrollIntoViewIfNeeded` + hit-test
+   (`elementFromPoint`), sugerencia del motor como primer relleno, la prueba del
+   laboratorio reescrita sobre el contrato nuevo, y un solo aviso de geometría
+   para no perder las anotaciones del motor por el recorte de GitHub.
+3. `Mesa CI` **47060026711** — **verde** (15/15).
+4. `Mesa CI` **47063153589** — **falló** por una prueba ajena a esta entrega
+   (`arena-card-tools-reachability.spec.ts`, herramienta de mano fuera del
+   scrollport), verde en el intento anterior; se relanzó sin tocar aserciones.
+   Las evidencias de RC-4 de este documento salen de este intento.
 
 ## 7. Gates preservados
 
