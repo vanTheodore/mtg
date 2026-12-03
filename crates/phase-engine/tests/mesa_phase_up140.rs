@@ -1,3 +1,7 @@
+// `slice_as_chunks` is the one library feature these modules use
+// that this pinned toolchain still gates; the opt-in lives here
+// so the vendored modules stay byte-identical to upstream.
+#![feature(slice_as_chunks)]
 #[path = "integration/support.rs"]
 mod support;
 #[path = "integration/rules.rs"]
