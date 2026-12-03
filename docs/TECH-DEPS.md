@@ -12,7 +12,7 @@
 | Árbol de trabajo | limpio antes y después de cada checkpoint |
 | CI de `main` | run `46969490102` → 15/15 `success` (docs-only #96) y `46957436458` → 15/15 (código de 1.2) |
 | Windows smoke | run `46962755889` (`73d2753`) con descarga y verificación del WASM |
-| Phase | 0.138.0, pin verificado por `bun scripts/verify-engine.ts` (procedencia 5/5) |
+| Phase | 0.139.0 desde UP-140 (`a6c30f16`), pin verificado por `bun scripts/verify-engine.ts` (procedencia 5/5); TECH-DEPS 1.0 se certificó sobre 0.138.0 |
 
 ## 2 · Versiones verificadas contra el registro (2026-12-02)
 

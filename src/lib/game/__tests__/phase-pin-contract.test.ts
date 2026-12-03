@@ -69,3 +69,29 @@ test('v0.133.0: el guardián publica un suelo y la vista lo lee', () => {
   const parser = readFileSync('src/lib/game/interaction.ts', 'utf8');
   expect(parser).toContain('data.minimum_count');
 });
+
+test('las raíces del árbol retenido sólo declaran módulos vendorizados', () => {
+  // UP-140: al refrescar el árbol retenido desde un tarball es fácil copiar
+  // también las raíces (`main.rs`, `shard_N.rs`), que en upstream declaran
+  // TODOS sus módulos. Mesa conserva un subconjunto, así que una raíz copiada
+  // tal cual no compila: `mod x;` sin `integration/x.rs`. Este test lo detecta
+  // antes de gastar una corrida de CI.
+  const dir = 'crates/phase-engine/tests/integration';
+  const roots = ['main.rs', 'shard_2.rs', 'shard_3.rs', 'shard_4.rs', 'shard_5.rs'];
+  for (const root of roots) {
+    const text = readFileSync(`${dir}/${root}`, 'utf8');
+    const re = /^(?:#\[path = "([^"]+)"\]\s*)?mod ([a-z0-9_]+);/gm;
+    const missing: string[] = [];
+    let match: RegExpExecArray | null;
+    while ((match = re.exec(text)) !== null) {
+      const [, attr, name] = match;
+      const target = attr ? join(dir, attr) : join(dir, `${name}.rs`);
+      try {
+        statSync(target);
+      } catch {
+        missing.push(attr ?? `${name}.rs`);
+      }
+    }
+    expect({ root, missing }).toEqual({ root, missing: [] });
+  }
+});

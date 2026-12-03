@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   targeted-rust:
-    name: Original Phase Rust regressions (base, UP-131, UP-133, UP-134, UP-136, UP-137, UP-138, UP-139)
+    name: Original Phase Rust regressions (base, UP-131, UP-133, UP-134, UP-136, UP-137, UP-138, UP-139, UP-140)
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -27,7 +27,12 @@ jobs:
       CARGO_TARGET_DIR: target-phase-regressions
       CARGO_BUILD_JOBS: '1'
       CARGO_INCREMENTAL: '0'
-      RUSTFLAGS: '-Zcrate-attr=feature(if_let_guard) -Zcrate-attr=feature(let_chains) -Zthreads=1 -Zshare-generics -Zmir-opt-level=0'
+      # `slice_as_chunks` joins the two gates this job already grants: the
+      # UP-140 modules are upstream's own, they read flat `Vec`s with
+      # `as_chunks::<2>()`, and this pinned toolchain still gates the method.
+      # The retained-tree job in `ci.yml` compiles the same selection with the
+      # same three flags, so both gates judge the modules under one toolchain.
+      RUSTFLAGS: '-Zcrate-attr=feature(if_let_guard) -Zcrate-attr=feature(let_chains) -Zcrate-attr=feature(slice_as_chunks) -Zthreads=1 -Zshare-generics -Zmir-opt-level=0'
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -573,6 +578,70 @@ jobs:
           }
           bun scripts/phase-source-run.ts mesa_phase_up139 "${modules[@]/%/::}" \
             2>&1 | tee /tmp/up139-exec.log
+      # UP-140: the eighteen integration modules Phase 0.139.0 adds for the
+      # commits this pin imports (#11556, #11557, #11525, #11553, #11479,
+      # #11495, #11481, #11509, #11506, #11538, #11562, #11705, #11708 and
+      # #11706). They are upstream's own batteries, copied verbatim into the
+      # retained tree: no rule is re-implemented here, and a module that stops
+      # compiling means the vendored engine diverged from its own tests.
+      - name: Assemble and execute the UP-140 regression selection
+        run: |
+          set -euo pipefail
+          modules=(
+            battlefield_arrival_controller silver_surfer_damaged_player_forced_attack
+            adventure_graveyard_death_grant absolute_virtue_two_headed_giant
+            protection_typed_quality two_player_terminal_board_preserved_11477
+            prahv_conditional_restrictions sages_reverie umbris_fear_manifest
+            display_of_power_copies_each_target creeping_inn_attack_exile_life
+            negative_zone_portal_exiled_creature_count for_each_player_target_fanout
+            flames_of_the_blood_hand_unpreventable_damage thorin_reflexive_attach
+            journey_to_the_lost_city_die_row_reach search_tracked_set_delivery
+            damage_each_player_source
+          )
+          for m in support rules "${modules[@]}"; do
+            printf '#[path = "integration/%s.rs"]\nmod %s;\n' "$m" "$m"
+          done > crates/phase-engine/tests/mesa_phase_up140.rs
+          set -o pipefail
+          cargo test --locked -p phase-engine --test mesa_phase_up140 -- --list 2>&1 \
+            | tee /tmp/up140-list.log > /tmp/up140-list.txt
+          # One behaviour per mission commitment, named: damage-source identity,
+          # the reflexive attach, the two-player terminal board, typed
+          # protection, copies that choose targets before the stack and the
+          # per-player target fan-out.
+          for name in \
+            v1_ingris_multi_attacker_attributes_lifelink_and_source_id_per_attacker \
+            v1_hostile_ingris_with_lifelink_does_not_grant_lifelink_to_vanilla_attacker \
+            one_or_two_attachments_create_one_reflexive_with_the_hosts_power_and_lifelink \
+            two_player_lethal_damage_loss_preserves_loser_battlefield \
+            two_player_concession_preserves_conceding_player_battlefield \
+            ronom_hulk_refuses_snow_blockers \
+            copies_only_selected_spells_in_chosen_order_with_independent_retargets \
+            nils_announces_apnap_slots_including_his_controller; do
+            grep -Fq "$name: test" /tmp/up140-list.txt || {
+              echo "Missing required UP-140 test: $name" >&2
+              exit 1
+            }
+          done
+          for module in "${modules[@]}"; do
+            grep -qE "^ *$module::" /tmp/up140-list.txt || {
+              echo "UP-140 module $module registered no tests" >&2
+              exit 1
+            }
+          done
+          registered=$(grep -c ': test' /tmp/up140-list.txt || true)
+          echo "registered: $registered tests"
+          test "$registered" -ge 140 || {
+            echo "UP-140 registered only $registered tests, expected at least 140" >&2
+            exit 1
+          }
+          # Annotate from inside the failing step: the finish-time annotation
+          # pass has a budget of ~10 per step and the earlier steps' logs consume
+          # it, so the selection that just broke has to speak for itself.
+          if ! bun scripts/phase-source-run.ts mesa_phase_up140 "${modules[@]/%/::}" \
+              2>&1 | tee /tmp/up140-exec.log; then
+            bun scripts/rust-annotations.ts /tmp/up140-exec.log || true
+            exit 1
+          fi
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -583,7 +652,9 @@ jobs:
       - name: Annotate Rust errors
         if: failure()
         run: |
-          for log in /tmp/{phase-tests,pin-mechanics,up133-list,up134-list,up136-exec,up137-list,up137-exec,up138-list,up138-exec}.log; do
+          # Newest first: the runner caps annotations at ~10 per step, and the
+          # step that just failed is the one whose log matters.
+          for log in /tmp/{up140-exec,up140-list,up139-exec,up139-list,up138-exec,up138-list,up137-exec,up137-list,up136-exec,up134-list,up133-list,pin-mechanics,phase-tests}.log; do
             # No `grep` gate: a failed assertion or an assertion-only failure has
             # no `error[...]` line, and the script's tail fallback is what makes
             # those visible. A non-empty log always yields one annotation.

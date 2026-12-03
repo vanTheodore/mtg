@@ -38,6 +38,7 @@ use engine::types::statics::StaticMode;
 use engine::types::mana::{ManaType, ManaUnit};
 use engine::types::phase::Phase;
 use engine::types::identifiers::ObjectId;
+use engine::types::player::PlayerId;
 use engine::types::zones::Zone;
 use serde_json::{json, Value};
 use std::fs;
@@ -880,6 +881,241 @@ fn ux_combat_damage_probe() {
     );
 }
 
+/// UP-140 · CR 510.1c + CR 702.19b: un atacante que puede asignar su daño
+/// «como si no estuviera bloqueado». El texto es el de la carta real (Thorn
+/// Elemental) y lo interpreta el parser de Phase, no un parche sobre el estado:
+/// si el pin dejara de entender esa habilitación, la ventana saldría sólo con
+/// `Normal` y la sonda lo publicaría como tal.
+fn as_though_unblocked_runner() -> (GameRunner, ObjectId, ObjectId) {
+    let mut board = scenario();
+    let attacker = board
+        .add_creature_from_oracle(
+            P0,
+            "Thorn Elemental",
+            7,
+            7,
+            "You may have this creature assign its combat damage as though it weren't blocked.",
+        )
+        .id();
+    let blocker = board.add_vanilla(P1, 2, 2);
+    let _held_by_attacker = board.add_card_to_hand(P0, "Carta de la mano de P0");
+    let _held_by_defender = board.add_card_to_hand(P1, "Carta de la mano de P1");
+    let mut runner = board.build();
+    runner.advance_to_combat();
+    let _ = drive_until(&mut runner, "DeclareAttackers", 8);
+    let _ = runner.declare_attackers(&[(attacker, AttackTarget::Player(P1))]);
+    let _ = drive_until(&mut runner, "DeclareBlockers", 8);
+    let _ = runner.declare_blockers(&[(blocker, attacker)]);
+    let _ = runner.combat_damage();
+    (runner, attacker, blocker)
+}
+
+/// Totales y modos que Phase publica en una ventana de reparto abierta.
+fn damage_window_facts(runner: &GameRunner, viewer: PlayerId) -> Value {
+    let waiting = window_json(runner);
+    let data = waiting.get("data").cloned().unwrap_or(Value::Null);
+    let views = engine::game::derived_views::derive_filtered_views(
+        runner.state(),
+        runner.state(),
+        Some(viewer),
+    );
+    json!({
+        "window": window_tag(&runner.state().waiting_for),
+        "prompt_total": data.get("total_damage"),
+        "prompt_blockers": data.get("blockers"),
+        "prompt_modes": data.get("assignment_modes"),
+        "prompt_trample": data.get("trample"),
+        "published_normal_total": views.combat_damage_normal_total,
+    })
+}
+
+/// UP-140 · D y E: repite las sondas de daño de 0.138.0 contra el pin 0.139.0 y
+/// añade lo que este pin publica de nuevo. No escribe fixtures.
+///
+/// 1. Totales: el prompt conserva la fuerza del atacante y Phase publica aparte
+///    el total del modo normal (`combat_damage_normal_total`), que puede ser 0.
+/// 2. Un guardado de 0.138.0 con este prompt abierto no traía
+///    `assignment_modes`; el pin nuevo lo completa con `Normal` al deserializar.
+/// 3. `AsThoughUnblocked`: Phase ofrece los dos modos y la acción de ese modo no
+///    lleva reparto por bloqueadora ni exceso.
+fn ux_combat_damage_0139_probe() {
+    // (1) Varias bloqueadoras, 6/6 contra dos 3/3.
+    let (fresh, attacker, blocker_a, blocker_b) = multi_block_runner();
+    let mut multi = damage_window_facts(&fresh, P0);
+    multi["attacker"] = json!(attacker.0);
+    multi["blockers"] = json!([blocker_a.0, blocker_b.0]);
+    combat_notice("damage-0139-multi", &multi);
+    // Gate: el prompt conserva la fuerza del atacante y Phase publica aparte el
+    // total del modo normal. Con bloqueadoras presentes, ambos son 6.
+    assert_eq!(
+        multi.get("prompt_total"),
+        Some(&json!(6)),
+        "damage-0139: el prompt perdió la fuerza del atacante: {multi}"
+    );
+    assert_eq!(
+        multi.get("published_normal_total"),
+        Some(&json!(6)),
+        "damage-0139: Phase no publicó el total normal del reparto: {multi}"
+    );
+    assert_eq!(
+        multi.get("prompt_modes"),
+        Some(&json!(["Normal"])),
+        "damage-0139: el atacante sin arrollar debe ofrecer sólo el modo normal: {multi}"
+    );
+
+    // (2) Recuperación de una ventana serializada sin `assignment_modes`.
+    let mut legacy = window_json(&fresh);
+    if let Some(data) = legacy.get_mut("data").and_then(Value::as_object_mut) {
+        data.remove("assignment_modes");
+    }
+    let restored = serde_json::from_value::<WaitingFor>(legacy.clone()).ok();
+    let restored_modes = restored.as_ref().and_then(|waiting| match waiting {
+        WaitingFor::AssignCombatDamage {
+            assignment_modes, ..
+        } => Some(
+            assignment_modes
+                .iter()
+                .map(|mode| format!("{mode:?}"))
+                .collect::<Vec<_>>(),
+        ),
+        _ => None,
+    });
+    let legacy_facts = json!({
+        "payload_without_modes": legacy.get("data"),
+        "deserialized": restored.is_some(),
+        "restored_modes": restored_modes,
+    });
+    combat_notice("damage-0139-legacy-prompt", &legacy_facts);
+    // Gate: el payload que escribía 0.138.0 (sin `assignment_modes`) se
+    // deserializa y recupera el modo normal en vez de una lista vacía, que
+    // habría hecho rechazar cualquier reparto restaurado.
+    assert_eq!(
+        legacy_facts.get("deserialized"),
+        Some(&json!(true)),
+        "damage-0139: el prompt heredado sin assignment_modes ya no deserializa: {legacy_facts}"
+    );
+    assert_eq!(
+        legacy_facts.get("restored_modes"),
+        Some(&json!(["Normal"])),
+        "damage-0139: el prompt heredado no recupera el modo normal: {legacy_facts}"
+    );
+
+    // (3) AsThoughUnblocked: modos ofrecidos, candidatos y acción aceptada.
+    let (as_unblocked, unblocked_attacker, unblocked_blocker) = as_though_unblocked_runner();
+    let mut offered = damage_window_facts(&as_unblocked, P0);
+    offered["attacker"] = json!(unblocked_attacker.0);
+    offered["blocker"] = json!(unblocked_blocker.0);
+    let candidates: Vec<Value> = legal_actions(as_unblocked.state())
+        .iter()
+        .filter_map(|action| match action {
+            GameAction::AssignCombatDamage {
+                mode,
+                assignments,
+                trample_damage,
+                controller_damage,
+            } => Some(json!({
+                "mode": format!("{mode:?}"),
+                "assignments": assignments.iter().map(|(id, amount)| json!([id.0, amount])).collect::<Vec<_>>(),
+                "trample": trample_damage,
+                "controller": controller_damage,
+            })),
+            _ => None,
+        })
+        .collect();
+    offered["legal_assignments"] = json!(candidates);
+
+    // Tres intentos, cada uno desde un runner nuevo en la misma ventana:
+    // el modo «como si no estuviera bloqueada», el modo normal completo y el
+    // modo normal vacío (que Phase debe rechazar por el total publicado).
+    let mut accepted = Vec::new();
+    let attempts: Vec<(&str, CombatDamageAssignmentMode, Vec<(ObjectId, u32)>)> = vec![
+        (
+            "as-though-unblocked sin reparto",
+            CombatDamageAssignmentMode::AsThoughUnblocked,
+            Vec::new(),
+        ),
+        (
+            "normal con toda la fuerza en la bloqueadora",
+            CombatDamageAssignmentMode::Normal,
+            vec![(unblocked_blocker, 7)],
+        ),
+        (
+            "normal vacío",
+            CombatDamageAssignmentMode::Normal,
+            Vec::new(),
+        ),
+    ];
+    for (label, mode, assignments) in attempts {
+        let (mut runner, ..) = as_though_unblocked_runner();
+        if window_tag(&runner.state().waiting_for) != "AssignCombatDamage" {
+            accepted.push(json!({ "case": label, "skipped": true }));
+            continue;
+        }
+        let life_before = runner.state().players.iter().find(|p| p.id == P1).map(|p| p.life);
+        let outcome = runner.act(GameAction::AssignCombatDamage {
+            mode,
+            assignments,
+            trample_damage: 0,
+            controller_damage: 0,
+        });
+        accepted.push(json!({
+            "case": label,
+            "mode": format!("{mode:?}"),
+            "accepted": outcome.is_ok(),
+            "error": match &outcome {
+                Ok(_) => Value::Null,
+                Err(error) => json!(format!("{error:?}")),
+            },
+            "windowAfter": window_tag(&runner.state().waiting_for),
+            "lifeP1Before": life_before,
+            "lifeP1After": runner.state().players.iter().find(|p| p.id == P1).map(|p| p.life),
+            "blockerMarked": runner.state().objects.get(&unblocked_blocker).map(|object| object.damage_marked),
+        }));
+    }
+    offered["accepted_actions"] = json!(&accepted);
+    combat_notice("damage-0139-as-though-unblocked", &offered);
+
+    // Gates de CR 510.1c + CR 702.19b. Si el parser dejara de entender la
+    // habilitación de la carta, la ventana no sería `AssignCombatDamage` y esto
+    // falla aquí, en el job de fixtures, en vez de dejar la superficie sin
+    // certificar.
+    assert_eq!(
+        offered.get("window"),
+        Some(&json!("AssignCombatDamage")),
+        "damage-0139: Phase no abrió el reparto del atacante con «como si no estuviera bloqueada»: {offered}"
+    );
+    assert_eq!(
+        offered.get("prompt_modes"),
+        Some(&json!(["Normal", "AsThoughUnblocked"])),
+        "damage-0139: los modos ofrecidos no son los dos de CR 702.19b: {offered}"
+    );
+    let case = |label: &str| -> Value {
+        accepted
+            .iter()
+            .find(|row| row.get("case") == Some(&json!(label)))
+            .cloned()
+            .unwrap_or_else(|| panic!("damage-0139: falta el caso {label}: {offered}"))
+    };
+    let as_unblocked_case = case("as-though-unblocked sin reparto");
+    assert_eq!(
+        as_unblocked_case.get("accepted"),
+        Some(&json!(true)),
+        "damage-0139: Phase rechazó el reparto «como si no estuviera bloqueada»: {as_unblocked_case}"
+    );
+    let normal_full = case("normal con toda la fuerza en la bloqueadora");
+    assert_eq!(
+        normal_full.get("accepted"),
+        Some(&json!(true)),
+        "damage-0139: Phase rechazó el reparto normal completo: {normal_full}"
+    );
+    let normal_empty = case("normal vacío");
+    assert_eq!(
+        normal_empty.get("accepted"),
+        Some(&json!(false)),
+        "damage-0139: Phase aceptó un reparto normal vacío que no suma el total publicado: {normal_empty}"
+    );
+}
+
 /// El mismo estado, proyectado al otro asiento. Es la técnica de
 /// `target-away-real`: el fixture es idéntico y sólo cambia para quién se
 /// proyecta, así que la diferencia entre las dos mesas es exactamente el visor.
@@ -1320,6 +1556,7 @@ fn main() {
     // UX-COMBAT-DECLARATION 1.2 · contratos producidos por Phase, sin parches.
     ux_combat_canonical_fixtures(out);
     ux_combat_damage_probe();
+    ux_combat_damage_0139_probe();
     // Un estado, dos visores: el par prueba qué ve cada asiento en cada una de
     // las cuatro ventanas de combate.
     write_viewer_twin(out, "declare-attackers", "declare-attackers-away", P1.0);

@@ -735,6 +735,27 @@ export function sameAttackTarget(a: AttackTarget | null | undefined, b: AttackTa
 }
 
 /** ¿Participa esta criatura en la ventana como atacante o bloqueadora? */
+/**
+ * UP-140 · El total que el modo normal debe sumar en un `AssignCombatDamage`
+ * abierto, tal como lo publica Phase 0.139.0 en
+ * `derived_views.combat_damage_normal_total`.
+ *
+ * No siempre coincide con `total_damage` del prompt: ese campo conserva la
+ * fuerza del atacante, mientras que un atacante bloqueado cuyas bloqueadoras
+ * abandonaron el combate **no asigna daño normal** si no tiene arrollar
+ * (CR 510.1c + CR 702.19b), así que el total válido es 0. Phase publica ese 0 y
+ * la interfaz lo lee; no lo calcula. Cuando el pin no publica el número —o la
+ * ventana es `AssignBlockerDamage`— se conserva `total_damage` como respaldo.
+ */
+export function publishedDamageTotal(
+  derived: Record<string, unknown> | null | undefined,
+  data: { total_damage?: number } | null | undefined
+): number {
+  const published = derived?.['combat_damage_normal_total'];
+  if (typeof published === 'number' && Number.isFinite(published)) return published;
+  return data?.total_damage ?? 0;
+}
+
 export function combatRoles(s: EngineSnapshot | null): { attackers: ObjectId[]; blockers: ObjectId[] } {
   const data = s?.state.waiting_for.data as
     | { valid_attacker_ids?: ObjectId[]; valid_block_targets?: Record<string, ObjectId[]> }
