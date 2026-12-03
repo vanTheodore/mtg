@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   targeted-rust:
-    name: Original Phase Rust regressions (base, UP-131, UP-133, UP-134, UP-136, UP-137, UP-138, UP-139)
+    name: Original Phase Rust regressions (base, UP-131, UP-133, UP-134, UP-136, UP-137, UP-138, UP-139, UP-140)
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -27,7 +27,12 @@ jobs:
       CARGO_TARGET_DIR: target-phase-regressions
       CARGO_BUILD_JOBS: '1'
       CARGO_INCREMENTAL: '0'
-      RUSTFLAGS: '-Zcrate-attr=feature(if_let_guard) -Zcrate-attr=feature(let_chains) -Zthreads=1 -Zshare-generics -Zmir-opt-level=0'
+      # `slice_as_chunks` joins the two gates this job already grants: the
+      # UP-140 modules are upstream's own, they read flat `Vec`s with
+      # `as_chunks::<2>()`, and this pinned toolchain still gates the method.
+      # The retained-tree job in `ci.yml` compiles the same selection with the
+      # same three flags, so both gates judge the modules under one toolchain.
+      RUSTFLAGS: '-Zcrate-attr=feature(if_let_guard) -Zcrate-attr=feature(let_chains) -Zcrate-attr=feature(slice_as_chunks) -Zthreads=1 -Zshare-generics -Zmir-opt-level=0'
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -593,21 +598,9 @@ jobs:
             journey_to_the_lost_city_die_row_reach search_tracked_set_delivery
             damage_each_player_source
           )
-          {
-            # The same `slice_as_chunks` gate the retained-tree job documents,
-            # but scoped to this test crate: `for_each_player_target_fanout`
-            # reads a flat `Vec` with `as_chunks::<2>()` and this pinned
-            # toolchain still gates the method. A crate-level attribute keeps
-            # the flag off the rest of the job, so the eight earlier selections
-            # keep warming the same target fingerprint.
-            echo '// `slice_as_chunks` is the one library feature these modules use'
-            echo '// that this pinned toolchain still gates; the opt-in lives here'
-            echo '// so the vendored modules stay byte-identical to upstream.'
-            echo '#![feature(slice_as_chunks)]'
-            for m in support rules "${modules[@]}"; do
-              printf '#[path = "integration/%s.rs"]\nmod %s;\n' "$m" "$m"
-            done
-          } > crates/phase-engine/tests/mesa_phase_up140.rs
+          for m in support rules "${modules[@]}"; do
+            printf '#[path = "integration/%s.rs"]\nmod %s;\n' "$m" "$m"
+          done > crates/phase-engine/tests/mesa_phase_up140.rs
           set -o pipefail
           cargo test --locked -p phase-engine --test mesa_phase_up140 -- --list 2>&1 \
             | tee /tmp/up140-list.log > /tmp/up140-list.txt
