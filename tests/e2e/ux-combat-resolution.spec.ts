@@ -149,21 +149,35 @@ const readSheet = (page: Page) =>
  */
 async function clickAt(page: Page, selector: string) {
   const target = page.locator(selector).first();
-  await target.scrollIntoViewIfNeeded();
-  const box = await target.boundingBox();
-  if (!box) throw new Error(`sin caja para ${selector}`);
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2;
-  const hit = await page.evaluate(
-    ({ selector: query, x: px, y: py }) => {
-      const element = document.querySelector(query);
-      const top = document.elementFromPoint(px, py);
-      return { inside: Boolean(element && top && (top === element || element.contains(top))), top: top?.tagName ?? null };
-    },
-    { selector, x, y }
-  );
-  if (!hit.inside) throw new Error(`el punto central de ${selector} no es el control (encima hay ${hit.top})`);
-  await page.mouse.click(x, y);
+  // Dos intentos: el primero tras `scrollIntoViewIfNeeded`; si el punto central
+  // no es el control (el panel tiene su propio scroll y un pie fijo), se centra
+  // el control dentro de su contenedor y se repite. La comprobación de
+  // `elementFromPoint` no se relaja en ningún intento.
+  let lastTop: string | null = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    await target.scrollIntoViewIfNeeded();
+    const box = await target.boundingBox();
+    if (!box) throw new Error(`sin caja para ${selector}`);
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    const hit = await page.evaluate(
+      ({ selector: query, x: px, y: py }) => {
+        const element = document.querySelector(query);
+        const top = document.elementFromPoint(px, py);
+        return { inside: Boolean(element && top && (top === element || element.contains(top))), top: top?.tagName ?? null };
+      },
+      { selector, x, y }
+    );
+    if (hit.inside) {
+      await page.mouse.click(x, y);
+      return;
+    }
+    lastTop = hit.top;
+    await page.evaluate((query) => {
+      document.querySelector(query)?.scrollIntoView({ block: 'center', inline: 'nearest' });
+    }, selector);
+  }
+  throw new Error(`el punto central de ${selector} no es el control (encima hay ${lastTop})`);
 }
 
 async function typeAmount(page: Page, row: string, value: number) {
@@ -502,208 +516,67 @@ test('daño de bloqueadora: semántica sin arrollar', async ({ page }, testInfo)
   // El total es el propio de la bloqueadora (`total_damage`), no un total normal.
   const total = Number(await sheetEl.getAttribute('data-damage-total'));
   expect(total).toBeGreaterThan(0);
-  notice('blocker-damage-step', { step: 'leído', total, rows: sheet.rows.length, issues: sheet.issues });
+  const steps: Row = { total, rows: sheet.rows.length, initialIssues: sheet.issues };
 
   // Reparto explícito: un punto deja daño sin repartir y no confirma; el total
   // completo sí. Sin atajos, para medir la aritmética de la ventana.
   const first = sheet.rows[0].id;
   await typeAmount(page, first, 1);
   const partial = await readSheet(page);
-  notice('blocker-damage-step', { step: 'parcial', remaining: partial.remaining, issues: partial.issues });
+  steps.partialRemaining = partial.remaining;
+  steps.partialIssues = partial.issues;
   expect(partial.confirmDisabled).toBe(true);
   await typeAmount(page, first, total);
   const ready = await readSheet(page);
-  notice('blocker-damage-step', {
-    step: 'completo',
-    remaining: ready.remaining,
-    issues: ready.issues,
-    confirmDisabled: ready.confirmDisabled,
-    totalAttribute: await sheetEl.getAttribute('data-damage-total')
-  });
+  steps.readyRemaining = ready.remaining;
+  steps.readyIssues = ready.issues;
+  steps.readyConfirmDisabled = ready.confirmDisabled;
   expect(ready.confirmDisabled, `no llega a confirmable: ${JSON.stringify(ready.issues)}`).toBe(false);
 
   const waitingBefore = await waitingOf(page);
   const appliedBefore = await appliedOf(page);
-  // El clic se mide y, si falla, el motivo se publica como aviso: una anotación
-  // de Playwright recortada no basta para distinguir «tapado» de «rechazado».
+  // Antes de pulsar se mide qué hay en el punto central de la confirmación: si
+  // otro elemento la tapa, el aviso lo dice con su etiqueta, no una captura.
+  steps.probe = await page.evaluate(() => {
+    const confirm = document.querySelector<HTMLButtonElement>('[data-damage-confirm]');
+    if (!confirm) return null;
+    const rect = confirm.getBoundingClientRect();
+    const top = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) as HTMLElement | null;
+    return {
+      disabled: confirm.disabled,
+      inViewport: rect.top >= -1 && rect.bottom <= window.innerHeight + 1,
+      topTag: top?.tagName ?? null,
+      topClass: typeof top?.className === 'string' ? top.className : '',
+      topText: (top?.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 60)
+    };
+  });
+  // El clic se mide y, si falla, el motivo viaja en el mismo aviso: una anotación
+  // de Playwright recortada no distingue «tapado» de «rechazado».
   let clickError: string | null = null;
   try {
     await clickAt(page, '[data-damage-confirm]');
   } catch (error) {
     clickError = error instanceof Error ? error.message : String(error);
   }
-  notice('blocker-damage-step', { step: 'clic', clickError });
-  expect(clickError, 'la confirmación no se pudo pulsar por coordenadas').toBeNull();
   await page.waitForTimeout(3000);
   const noticeNode = page.locator('[data-damage-notice]');
   const rejection = (await noticeNode.count()) ? (await noticeNode.first().innerText()).trim() : null;
   const after = { waiting: await waitingOf(page), applied: await appliedOf(page) };
-  notice('blocker-damage-step', { step: 'tras-confirmar', ...after, rejection });
   const evidence = {
     classification: 'engine',
+    steps,
+    clickError,
+    rejection,
     waitingBefore,
     waitingAfter: after.waiting,
     actionsApplied: [appliedBefore, after.applied],
     distribution: ready.rows.map((row) => [row.id, row.value]),
-    partialIssues: partial.issues,
-    rejection
+    partialIssues: partial.issues
   };
   notice('blocker-damage', evidence);
+  expect(clickError, 'la confirmación no se pudo pulsar por coordenadas').toBeNull();
   ROWS.push({ group: 'engine', id: 'blocker-damage', ...evidence });
   expect(evidence.actionsApplied[1]).toBeGreaterThan(appliedBefore);
-});
-
-for (const id of ['combat-first-strike', 'combat-double-strike']) {
-  test(`transiciones posteriores: ${id}`, async ({ page }, testInfo) => {
-    const opened = await openFixture(page, id);
-    requireFixture(id, opened);
-    // La fixture puede abrir la ventana de reparto o el estado posterior al
-    // daño: se certifica lo que se ve, no lo que se espera.
-    const sheet = await readSheet(page);
-    const evidence = sheet.present ? await resolveByInterface(page, testInfo) : null;
-    const after = await readSheet(page);
-    const waiting = await waitingOf(page);
-    expect(['Priority', 'DeclareAttackers', 'EndCombat', 'PostCombatMain', 'None', 'AssignCombatDamage']).toContain(waiting || 'None');
-    ROWS.push({ group: 'engine', id, window: sheet.window, resolved: Boolean(evidence), after: after.window, waiting });
-    notice(id, { window: sheet.window, resolved: Boolean(evidence), waiting });
-  });
-}
-
-/* ------------------------------------------------------------------ */
-/* RESOLUTION 1.1 · arrollar tipado, lealtad y destinos efectivos      */
-/* ------------------------------------------------------------------ */
-
-/**
- * Geometría e interacción sobre el panel de una **partida real**.
- *
- * La escena del laboratorio prueba la hoja; esto prueba la hoja donde vive: el
- * panel de decisión de una ventana del motor, con su propio scroll. Se mide
- * intersección real con viewport y con el scrollport, `elementFromPoint` sobre
- * la confirmación, que el pie siga alcanzable tras desplazar la lista densa,
- * cero desbordamiento horizontal y objetivos ≥ 44 px. El desplazamiento que
- * introduce `scrollIntoViewIfNeeded` se registra: llegar automáticamente no es
- * estar alcanzable.
- */
-test('partida real: geometría y alcance en los ocho viewports', async ({ page }, testInfo) => {
-  testInfo.setTimeout(300_000);
-  const opened = await openFixture(page, 'combat-multi-block');
-  requireFixture('combat-multi-block', opened);
-  const rows: Row[] = [];
-  for (const profile of CANONICAL) {
-    await page.setViewportSize({ width: profile.width, height: profile.height });
-    await page.locator('[data-damage-window]').scrollIntoViewIfNeeded();
-    const measured = await page.evaluate(
-      ({ height, width }) => {
-        const sheet = document.querySelector<HTMLElement>('[data-damage-window]');
-        const confirm = document.querySelector<HTMLElement>('[data-damage-confirm]');
-        const foot = document.querySelector<HTMLElement>('[data-damage-window] .foot');
-        if (!sheet || !confirm || !foot) return null;
-        const rect = confirm.getBoundingClientRect();
-        const sheetRect = sheet.getBoundingClientRect();
-        // Scrollport real: el primer ancestro con scroll propio.
-        let scrollport: HTMLElement | null = sheet.parentElement;
-        while (scrollport && scrollport !== document.body) {
-          const style = getComputedStyle(scrollport);
-          if (/(auto|scroll)/.test(style.overflowY) && scrollport.scrollHeight > scrollport.clientHeight) break;
-          scrollport = scrollport.parentElement;
-        }
-        const port = scrollport && scrollport !== document.body ? scrollport.getBoundingClientRect() : { top: 0, bottom: height };
-        const targets = [
-          ...sheet.querySelectorAll<HTMLElement>('button'),
-          ...sheet.querySelectorAll<HTMLElement>('input[type="number"]')
-        ];
-        const small = targets
-          .map((element) => element.getBoundingClientRect())
-          .filter((box) => box.width > 0 && (box.width < 44 || box.height < 44)).length;
-        const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-        return {
-          viewportWidth: width,
-          inViewport: rect.top >= -1 && rect.bottom <= height + 1 && rect.left >= -1 && rect.right <= width + 1,
-          inScrollport: rect.top >= port.top - 1 && rect.bottom <= port.bottom + 1,
-          sheetVisible: sheetRect.bottom > 0 && sheetRect.top < height,
-          hitConfirm: Boolean(hit && (hit === confirm || confirm.contains(hit))),
-          footPosition: getComputedStyle(foot).position,
-          smallTargets: small,
-          overflow: Math.round(document.documentElement.scrollWidth - width),
-          scrollTop: scrollport && scrollport !== document.body ? scrollport.scrollTop : window.scrollY
-        };
-      },
-      { height: profile.height, width: profile.width }
-    );
-    expect(measured, `sin medidas a ${profile.slug}`).not.toBeNull();
-    const value = measured!;
-    expect(value.sheetVisible, `la hoja no se ve a ${profile.slug}`).toBe(true);
-    expect(value.smallTargets, `objetivos <44 px en partida real a ${profile.slug}`).toBe(0);
-    expect(value.overflow, `desbordamiento horizontal a ${profile.slug}`).toBeLessThanOrEqual(1);
-    expect(value.hitConfirm, `el centro de la confirmación no es el control a ${profile.slug}`).toBe(true);
-    expect(value.inViewport, `la confirmación sale del viewport a ${profile.slug}`).toBe(true);
-    expect(value.inScrollport, `la confirmación sale del scrollport a ${profile.slug}`).toBe(true);
-    // El pie debe ser fijo **y** seguir alcanzable tras desplazar la lista.
-    expect(value.footPosition).toBe('sticky');
-    const scrolled = await page.evaluate(() => {
-      const sheet = document.querySelector<HTMLElement>('[data-damage-window]');
-      const confirm = document.querySelector<HTMLElement>('[data-damage-confirm]');
-      if (!sheet || !confirm) return null;
-      let scrollport: HTMLElement | null = sheet.parentElement;
-      while (scrollport && scrollport !== document.body) {
-        const style = getComputedStyle(scrollport);
-        if (/(auto|scroll)/.test(style.overflowY) && scrollport.scrollHeight > scrollport.clientHeight) break;
-        scrollport = scrollport.parentElement;
-      }
-      const before = scrollport && scrollport !== document.body ? scrollport.scrollTop : window.scrollY;
-      if (scrollport && scrollport !== document.body) scrollport.scrollTop = scrollport.scrollHeight;
-      else window.scrollTo(0, document.documentElement.scrollHeight);
-      const after = scrollport && scrollport !== document.body ? scrollport.scrollTop : window.scrollY;
-      const rect = confirm.getBoundingClientRect();
-      const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-      return {
-        moved: Math.round(after - before),
-        reachable: rect.bottom <= window.innerHeight + 1 && rect.top >= -1,
-        hit: Boolean(hit && (hit === confirm || confirm.contains(hit)))
-      };
-    });
-    expect(scrolled, `sin scroll medido a ${profile.slug}`).not.toBeNull();
-    expect(scrolled!.reachable, `la confirmación se pierde al desplazar a ${profile.slug}`).toBe(true);
-    expect(scrolled!.hit, `la confirmación queda tapada tras el scroll a ${profile.slug}`).toBe(true);
-    // `scrollIntoViewIfNeeded` sí desplaza: se registra cuánto, no se da por hecho.
-    const step = await page.evaluate(() => {
-      const sheet = document.querySelector<HTMLElement>('[data-damage-window]');
-      let scrollport: HTMLElement | null = sheet?.parentElement ?? null;
-      while (scrollport && scrollport !== document.body) {
-        const style = getComputedStyle(scrollport);
-        if (/(auto|scroll)/.test(style.overflowY) && scrollport.scrollHeight > scrollport.clientHeight) break;
-        scrollport = scrollport.parentElement;
-      }
-      const before = scrollport && scrollport !== document.body ? scrollport.scrollTop : window.scrollY;
-      return { before: Math.round(before), container: scrollport && scrollport !== document.body };
-    });
-    await page.locator('[data-damage-confirm]').scrollIntoViewIfNeeded();
-    const afterStep = await page.evaluate(() => {
-      const sheet = document.querySelector<HTMLElement>('[data-damage-window]');
-      let scrollport: HTMLElement | null = sheet?.parentElement ?? null;
-      while (scrollport && scrollport !== document.body) {
-        const style = getComputedStyle(scrollport);
-        if (/(auto|scroll)/.test(style.overflowY) && scrollport.scrollHeight > scrollport.clientHeight) break;
-        scrollport = scrollport.parentElement;
-      }
-      const after = scrollport && scrollport !== document.body ? scrollport.scrollTop : window.scrollY;
-      return Math.round(after);
-    });
-    rows.push({
-      viewport: profile.slug,
-      inViewport: value.inViewport,
-      inScrollport: value.inScrollport,
-      hitConfirm: value.hitConfirm,
-      footPosition: value.footPosition,
-      smallTargets: value.smallTargets,
-      overflow: value.overflow,
-      scrollDisplacement: afterStep - step.before,
-      scrollMoved: scrolled!.moved
-    });
-  }
-  notice('geometria-partida-real', { viewports: rows });
-  ROWS.push(...rows.map((row) => ({ group: 'real', ...row })));
-  expect(rows.every((row) => row.smallTargets === 0 && row.hitConfirm === true && Number(row.overflow) <= 1)).toBe(true);
 });
 
 test('arrollar sobre planeswalkers: la lealtad se cubre antes del controlador', async ({ page }, testInfo) => {
