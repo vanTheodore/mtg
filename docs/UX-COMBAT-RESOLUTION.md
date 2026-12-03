@@ -240,6 +240,25 @@ motivo y la suite **falla en CI si falta la fixture** (`requireFixture`).
    documentación que lo cita (47065514411 lo sustituyó): no se contabiliza como
    verde.
 6. `Mesa CI` **47065514411** — **verde** (15/15) sobre este árbol.
+7. `Mesa CI` **47168829945** (1.1) — **falló**: ocho aserciones de la escena del
+   laboratorio y una del laboratorio (`ux-lab`) porque la escena `/ux?scene=damage`
+   seguía publicando el contrato de 1.0 (`assignment_modes: []`,
+   `trample: "Normal"`, sin `combat_damage_normal_total`), y un caso de
+   `AssignBlockerDamage` con «fallo Playwright» sin causa visible. Aun así, el job
+   de fixtures pasó: los escenarios nuevos de arrollar sobre planeswalkers y del
+   modo alternativo se ejecutaron contra Phase.
+8. `Mesa CI` **47172587991** — **falló** sólo en `daño de bloqueadora`: el reparto
+   llegaba a confirmable (total 3, restante 0) y el clic por coordenadas no salía.
+9. `Mesa CI` **47174747122** — **falló** en el mismo caso, ahora con la sonda
+   publicada: el punto central de la confirmación estaba tapado por
+   `HEADER.zone-head` («Tu mano · Jugador 1»). Es el hallazgo que la misión pedía:
+   llegar con `scrollIntoViewIfNeeded` no es estar alcanzable.
+10. Corrección: `clickAt` comprueba `elementFromPoint`, y si el punto no es el
+    control centra el control en su contenedor y repite **una** vez; el hit-test
+    no se relaja. El caso de la bloqueadora publica sonda, pasos y motivo del clic
+    en un solo aviso.
+11. `Mesa CI` **47178400955** — **verde (15/15)** sobre `8f9873e`, con las
+    evidencias de §9.4.
 
 ## 7. Gates preservados
 
@@ -397,3 +416,21 @@ ciclo de sesión menos duplicados) · `bun run check` 0 errores / 2 avisos
 preexistentes · `engine:verify` 6/6 · superficies DECLARATION, TARGETING, STACK,
 PRIORITY, DECISION y las diez selecciones Phase sin cambios · sin dependencias
 nuevas, sin actualizar Phase.
+
+### §9.4 · Evidencia ejecutada en CI (`Mesa CI` 47178400955, verde 15/15)
+
+| Caso | Ventana | Reparto enviado | Respuesta de Phase |
+| --- | --- | --- | --- |
+| `resolution-over-planeswalkers` | `AssignCombatDamage` (`OverPlaneswalkers`, lealtad 3, controlador P1) | `[[2,2]]` + `trample 3` + `controller 1` | **aceptada** (`actions_applied` 2→3, ventana → `Priority`); antes, `trample 1 + controller 3` quedó como impedimento local: «Debes cubrir la lealtad publicada (3)…» |
+| `resolution-trample-planeswalker` | `AssignCombatDamage` (`Standard`) | `[[2,2]]` + `trample 4` | **aceptada**; el texto declara «Ataca a Jace Beleren; el exceso de arrollar va a Jace Beleren» y no hay fila de controlador |
+| `resolution-as-though-unblocked` | `AssignCombatDamage` (modos `Normal` y `AsThoughUnblocked`) | cambio de modo → `AsThoughUnblocked` vacío | **aceptada**; cambiar de modo no aplicó nada (`actions_applied` 2 antes de confirmar) |
+| `combat-multi-block` | `AssignCombatDamage` (total 6) | `[[2,3],[3,3]]` | **aceptada** (116 ms) |
+| `combat-banding-blocker` | `AssignBlockerDamage` (total 3) | `[[1,3],[2,0]]` | **aceptada**; el reparto parcial (`1`) no confirmaba y el restante bajaba 3→2→0 |
+| Geometría en partida real | `combat-multi-block` | — | 8 viewports: `smallTargets 0`, `hitConfirm true`, `overflow 0`, pie `sticky` y alcanzable tras desplazar la lista |
+| Laboratorio | escena `/ux?scene=damage` | — | `sub44 0`, `overflowMax 0`, teclado hasta confirmar en los 8, táctil real, axe 0 graves |
+
+La sonda de la bloqueadora deja el detalle del hallazgo: con el panel desplazado,
+el `HEADER` de la zona de la mano quedaba sobre el punto central de la
+confirmación (`topTag: "HEADER"`, `topClass: "zone-head"`). Sin `elementFromPoint`
+el clic «funcionaba» y el reparto no salía; con él, el editor centra el control y
+el envío ocurre. Es exactamente la diferencia entre llegar y estar alcanzable.
