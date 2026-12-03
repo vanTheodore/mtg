@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   targeted-rust:
-    name: Original Phase Rust regressions (base, UP-131, UP-133, UP-134, UP-136, UP-137, UP-138, UP-139, UP-140)
+    name: Original Phase Rust regressions (base, UP-131, UP-133, UP-134, UP-136, UP-137, UP-138, UP-139, UP-140, UP-141)
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -642,6 +642,98 @@ jobs:
             bun scripts/rust-annotations.ts /tmp/up140-exec.log || true
             exit 1
           fi
+      - name: Assemble and execute the UP-141 regression selection
+        run: |
+          set -euo pipefail
+          # UP-141: the eleven commits between 0.139.0 (a6c30f16) and 3a8a5db3.
+          # Every module below is an ORIGINAL upstream file copied verbatim from
+          # the new tarball; four of them are pre-existing retained modules the
+          # pin also changed, the rest are the pin's own new ones. The grouping
+          # is the audit's, not the file names'.
+          modules=(
+            # 1. destruction and replacement pauses (#11565): one destruction
+            #    reported once, every co-dying replacement consulted, choices in
+            #    APNAP order, and the instruction boundaries that already existed.
+            hyena_umbra_nested_destruction_reports_once
+            sba_replacement_choices_are_asked_in_apnap_order
+            sba_simultaneous_death_consults_every_replacement
+            issue_11393_destroy_instruction_boundaries
+            optional_replacement_decline_unreplaced_event
+            # 2. delayed triggers (#11719): identity, the creating instruction's
+            #    supplied objects, zone changes and incarnations.
+            delayed_parent_target_incarnation
+            # 3. effective statistics (#11725 Coat of Arms, #11530 pump
+            #    compounds): stale P/T, layer boundaries, evasion after a pump.
+            issue_11693_coat_of_arms_scute_swarm
+            layer_boundary_census
+            loop_shortcut_offer_writer_census
+            distortion_strike_pump_evasion
+            invisible_woman_reflexive_pump_evasion
+            teleportal_overload_pump_evasion
+            # 4. complex decisions (#11703 Plumb the Forbidden and copies, #11501
+            #    Liberated Livestock and its Auras, #11714 per-player target
+            #    groups, #11730 Colfenor's Urn).
+            plumb_the_forbidden_sacrifice
+            liberated_livestock_token_run
+            for_each_player_choose_target_group
+            sacrifice_cost_selection_validation
+            sacrifice_them_whole_set
+            aura_explicit_host_entry_legality
+            colfenors_urn
+            glaring_spotlight_mixed_broadcast_split
+            x_mana_sacrifice_residual
+          )
+          for m in support rules "${modules[@]}"; do
+            printf '#[path = "integration/%s.rs"]\nmod %s;\n' "$m" "$m"
+          done > crates/phase-engine/tests/mesa_phase_up141.rs
+          set -o pipefail
+          cargo test --locked -p phase-engine --test mesa_phase_up141 -- --list 2>&1 \
+            | tee /tmp/up141-list.log > /tmp/up141-list.txt
+          # One behaviour per mission commitment, named. Group 1-4 in the order
+          # the audit lists them.
+          for name in \
+            paused_nested_umbra_destruction_reports_exactly_once \
+            sba_replacement_choices_are_asked_in_apnap_order \
+            sba_simultaneous_deaths_consult_every_co_dying_replacement \
+            reincarnation_fires_its_death_watcher_this_turn \
+            together_forever_queues_on_a_token_death_after_the_token_ceases_to_exist \
+            coat_of_arms_updates_the_original_scute_swarm_when_its_copy_enters \
+            distortion_strike_pumps_and_makes_unblockable \
+            invisible_woman_reflexive_pumps_and_makes_unblockable \
+            teleportal_overload_pumps_board_and_evasion_reaches_later_creature \
+            the_field_census_flags_planted_state_handles \
+            plumb_pays_one_or_two_creatures_and_rejects_zero \
+            plumb_and_granted_casualty_record_separate_payments \
+            r2_population_is_the_runs_tokens \
+            afterlife_announces_and_moves_one_creature_per_seat \
+            bitterheart_witch_curse_enters_attached_to_target_player \
+            two_linked_cards_do_not_stack_the_end_trigger \
+            glaring_spotlight_later_creature_unblockable_but_targetable; do
+            grep -Fq "$name: test" /tmp/up141-list.txt || {
+              echo "Missing required UP-141 test: $name" >&2
+              exit 1
+            }
+          done
+          for module in "${modules[@]}"; do
+            grep -qE "^ *$module::" /tmp/up141-list.txt || {
+              echo "UP-141 module $module registered no tests" >&2
+              exit 1
+            }
+          done
+          registered=$(grep -c ': test' /tmp/up141-list.txt || true)
+          echo "registered: $registered tests"
+          # 245 `#[test]` attributes across the twenty modules, measured on the
+          # tarball before the run; the floor guards against a module that
+          # silently stops being compiled.
+          test "$registered" -ge 240 || {
+            echo "UP-141 registered only $registered tests, expected at least 240" >&2
+            exit 1
+          }
+          if ! bun scripts/phase-source-run.ts mesa_phase_up141 "${modules[@]/%/::}" \
+              2>&1 | tee /tmp/up141-exec.log; then
+            bun scripts/rust-annotations.ts /tmp/up141-exec.log || true
+            exit 1
+          fi
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -654,7 +746,7 @@ jobs:
         run: |
           # Newest first: the runner caps annotations at ~10 per step, and the
           # step that just failed is the one whose log matters.
-          for log in /tmp/{up140-exec,up140-list,up139-exec,up139-list,up138-exec,up138-list,up137-exec,up137-list,up136-exec,up134-list,up133-list,pin-mechanics,phase-tests}.log; do
+          for log in /tmp/{up141-exec,up141-list,up140-exec,up140-list,up139-exec,up139-list,up138-exec,up138-list,up137-exec,up137-list,up136-exec,up134-list,up133-list,pin-mechanics,phase-tests}.log; do
             # No `grep` gate: a failed assertion or an assertion-only failure has
             # no `error[...]` line, and the script's tail fallback is what makes
             # those visible. A non-empty log always yields one annotation.
