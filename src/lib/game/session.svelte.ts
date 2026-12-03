@@ -41,6 +41,7 @@ import {
   damageAssignmentGuard,
   damageBoundaryRefusal,
   damageWindowAnchor,
+  type DamageWindowAnchor,
   projectDamageWindow,
   toGameAction,
   type DamageDraft,
@@ -107,6 +108,16 @@ class GameSession {
    * y el borrador se descarta cuando el snapshot avanza.
    */
   damageConfirmedIdentity = $state<string | null>(null);
+  /**
+   * RESOLUTION 1.1 §C: el ancla del borrador de daño se captura **cuando el
+   * borrador nace** —partida, asiento, actor publicado, revisión, tipo de
+   * ventana e identidad—, no cuando se confirma. Un borrador que sobrevive a un
+   * cambio de partida, asiento o revisión no se legitima con el snapshot del
+   * momento de enviar, aunque `waiting_for_identity` coincida.
+   */
+  damageDraftAnchor = $state<DamageWindowAnchor | null>(null);
+  /** Un reparto en vuelo por ventana: el segundo envío no duplica la acción. */
+  damageSubmitting = $state(false);
   /** Último rechazo del editor de daño, listo para mostrarse (o `null`). */
   damageNotice = $state<string | null>(null);
 
@@ -902,13 +913,30 @@ class GameSession {
    * puede corregir el importe y volver a intentarlo. Una ventana muerta, un
    * asiento distinto o una confirmación duplicada no llegan a Phase.
    */
+  /**
+   * Captura el ancla de un borrador **al crearlo**. La hoja del editor la pide
+   * cuando nace el borrador de una identidad de ventana; una identidad distinta
+   * reemplaza el ancla (nunca se hereda la de la ventana anterior).
+   */
+  beginDamageDraft(): DamageWindowAnchor | null {
+    const current = this.snapshot;
+    const anchor = damageWindowAnchor(current, this.gameGeneration);
+    if (!anchor) return null;
+    const live = this.damageDraftAnchor;
+    if (live && live.identity === anchor.identity && live.game === anchor.game) return live;
+    this.damageDraftAnchor = anchor;
+    return anchor;
+  }
+
   submitDamageAssignment(window: DamageWindow, draft: DamageDraft): Promise<DispatchOutcome> {
     const current = this.snapshot;
+    const anchor = this.damageDraftAnchor ?? this.beginDamageDraft();
     const guard = damageAssignmentGuard({
       snapshot: current,
       game: this.gameGeneration,
-      anchor: damageWindowAnchor(current, this.gameGeneration),
-      confirmedIdentity: this.damageConfirmedIdentity
+      anchor,
+      confirmedIdentity: this.damageConfirmedIdentity,
+      inFlight: this.damageSubmitting
     });
     if (guard) {
       this.damageNotice = guard.message;
@@ -928,12 +956,15 @@ class GameSession {
       game: this.gameGeneration
     };
     this.damageNotice = null;
+    this.damageSubmitting = true;
     const sent = this.enqueueDispatch(action, { expectedSnapshot: expected });
     return sent.then((outcome) => {
+      this.damageSubmitting = false;
       if (outcome.kind === 'accepted') {
         this.damageConfirmedIdentity = window.identity;
         this.damageNotice = null;
       } else if (outcome.message) {
+        // §F: un rechazo de Phase conserva el borrador y se muestra tal cual.
         this.damageNotice = outcome.message;
       }
       return outcome;
@@ -943,6 +974,7 @@ class GameSession {
   /** El borrador de daño se descarta: ninguna fila sobrevive a su ventana. */
   clearDamageDraft() {
     this.damageConfirmedIdentity = null;
+    this.damageDraftAnchor = null;
     this.damageNotice = null;
   }
 
@@ -953,7 +985,10 @@ class GameSession {
       snapshot: current,
       game: this.gameGeneration,
       expected,
-      confirmedIdentity: this.damageConfirmedIdentity
+      confirmedIdentity: this.damageConfirmedIdentity,
+      // El ancla del borrador viaja hasta el límite de envío: si la ventana, el
+      // asiento o la revisión cambiaron desde que nació el borrador, no se manda.
+      anchor: this.damageDraftAnchor
     });
   }
 
@@ -3019,6 +3054,7 @@ class GameSession {
       this.attacks = {}; this.blocks = {}; this.combatDraftAnchor = null;
       // La identidad de la ventana anterior no autoriza nada en la nueva.
       this.damageConfirmedIdentity = null;
+      this.damageDraftAnchor = null;
       this.choosing = []; this.searched = []; this.dug = []; this.zonePick = [];
       this.optionalRemember = false; this.optionalSameCard = false; this.payEntry = null; this.revealPick = null; this.revealPicks = []; this.pairPick = null; this.untapSubsetPick = []; this.payCostPick = []; this.phyrexianPick = [];
       this.scryKeep = [];

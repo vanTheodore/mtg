@@ -734,26 +734,29 @@ export function sameAttackTarget(a: AttackTarget | null | undefined, b: AttackTa
   return sameTarget(a, b);
 }
 
-/** ¿Participa esta criatura en la ventana como atacante o bloqueadora? */
 /**
- * UP-140 · El total que el modo normal debe sumar en un `AssignCombatDamage`
- * abierto, tal como lo publica Phase 0.139.0 en
+ * UP-140 + RESOLUTION 1.1 · El total que el modo **normal** debe sumar en un
+ * `WaitingFor::AssignCombatDamage` abierto, tal como lo publica Phase en
  * `derived_views.combat_damage_normal_total`.
  *
- * No siempre coincide con `total_damage` del prompt: ese campo conserva la
- * fuerza del atacante, mientras que un atacante bloqueado cuyas bloqueadoras
- * abandonaron el combate **no asigna daño normal** si no tiene arrollar
- * (CR 510.1c + CR 702.19b), así que el total válido es 0. Phase publica ese 0 y
- * la interfaz lo lee; no lo calcula. Cuando el pin no publica el número —o la
- * ventana es `AssignBlockerDamage`— se conserva `total_damage` como respaldo.
+ * Tres estados, y ninguno se disfraza de otro:
+ *
+ *  - **publicado positivo** — el número que Phase acepta;
+ *  - **publicado cero** — el atacante bloqueado que no reparte daño normal
+ *    (`normal_assignment_total` = 0 cuando no tiene bloqueadoras publicadas y no
+ *    tiene arrollar); se confirma con un reparto vacío;
+ *  - **ausente** (`null`) — el pin no publicó el total para esta ventana (o la
+ *    ventana es `AssignBlockerDamage`, que tiene su propio total en
+ *    `total_damage`). La interfaz **no** sustituye el total por la fuerza del
+ *    atacante: `total_damage` es la fuerza publicada, y con un atacante
+ *    bloqueado cuyas bloqueadoras abandonaron el combate la fuerza (6) no es el
+ *    total normal (0). Sin total no hay confirmación por aritmética propia.
  */
 export function publishedDamageTotal(
-  derived: Record<string, unknown> | null | undefined,
-  data: { total_damage?: number } | null | undefined
-): number {
+  derived: Record<string, unknown> | null | undefined
+): number | null {
   const published = derived?.['combat_damage_normal_total'];
-  if (typeof published === 'number' && Number.isFinite(published)) return published;
-  return data?.total_damage ?? 0;
+  return typeof published === 'number' && Number.isFinite(published) ? published : null;
 }
 
 export function combatRoles(s: EngineSnapshot | null): { attackers: ObjectId[]; blockers: ObjectId[] } {

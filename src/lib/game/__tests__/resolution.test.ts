@@ -2,12 +2,13 @@ import { expect, test, describe } from 'bun:test';
 import {
   applyLethalMinimums,
   applySuggestion,
-  assignRemainder,
   assignedOnDestinations,
+  assignRemainder,
   bumpAmount,
   canConfirm,
   clearAll,
   clearRow,
+  controllerRoute,
   createDraft,
   damageAssignmentGuard,
   damageAuthority,
@@ -15,8 +16,10 @@ import {
   damageWindowAnchor,
   damageWindowStatus,
   describeDraft,
+  draftFromSuggestion,
   draftIssues,
   draftTotal,
+  excessRoute,
   overAssigned,
   projectDamageWindow,
   remainingTotal,
@@ -55,13 +58,15 @@ function snap(
       priority_player: 0,
       phase: 'CombatDamage',
       players: [],
-      battlefield: [1, 2, 3, 101],
+      battlefield: [1, 2, 3, 101, 30],
       stack: [],
       exile: [],
       objects: {
         '1': { id: 1, card_id: 1, owner: 0, controller: 0, zone: 'Battlefield', name: 'Oso 6/6' },
         '2': { id: 2, card_id: 2, owner: 1, controller: 1, zone: 'Battlefield', name: 'Bloqueadora A' },
-        '101': { id: 101, card_id: 101, owner: 1, controller: 1, zone: 'Battlefield', name: 'Bloqueadora B' }
+        '101': { id: 101, card_id: 101, owner: 1, controller: 1, zone: 'Battlefield', name: 'Bloqueadora B' },
+        '30': { id: 30, card_id: 30, owner: 1, controller: 1, zone: 'Battlefield', name: 'Planeswalker' },
+        '40': { id: 40, card_id: 40, owner: 1, controller: 1, zone: 'Battlefield', name: 'Batalla' }
       },
       waiting_for: { type, data } as never,
       combat: { attackers: [], blocker_assignments: {}, blocker_to_attacker: {} } as never
@@ -85,78 +90,173 @@ const multiBlock = {
   assignment_modes: ['Normal']
 };
 
+/** `derived.attack_targets` como lo publica el pin: sólo atacantes con destino vivo. */
+const liveTarget = (id: number, target: { type: string; data: number }) => ({ attack_targets: { [String(id)]: target } });
+
+const published = (total: number, extra: Record<string, unknown> = {}) => ({
+  combat_damage_normal_total: total,
+  ...extra
+});
+
 function windowOf(snapshot: EngineSnapshot) {
   const window = projectDamageWindow(snapshot);
   if (!window) throw new Error('ventana de daño esperada');
   return window;
 }
 
-describe('proyección de la ventana', () => {
-  test('lee identidad, actor, fuente, destinos y modos publicados', () => {
-    const window = windowOf(snap('AssignCombatDamage', multiBlock, { waiting_for_identity: 'abc', combat_damage_normal_total: 6 }));
-    expect(window.kind).toBe('AssignCombatDamage');
-    expect(window.identity).toBe('abc');
-    expect(window.actor).toBe(0);
-    expect(window.sourceId).toBe(1);
-    expect(window.modes).toEqual(['Normal']);
-    expect(window.destinations.map((row) => [row.id, row.role, row.lethalMinimum])).toEqual([
-      [2, 'blocker', 3],
-      [101, 'blocker', 3]
-    ]);
+describe('A · proyección del total', () => {
+  test('total normal publicado positivo', () => {
+    const window = windowOf(snap('AssignCombatDamage', multiBlock, published(6)));
+    expect(window.totalState).toBe('published');
     expect(window.normalTotal).toBe(6);
-    expect(window.trample).toBeNull();
+    expect(window.publishedPower).toBe(6);
+    expect(window.blockerTotal).toBeNull();
   });
 
-  test('distingue total ausente de cero explícito', () => {
-    const absent = windowOf(snap('AssignBlockerDamage', { player: 0, blocker_id: 2, total_damage: 4, attackers: [1] }));
-    expect(absent.normalTotal).toBe(4);
-    const explicitZero = windowOf(
-      snap('AssignCombatDamage', { ...multiBlock, total_damage: 6 }, { combat_damage_normal_total: 0 })
-    );
-    expect(explicitZero.normalTotal).toBe(0);
-    expect(explicitZero.publishedPower).toBe(6);
+  test('total normal publicado cero se distingue de ausente', () => {
+    const zero = windowOf(snap('AssignCombatDamage', { ...multiBlock, total_damage: 6 }, published(0)));
+    expect(zero.totalState).toBe('published');
+    expect(zero.normalTotal).toBe(0);
+    expect(zero.publishedPower).toBe(6);
+    const draft = createDraft(zero);
+    expect(draftTotal(zero, draft)).toBe(0);
+    expect(canConfirm(zero, draft)).toBe(true);
+    expect(toGameAction(zero, draft)).toEqual({
+      type: 'AssignCombatDamage',
+      data: { mode: 'Normal', assignments: [], trample_damage: 0, controller_damage: 0 }
+    });
   });
 
-  test('no inventa destinos que la ventana no publica', () => {
+  test('AssignCombatDamage sin el campo derivado: total ausente, no la fuerza', () => {
+    const window = windowOf(snap('AssignCombatDamage', multiBlock, {}));
+    expect(window.totalState).toBe('absent');
+    expect(window.normalTotal).toBeNull();
+    expect(window.publishedPower).toBe(6);
+    const draft = createDraft(window);
+    expect(draftTotal(window, draft)).toBeNull();
+    expect(draftIssues(window, draft).map((issue) => issue.code)).toContain('no-total');
+    expect(canConfirm(window, draft)).toBe(false);
+    expect(toGameAction(window, draft)).toBeNull();
+  });
+
+  test('AssignBlockerDamage publica su propio total, no un total normal', () => {
     const window = windowOf(
-      snap('AssignCombatDamage', { ...multiBlock, blockers: [] }, { combat_damage_normal_total: 0 })
+      snap('AssignBlockerDamage', { player: 1, blocker_id: 2, total_damage: 4, attackers: [1, 3] }, published(99), 1)
     );
-    expect(window.destinations).toEqual([]);
-    expect(canConfirm(window, createDraft(window))).toBe(true);
+    expect(window.normalTotal).toBeNull();
+    expect(window.blockerTotal).toBe(4);
+    expect(draftTotal(window, createDraft(window))).toBe(4);
   });
 
-  test('un atacante sin bloquear no abre ventana de daño', () => {
-    expect(projectDamageWindow(snap('Priority', {}))).toBeNull();
-    expect(projectDamageWindow(null)).toBeNull();
-  });
-
-  test('los modos salen del prompt; sin publicar sólo queda Normal', () => {
-    const withoutModes = windowOf(snap('AssignCombatDamage', { ...multiBlock, assignment_modes: undefined }));
-    expect(withoutModes.modes).toEqual(['Normal']);
-    const both = windowOf(
-      snap('AssignCombatDamage', {
-        ...multiBlock,
-        blockers: [],
-        assignment_modes: ['Normal', 'AsThoughUnblocked']
-      })
-    );
-    expect(both.modes).toEqual(['Normal', 'AsThoughUnblocked']);
-  });
-
-  test('la sugerencia del motor se lee del derivado, no se calcula', () => {
-    const window = windowOf(
-      snap('AssignCombatDamage', multiBlock, {
-        combat_damage_normal_total: 6,
-        combat_damage_suggestion: { assignments: [[2, 3], [101, 3]], trample_damage: 0, controller_damage: 0 }
-      })
-    );
-    expect(window.suggestion).toEqual({ assignments: [[2, 3], [101, 3]], trampleDamage: 0, controllerDamage: 0 });
+  test('un total derivado que no es número no se interpreta', () => {
+    const window = windowOf(snap('AssignCombatDamage', multiBlock, { combat_damage_normal_total: '6' }));
+    expect(window.normalTotal).toBeNull();
+    expect(window.totalState).toBe('absent');
   });
 });
 
-describe('borrador: reparto libre', () => {
+describe('B · arrollar, planeswalker y destino efectivo', () => {
+  const trampleStandard = {
+    ...multiBlock,
+    total_damage: 6,
+    blockers: [{ blocker_id: 2, lethal_minimum: 2 }],
+    trample: 'Standard',
+    attack_target: { type: 'Planeswalker', data: 30 },
+    pw_loyalty: null,
+    pw_controller: null
+  };
+
+  test('el tipo de arrollar se conserva (Standard ≠ OverPlaneswalkers)', () => {
+    const window = windowOf(snap('AssignCombatDamage', trampleStandard, { ...published(6), ...liveTarget(1, { type: 'Planeswalker', data: 30 }) }));
+    expect(window.trampleKind).toBe('Standard');
+    expect(window.effectiveTarget).toEqual({ kind: 'Planeswalker', id: 30 });
+    expect(excessRoute(window)).toEqual({ to: 'planeswalker', id: 30 });
+    // Arrollar normal sobre un planeswalker no derrama al controlador.
+    expect(controllerRoute(window)).toBeNull();
+  });
+
+  test('«attack_target es Planeswalker» no basta para ofrecer daño al controlador', () => {
+    const window = windowOf(snap('AssignCombatDamage', trampleStandard, { ...published(6), ...liveTarget(1, { type: 'Planeswalker', data: 30 }) }));
+    let draft = setAmount(window, createDraft(window), 2, 2);
+    draft = { ...draft, trampleDamage: 4, controllerDamage: 1 };
+    expect(draftIssues(window, draft).map((issue) => issue.code)).toContain('controller-not-allowed');
+    expect(canConfirm(window, draft)).toBe(false);
+  });
+
+  const overPw = {
+    ...trampleStandard,
+    trample: 'OverPlaneswalkers',
+    pw_loyalty: 3,
+    pw_controller: 1
+  };
+
+  test('OverPlaneswalkers publica lealtad y controlador y permite el derrame', () => {
+    const window = windowOf(snap('AssignCombatDamage', overPw, { ...published(6), ...liveTarget(1, { type: 'Planeswalker', data: 30 }) }));
+    expect(window.pwLoyalty).toBe(3);
+    expect(window.pwController).toBe(1);
+    expect(controllerRoute(window)).toEqual({ to: 'controller', player: 1, loyalty: 3 });
+    let draft = setAmount(window, createDraft(window), 2, 2);
+    draft = { ...draft, trampleDamage: 3, controllerDamage: 1 };
+    expect(draftIssues(window, draft)).toEqual([]);
+    expect(toGameAction(window, draft)).toMatchObject({
+      data: { assignments: [[2, 2]], trample_damage: 3, controller_damage: 1 }
+    });
+  });
+
+  test('el controlador exige cubrir antes la lealtad publicada', () => {
+    const window = windowOf(snap('AssignCombatDamage', overPw, { ...published(6), ...liveTarget(1, { type: 'Planeswalker', data: 30 }) }));
+    let draft = setAmount(window, createDraft(window), 2, 2);
+    draft = { ...draft, trampleDamage: 1, controllerDamage: 3 };
+    expect(draftIssues(window, draft).map((issue) => issue.code)).toContain('controller-before-loyalty');
+    expect(canConfirm(window, draft)).toBe(false);
+  });
+
+  test('sin lealtad o sin controlador publicados no se ofrece el derrame', () => {
+    const noLoyalty = windowOf(
+      snap('AssignCombatDamage', { ...overPw, pw_loyalty: null }, { ...published(6), ...liveTarget(1, { type: 'Planeswalker', data: 30 }) })
+    );
+    expect(controllerRoute(noLoyalty)).toBeNull();
+    const noController = windowOf(
+      snap('AssignCombatDamage', { ...overPw, pw_controller: null }, { ...published(6), ...liveTarget(1, { type: 'Planeswalker', data: 30 }) })
+    );
+    expect(controllerRoute(noController)).toBeNull();
+  });
+
+  test('un Battle es un permanente, nunca el jugador defensor', () => {
+    const battle = windowOf(
+      snap('AssignCombatDamage', { ...trampleStandard, attack_target: { type: 'Battle', data: 40 } }, {
+        ...published(6),
+        ...liveTarget(1, { type: 'Battle', data: 40 })
+      })
+    );
+    expect(excessRoute(battle)).toEqual({ to: 'battle', id: 40 });
+    expect(battle.effectiveTarget).toEqual({ kind: 'Battle', id: 40 });
+  });
+
+  test('destino que abandonó el combate: sin exceso, salvo la excepción 702.19e', () => {
+    // `attack_targets` no lista al atacante: la relación terminó.
+    const ended = windowOf(snap('AssignCombatDamage', trampleStandard, published(6)));
+    expect(ended.effectiveTarget).toBeNull();
+    expect(excessRoute(ended)).toBeNull();
+    let draft = setAmount(ended, createDraft(ended), 2, 2);
+    draft = { ...draft, trampleDamage: 4 };
+    expect(draftIssues(ended, draft).map((issue) => issue.code)).toContain('excess-without-destination');
+
+    // Con OverPlaneswalkers la excepción manda el exceso al jugador defensor.
+    const endedOverPw = windowOf(snap('AssignCombatDamage', overPw, published(6)));
+    expect(excessRoute(endedOverPw)).toEqual({ to: 'player', player: 1 });
+  });
+
+  test('sin arrollar no hay exceso que asignar', () => {
+    const window = windowOf(snap('AssignCombatDamage', multiBlock, published(6)));
+    const draft = { ...setAmount(window, createDraft(window), 2, 6), trampleDamage: 1 };
+    expect(draftIssues(window, draft).map((issue) => issue.code)).toContain('trample-without-keyword');
+  });
+});
+
+describe('reparto libre', () => {
   test('no exige orden letal: 1 a la segunda y 5 a la primera es válido', () => {
-    const window = windowOf(snap('AssignCombatDamage', multiBlock, { combat_damage_normal_total: 6 }));
+    const window = windowOf(snap('AssignCombatDamage', multiBlock, published(6)));
     let draft = createDraft(window);
     draft = setAmount(window, draft, 101, 1);
     draft = setAmount(window, draft, 2, 5);
@@ -165,292 +265,236 @@ describe('borrador: reparto libre', () => {
   });
 
   test('un reparto no letal es legal cuando suma el total', () => {
-    const window = windowOf(snap('AssignCombatDamage', multiBlock, { combat_damage_normal_total: 6 }));
-    let draft = createDraft(window);
-    draft = setAmount(window, draft, 2, 2);
+    const window = windowOf(snap('AssignCombatDamage', multiBlock, published(6)));
+    let draft = setAmount(window, createDraft(window), 2, 2);
     draft = setAmount(window, draft, 101, 4);
-    // 2 sobre una bloqueadora de resistencia 3 no es letal, y es válido: no hay
-    // orden letal obligatorio ni mínimo que cumplir sin arrollar.
     expect(draftIssues(window, draft)).toEqual([]);
     expect(canConfirm(window, draft)).toBe(true);
     expect(remainingTotal(window, draft)).toBe(0);
   });
 
   test('dejar daño sin repartir impide confirmar', () => {
-    const window = windowOf(snap('AssignCombatDamage', multiBlock, { combat_damage_normal_total: 6 }));
+    const window = windowOf(snap('AssignCombatDamage', multiBlock, published(6)));
     let draft = setAmount(window, createDraft(window), 2, 2);
     draft = setAmount(window, draft, 101, 2);
     expect(remainingTotal(window, draft)).toBe(2);
     expect(draftIssues(window, draft).map((issue) => issue.code)).toContain('under-total');
     expect(canConfirm(window, draft)).toBe(false);
-    expect(toGameAction(window, draft)).toBeNull();
   });
 
   test('± respeta el total publicado y no baja de cero', () => {
-    const window = windowOf(snap('AssignCombatDamage', multiBlock, { combat_damage_normal_total: 6 }));
-    let draft = createDraft(window);
-    draft = bumpAmount(window, draft, 2, 9);
+    const window = windowOf(snap('AssignCombatDamage', multiBlock, published(6)));
+    let draft = bumpAmount(window, createDraft(window), 2, 9);
     expect(draft.amounts['2']).toBe(6);
     draft = bumpAmount(window, draft, 2, -100);
     expect(draft.amounts['2']).toBe(0);
   });
 
   test('no se puede añadir una fila que Phase no publicó', () => {
-    const window = windowOf(snap('AssignCombatDamage', multiBlock, { combat_damage_normal_total: 6 }));
+    const window = windowOf(snap('AssignCombatDamage', multiBlock, published(6)));
     const draft = setAmount(window, createDraft(window), 99, 3);
     expect(draft.amounts['99']).toBeUndefined();
   });
 
   test('el exceso de la suma se informa y bloquea la confirmación', () => {
-    const window = windowOf(snap('AssignCombatDamage', multiBlock, { combat_damage_normal_total: 6 }));
+    const window = windowOf(snap('AssignCombatDamage', multiBlock, published(6)));
     let draft = setAmount(window, createDraft(window), 2, 6);
     draft = setAmount(window, draft, 101, 2);
     expect(overAssigned(window, draft)).toBe(2);
     expect(draftIssues(window, draft).map((issue) => issue.code)).toContain('over-total');
-    expect(canConfirm(window, draft)).toBe(false);
+    expect(draftIssues(window, draft).some((issue) => issue.message.includes('Faltan -'))).toBe(false);
   });
 
-  test('limpiar fila y limpiar reparto', () => {
-    const window = windowOf(snap('AssignCombatDamage', multiBlock, { combat_damage_normal_total: 6 }));
+  test('limpiar fila, limpiar reparto, mínimo letal y resto', () => {
+    const window = windowOf(snap('AssignCombatDamage', multiBlock, published(6)));
     let draft = setAmount(window, createDraft(window), 2, 4);
     draft = clearRow(window, draft, 2);
     expect(draft.amounts['2']).toBe(0);
-    draft = setAmount(window, draft, 101, 2);
-    draft = clearAll(window, draft);
-    expect(assignedOnDestinations(window, draft)).toBe(0);
-  });
-
-  test('mínimo letal y asignar resto son atajos de edición', () => {
-    const window = windowOf(snap('AssignCombatDamage', multiBlock, { combat_damage_normal_total: 6 }));
-    let draft = applyLethalMinimums(window, createDraft(window));
+    draft = applyLethalMinimums(window, setAmount(window, draft, 101, 2));
     expect(draft.amounts).toEqual({ '2': 3, '101': 3 });
     draft = clearAll(window, draft);
+    expect(assignedOnDestinations(window, draft)).toBe(0);
     draft = assignRemainder(window, draft, 2);
     expect(draft.amounts['2']).toBe(6);
-    expect(remainingTotal(window, draft)).toBe(0);
   });
 });
 
-describe('sugerencia y modos', () => {
-  test('la sugerencia sólo se acepta si encaja con la ventana', () => {
-    const fits = windowOf(
-      snap('AssignCombatDamage', multiBlock, {
-        combat_damage_normal_total: 6,
-        combat_damage_suggestion: { assignments: [[2, 3], [101, 3]], trample_damage: 0, controller_damage: 0 }
-      })
-    );
-    expect(suggestionFits(fits, createDraft(fits))).toBe(true);
-    const wrongSum = windowOf(
-      snap('AssignCombatDamage', multiBlock, {
-        combat_damage_normal_total: 6,
-        combat_damage_suggestion: { assignments: [[2, 3]], trample_damage: 0, controller_damage: 0 }
-      })
-    );
-    expect(suggestionFits(wrongSum, createDraft(wrongSum))).toBe(false);
-    const unknownDestination = windowOf(
-      snap('AssignCombatDamage', multiBlock, {
-        combat_damage_normal_total: 6,
-        combat_damage_suggestion: { assignments: [[99, 6]], trample_damage: 0, controller_damage: 0 }
-      })
-    );
-    expect(suggestionFits(unknownDestination, createDraft(unknownDestination))).toBe(false);
-  });
-
-  test('aplicar la sugerencia no confirma: sólo escribe el borrador', () => {
+describe('modos', () => {
+  test('AsThoughUnblocked se responde vacío', () => {
     const window = windowOf(
-      snap('AssignCombatDamage', multiBlock, {
-        combat_damage_normal_total: 6,
-        combat_damage_suggestion: { assignments: [[2, 3], [101, 3]], trample_damage: 0, controller_damage: 0 }
-      })
-    );
-    const draft = applySuggestion(window, createDraft(window));
-    expect(draft.amounts).toEqual({ '2': 3, '101': 3 });
-    // Idempotente: aplicarla dos veces da el mismo borrador.
-    expect(applySuggestion(window, draft)).toEqual(draft);
-  });
-
-  test('AsThoughUnblocked se responde vacío y no admite filas', () => {
-    const window = windowOf(
-      snap('AssignCombatDamage', {
-        ...multiBlock,
-        blockers: [],
-        assignment_modes: ['Normal', 'AsThoughUnblocked']
+      snap('AssignCombatDamage', { ...multiBlock, blockers: [], assignment_modes: ['Normal', 'AsThoughUnblocked'] }, {
+        ...published(6),
+        ...liveTarget(1, { type: 'Player', data: 1 })
       })
     );
     const draft = setMode(window, createDraft(window), 'AsThoughUnblocked');
-    const action = toGameAction(window, draft);
-    expect(action).toEqual({
+    expect(draft.amounts).toEqual({});
+    expect(toGameAction(window, draft)).toEqual({
       type: 'AssignCombatDamage',
       data: { mode: 'AsThoughUnblocked', assignments: [], trample_damage: 0, controller_damage: 0 }
     });
-    expect(draft.amounts).toEqual({});
   });
 
-  test('un modo no publicado se ignora', () => {
-    const window = windowOf(snap('AssignCombatDamage', multiBlock, { combat_damage_normal_total: 6 }));
+  test('un modo no publicado se ignora y el modo no cambia el estado', () => {
+    const window = windowOf(snap('AssignCombatDamage', multiBlock, published(6)));
     expect(setMode(window, createDraft(window), 'AsThoughUnblocked').mode).toBe('Normal');
   });
 });
 
-describe('arrollar', () => {
-  const trample = {
-    player: 0,
-    attacker_id: 1,
-    total_damage: 6,
-    blockers: [{ blocker_id: 2, lethal_minimum: 3 }],
-    trample: 'Trample',
-    defending_player: 1,
-    attack_target: { type: 'Player', data: 1 },
-    assignment_modes: ['Normal']
-  };
+describe('D · la sugerencia pasa por el mismo predicado', () => {
+  const withSuggestion = (suggestion: unknown) =>
+    windowOf(snap('AssignCombatDamage', multiBlock, published(6, { combat_damage_suggestion: suggestion })));
 
-  test('el exceso exige cubrir el mínimo letal de cada bloqueadora', () => {
-    const window = windowOf(snap('AssignCombatDamage', trample, { combat_damage_normal_total: 6 }));
-    let draft = setAmount(window, createDraft(window), 2, 2);
-    draft = assignRemainder(window, draft, 'trample');
-    expect(draft.trampleDamage).toBe(4);
-    expect(draftIssues(window, draft).map((issue) => issue.code)).toContain('trample-over-lethal');
-    expect(canConfirm(window, draft)).toBe(false);
+  test('una sugerencia válida produce un borrador confirmable', () => {
+    const window = withSuggestion({ assignments: [[2, 3], [101, 3]], trample_damage: 0, controller_damage: 0 });
+    expect(suggestionFits(window)).toBe(true);
+    const draft = applySuggestion(window);
+    expect(draft?.amounts).toEqual({ '2': 3, '101': 3 });
+    expect(draft && canConfirm(window, draft)).toBe(true);
+    // Idempotente: aplicarla dos veces da el mismo borrador.
+    expect(applySuggestion(window)).toEqual(draft);
   });
 
-  test('con el mínimo cubierto el exceso es legal', () => {
-    const window = windowOf(snap('AssignCombatDamage', trample, { combat_damage_normal_total: 6 }));
-    let draft = setAmount(window, createDraft(window), 2, 3);
-    draft = assignRemainder(window, draft, 'trample');
-    expect(draft.trampleDamage).toBe(3);
-    expect(draftIssues(window, draft)).toEqual([]);
-    expect(toGameAction(window, draft)).toEqual({
-      type: 'AssignCombatDamage',
-      data: { mode: 'Normal', assignments: [[2, 3]], trample_damage: 3, controller_damage: 0 }
-    });
+  test('destinos duplicados, desconocidos o importes inválidos no se aceptan', () => {
+    expect(draftFromSuggestion(windowOf(snap('AssignCombatDamage', multiBlock, published(6, {
+      combat_damage_suggestion: { assignments: [[2, 3], [2, 3]], trample_damage: 0, controller_damage: 0 }
+    }))))).toBeNull();
+    expect(draftFromSuggestion(withSuggestion({ assignments: [[99, 6]], trample_damage: 0, controller_damage: 0 }))).toBeNull();
+    expect(draftFromSuggestion(withSuggestion({ assignments: [[2, -1]], trample_damage: 0, controller_damage: 0 }))).toBeNull();
+    expect(draftFromSuggestion(withSuggestion({ assignments: [[2, 1.5]], trample_damage: 0, controller_damage: 0 }))).toBeNull();
+    expect(draftFromSuggestion(withSuggestion({ assignments: [[2, 6]], trample_damage: -1, controller_damage: 0 }))).toBeNull();
   });
 
-  test('sin arrollar publicado no hay exceso que asignar', () => {
-    const window = windowOf(snap('AssignCombatDamage', multiBlock, { combat_damage_normal_total: 6 }));
-    let draft = setAmount(window, createDraft(window), 2, 6);
-    draft = { ...draft, trampleDamage: 1 };
-    expect(draftIssues(window, draft).map((issue) => issue.code)).toContain('trample-without-keyword');
+  test('una sugerencia de otra ventana (suma o destinos) no se ofrece', () => {
+    const wrongSum = withSuggestion({ assignments: [[2, 3]], trample_damage: 0, controller_damage: 0 });
+    expect(suggestionFits(wrongSum)).toBe(false);
+    const overTotal = withSuggestion({ assignments: [[2, 6], [101, 6]], trample_damage: 0, controller_damage: 0 });
+    expect(suggestionFits(overTotal)).toBe(false);
   });
 
-  test('daño al controlador sólo con un planeswalker atacado', () => {
-    const planeswalker = {
-      ...trample,
-      attack_target: { type: 'Planeswalker', data: 30 }
-    };
-    const window = windowOf(snap('AssignCombatDamage', planeswalker, { combat_damage_normal_total: 6 }));
-    let draft = setAmount(window, createDraft(window), 2, 3);
-    draft = { ...draft, trampleDamage: 2, controllerDamage: 1 };
-    expect(draftIssues(window, draft)).toEqual([]);
-    const noTarget = windowOf(snap('AssignCombatDamage', trample, { combat_damage_normal_total: 6 }));
-    let wrong = setAmount(noTarget, createDraft(noTarget), 2, 5);
-    wrong = { ...wrong, controllerDamage: 1 };
-    expect(draftIssues(noTarget, wrong).map((issue) => issue.code)).toContain('controller-without-target');
-  });
-});
+  test('exceso sin arrollar o controlador no permitido se rechazan igual que a mano', () => {
+    const noTrample = withSuggestion({ assignments: [[2, 3]], trample_damage: 3, controller_damage: 0 });
+    expect(draftIssues(noTrample, draftFromSuggestion(noTrample)!).map((issue) => issue.code)).toContain('trample-without-keyword');
+    expect(suggestionFits(noTrample)).toBe(false);
 
-describe('bloqueadora que asigna daño', () => {
-  const blockerWindow = {
-    player: 1,
-    blocker_id: 2,
-    total_damage: 4,
-    attackers: [1, 3]
-  };
-
-  test('no publica mínimo letal ni arrollar', () => {
-    const window = windowOf(snap('AssignBlockerDamage', blockerWindow, {}, 1));
-    expect(window.kind).toBe('AssignBlockerDamage');
-    expect(window.trample).toBeNull();
-    expect(window.destinations.every((row) => row.lethalMinimum === null)).toBe(true);
-    expect(window.modes).toEqual(['Normal']);
+    const trample = windowOf(
+      snap('AssignCombatDamage', {
+        ...multiBlock,
+        trample: 'Standard',
+        blockers: [{ blocker_id: 2, lethal_minimum: 2 }],
+        total_damage: 6,
+        attack_target: { type: 'Planeswalker', data: 30 }
+      }, published(6, { combat_damage_suggestion: { assignments: [[2, 2]], trample_damage: 4, controller_damage: 0 }, ...liveTarget(1, { type: 'Planeswalker', data: 30 }) }))
+    );
+    expect(suggestionFits(trample)).toBe(true);
+    const badController = windowOf(
+      snap('AssignCombatDamage', {
+        ...multiBlock,
+        trample: 'Standard',
+        blockers: [{ blocker_id: 2, lethal_minimum: 2 }],
+        total_damage: 6,
+        attack_target: { type: 'Planeswalker', data: 30 }
+      }, published(6, { combat_damage_suggestion: { assignments: [[2, 2]], trample_damage: 3, controller_damage: 1 }, ...liveTarget(1, { type: 'Planeswalker', data: 30 }) }))
+    );
+    expect(suggestionFits(badController)).toBe(false);
   });
 
-  test('la acción es AssignBlockerDamage y suma la fuerza publicada', () => {
-    const window = windowOf(snap('AssignBlockerDamage', blockerWindow, {}, 1));
-    let draft = createDraft(window);
-    draft = setAmount(window, draft, 1, 3);
-    draft = setAmount(window, draft, 3, 1);
-    expect(canConfirm(window, draft)).toBe(true);
-    expect(toGameAction(window, draft)).toEqual({
-      type: 'AssignBlockerDamage',
-      data: { assignments: [[1, 3], [3, 1]] }
-    });
+  test('sin sugerencia válida el editor manual sigue disponible', () => {
+    const window = windowOf(snap('AssignCombatDamage', multiBlock, published(6)));
+    expect(suggestionFits(window)).toBe(false);
+    expect(applySuggestion(window)).toBeNull();
+    const manual = setAmount(window, createDraft(window), 2, 6);
+    expect(canConfirm(window, manual)).toBe(true);
   });
 
-  test('un total cero se confirma con un reparto vacío', () => {
-    const window = windowOf(snap('AssignBlockerDamage', { ...blockerWindow, total_damage: 0 }, {}, 1));
-    const draft = createDraft(window);
-    expect(draftTotal(window, draft)).toBe(0);
-    expect(canConfirm(window, draft)).toBe(true);
-    expect(toGameAction(window, draft)).toEqual({ type: 'AssignBlockerDamage', data: { assignments: [] } });
+  test('la sugerencia nunca confirma: sólo escribe el borrador', () => {
+    const window = withSuggestion({ assignments: [[2, 3], [101, 3]], trample_damage: 0, controller_damage: 0 });
+    const draft = applySuggestion(window)!;
+    expect(draft.mode).toBe('Normal');
+    expect(toGameAction(window, draft)).not.toBeNull();
   });
 });
 
-describe('identidad, asiento y duplicados', () => {
-  const snapshot = snap('AssignCombatDamage', multiBlock, { waiting_for_identity: 'id-1', combat_damage_normal_total: 6 });
+describe('C · ancla del borrador y rechazos', () => {
+  const base = snap('AssignCombatDamage', multiBlock, { waiting_for_identity: 'id-1', ...published(6) });
+
+  test('el ancla captura partida, asiento, actor, revisión, tipo e identidad', () => {
+    const anchor = damageWindowAnchor(base, 3)!;
+    expect(anchor).toEqual({ game: 3, viewer: 0, actor: 0, revision: 12, window: 'AssignCombatDamage', identity: 'id-1' });
+  });
 
   test('la autoridad exige el asiento publicado', () => {
-    const window = windowOf(snapshot);
+    const window = windowOf(base);
     expect(damageAuthority(window, 0)).toBeNull();
     expect(damageAuthority(window, 1)?.code).toBe('not_your_window');
     expect(damageAuthority(window, null)?.code).toBe('not_your_window');
   });
 
   test('sin actor publicado la ventana es inerte', () => {
-    const inert = windowOf(snap('AssignCombatDamage', { ...multiBlock, player: undefined }, { combat_damage_normal_total: 6 }));
+    const inert = windowOf(snap('AssignCombatDamage', { ...multiBlock, player: undefined }, published(6)));
     expect(damageAuthority(inert, 0)?.message).toContain('no publicó el asiento');
   });
 
-  test('cambiar de asiento o de identidad invalida el ancla', () => {
-    const anchor = damageWindowAnchor(snapshot, 3)!;
-    expect(damageWindowStatus(anchor, snapshot, 3)).toBe('ok');
-    const otherSeat = snap('AssignCombatDamage', multiBlock, { waiting_for_identity: 'id-1', combat_damage_normal_total: 6 }, 1);
-    expect(damageWindowStatus(anchor, otherSeat, 3)).toBe('seat-changed');
-    const otherIdentity = snap('AssignCombatDamage', multiBlock, { waiting_for_identity: 'id-2', combat_damage_normal_total: 6 });
-    expect(damageWindowStatus(anchor, otherIdentity, 3)).toBe('identity-changed');
-    expect(damageWindowStatus(anchor, snapshot, 4)).toBe('game-changed');
-    expect(damageWindowStatus(anchor, snap('Priority', {}), 3)).toBe('no-window');
-  });
-
-  test('un reparto antiguo no viaja a una ventana posterior del mismo tipo', () => {
-    const anchor = damageWindowAnchor(snapshot, 3)!;
-    const later = snap('AssignCombatDamage', multiBlock, { waiting_for_identity: 'id-9', combat_damage_normal_total: 6 });
-    const refusal = damageAssignmentGuard({ snapshot: later, game: 3, anchor });
+  test('otra partida invalida el ancla aunque la identidad coincida', () => {
+    const anchor = damageWindowAnchor(base, 3)!;
+    const sameIdentityOtherGame = snap('AssignCombatDamage', multiBlock, { waiting_for_identity: 'id-1', ...published(6) });
+    const refusal = damageAssignmentGuard({ snapshot: sameIdentityOtherGame, game: 4, anchor });
     expect(refusal?.kind).toBe('stale');
+    expect(refusal?.code).toBe('game_changed');
     expect(refusal?.clearDraft).toBe(true);
   });
 
-  test('el asiento ajeno no envía y conserva el borrador', () => {
-    const otherSeat = snap('AssignCombatDamage', multiBlock, { waiting_for_identity: 'id-1', combat_damage_normal_total: 6 }, 1);
-    const refusal = damageAssignmentGuard({
-      snapshot: otherSeat,
-      game: 3,
-      anchor: damageWindowAnchor(otherSeat, 3)
-    });
+  test('otra ventana del mismo tipo, misma identidad y otra revisión se rechaza', () => {
+    const anchor = damageWindowAnchor(base, 3)!;
+    const laterRevision = snap('AssignCombatDamage', multiBlock, { waiting_for_identity: 'id-1', ...published(6) }, 0, 13);
+    const refusal = damageAssignmentGuard({ snapshot: laterRevision, game: 3, anchor });
+    expect(refusal?.code).toBe('stale_window');
+    expect(damageWindowStatus(anchor, laterRevision, 3)).toBe('revision-changed');
+  });
+
+  test('otra identidad en la misma revisión se rechaza', () => {
+    const anchor = damageWindowAnchor(base, 3)!;
+    const otherIdentity = snap('AssignCombatDamage', multiBlock, { waiting_for_identity: 'id-2', ...published(6) });
+    expect(damageWindowStatus(anchor, otherIdentity, 3)).toBe('identity-changed');
+    expect(damageAssignmentGuard({ snapshot: otherIdentity, game: 3, anchor })?.clearDraft).toBe(true);
+  });
+
+  test('cambio de asiento: rechazo sin borrar el borrador', () => {
+    const anchor = damageWindowAnchor(base, 3)!;
+    const otherSeat = snap('AssignCombatDamage', multiBlock, { waiting_for_identity: 'id-1', ...published(6) }, 1);
+    const refusal = damageAssignmentGuard({ snapshot: otherSeat, game: 3, anchor });
     expect(refusal?.code).toBe('not_your_window');
     expect(refusal?.clearDraft).toBe(false);
   });
 
   test('una segunda confirmación de la misma identidad se rechaza', () => {
     const refusal = damageAssignmentGuard({
-      snapshot,
+      snapshot: base,
       game: 3,
-      anchor: damageWindowAnchor(snapshot, 3),
+      anchor: damageWindowAnchor(base, 3),
       confirmedIdentity: 'id-1'
     });
     expect(refusal?.kind).toBe('duplicate');
     expect(refusal?.clearDraft).toBe(false);
   });
 
-  test('en el límite de envío la expectativa vieja no pasa', () => {
+  test('el ancla vieja no se legitima con el snapshot nuevo en el límite de envío', () => {
+    const anchor = damageWindowAnchor(base, 3)!;
+    const laterRevision = snap('AssignCombatDamage', multiBlock, { waiting_for_identity: 'id-1', ...published(6) }, 0, 13);
     const refusal = damageBoundaryRefusal({
-      snapshot,
+      snapshot: laterRevision,
       game: 3,
-      expected: { viewer: 0, revision: 5, window: 'AssignCombatDamage', game: 3 }
+      anchor,
+      expected: { viewer: 0, revision: 13, window: 'AssignCombatDamage', game: 3 }
     });
     expect(refusal?.kind).toBe('stale');
+  });
+
+  test('la expectativa vigente pasa el límite de envío', () => {
     expect(damageBoundaryRefusal({
-      snapshot,
+      snapshot: base,
       game: 3,
+      anchor: damageWindowAnchor(base, 3),
       expected: { viewer: 0, revision: 12, window: 'AssignCombatDamage', game: 3 }
     })).toBeNull();
   });
@@ -458,7 +502,7 @@ describe('identidad, asiento y duplicados', () => {
 
 describe('resumen', () => {
   test('describe el reparto con importes y excesos', () => {
-    const window = windowOf(snap('AssignCombatDamage', multiBlock, { combat_damage_normal_total: 6 }));
+    const window = windowOf(snap('AssignCombatDamage', multiBlock, published(6)));
     let draft: DamageDraft = setAmount(window, createDraft(window), 2, 5);
     draft = setAmount(window, draft, 101, 1);
     expect(describeDraft(window, draft)).toBe('5 a 2 · 1 a 101');

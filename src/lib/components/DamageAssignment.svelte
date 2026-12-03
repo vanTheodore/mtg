@@ -1,29 +1,34 @@
 <script lang="ts">
   /**
-   * UX-COMBAT-RESOLUTION · editor del reparto de daño.
+   * UX-COMBAT-RESOLUTION 1.1 · editor del reparto de daño.
    *
    * Sustituye la lista de candidatos de Phase (`legal.actions`) por una hoja
    * compacta sobre **el mismo contrato**: la ventana publica la fuente, el
-   * total, los destinos y la sugerencia; la hoja sólo escribe un borrador y lo
-   * traduce a la acción exacta (`resolution.ts`). El motor conserva la
-   * autoridad: nada de lo que aquí se muestre como válido está aprobado hasta
-   * que Phase responde.
+   * total, los destinos, el tipo de arrollar, la lealtad del planeswalker y el
+   * destino efectivo; la hoja sólo escribe un borrador y lo traduce a la acción
+   * exacta (`resolution.ts`). El motor conserva la autoridad: nada de lo que
+   * aquí se muestre como válido está aprobado hasta que Phase responde.
    *
-   * Reglas de la entrega que se ven en el código:
-   *  - reparto **libre**: no hay orden letal obligatorio (Foundations 2024);
-   *  - el exceso de arrollar exige cubrir el mínimo letal de cada bloqueadora
-   *    (CR 702.19b), y se dice con palabras, no con un color;
+   * Contrato visible en el código (§A, §B, §D, §H):
+   *  - el total es **el que publica Phase**: positivo, cero o ausente; la fuerza
+   *    del atacante no lo sustituye y sin total el editor no confirma;
+   *  - reparto **libre**: no hay orden letal obligatorio (Foundations 2024); el
+   *    mínimo letal sólo condiciona el exceso (CR 702.19b) y se dice con
+   *    palabras;
+   *  - arrollar normal y «arrollar sobre planeswalkers» son cosas distintas: el
+   *    derrame al controlador sólo aparece si la ventana publica controlador y
+   *    lealtad, y nunca se ofrece por el simple hecho de atacar un planeswalker;
+   *  - sin destino vivo no hay exceso: se explica, no se inventa un destinatario;
    *  - `AsThoughUnblocked` no tiene controles de reparto: se responde vacío;
    *  - total cero se confirma con reparto vacío;
    *  - la sugerencia es un atajo que **escribe el borrador** y nunca confirma;
-   *  - cero destinos inventados: si una bloqueadora abandonó el combate, no
-   *    aparece porque Phase no la publica.
+   *  - el borrador conserva el ancla de la ventana en la que nació.
    *
    * A11Y-1: cada fila es un grupo con etiqueta, los números son controles
    * semánticos, los modos son radios, el restante se anuncia con retardo (no en
-   * cada tecla), todos los objetivos son ≥ 44 px y el movimiento se reduce con
-   * `prefers-reduced-motion`. No se capturan atajos globales: mientras el foco
-   * está en el editor, las teclas son del editor.
+   * cada tecla), todos los objetivos son ≥ 44 px, el pie es fijo y el movimiento
+   * se reduce con `prefers-reduced-motion`. No se capturan atajos globales:
+   * mientras el foco está en el editor, las teclas son del editor.
    */
   import { session } from '#lib/game/session.svelte.ts';
   import {
@@ -34,12 +39,14 @@
     bumpAmount,
     canConfirm,
     clearAll,
-    damageAuthority,
     clearRow,
+    controllerRoute,
     createDraft,
+    damageAuthority,
     describeDraft,
     draftIssues,
     draftTotal,
+    excessRoute,
     overAssigned,
     projectDamageWindow,
     remainingTotal,
@@ -59,6 +66,7 @@
   let draft = $state<DamageDraft | null>(null);
   let draftIdentity = $state<string | null>(null);
   let announced = $state('');
+  let sent = $state(false);
 
   $effect(() => {
     const live = window_;
@@ -70,6 +78,8 @@
     if (draftIdentity !== live.identity) {
       draft = createDraft(live);
       draftIdentity = live.identity;
+      // §C: el ancla se captura aquí, al nacer el borrador.
+      session.beginDamageDraft();
     }
   });
 
@@ -87,24 +97,48 @@
   const foreign = $derived(window_ ? damageAuthority(window_, s?.viewer) : null);
   const own = $derived(Boolean(window_ && !foreign));
   const atuSelected = $derived(active?.mode === 'AsThoughUnblocked');
-  const suggestionAvailable = $derived(Boolean(window_ && active && suggestionFits(window_, active)));
+  const suggestionAvailable = $derived(Boolean(window_ && suggestionFits(window_)));
+  const excess = $derived(window_ ? excessRoute(window_) : null);
+  const controller = $derived(window_ ? controllerRoute(window_) : null);
+  const blocking = $derived(window_?.destinations ?? []);
+  const anyLethalMinimum = $derived(blocking.some((destination) => (destination.lethalMinimum ?? 0) > 0));
+  /** ¿Hay algún destino de exceso publicado al que apuntar? */
+  const excessTargetName = $derived.by(() => {
+    if (!excess) return null;
+    if (excess.to === 'planeswalker') return nameOf(excess.id);
+    if (excess.to === 'battle') return nameOf(excess.id);
+    return excess.player === null ? 'el jugador defensor' : `Jugador ${excess.player + 1}`;
+  });
+  const declaredName = $derived(
+    window_?.declaredTarget
+      ? window_.declaredTarget.kind === 'Planeswalker'
+        ? nameOf(window_.declaredTarget.id)
+        : window_.declaredTarget.kind === 'Battle'
+          ? nameOf(window_.declaredTarget.id)
+          : window_.declaredTarget.id === null
+            ? 'el jugador defensor'
+            : `Jugador ${window_.declaredTarget.id + 1}`
+      : 'el defensor'
+  );
 
-  function nameOf(id: ObjectId | null): string {
+  function nameOf(id: ObjectId | number | null): string {
     if (id === null) return 'la fuente';
     return objects[String(id)]?.name ?? `Objeto ${id}`;
   }
 
-  function defenderName(): string {
-    if (!window_) return 'el defensor';
-    const target = window_.attackTarget;
-    if (target?.type === 'Planeswalker' && typeof target.data === 'number') return nameOf(target.data);
-    if (target?.type === 'Player' && typeof target.data === 'number') return `Jugador ${target.data + 1}`;
-    if (window_.defendingPlayer !== null) return `Jugador ${window_.defendingPlayer + 1}`;
-    return 'el defensor';
+  function statsOf(id: number): string | null {
+    const object = objects[String(id)];
+    const power = object?.power;
+    const toughness = object?.toughness;
+    if (typeof power !== 'number' || typeof toughness !== 'number') return null;
+    return `${power}/${toughness}`;
   }
 
   function edit(next: DamageDraft | null) {
-    if (next) draft = next;
+    if (next) {
+      draft = next;
+      sent = false;
+    }
   }
 
   function onAmount(id: ObjectId, raw: string) {
@@ -122,12 +156,17 @@
 
   async function confirm() {
     if (!window_ || !active) return;
-    // `submitDamageAssignment` vuelve a comprobar asiento, identidad y
-    // duplicados, y rechaza localmente un reparto incompleto: la acción que
-    // sale de aquí es exactamente la que el editor muestra.
-    await session.submitDamageAssignment(window_, active);
-    if (window_ && session.snapshot?.state.waiting_for.type === window_.kind) {
-      announced = `Reparto enviado: ${describeDraft(window_, active)}.`;
+    // `submitDamageAssignment` comprueba asiento, ancla, identidad y duplicados,
+    // y rechaza localmente un reparto incompleto: la acción que sale de aquí es
+    // exactamente la que el editor muestra.
+    const outcome = await session.submitDamageAssignment(window_, active);
+    if (outcome.kind === 'accepted') {
+      sent = true;
+      announced = `Reparto confirmado: ${describeDraft(window_, active)}.`;
+    } else {
+      // §F: un rechazo no se anuncia como éxito y no borra el borrador.
+      sent = false;
+      announced = outcome.message ?? 'Phase rechazó el reparto; corrige los importes y vuelve a intentarlo.';
     }
   }
 
@@ -136,7 +175,7 @@
   let announceTimer: ReturnType<typeof setTimeout> | null = null;
   $effect(() => {
     const value = remaining;
-    const live = Boolean(window_ && active);
+    const live = Boolean(window_ && active) && !sent;
     if (!live) return;
     if (announceTimer) clearTimeout(announceTimer);
     announceTimer = setTimeout(() => {
@@ -153,9 +192,12 @@
   aria-label="Asignación de daño de combate"
   data-damage-window={window_?.kind ?? ''}
   data-window-identity={window_?.identity ?? ''}
+  data-damage-total={total ?? ''}
+  data-damage-total-state={window_?.totalState ?? ''}
   data-damage-remaining={remaining}
   data-damage-mode={active?.mode ?? ''}
   data-damage-confirmable={confirmable ? 'true' : 'false'}
+  data-damage-excess={excess ? excess.to : 'none'}
 >
   {#if !window_ || !active}
     <p class="empty">La mesa no está repartiendo daño de combate.</p>
@@ -168,12 +210,28 @@
       </h2>
       <p class="source">
         <strong>{nameOf(window_.sourceId)}</strong>
-        {#if window_.kind === 'AssignCombatDamage'}
-          reparte <strong>{total ?? window_.publishedPower ?? 0}</strong> de daño
+        {#if statsOf(window_.sourceId ?? -1)}
+          <span class="stats">{statsOf(window_.sourceId ?? -1)}</span>
+        {/if}
+        {#if total === null}
+          — Phase no publica el total de este reparto
+        {:else if window_.kind === 'AssignCombatDamage'}
+          reparte <strong data-damage-source-total>{total}</strong> de daño
         {:else}
-          reparte <strong>{total ?? 0}</strong> entre las criaturas que bloquea
+          reparte <strong data-damage-source-total>{total}</strong> entre las criaturas que bloquea
         {/if}
       </p>
+      {#if window_.kind === 'AssignCombatDamage'}
+        <p class="dest" data-damage-destination={excess ? excess.to : 'none'}>
+          {#if excess}
+            Ataca a <strong>{declaredName}</strong>; el exceso de arrollar va a
+            <strong>{excessTargetName}</strong>.
+          {:else}
+            Ataca a <strong>{declaredName}</strong>. Phase no publica un destino vivo para el exceso: no se ofrece
+            mandarlo a nadie.
+          {/if}
+        </p>
+      {/if}
     </header>
 
     {#if window_.modes.length > 1}
@@ -197,28 +255,27 @@
 
     {#if atuSelected}
       <p class="atu">
-        Todo el daño va a <strong>{defenderName()}</strong> como si la criatura no estuviera bloqueada. No hay nada que
-        repartir: se confirma con un reparto vacío.
+        Todo el daño va a <strong>{excessTargetName ?? declaredName}</strong> como si la criatura no estuviera bloqueada. No hay
+        nada que repartir: se confirma con un reparto vacío.
       </p>
     {:else}
-      {#if !window_.destinations.length && window_.trample === null}
-        <p class="atu">
+      {#if !blocking.length && window_.trampleKind === null}
+        <p class="atu" data-damage-zero-total>
           Ninguna criatura sigue bloqueando: el reparto normal vale <strong>0</strong> y se confirma vacío.
         </p>
       {/if}
 
       <div class="rows" role="list">
-        {#each window_.destinations as destination (destination.id)}
+        {#each blocking as destination (destination.id)}
           {@const amount = assignedAmount(active, destination.id)}
           {@const minimum = destination.lethalMinimum}
           <div class="row" role="listitem" data-damage-row={destination.id}>
             <div class="who">
-              <span class="name">{nameOf(destination.id)}</span>
-              <span class="status" id={`row-status-${destination.id}`} data-damage-status={destination.id}>
+              <span class="name" title={nameOf(destination.id)}>{nameOf(destination.id)}</span>
+              <span class="status">
+                {#if statsOf(destination.id)}<span class="stats">{statsOf(destination.id)}</span>{/if}
                 {#if minimum !== null}
-                  <span data-damage-lethal={minimum}>
-                    {amount >= minimum ? `letal (mínimo letal ${minimum})` : `faltan ${minimum - amount} (mínimo letal ${minimum})`}
-                  </span>
+                  mínimo letal {minimum}
                 {/if}
               </span>
             </div>
@@ -226,7 +283,7 @@
               <button
                 type="button"
                 class="step"
-                aria-label={`Quitar un punto de daño a ${nameOf(destination.id)}`}
+                aria-label="Quitar un punto a {nameOf(destination.id)}"
                 disabled={amount <= 0}
                 onclick={() => window_ && edit(bumpAmount(window_, active!, destination.id, -1))}
               >−</button>
@@ -236,33 +293,35 @@
                 inputmode="numeric"
                 min="0"
                 step="1"
-                max={total ?? undefined}
-                aria-label={`Daño para ${nameOf(destination.id)}`}
-                aria-describedby={`row-status-${destination.id}`}
+                aria-label="Daño asignado a {nameOf(destination.id)}"
                 value={amount}
                 oninput={(event) => onAmount(destination.id, event.currentTarget.value)}
               />
               <button
                 type="button"
                 class="step"
-                aria-label={`Añadir un punto de daño a ${nameOf(destination.id)}`}
+                aria-label="Añadir un punto a {nameOf(destination.id)}"
                 onclick={() => window_ && edit(bumpAmount(window_, active!, destination.id, 1))}
               >+</button>
               <button
                 type="button"
                 class="clear"
-                aria-label={`Limpiar el daño de ${nameOf(destination.id)}`}
+                aria-label="Limpiar el daño de {nameOf(destination.id)}"
                 onclick={() => window_ && edit(clearRow(window_, active!, destination.id))}
               >Limpiar</button>
             </div>
           </div>
         {/each}
 
-        {#if window_.trample !== null}
+        {#if window_.trampleKind !== null && excess}
           <div class="row extra" role="listitem" data-damage-row="trample">
             <div class="who">
-              <span class="name">Exceso a {defenderName()}</span>
-              <span class="status">sólo tras el mínimo letal</span>
+              <span class="name">
+                {window_.trampleKind === 'OverPlaneswalkers' ? 'Arrollar sobre planeswalkers' : 'Arrollar'}
+              </span>
+              <span class="status">
+                exceso a {excessTargetName}{#if controller} · cubre antes la lealtad {controller.loyalty}{/if}
+              </span>
             </div>
             <div class="stepper">
               <button
@@ -278,7 +337,7 @@
                 inputmode="numeric"
                 min="0"
                 step="1"
-                aria-label="Daño de exceso de arrollar al defensor"
+                aria-label="Daño de exceso de arrollar"
                 value={active.trampleDamage}
                 oninput={(event) => onExtra('trample', event.currentTarget.value)}
               />
@@ -296,13 +355,17 @@
               >Limpiar</button>
             </div>
           </div>
+        {:else if window_.trampleKind !== null}
+          <p class="atu" data-damage-excess-unavailable>
+            Tiene arrollar, pero su destino ya no está vivo en el combate: Phase no acepta exceso y no se ofrece a nadie.
+          </p>
         {/if}
 
-        {#if window_.attackTarget?.type === 'Planeswalker'}
+        {#if controller}
           <div class="row extra" role="listitem" data-damage-row="controller">
             <div class="who">
-              <span class="name">Al controlador</span>
-              <span class="status">sólo el exceso sobre la lealtad</span>
+              <span class="name">Controlador de {nameOf(controller.player)}</span>
+              <span class="status">sólo el exceso sobre la lealtad publicada ({controller.loyalty})</span>
             </div>
             <div class="stepper">
               <button
@@ -340,30 +403,32 @@
       </div>
 
       <div class="shortcuts">
-        <button
-          type="button"
-          data-damage-shortcut="lethal"
-          onclick={() => window_ && edit(applyLethalMinimums(window_, active!))}
-        >Mínimo letal</button>
-        {#if window_.destinations.length}
+        {#if anyLethalMinimum && !atuSelected}
+          <button
+            type="button"
+            data-damage-shortcut="lethal"
+            onclick={() => window_ && edit(applyLethalMinimums(window_, active!))}
+          >Mínimo letal</button>
+        {/if}
+        {#if blocking.length && total !== null && !excess}
           <button
             type="button"
             data-damage-shortcut="remainder"
-            onclick={() => window_ && edit(assignRemainder(window_, active!, window_.destinations[0].id))}
-          >Asignar resto</button>
+            onclick={() => window_ && edit(assignRemainder(window_, active!, blocking[0].id))}
+          >Resto a {nameOf(blocking[0].id)}</button>
         {/if}
-        {#if window_.trample !== null}
+        {#if window_.trampleKind !== null && excess}
           <button
             type="button"
             data-damage-shortcut="trample-remainder"
             onclick={() => window_ && edit(assignRemainder(window_, active!, 'trample'))}
-          >Resto a arrollar</button>
+          >Resto a {excessTargetName}</button>
         {/if}
         {#if suggestionAvailable}
           <button
             type="button"
             data-damage-shortcut="suggestion"
-            onclick={() => window_ && edit(applySuggestion(window_, active!))}
+            onclick={() => window_ && edit(applySuggestion(window_))}
           >Sugerencia del motor</button>
         {/if}
         <button
@@ -377,7 +442,7 @@
     {#if issues.length}
       <ul class="issues" aria-live="polite" data-damage-issues={issues.length}>
         {#each issues as issue (issue.code + (issue.destination ?? ''))}
-          <li>{issue.message}</li>
+          <li data-damage-issue={issue.code}>{issue.message}</li>
         {/each}
       </ul>
     {/if}
@@ -419,6 +484,12 @@
   .head { display: grid; gap: .15rem; }
   .head h2 { margin: 0; font-size: .95rem; letter-spacing: .01em; }
   .source { margin: 0; font-size: .8rem; color: var(--ink-muted); }
+  .dest { margin: 0; font-size: .76rem; color: var(--ink-muted); }
+  .stats {
+    font-variant-numeric: tabular-nums; font-size: .72rem; font-weight: 600;
+    color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent);
+    border-radius: 6px; padding: 0 .3rem;
+  }
   .modes { border: 1px solid var(--line); border-radius: 10px; padding: .3rem .5rem .45rem; margin: 0; display: flex; gap: .75rem; flex-wrap: wrap; }
   .modes legend { font-size: .72rem; color: var(--ink-muted); padding: 0 .25rem; }
   .mode { display: flex; align-items: center; gap: .35rem; font-size: .8rem; min-height: 44px; }
@@ -434,6 +505,7 @@
     border-radius: 10px;
     padding: .3rem .45rem;
   }
+  .row.extra { border-style: dashed; }
   .who { display: grid; gap: .05rem; min-width: 0; }
   .name {
     font-size: .82rem; font-weight: 650; min-width: 0;
@@ -447,7 +519,8 @@
   }
   .step:disabled { opacity: .45; cursor: default; }
   .amount {
-    width: 3.4rem; height: 44px; text-align: center; font: inherit; font-size: .9rem;
+    width: 3.4rem; height: 44px; text-align: center; font: inherit; font-size: .95rem;
+    font-weight: 700; font-variant-numeric: tabular-nums;
     border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink);
   }
   .status { font-size: .7rem; color: var(--ink-muted); line-height: 1.2; }
