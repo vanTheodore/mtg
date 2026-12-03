@@ -244,3 +244,37 @@ estado medido y su evidencia. Un cambio sólo pasa a **resuelto** cuando hay una
 prueba propia que lo ejercita; a **resuelto por contrato** cuando Mesa consume la
 oferta del motor y la prueba cubre la proyección. Todo lo demás se queda en
 **parcial** o **pendiente**, con la prioridad del §5.
+
+## 7 · Ventanas revisadas
+
+### 7.1 UP-CLIENT-AUDIT 1.0 (cierre)
+
+La auditoría del cliente oficial desde la separación (`c2fbb7a6`, 2026-10-29) se
+cerró con el merge de **PR #99** (`0a2c30e`, padres `9042e0b` + `a9abdb1`): dos
+commits, cuatro archivos, sin cambio de producto — tres documentos y un test
+diagnóstico. `Mesa CI` del HEAD exacto `a9abdb1`: **15/15**.
+
+Dos afirmaciones se corrigieron antes de fusionar, y quedan corregidas aquí:
+
+- **RC-4 avanza sólo en su parte diagnóstica.** `damage-fixture-contract.test.ts`
+  lee la fixture canónica desde TypeScript (9 casos: forma, tipos de ventana,
+  modos ofrecidos por tablero, casos declarados, total publicado). Que un caso
+  *nombre* un modo no demuestra que el motor lo acepte: la comprobación de modos
+  es estructural sobre `cases[].action.data.mode` y está rotulada como
+  declaración, no como cobertura. La certificación funcional sigue pendiente.
+- **`bandingBlocker` no es una ventana de bloqueadora.** Medido en la fixture:
+  los cuatro tableros son `AssignCombatDamage`, incluido ese, cuyo nombre alude a
+  banding pero cuya ventana es la del atacante (letal 1, dos modos). El test
+  afirma a propósito que **ningún** tablero es `AssignBlockerDamage`, para que
+  nadie lea la fixture como cobertura; el escenario canónico de división de
+  bloqueadora queda como requisito de RC-1.
+
+### 7.2 UP-141 (`3a8a5db3`)
+
+| Superficie | Commits | Estado en Mesa | Evidencia |
+| --- | --- | --- | --- |
+| Impresiones y acabados de comandantes | #11700 | **no aplicable hoy** | el crate WASM de Mesa no expone `get_face_by_name`; `resolve_deck_list` / `load_and_hydrate_decks` ya usan `round_trip_name` internamente; no hay UI que elija impresión |
+| Contratos de decisión compleja | #11703, #11501, #11714, #11730 | **verificados** | selección `mesa_phase_up141`: `plumb_*`, `liberated_livestock_*`, `aura_explicit_host_entry_legality`, `for_each_player_choose_target_group`, `colfenors_urn` |
+| Datos derivados nuevos | #11730 (`data/mtgjson`), fichas en #11719, #11530, #11501, #11714 | **adaptados parcialmente** | `test_fixture.json` refrescado desde el pin; 30 fichas del catálogo de integración (24 altas, 6 refrescos); el resto es deuda declarada |
+| Correcciones de presentación ligadas a reglas | #11691 (ventana de reparto), #11565 (pausas de reemplazo) | **pendiente** | `docs/UX-COMBAT-RESOLUTION-PROPOSAL.md` revalidada contra el pin: ninguna forma de ventana cambia; el reanudado tras pausa sí, y exige prueba cuando la hoja exista |
+| Archenemy Commander | #11566 | **fuera de alcance** | medido: el commit sólo publica `client/public/changelog*.json` y `scripts/changelog/state.json`; ningún código importable |
