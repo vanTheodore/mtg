@@ -3100,8 +3100,10 @@
           attacker_id: 100,
           total_damage: 3,
           blockers: [{ blocker_id: 200, lethal_minimum: 2 }],
-          assignment_modes: [],
-          trample: 'Normal',
+          // RESOLUTION 1.1: los valores son los del pin —`assignment_modes`
+          // publicado y `TrampleKind` tipado—, no los de 1.0.
+          assignment_modes: ['Normal'],
+          trample: 'Standard',
           defending_player: 1,
           attack_target: { type: 'Player', data: 1 }
         }
@@ -3200,7 +3202,11 @@
               }
             }
           : {},
-        blocker_assignment_pairs: scene === 'combat' ? [[201, 100]] : []
+        blocker_assignment_pairs: scene === 'combat' ? [[201, 100]] : [],
+        // RESOLUTION 1.1 §A/§B: la escena publica el total normal y el destino
+        // vivo igual que Phase; sin ellos la hoja diría «total no publicado».
+        combat_damage_normal_total: scene === 'damage' ? 3 : undefined,
+        attack_targets: scene === 'damage' ? { '100': { type: 'Player', data: 1 } } : undefined
       },
       legal: {
         actions: scene === 'altCast' || scene === 'altCastEmerge' || scene === 'altCastAway'

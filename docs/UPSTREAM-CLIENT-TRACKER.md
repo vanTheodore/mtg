@@ -315,6 +315,25 @@ cuatro niveles es la ventana de reparto de daño, y sólo cuando exista la hoja.
 | Autoridad y duplicados | publicado (`player`, `waiting_for_identity`) | **sí** (ancla, límite de envío, `duplicate_confirmation`) | **sí** (`combat-multi-block-away`: editor oculto y aviso del asiento) | sí (aviso y editor oculto en la escena) | `damageAssignmentGuard` / `damageBoundaryRefusal` |
 | A11Y-1 | — | — | — | **sí** en los 8 viewports | `sub44 === 0`, `overflow ≤ 1`, Tab hasta confirmar, `tap()`, axe 0 graves, `transition: 0s` |
 
+### 7.4 UX-COMBAT-RESOLUTION 1.1 (misma PR #101, sin fusionar)
+
+| Superficie | Contrato | Modelo | Acción aceptada | Interacción | Evidencia |
+| --- | --- | --- | --- | --- | --- |
+| Total publicado (positivo / cero / ausente) | `derived.combat_damage_normal_total`; `total_damage` es la fuerza | **sí**: tres estados, ninguno se disfraza | **sí**: el reparto se confirma contra el número publicado | sí | `combat.test.ts` + `resolution.test.ts` §A (incluye `AssignCombatDamage` sin el derivado) |
+| Total normal cero | proyección de Phase | **sí**: cero explícito ≠ ausente | **no ejecutado**: la partida no abre esa ventana (`power == 0` se salta y sin bloqueadoras no es interactiva) | no | sonda `resolution-zero-total` sobre una ventana real proyectada |
+| Arrollar normal sobre planeswalker | `trample: Standard`, sin `pw_loyalty` | **sí**: exceso al permanente, nunca al controlador | **sí** (`resolution-trample-planeswalker`: `2+4`, lealtad 6→2; controlador rechazado por Phase) | sí | job de fixtures de este árbol |
+| `OverPlaneswalkers` | `trample: OverPlaneswalkers` + `pw_loyalty` + `pw_controller` | **sí**: derrame sólo tras cubrir la lealtad | **sí** (`resolution-over-planeswalkers`: `3+1` aceptado, P1 −1 vida; `1+3` rechazado) | sí | job de fixtures de este árbol |
+| `AsThoughUnblocked` | `assignment_modes` | **sí**: respuesta vacía | **sí** (`resolution-as-though-unblocked`: 7 al defensor) | sí: cambiar de modo no despacha | job de fixtures de este árbol |
+| Destino que abandonó el combate | `derived.attack_targets` | **sí**: sin destino vivo no hay exceso (702.19e sólo `OverPlaneswalkers`) | **no ejecutado**: no se puede producir desde una partida en este pin | no | regla leída en `resolve_damage_target` + modelo |
+| Ancla del borrador | partida, asiento, actor, revisión, tipo, identidad | **sí** (`beginDamageDraft`) | **sí**: ventana vieja, otra partida, otro asiento y doble confirmación rechazadas sin llegar a Phase | sí | `damage-session.test.ts` (clase `GameSession` real) |
+| Sugerencia del motor | `combat_damage_suggestion` | **sí**: mismo `draftIssues` que el manual | **sí**: sugerencia aplicada, modificada y confirmada | sí | `resolution.test.ts` §D + sesión |
+| Geometría en partida real | — | — | — | **sí**, 8 viewports: viewport + scrollport, `elementFromPoint`, pie tras scroll, 44 px, desbordamiento | prueba `partida real: geometría y alcance en los ocho viewports` |
+
+**Lo que 7.4 no dice.** El destino que abandonó el combate y la pausa de
+reemplazo wire 19 siguen sin escenario jugable; se publican como deuda, no como
+verdes. El total cero se certifica en la proyección y en el modelo, no como
+ventana de partida.
+
 **Lo que esta fila no dice.** El reparto de las tres ventanas se ejecutó en
 Chromium contra el motor, pero `combat-first-strike`/`combat-double-strike` abren
 en `Priority/EndCombat` (sin ventana), `combat-planeswalker` abre

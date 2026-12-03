@@ -3503,7 +3503,10 @@ test('la vista de asignación de daño edita el reparto sobre el contrato de Pha
   await expect(view).toHaveAttribute('data-damage-window', 'AssignCombatDamage');
   await expect(view.locator('[data-damage-row="200"] input[type="number"]')).toHaveValue('0');
   await expect(view.locator('[data-damage-row="trample"]')).toBeVisible();
-  await expect(view).toContainText('Exceso a Jugador 2');
+  // RESOLUTION 1.1: el exceso se nombra con el destino vivo publicado por
+  // Phase, no con una etiqueta genérica.
+  await expect(view.locator('[data-damage-destination]')).toContainText('Jugador 2');
+  await expect(view.locator('[data-damage-destination]')).toContainText('exceso');
   await expect(view.locator('[data-damage-confirm]')).toBeDisabled();
   // It says who decides: the engine validates, the sheet only edits.
   await expect(view).toContainText('El motor valida el reparto al confirmar');

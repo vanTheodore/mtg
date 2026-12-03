@@ -396,6 +396,14 @@ async function resolveByInterface(page: Page, testInfo: TestInfo) {
     await clickAt(page, selector);
   }
   const filled = await readSheet(page);
+  notice('resolve-step', {
+    step: 'relleno',
+    window: before.window,
+    remaining: filled.remaining,
+    issues: filled.issues,
+    confirmDisabled: filled.confirmDisabled,
+    rows: filled.rows.map((row) => [row.id, row.value])
+  });
   expect(filled.identity).toBe(before.identity);
   expect(await waitingOf(page)).toBe(waitingBefore);
   expect(
@@ -489,8 +497,47 @@ test('daño de bloqueadora: semántica sin arrollar', async ({ page }, testInfo)
   expect(sheet.mode).toBe('Normal');
   expect(await page.locator('[data-damage-row="trample"]').count()).toBe(0);
   expect(await page.locator('[data-damage-row="controller"]').count()).toBe(0);
-  const evidence = await resolveByInterface(page, testInfo);
+  expect(await page.locator('[data-damage-shortcut="trample-remainder"]').count()).toBe(0);
+  const sheetEl = page.locator('[data-damage-window]');
+  // El total es el propio de la bloqueadora (`total_damage`), no un total normal.
+  const total = Number(await sheetEl.getAttribute('data-damage-total'));
+  expect(total).toBeGreaterThan(0);
+  notice('blocker-damage-step', { step: 'leído', total, rows: sheet.rows.length, issues: sheet.issues });
+
+  // Reparto explícito: un punto deja daño sin repartir y no confirma; el total
+  // completo sí. Sin atajos, para medir la aritmética de la ventana.
+  const first = sheet.rows[0].id;
+  await typeAmount(page, first, 1);
+  const partial = await readSheet(page);
+  notice('blocker-damage-step', { step: 'parcial', remaining: partial.remaining, issues: partial.issues });
+  expect(partial.confirmDisabled).toBe(true);
+  await typeAmount(page, first, total);
+  const ready = await readSheet(page);
+  notice('blocker-damage-step', {
+    step: 'completo',
+    remaining: ready.remaining,
+    issues: ready.issues,
+    confirmDisabled: ready.confirmDisabled,
+    totalAttribute: await sheetEl.getAttribute('data-damage-total')
+  });
+  expect(ready.confirmDisabled, `no llega a confirmable: ${JSON.stringify(ready.issues)}`).toBe(false);
+
+  const waitingBefore = await waitingOf(page);
+  const appliedBefore = await appliedOf(page);
+  await clickAt(page, '[data-damage-confirm]');
+  await expect.poll(async () => `${await waitingOf(page)}/${await appliedOf(page)}`, { timeout: 20_000 })
+    .not.toBe(`${waitingBefore}/${appliedBefore}`);
+  const evidence = {
+    classification: 'engine',
+    waitingBefore,
+    waitingAfter: await waitingOf(page),
+    actionsApplied: [appliedBefore, await appliedOf(page)],
+    distribution: ready.rows.map((row) => [row.id, row.value]),
+    partialIssues: partial.issues
+  };
   notice('blocker-damage', evidence);
+  ROWS.push({ group: 'engine', id: 'blocker-damage', ...evidence });
+  expect(evidence.actionsApplied[1]).toBeGreaterThan(appliedBefore);
 });
 
 for (const id of ['combat-first-strike', 'combat-double-strike']) {
