@@ -468,7 +468,13 @@ jobs:
         run: |
           set -o pipefail
           failed=0
-          for target in integration integration_2 integration_3 integration_4 integration_5; do
+          # `mesa_phase_up140` is the selection the historical-regressions
+          # workflow runs against 0.139's own modules. Its modules are not
+          # declared by any upstream root, so without this target a pin bump
+          # could leave them uncompiled until the (slower) source workflow
+          # reached them; compiling here keeps the mandatory gate honest and
+          # the feedback loop short.
+          for target in integration integration_2 integration_3 integration_4 integration_5 mesa_phase_up140; do
             echo "::group::cargo test -p phase-engine --test $target --no-run"
             if ! cargo test --locked -p phase-engine --test "$target" --no-run 2>&1 | tee "/tmp/$target-build.log"; then
               # Keep going: a broken module can be shared by several roots, and

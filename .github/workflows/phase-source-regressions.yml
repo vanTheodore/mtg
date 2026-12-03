@@ -641,7 +641,9 @@ jobs:
       - name: Annotate Rust errors
         if: failure()
         run: |
-          for log in /tmp/{phase-tests,pin-mechanics,up133-list,up134-list,up136-exec,up137-list,up137-exec,up138-list,up138-exec,up139-list,up139-exec,up140-list,up140-exec}.log; do
+          # Newest first: the runner caps annotations at ~10 per step, and the
+          # step that just failed is the one whose log matters.
+          for log in $(echo /tmp/{up140-exec,up140-list,up139-exec,up139-list,up138-exec,up138-list,up137-exec,up137-list,up136-exec,up134-list,up133-list,pin-mechanics,phase-tests}.log | tr ' ' '\n' | tac); do
             # No `grep` gate: a failed assertion or an assertion-only failure has
             # no `error[...]` line, and the script's tail fallback is what makes
             # those visible. A non-empty log always yields one annotation.
