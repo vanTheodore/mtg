@@ -275,19 +275,29 @@ for (const profile of CANONICAL) {
       sub44: sheet.sub44.length,
       overflow: sheet.overflow,
       keyboardReachesConfirm: reached,
-      touch: profile.touch
-    });
-    notice(`geometria ${profile.slug}`, {
-      rows: sheet.rows.map((row) => row.id),
-      controls: sheet.controls,
-      sub44: sheet.sub44.length,
-      overflow: sheet.overflow,
-      keyboard: reached,
-      touch: profile.touch
+      touch: profile.touch,
+      measured: true
     });
   });
   });
 }
+
+/**
+ * Un solo aviso para las ocho medidas: GitHub recorta las anotaciones por paso y
+ * con un aviso por viewport se perdían justo los de las ventanas del motor.
+ */
+test('geometría de los ocho viewports', () => {
+  const rows = ROWS.filter((row) => row.group === 'gallery' && row.measured);
+  // Un shard puede no contener ninguna medida: se publica lo que haya en vez de
+  // afirmar un total que depende del reparto de la suite.
+  test.skip(rows.length === 0, 'este shard no ejecutó medidas de geometría');
+  notice('geometria', {
+    viewports: rows.map((row) => [row.viewport, row.sub44, row.overflow, row.keyboardReachesConfirm, row.touch]),
+    sub44: rows.reduce((sum, row) => sum + Number(row.sub44 ?? 0), 0),
+    overflowMax: Math.max(...rows.map((row) => Number(row.overflow ?? 0)))
+  });
+  expect(rows.every((row) => Number(row.sub44) === 0)).toBe(true);
+});
 
 test('axe y movimiento reducido sobre la hoja de daño', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
