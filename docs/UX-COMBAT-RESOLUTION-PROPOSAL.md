@@ -266,3 +266,18 @@ destino del exceso.
 5. **Cierre**: documentación y matriz; merge sólo con el gate completo verde.
 
 Cada fase es mergeable por separado y ninguna necesita desplegar.
+
+## 7 · Revalidación contra el pin `3a8a5db3` (UP-141)
+
+La propuesta se revisó contra el pin siguiente a 0.139.0 con mediciones:
+
+| Afirmación | Estado |
+| --- | --- |
+| Cuatro tableros canónicos | **sin cambios**: `fixtures/adapter-contract/` no aparece en los 11 commits |
+| Forma de las ventanas `AssignCombatDamage` / `AssignBlockerDamage` | **sin cambios**: `game/combat.rs` y `game/combat_damage.rs` idénticos entre pines; el contrato del adaptador sólo gana un campo aditivo de costes adicionales |
+| `Normal` / `AsThoughUnblocked`, total publicado (cero incluido), repartos libres, sugerencia, arrollar, destinos que abandonaron el combate | sin cambios |
+| Banding real y `AssignBlockerDamage` | sigue **sin escenario canónico**: este pin no lo añade (§4) |
+| Ventana interrumpida por una pausa de reemplazo | **cambia el reanudado**: `RESOLUTION_STATE_WIRE_VERSION` 18 → 19 y la pausa retiene `destroy_provenance`; lo que la hoja ya exigía —no inventar estado al reanudar— sigue siendo el requisito |
+
+Nada de esto altera la hoja ni autoriza a implementarla aquí: el editor sigue
+siendo trabajo posterior y separado.

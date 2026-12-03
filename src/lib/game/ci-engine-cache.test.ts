@@ -211,12 +211,13 @@ describe('Content-addressed engine artifacts & mandatory invalidation/corruption
     expect(uniqueCacheKeys.size).toBe(4);
     for (const id of ids) {
       expect(id.inputKey).toMatch(/^[0-9a-f]{64}$/);
-      // UP-140: third real TECH-CI pin change — the productive pin moved from
-      // caf6fad4 (0.138.0) to a6c30f16 (0.139.0). Both the commit and the
-      // declared workspace version moved this time, so either one alone would
-      // invalidate the 4 content-addressed identities; the commit is still the
-      // field that cannot be faked by a version string.
-      expect(id.phasePinCommit).toBe('a6c30f163d748367dc4659c5ad91fdd482dd5ce9');
+      // UP-141: fourth real TECH-CI pin change — the productive pin moved from
+      // a6c30f16 to 3a8a5db3 and the declared workspace version did NOT move
+      // (0.139.0 on both sides). That is exactly the case the commit field
+      // exists for: upstream's 0.139.0 release branch kept its version string
+      // while eleven commits changed the engine, so a version-derived identity
+      // would have served a stale cached artifact under a green build.
+      expect(id.phasePinCommit).toBe('3a8a5db3df35ed06d8339bf37f77072c102cfa0b');
       expect(id.phasePinVersion).toBe('0.139.0');
     }
     expect(readFileSync('docs/PHASE-UPSTREAM-PIN.json', 'utf8')).toBe(pinBefore);

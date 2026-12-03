@@ -244,3 +244,60 @@ estado medido y su evidencia. Un cambio sólo pasa a **resuelto** cuando hay una
 prueba propia que lo ejercita; a **resuelto por contrato** cuando Mesa consume la
 oferta del motor y la prueba cubre la proyección. Todo lo demás se queda en
 **parcial** o **pendiente**, con la prioridad del §5.
+
+## 7 · Ventanas revisadas
+
+### 7.1 UP-CLIENT-AUDIT 1.0 (cierre)
+
+La auditoría del cliente oficial desde la separación (`c2fbb7a6`, 2026-10-29) se
+cerró con el merge de **PR #99** (`0a2c30e`, padres `9042e0b` + `a9abdb1`): dos
+commits, cuatro archivos, sin cambio de producto — tres documentos y un test
+diagnóstico. `Mesa CI` del HEAD exacto `a9abdb1`: **15/15**.
+
+Certificación de `main` tras el merge (run `47034380013`, intento 3): **15/15**.
+Los intentos 1 y 2 fallaron en **dos pruebas Chromium distintas** (una aserción de
+44 px y un *timeout* de checkpoint) sobre un árbol idéntico al que había pasado
+15/15 en el PR; se declara inestabilidad del banco, no regresión, y no se oculta.
+`Phase source regressions` `47034391847`: nueve selecciones, **1 830 ejecutadas /
+1 830 aprobadas**. Windows smoke `47039895949`: success con la descarga y
+verificación del WASM del mismo HEAD.
+
+Dos afirmaciones se corrigieron antes de fusionar, y quedan corregidas aquí:
+
+- **RC-4 avanza sólo en su parte diagnóstica.** `damage-fixture-contract.test.ts`
+  lee la fixture canónica desde TypeScript (9 casos: forma, tipos de ventana,
+  modos ofrecidos por tablero, casos declarados, total publicado). Que un caso
+  *nombre* un modo no demuestra que el motor lo acepte: la comprobación de modos
+  es estructural sobre `cases[].action.data.mode` y está rotulada como
+  declaración, no como cobertura. La certificación funcional sigue pendiente.
+- **`bandingBlocker` no es una ventana de bloqueadora.** Medido en la fixture:
+  los cuatro tableros son `AssignCombatDamage`, incluido ese, cuyo nombre alude a
+  banding pero cuya ventana es la del atacante (letal 1, dos modos). El test
+  afirma a propósito que **ningún** tablero es `AssignBlockerDamage`, para que
+  nadie lea la fixture como cobertura; el escenario canónico de división de
+  bloqueadora queda como requisito de RC-1.
+
+### 7.2 UP-141 (`3a8a5db3`)
+
+Cuatro niveles, y una fila sólo sube un nivel cuando hay evidencia de ese nivel:
+**contrato** (lo que Phase produce), **modelo** (lo que Mesa representa y prueba
+en TypeScript), **acción aceptada** (el motor acepta el envío exacto) e
+**interacción** (una persona completa la decisión en Chromium real).
+
+| Superficie | Commits | Contrato | Modelo | Acción aceptada | Interacción | Evidencia |
+| --- | --- | --- | --- | --- | --- | --- |
+| Impresiones y acabados de comandantes | #11700 | producido | no aplica | no aplica | no aplica | el crate WASM de Mesa no expone `get_face_by_name`; `resolve_deck_list` / `load_and_hydrate_decks` ya usan `round_trip_name` internamente; no hay UI que elija impresión |
+| Decisiones complejas: Plumb the Forbidden | #11703 | producido | no hay modelo propio | **sí** | no hay UI propia | `mesa_phase_up141`: 17 pruebas de `plumb_the_forbidden_sacrifice` |
+| Decisiones complejas: Liberated Livestock y sus Auras | #11501 | producido | no hay modelo propio | **sí** | no hay UI propia | 31 pruebas de `liberated_livestock_token_run` y 35 de `aura_explicit_host_entry_legality` |
+| Decisiones complejas: objetivos por jugador | #11714 | producido | no hay modelo propio | **sí** | no hay UI propia | 12 pruebas de `for_each_player_choose_target_group` |
+| Decisiones complejas: Colfenor's Urn | #11730 | producido | no hay modelo propio | **sí** | no hay UI propia | 9 pruebas de `colfenors_urn` |
+| Datos derivados nuevos | #11730, fichas en #11719, #11530, #11501, #11714 | producido | — | — | — | `test_fixture.json` refrescado desde el pin; 30 fichas del catálogo (24 altas, 6 refrescos) sobre 8 876 filas; el pin tiene 9 196 claves, así que quedan **320 fichas de brecha medida** |
+| Ventana de reparto de daño | #11691, #11565 | producido | **pendiente** | **sí** (los cuatro tableros canónicos, ejercitados desde Rust) | **pendiente** | propuesta revalidada en UP-141: ninguna forma de ventana cambia; el reanudado tras pausa sí (wire 19) |
+| Archenemy Commander | #11566 | — | — | — | — | medido: el commit sólo publica `client/public/changelog*.json` y `scripts/changelog/state.json`; ningún código importable. Fuera de alcance |
+
+**Lo que «motor certificado» no significa.** Las cuatro filas de decisiones
+complejas tienen el **motor** certificado: el pin resuelve esas reglas y Mesa
+ejecuta las pruebas originales de upstream contra él. Ninguna es todavía una
+**interacción de cliente certificada**: Mesa no tiene superficie propia para esas
+decisiones y este documento no la reclama. La primera fila que sí distingue los
+cuatro niveles es la ventana de reparto de daño, y sólo cuando exista la hoja.
