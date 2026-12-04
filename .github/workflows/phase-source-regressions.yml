@@ -787,11 +787,13 @@ jobs:
           done
           registered=$(grep -c ': test' /tmp/up142-list.txt || true)
           echo "registered: $registered tests"
-          # 174 `#[test]` attributes counted on these ten files (nine verbatim
+          # 82 `#[test]` attributes counted on these nine files (eight verbatim
           # from the 0.140 tarball plus the pruned Archnemesis copy); the floor
           # catches a module that silently stops compiling.
-          test "$registered" -ge 170 || {
-            echo "UP-142 registered only $registered tests, expected at least 170" >&2
+          # `departure_completed_announcement_settlement` (92 more) is EXCLUDED,
+          # not relaxed: it needs cards Mesa pruned from the corpus.
+          test "$registered" -ge 78 || {
+            echo "UP-142 registered only $registered tests, expected at least 78" >&2
             exit 1
           }
           if ! bun scripts/phase-source-run.ts mesa_phase_up142 \

@@ -16,6 +16,10 @@
 //!    que se anexa al jugador atacante, CR 508.3e).
 //! 4. **Contratos de copia**: instantáneas de objetivo cacheadas que sobreviven
 //!    a la salida del permanente y la liquidación del anuncio al completarse.
+//!    `departure_completed_announcement_settlement` queda FUERA a propósito:
+//!    sus 92 pruebas necesitan cartas (Donatello, Deathmark…) que Mesa podó de
+//!    `tests/fixtures/integration_cards` (8.876 de las 9.317 del pin). Es una
+//!    carencia de corpus, no una rotura del pin; se dice, no se relaja.
 //! 5. **Contratos de selección**: `DigChoice` gana `public_keep_count`,
 //!    `enter_with_counters`, `second_keep` y `prior_kept`, y el anuncio se
 //!    conserva a través de una respuesta del par.
@@ -43,8 +47,6 @@ mod archnemesis_you_attack_enchanted_player;
 // 4. Contratos de copia.
 #[path = "integration/cached_target_prompt_after_departure.rs"]
 mod cached_target_prompt_after_departure;
-#[path = "integration/departure_completed_announcement_settlement.rs"]
-mod departure_completed_announcement_settlement;
 #[path = "integration/pre_announcement_completion_settlement.rs"]
 mod pre_announcement_completion_settlement;
 
