@@ -113,3 +113,31 @@ bun --bun playwright test       # el banco no añade e2e propios: se mide con ca
 
 Las diez capturas de `docs/ux-board-2.0/` se generaron con Chromium real sobre
 esa ruta; no hay maquetas ni ilustraciones inventadas.
+
+## 8. Estado de CI de esta entrega
+
+| Run | Commit | Resultado |
+| --- | --- | --- |
+| `47244230964` (primero) | `9bc6fdc` | **rojo**: `browser (1)`, `Chromium global gate`, `Required CI gate` |
+| Relanzado sólo lo fallido | `9bc6fdc` | en curso al escribir esto |
+
+Fallos anotados (7, todos en `tests/e2e/ux-combat-resolution.spec.ts`, líneas
+476 · 498 · 526 · 603 · 648 · 680 · 709). La anotación de contexto los clasifica
+como **`classification: engine`**:
+
+```json
+{"classification":"engine","waitingBefore":"AssignBlockerDamage","waitingAfter":"AssignBlockerDamage",
+ "actionsApplied":[2,2],"initialIssues":["Faltan 3 de daño por repartir."],
+ "partialRemaining":2,"readyRemaining":0,"probe":{"disabled":false,"inViewport":true}}
+```
+
+Lectura: el escenario `combat-multi-block` abre la ventana con 3 de daño pendientes
+y las acciones aplicadas no avanzan la revisión. En local esas siete pruebas se
+**saltan** (`la fixture no abre la ventana en este entorno`): sin el motor WASM
+compilado por CI no hay fixture. No hay cambios en motor, fixtures ni en el
+editor de daño en estos dos commits, así que la hipótesis es una diferencia de
+entorno del fixture y no una regresión del tablero; **queda sin confirmar** hasta
+que el relanzamiento termine.
+
+Consecuencia declarada: `main` **no puede certificarse** con este run, así que
+`#101` sigue en Draft. No se fusiona nada.
