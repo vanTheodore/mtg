@@ -8,6 +8,8 @@
 import { LabEngine, type Action, type Snapshot } from './engine.ts';
 import { chooseAction } from './policy.ts';
 import { LAB_DECKS } from './decks.ts';
+import { digest, resetFlash } from './feedback.svelte.ts';
+import { actionsOfType, readAsk, targetId, windowOwner, type Ask } from './windows.ts';
 
 type Status = 'idle' | 'loading' | 'ready' | 'error';
 type Variant = 'atelier' | 'vitral' | 'nocturno';
@@ -35,14 +37,31 @@ class LabStore {
   toasts = $state<Toast[]>([]);
   history = $state<{ id: number; text: string; tone: 'mine' | 'theirs' | 'system' }[]>([]);
   lastEvent = $state<string | null>(null);
+  /** Objetos marcados en una ventana de selección múltiple. */
+  chosen = $state<number[]>([]);
+  /** Reparto local de daño: id → cantidad, antes de enviar. */
+  assignment = $state<Record<string, number>>({});
+  /** Zona abierta sobre la mesa (cementerio / exilio). */
+  peek = $state<'grave' | 'exile' | 'rival-grave' | 'rival-exile' | null>(null);
 
   private engine: LabEngine | null = null;
   private toastId = 0;
   private historyId = 0;
   private pilotRunning = false;
+  /** Asiento que mira la mesa. Se fija al empezar y no cambia de lado. */
+  seat = $state(0);
+  /** El jugador ya conservó la mano: la decisión que quede es la del rival. */
+  private handKept = false;
+  /** El jugador ya firmó su mano; el piloto firma la del rival una sola vez. */
+  private playerKept = false;
+  private rivalKept = false;
 
-  get me(): number { return this.snapshot?.viewer ?? 0; }
-  get opponent(): number { return this.me === 0 ? 1 : 0; }
+  /**
+   * La silla propia es la que se eligió al empezar. Phase devuelve la vista del
+   * actor y, al jugar por el rival, `viewer` cambia: `seat` no.
+   */
+  get me(): number { return this.seat; }
+  get opponent(): number { return this.seat === 0 ? 1 : 0; }
   get myPlayer() { return this.snapshot?.state.players[this.me] ?? null; }
   get rival() { return this.snapshot?.state.players[this.opponent] ?? null; }
   get objects(): Record<string, Record<string, unknown>> { return this.snapshot?.state.objects ?? {}; }
@@ -90,7 +109,9 @@ class LabStore {
 
   toast(text: string, tone: Toast['tone'] = 'info') {
     const id = ++this.toastId;
-    this.toasts = [...this.toasts, { id, text, tone }].slice(-3);
+    // Un mismo aviso repetido no se apila: se refresca.
+    const others = this.toasts.filter((toast) => toast.text !== text);
+    this.toasts = [...others, { id, text, tone }].slice(-3);
     setTimeout(() => { this.toasts = this.toasts.filter((t) => t.id !== id); }, 4200);
   }
 
@@ -108,6 +129,10 @@ class LabStore {
     this.focus = null;
     this.inspected = null;
     this.history = [];
+    this.handKept = false;
+    this.chosen = [];
+    this.assignment = {};
+    resetFlash();
     this.engine?.dispose();
     this.engine = new LabEngine();
     try {
@@ -116,6 +141,7 @@ class LabStore {
         fetch('/data/catalog/packs/10e.json').then((r) => r.json())
       ]);
       const reply = await this.engine.init({ ...fixture, ...tenE }, LAB_DECKS, seed);
+      this.seat = reply.viewer;
       this.apply(reply);
       this.status = 'ready';
       this.note(`Semilla ${seed} · manos repartidas`, 'system');
@@ -126,23 +152,79 @@ class LabStore {
     }
   }
 
-  private apply(reply: Snapshot | { ok: false; error?: string }) {
+  /**
+   * Integra la respuesta del motor. `quiet` se usa para las jugadas del piloto:
+   * un rechazo del rival no es un aviso para el jugador ni un error de la mesa.
+   */
+  private apply(reply: Snapshot | { ok: false; error?: string }, quiet = false) {
     if (!reply || (reply as { ok: boolean }).ok === false) {
       const message = (reply as { error?: string })?.error ?? 'Phase rechazó la acción.';
-      this.error = message;
+      if (quiet) { this.lastEvent = message; return; }
+      // Una acción rechazada no es un fallo de la mesa: el motor sigue en pie.
+      this.lastEvent = message;
+      this.note(message, 'system');
       this.toast(message, 'error');
       return;
     }
     const next = reply as Snapshot;
-    const previousViewer = this.snapshot?.viewer;
     this.snapshot = next;
     this.error = null;
-    if (previousViewer !== undefined && previousViewer !== next.viewer) {
-      this.attacks = {};
-      this.blocks = {};
-      this.focus = null;
-    }
+    this.chosen = [];
+    this.assignment = {};
+    digest(next, this.seat);
     this.summarize(next);
+  }
+
+  /** La ventana de Phase traducida a una sola forma: qué se decide y con qué. */
+  get ask(): Ask {
+    const snap = this.snapshot;
+    if (!snap) return { kind: 'idle' };
+    // La mesa sólo pide lo que la silla propia puede decidir. Mientras decide
+    // el rival, la ventana se anuncia pero no se toca.
+    if (this.owner !== this.me) return { kind: 'idle' };
+    return readAsk(
+      snap.state.waiting_for as unknown as Record<string, unknown>,
+      (snap.legal.actions ?? []) as unknown as Record<string, unknown>[],
+      snap.state.objects as unknown as Record<string, Record<string, unknown>>,
+      this.assignment
+    );
+  }
+
+  /** Silla a la que pertenece la decisión abierta. */
+  get owner(): number {
+    const snap = this.snapshot;
+    if (!snap) return -1;
+    return windowOwner(snap.state.waiting_for as unknown as Record<string, unknown>, snap.state.priority_player);
+  }
+
+  /** ¿La decisión abierta es del rival? Entonces la mesa sólo mira. */
+  get rivalDeciding(): boolean {
+    const snap = this.snapshot;
+    if (!snap) return false;
+    return this.owner !== this.seat && snap.state.waiting_for.type !== 'Priority';
+  }
+
+  /** Objetivos legales de la ventana actual, para encender la mesa. */
+  get targetPool(): Set<number> {
+    const snap = this.snapshot;
+    const set = new Set<number>();
+    if (!snap) return set;
+    if (this.owner !== this.seat) return set;
+    for (const action of snap.legal.actions ?? []) {
+      if (action.type !== 'ChooseTarget') continue;
+      const id = targetId(action.data?.target);
+      if (id !== null) set.add(id);
+    }
+    return set;
+  }
+
+  /** ¿La mesa espera que el jugador toque una carta? */
+  get awaitingTable(): boolean {
+    return this.targetPool.size > 0;
+  }
+
+  toggleChosen(id: number) {
+    this.chosen = this.chosen.includes(id) ? this.chosen.filter((x) => x !== id) : [...this.chosen, id];
   }
 
   /** Una línea de registro por lo que el motor acaba de contar. */
@@ -163,12 +245,30 @@ class LabStore {
     }
   }
 
+
+  /**
+   * Envía una acción y se queda con la vista del asiento propio. Phase devuelve
+   * la vista del actor, así que cuando juega el rival hay que volver a mirar
+   * desde nuestra silla: la mesa nunca cambia de lado sola.
+   */
+  private async actAs(actor: number, action: Action): Promise<Snapshot | { ok: false; error?: string }> {
+    const engine = this.engine;
+    const seat = this.seat;
+    if (!engine) return { ok: false, error: 'motor no listo' };
+    const reply = await engine.act(actor, action);
+    if ((reply as { ok?: boolean })?.ok === false) return reply;
+    const next = reply as Snapshot;
+    if (next.viewer === seat) return next;
+    return engine.view(seat);
+  }
+
   async send(action: Action, label: string | null = null) {
     if (!this.engine || !this.snapshot || this.busy) return;
-    const actor = this.snapshot.viewer;
+    const actor = this.seat;
     this.busy = true;
     try {
-      const reply = await this.engine.act(actor, action);
+      const reply = await this.actAs(actor, action);
+      if (action.type === 'MulliganDecision') { this.handKept = true; this.playerKept = true; }
       this.apply(reply);
       if (label) this.note(label, actor === this.me ? 'mine' : 'theirs');
       this.attacks = {};
@@ -196,12 +296,20 @@ class LabStore {
       const snap = this.snapshot;
       if (!snap || snap.outcome || snap.state.turn_number > stopAt) break;
       const waiting = snap.state.waiting_for.type;
-      const actor = waiting === 'Priority' ? snap.state.priority_player : snap.viewer;
-      const decision = chooseAction(snap, actor);
+      const actor = waiting === 'Priority' ? snap.state.priority_player : this.owner;
+      // El autojuego no responde por el jugador: en cuanto la mesa tiene una
+      // decisión real de su silla (elegir carta, objetivo, bloqueo, reparto) se
+      // detiene y la deja servida sobre la mesa.
+      if (this.ask.kind !== 'idle' && !this.pilotAnswers(actor)) break;
+      // Las acciones legales vienen para el asiento que mira: si juega el otro,
+      // hay que leer su perspectiva antes de elegir.
+      const view = actor === this.seat ? snap : await this.perspective(actor);
+      const decision = view ? chooseAction(view, actor) : null;
       if (!decision) break;
       try {
-        const reply = await this.engine.act(snap.viewer === actor ? actor : snap.viewer, decision.action);
-        this.apply(reply);
+        // Quien firma es la silla que decide; `viewer` sólo es la perspectiva.
+        const reply = await this.actAs(actor, decision.action);
+        this.apply(reply, true);
       } catch { break; }
       await new Promise((resolve) => setTimeout(resolve, 16));
     }
@@ -209,10 +317,57 @@ class LabStore {
     this.busy = false;
     this.attacks = {};
     this.blocks = {};
-    this.note('Autojuego detenido', 'system');
+    this.note('Mesa avanzada', 'system');
   }
 
   autoPlaying = $state(false);
+
+  /**
+   * Desarrolla la silla propia sin decidir nada: juega tierras y despliega
+   * criaturas de la mano. Sirve para juzgar la mesa con las dos mitades
+   * pobladas; cualquier ventana real (objetivos, bloqueo, reparto) se detiene.
+   */
+  async develop(turns = 4) {
+    if (!this.engine || !this.snapshot) return;
+    this.autoPlaying = true;
+    const stopAt = this.snapshot.state.turn_number + turns;
+    for (let guard = 0; guard < 500; guard++) {
+      const snap = this.snapshot;
+      if (!snap || snap.outcome || snap.state.turn_number > stopAt) break;
+      const type = snap.state.waiting_for.type;
+      if (type !== 'Priority' || snap.state.priority_player !== this.seat) break;
+      if (this.ask.kind !== 'idle') break;
+      const actions = snap.legal.actions ?? [];
+      const pass = actions.find((a) => a.type === 'PassPriority') ?? null;
+      if (!pass) break;
+      const own = snap.state.active_player === this.seat;
+      if (!own) { this.autoPlaying = false; await this.send(pass, 'Pasa'); return; }
+      let chosen: Action | null = null;
+      let label = '';
+      if (snap.state.phase === 'PreCombatMain' || snap.state.phase === 'PostCombatMain') {
+        for (const list of Object.values(snap.legal.by_object ?? {})) {
+          const land = list.find((a) => a.type === 'PlayLand');
+          if (land) { chosen = land; label = 'Juega una tierra'; break; }
+        }
+        if (!chosen) {
+          for (const list of Object.values(snap.legal.by_object ?? {})) {
+            const cast = list.find((a) => a.type === 'CastSpell');
+            if (cast) { chosen = cast; label = 'Lanza un hechizo'; break; }
+          }
+        }
+      }
+      try {
+        this.apply(await this.actAs(this.seat, chosen ?? pass), true);
+      } catch { break; }
+      if (label) this.note(label, 'mine');
+      await new Promise((resolve) => setTimeout(resolve, 16));
+    }
+    this.autoPlaying = false;
+    this.busy = false;
+    this.attacks = {};
+    this.blocks = {};
+    this.note('Mesa desarrollada', 'system');
+  }
 
   /**
    * Lleva la mesa hasta una ventana de ataque de tu asiento, deja borrador con
@@ -228,7 +383,7 @@ class LabStore {
       const snap = this.snapshot;
       if (!snap || snap.outcome || snap.state.turn_number > stopAt) break;
       const waiting = snap.state.waiting_for.type;
-      if (waiting === 'DeclareAttackers' && snap.state.active_player === snap.viewer) {
+      if (waiting === 'DeclareAttackers' && snap.state.active_player === this.seat) {
         const data = snap.state.waiting_for.data ?? {};
         const byAttacker = (data.valid_attack_targets_by_attacker ?? {}) as Record<string, unknown[]>;
         const draft: Record<string, unknown> = {};
@@ -244,11 +399,11 @@ class LabStore {
         // Todavía no hay una mesa que valga la pena mirar: se sigue jugando.
         this.attacks = {};
       }
-      const actor = waiting === 'Priority' ? snap.state.priority_player : snap.viewer;
+      const actor = waiting === 'Priority' ? snap.state.priority_player : this.owner;
       const decision = chooseAction(snap, actor);
       if (!decision) break;
       try {
-        this.apply(await this.engine.act(snap.viewer === actor ? actor : snap.viewer, decision.action));
+        this.apply(await this.actAs(actor, decision.action), true);
       } catch { break; }
       await new Promise((resolve) => setTimeout(resolve, 12));
     }
@@ -260,18 +415,27 @@ class LabStore {
     if (this.autoPlaying) return;
     if (!this.pilot || this.pilotRunning || !this.snapshot || this.snapshot.outcome) return;
     const snap = this.snapshot;
-    const opponentSeat = snap.viewer === 0 ? 1 : 0;
-    const chooser = snap.state.waiting_for.type === 'Priority' || snap.state.waiting_for.type === 'MulliganDecision'
-      ? (snap.state.waiting_for.type === 'MulliganDecision' ? snap.viewer : snap.state.priority_player)
-      : snap.viewer;
-    const seat = chooser === snap.viewer ? opponentSeat : chooser;
-    const decision = chooseAction(snap, seat);
+    const type = snap.state.waiting_for.type;
+    const opponentSeat = this.opponent;
+    // El piloto sólo firma lo que no es del jugador. La prioridad la publica
+    // `priority_player`; el resto de ventanas, la silla que decide.
+    const owner = type === 'Priority' ? snap.state.priority_player : this.owner;
+    if (type === 'MulliganDecision') {
+      if (!this.handKept) return;
+    } else if (owner === this.seat) return;
+    const seat = type === 'MulliganDecision' || owner === this.seat ? opponentSeat : owner;
+    // Las acciones legales se publican para el asiento que mira: para decidir
+    // por el rival hay que mirar desde su silla, no desde la nuestra.
+    const view = type === 'MulliganDecision' ? snap : await this.perspective(seat);
+    if (!view) return;
+    const decision = chooseAction(view, seat) ?? (type === 'MulliganDecision'
+      ? { action: { type: 'MulliganDecision', data: { choice: { type: 'Keep' } } } as Action, note: 'conserva la mano' }
+      : null);
     if (!decision) return;
     this.pilotRunning = true;
     try {
-      const actor = snap.viewer === seat ? seat : snap.viewer;
-      const reply = await (this.engine as LabEngine).act(actor, decision.action);
-      this.apply(reply);
+      const actor = type === 'MulliganDecision' && !this.playerKept ? this.seat : opponentSeat;
+      this.apply(await this.actAs(actor, decision.action), true);
       this.note(`Rival · ${decision.note}`, 'theirs');
     } catch {
       /* una ventana que el motor rechaza detiene al piloto, no lo repite */
@@ -279,6 +443,21 @@ class LabStore {
       this.pilotRunning = false;
     }
     if (this.snapshot && !this.snapshot.outcome) setTimeout(() => void this.kickPilot(), 320);
+  }
+
+  /** Vista desde un asiento concreto, para leer sus acciones legales. */
+  private async perspective(seat: number): Promise<Snapshot | null> {
+    if (!this.engine) return null;
+    if (this.snapshot?.viewer === seat) return this.snapshot;
+    try { return await this.engine.view(seat); } catch { return null; }
+  }
+
+  /**
+   * ¿El piloto puede resolver esta ventana por el rival sin pisar la decisión
+   * del jugador? Sólo cuando la ventana pertenece a la otra silla.
+   */
+  private pilotAnswers(actor: number): boolean {
+    return actor !== this.seat;
   }
 
   /** Avanza las ventanas triviales de la silla propia (mantener mano, pasar). */
@@ -291,7 +470,7 @@ class LabStore {
       if (keep) await this.send(keep, 'Conserva la mano');
       return;
     }
-    if (type === 'Priority' && snap.state.priority_player === snap.viewer) {
+    if (type === 'Priority' && snap.state.priority_player === this.seat) {
       const pass = this.passAction;
       if (pass) await this.send(pass, 'Pasa la prioridad');
     }
@@ -302,3 +481,7 @@ class LabStore {
 }
 
 export const lab = new LabStore();
+
+// Sonda de desarrollo: permite mirar el estado real desde la consola sin
+// añadir paneles a la mesa.
+if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as { __lab: LabStore }).__lab = lab;

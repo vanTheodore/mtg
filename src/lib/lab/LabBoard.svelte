@@ -11,6 +11,9 @@
   import { artFor, isCreature, isLand, pipsOf, typeLine } from './cards.ts';
   import CardFace from './CardFace.svelte';
   import type { Action } from './engine.ts';
+  import { flash } from './feedback.svelte.ts';
+  import { voices } from './sound.ts';
+  import { describeAction, objectName, targetId } from './windows.ts';
 
   const PHASES = [
     ['Untap', 'Enderezar'], ['Upkeep', 'Mantenimiento'], ['Draw', 'Robo'],
@@ -29,7 +32,9 @@
 
   const snap = $derived(lab.snapshot);
   const waiting = $derived(lab.waiting);
-  const mine = $derived(lab.priority && (waiting === 'Priority' || waiting === 'MulliganDecision'));
+  // La ventana pertenece a una silla concreta: la prioridad no siempre coincide
+  // con quién tiene que elegir (mano inicial, objetivos, bloqueo).
+  const mine = $derived(waiting === 'Priority' ? lab.priority : lab.owner === lab.me);
   const attackers = $derived(new Set((lab.combat?.attackers ?? []).map((a) => a.object_id)));
   const blockers = $derived(new Set(Object.keys(lab.combat?.blocker_to_attacker ?? {}).map(Number)));
 
@@ -41,6 +46,33 @@
     return set;
   });
 
+  /**
+   * Candidatas de la ventana de combate. Phase no publica estas cartas en
+   * `legal.by_object`: las publica como claves de `valid_attack_targets_by_attacker`
+   * / `valid_block_targets`. La mesa tiene que encenderlas igual que un objetivo.
+   */
+  const candidates = $derived.by(() => {
+    const set = new Set<number>();
+    const type = snap?.state.waiting_for.type;
+    const data = (snap?.state.waiting_for.data ?? {}) as Record<string, unknown>;
+    const source = type === 'DeclareAttackers' ? data.valid_attack_targets_by_attacker
+      : type === 'DeclareBlockers' ? data.valid_block_targets : null;
+    if (!source) return set;
+    for (const [id, targets] of Object.entries(source as Record<string, unknown[]>)) {
+      if (!Array.isArray(targets) || targets.length === 0) continue;
+      const object = lab.objects[id];
+      if (!object || object.controller !== lab.me) continue;
+      if (type === 'DeclareAttackers' && object.tapped === true) continue;
+      set.add(Number(id));
+    }
+    return set;
+  });
+
+  /** ¿Esta carta puede entrar en el combate que se está declarando? */
+  function isCandidate(id: number): boolean {
+    return candidates.has(id);
+  }
+
   /** Objetivos que Phase acepta ahora mismo, para resaltar la mesa. */
   const targetable = $derived.by(() => {
     const set = new Set<number>();
@@ -51,6 +83,15 @@
     }
     return set;
   });
+
+  /** Traducción de la ventana actual: qué se decide y con qué opciones legales. */
+  const ask = $derived(lab.ask);
+  const asking = $derived(ask.kind !== 'idle');
+  /** Ids que la mesa ofrece como objetivo ahora mismo. */
+  const targetIds = $derived(lab.targetPool);
+  /** Efectos de retroalimentación que Phase acaba de producir. */
+  const fx = $derived(flash);
+  const now = $derived(Date.now());
 
   const myField = $derived(lab.battlefield.filter((o) => o.controller === lab.me));
   const rivalField = $derived(lab.battlefield.filter((o) => o.controller !== lab.me));
@@ -93,6 +134,16 @@
   }
   const myWidth = $derived(cardWidth(myCreatures.length, 178, 1180));
   const rivalWidth = $derived(cardWidth(rivalCreatures.length, 164, 1080));
+
+  /** Marcas efímeras de retroalimentación (se reinician con cada evento). */
+  function fxAttrs(object: Record<string, unknown>) {
+    const id = String(object.id);
+    return {
+      'data-hit': fx.hit[id] ? 'true' : undefined,
+      'data-enter': fx.enter[id] && now - fx.enter[id] < 900 ? 'true' : undefined,
+      'data-chosen': lab.chosen.includes(Number(object.id)) ? 'true' : undefined
+    };
+  }
 
   /** Contadores tal como los publica Phase: sin interpretarlos. */
   function counterList(object: Record<string, unknown>): [string, number][] {
@@ -206,14 +257,69 @@
   const chosenActions = $derived(chosenId !== null ? actionsFor(chosenId) : []);
   const chosenOther = $derived(chosenActions.filter((a) => !['PlayLand', 'CastSpell'].includes(a.type)));
 
+  /**
+   * Un toque sobre una carta que Phase ofrece como objetivo es *la* respuesta:
+   * se envía la acción legal de esa carta, no un clic genérico.
+   */
   function choose(id: number) {
+    if (lab.rivalDeciding) return false;
     const target = (snap?.legal.actions ?? []).find((action) => {
       if (action.type !== 'ChooseTarget') return false;
-      const t = action.data?.target as { Object?: number } | null | undefined;
-      return !!t && typeof t === 'object' && t.Object === id;
+      return targetId(action.data?.target) === id;
     });
-    if (target) { void lab.send(target, 'Elige objetivo'); return true; }
+    if (target) {
+      voices.play('priority', 0);
+      void lab.send(target, `Objetivo: ${objectName(lab.objects, id)}`);
+      return true;
+    }
     return false;
+  }
+
+  /** Opciones de la tira de decisión (cualquier ventana de Phase). */
+  function takeChoice(action: Action | Record<string, unknown>, label: string) {
+    voices.play('priority', 0);
+    void lab.send(action as Action, label);
+  }
+
+  /** Reparto: suma exacta del total publicado por Phase. */
+  function bumpDistribute(id: number, delta: number) {
+    if (ask.kind !== 'distribute') return;
+    const cap = ask.total - Object.entries(ask.assignment).reduce((sum, [key, value]) => sum + (key === String(id) ? 0 : value), 0);
+    const current = ask.assignment[String(id)] ?? 0;
+    const next = Math.max(0, Math.min(current + delta, Math.max(0, current + cap)));
+    lab.assignment = { ...ask.assignment, [String(id)]: next };
+  }
+
+  /**
+   * Galería: la zona (biblioteca, reveladas, descarte) se enseña como cartas.
+   * Con una sola elección, el toque responde; con varias, se marcan y se confirma.
+   */
+  function galleryTap(id: number) {
+    if (ask.kind !== 'gallery') return;
+    voices.play('draw', 0.1);
+    if (ask.take.max === 1) {
+      const single = (snap?.legal.actions ?? []).find((action) => {
+        if (action.type !== 'SelectCards') return false;
+        const cards = (action.data?.cards ?? []) as unknown[];
+        return Array.isArray(cards) && cards.length === 1 && Number(cards[0]) === id;
+      });
+      if (single) { void lab.send(single, objectName(lab.objects, id)); return; }
+    }
+    const next = lab.chosen.includes(id) ? lab.chosen.filter((x) => x !== id) : [...lab.chosen, id].slice(0, ask.take.max);
+    lab.chosen = next;
+    if (next.length === ask.take.max && ask.take.min === ask.take.max) {
+      void lab.send({ type: 'SelectCards', data: { cards: next } } as Action, next.map((cid) => objectName(lab.objects, cid)).join(', '));
+    }
+  }
+
+  function commitDistribute() {
+    if (ask.kind !== 'distribute') return;
+    const waiting = lab.waiting;
+    const assignments = Object.entries(ask.assignment).filter(([, value]) => value > 0).map(([key, value]) => [Number(key), value]);
+    const action: Action = waiting === 'AssignBlockerDamage'
+      ? { type: 'AssignBlockerDamage', data: { assignments } }
+      : { type: 'AssignCombatDamage', data: { mode: { type: 'Normal' }, assignments, trample_damage: 0, controller_damage: 0 } };
+    takeChoice(action, 'Reparte daño');
   }
 
   function clickPermanent(object: Record<string, unknown>) {
@@ -281,7 +387,9 @@
   }
 
   function confirmAttack() {
-    void lab.send({ type: 'DeclareAttackers', data: { attacks: Object.entries(lab.attacks), bands: [] } }, `Ataca con ${Object.keys(lab.attacks).length}`);
+    // Phase exige ids numéricos: el estado local los guarda como claves de objeto.
+    const attacks = Object.entries(lab.attacks).map(([id, target]) => [Number(id), target]);
+    void lab.send({ type: 'DeclareAttackers', data: { attacks, bands: [] } }, `Ataca con ${attacks.length}`);
   }
   function noAttack() { void lab.send({ type: 'DeclareAttackers', data: { attacks: [], bands: [] } }, 'No ataca'); }
   function confirmBlock() {
@@ -329,6 +437,26 @@
     });
   });
 
+  /**
+   * Zonas navegables. Phase sólo publica los ids; los objetos llegan en `state.objects`,
+   * así que la zona puede mostrar cada carta y no un contador.
+   */
+  const peekZone = $derived.by(() => {
+    const zone = lab.peek;
+    if (!zone) return null;
+    const player = zone.startsWith('rival') ? lab.rival : lab.myPlayer;
+    const ids = zone.endsWith('grave') ? (player?.graveyard ?? []) : (player?.exile ?? []);
+    const cards = ids.map((id) => lab.objects[String(id)]).filter(Boolean);
+    return {
+      title: zone.endsWith('grave') ? 'Cementerio' : 'Exilio',
+      who: zone.startsWith('rival') ? 'del rival' : 'tuyo',
+      cards
+    };
+  });
+
+  /** Nombres que acaban de abandonar el campo, para dibujar su salida. */
+  const leaving = $derived(Object.entries(fx.leave).filter(([, entry]) => entry.until > now));
+
   const opponentSeat = $derived(lab.opponent);
 
   let root = $state<HTMLElement | null>(null);
@@ -343,7 +471,19 @@
 
 <svelte:window onkeydown={keydown} />
 
-<main class="lab" data-variant={lab.variant} data-combat={waiting === 'DeclareAttackers' || waiting === 'DeclareBlockers'} bind:this={root}>
+<main
+  class="lab"
+  data-variant={lab.variant}
+  data-combat={waiting === 'DeclareAttackers' || waiting === 'DeclareBlockers'}
+  data-waiting={waiting}
+  data-owner={lab.owner}
+  data-ask={ask.kind}
+  data-asking={asking}
+  data-priority={lab.priority && waiting === 'Priority'}
+  data-resolving={fx.stack.resolve !== null}
+  bind:this={root}
+  onpointerdown={() => voices.unlock()}
+>
   <div class="lab-canvas" aria-hidden="true">
     <img src="/lab/art/arena-table.jpg" alt="" />
   </div>
@@ -375,6 +515,7 @@
         role="button"
         tabindex="0"
         data-active={snap.state.active_player === opponentSeat}
+        data-pulse={fx.life[String(opponentSeat)] ? (fx.life[String(opponentSeat)].delta > 0 ? 'heal' : 'hurt') : undefined}
         aria-label={`Jugador rival, ${lab.rival?.life ?? 0} vidas`}
         onclick={() => {
           const target = (snap?.legal.actions ?? []).find((action) => {
@@ -387,6 +528,9 @@
       >
         <span class="life" data-low={(lab.rival?.life ?? 0) <= 5}>{lab.rival?.life ?? '—'}</span>
         <span class="seatname">Rival</span>
+        {#if fx.life[String(opponentSeat)]}
+          <span class="life-delta" data-up={fx.life[String(opponentSeat)].delta > 0}>{fx.life[String(opponentSeat)].delta > 0 ? '+' : ''}{fx.life[String(opponentSeat)].delta}</span>
+        {/if}
       </div>
       <div class="seat-strip">
         <div class="seat-meta">
@@ -395,11 +539,11 @@
           <span>{lab.rival?.library_count ?? 0} en biblioteca</span>
         </div>
         <div style="display:flex;gap:6px">
-          <button class="pile" data-tone="grave" type="button">
+          <button class="pile" data-tone="grave" type="button" onclick={() => (lab.peek = lab.peek === 'rival-grave' ? null : 'rival-grave')}>
             <span class="swatch"></span><span class="label">Cementerio</span><span>{lab.rival?.graveyard.length ?? 0}</span>
           </button>
-          <button class="pile" data-tone="lib" type="button">
-            <span class="swatch"></span><span class="label">Biblioteca</span><span>{lab.rival?.library_count ?? 0}</span>
+          <button class="pile" data-tone="lib" type="button" onclick={() => (lab.peek = lab.peek === 'rival-exile' ? null : 'rival-exile')}>
+            <span class="swatch"></span><span class="label">Exilio</span><span>{lab.rival?.exile.length ?? 0}</span>
           </button>
         </div>
       </div>
@@ -422,8 +566,11 @@
                 data-tapped={object.tapped === true}
                 data-hover={hovered === object.id}
                 data-attacking={attackers.has(Number(object.id))}
+                data-candidate={targetIds.has(Number(object.id)) ? 'true' : undefined}
                 data-perm-id={object.id}
-                data-dim={targetable.size > 0 && !targetable.has(Number(object.id))}
+                data-dim={targetIds.size > 0 && !targetIds.has(Number(object.id))}
+                data-target={targetIds.has(Number(object.id)) ? 'true' : undefined}
+                {...fxAttrs(object)}
                 role="button"
                 tabindex="0"
                 aria-label={String(object.name)}
@@ -511,8 +658,11 @@
                 data-hover={hovered === object.id}
                 data-selected={lab.focus === Number(object.id)}
                 data-actable={actable.has(Number(object.id))}
+                data-candidate={isCandidate(Number(object.id)) ? 'true' : undefined}
                 data-attacking={attackers.has(Number(object.id)) || !!lab.attacks[String(object.id)]}
                 data-blocked={blockers.has(Number(object.id)) || !!lab.blocks[String(object.id)]}
+                data-target={targetIds.has(Number(object.id)) ? 'true' : undefined}
+                {...fxAttrs(object)}
                 data-perm-id={object.id}
                 style="--w:{myWidth}px"
                 role="button"
@@ -540,8 +690,8 @@
                     {#each counterList(object) as [kind, value] (kind)}<span class="counter" title={kind}>{value > 1 ? `${value}` : ''}{kind === '+1/+1' ? '+' : kind === '-1/-1' ? '−' : kind.slice(0, 2)}</span>{/each}
                   </span>
                 {/if}
-                {#if lab.attacks[String(object.id)]}<span class="perm-mark" data-tone="attack">Ataca</span>{/if}
-                {#if lab.blocks[String(object.id)]}<span class="perm-mark" data-tone="block">Bloquea</span>{/if}
+                {#if lab.attacks[String(object.id)]}<span class="perm-edge" data-tone="attack" aria-hidden="true"></span>{/if}
+                {#if lab.blocks[String(object.id)]}<span class="perm-edge" data-tone="block" aria-hidden="true"></span>{/if}
                 {#if Number(object.damage_marked ?? 0) > 0}<span class="perm-badge" style="background:linear-gradient(180deg,#ffc2b4,#d97b62)">{object.damage_marked}</span>{/if}
               </div>
             {/each}
@@ -560,21 +710,34 @@
       {/if}
     </svg>
 
-    <!-- pila -->
+    <!-- pila: la carta que está por resolver, no una lista de trámites -->
     {#if lab.stack.length}
+      {@const top = lab.stack[lab.stack.length - 1]}
+      {@const topCard = lab.objects[String(top.source_id)]}
       <div class="stack-zone" aria-label="Pila">
         {#each lab.stack as entry, index (entry.id)}
           {@const source = lab.objects[String(entry.source_id)]}
-          <div class="stack-entry" data-top={index === lab.stack.length - 1}>
+          <div
+            class="stack-entry"
+            data-top={index === lab.stack.length - 1}
+            data-new={index === lab.stack.length - 1 && fx.stack.push !== null ? 'true' : undefined}
+            data-resolving={fx.stack.resolve === Number(entry.id) ? 'true' : undefined}
+          >
             <span class="stack-thumb">
               {#if source && artFor(String(source.name))}<img src={artFor(String(source.name))} alt="" />{/if}
             </span>
             <span class="stack-copy">
               <span class="stack-name">{source?.name ?? 'Objeto'}</span>
-              <span class="stack-kind">{index === lab.stack.length - 1 ? 'Se resuelve primero' : `Posición ${lab.stack.length - index}`}</span>
+              <span class="stack-kind">{index === lab.stack.length - 1 ? 'Se resuelve ahora' : `${lab.stack.length - index}º en resolverse`}</span>
             </span>
+            {#if index === lab.stack.length - 1 && lab.priority && lab.passAction}
+              <button class="stack-go" type="button" onclick={pass}>Resolver</button>
+            {/if}
           </div>
         {/each}
+        {#if fx.stack.countered !== null && topCard}
+          <span class="stack-countered">Contrarrestado</span>
+        {/if}
       </div>
     {/if}
 
@@ -593,6 +756,88 @@
         {/if}
       {/each}
     </div>
+
+    <!-- galería: una zona que se elige, con las cartas a la vista -->
+    {#if ask.kind === 'gallery'}
+      <div class="gallery" role="group" aria-label={ask.prompt}>
+        <div class="gal-head">
+          <span class="gal-title">{ask.prompt}</span>
+          <span class="gal-hint">
+            {ask.take.max > 1 ? `${lab.chosen.length}/${ask.take.max} elegidas` : 'Toca la carta'}
+          </span>
+          {#if ask.cancel}
+            <button class="ask-choice" data-tone="quiet" type="button" onclick={() => takeChoice(ask.cancel as Action, 'Cancelar')}>Cancelar</button>
+          {/if}
+        </div>
+        <div class="gal-rail">
+          {#each ask.cards as id (id)}
+            {@const card = lab.objects[String(id)]}
+            {#if card}
+              <button
+                class="gal-card"
+                type="button"
+                data-chosen={lab.chosen.includes(id)}
+                aria-label={String(card.name)}
+                onclick={() => galleryTap(id)}
+              >
+                <CardFace object={card} />
+              </button>
+            {/if}
+          {/each}
+        </div>
+      </div>
+    {/if}
+
+    <!-- tira de decisión: cualquier ventana de Phase se resuelve aquí, sobre la mesa -->
+    {#if ask.kind === 'choose' && ask.options.length}
+      <div class="ask-tray" role="group" aria-label={ask.prompt}>
+        <span class="ask-copy">{ask.prompt}</span>
+        <div class="ask-options">
+          {#each ask.options as option, index (index)}
+            {#if option.cardId !== undefined && lab.objects[String(option.cardId)]}
+              <button class="ask-card" type="button" onclick={() => takeChoice(option.action, option.label)} aria-label={option.label}>
+                <CardFace object={lab.objects[String(option.cardId)]} />
+              </button>
+            {:else}
+              <button class="ask-choice" type="button" data-tone={option.tone} onclick={() => takeChoice(option.action, option.label)}>
+                {option.label}
+              </button>
+            {/if}
+          {/each}
+          {#if ask.cancel}
+            <button class="ask-choice" type="button" data-tone="quiet" onclick={() => takeChoice(ask.cancel as Action, 'Cancelar')}>Cancelar</button>
+          {/if}
+        </div>
+      </div>
+    {/if}
+
+    {#if ask.kind === 'objects' && !ask.pool.length}
+      <div class="ask-tray" role="group" aria-label={ask.prompt}>
+        <span class="ask-copy">{ask.prompt}</span>
+        <div class="ask-options">
+          {#if ask.confirm}<button class="ask-choice" type="button" onclick={() => takeChoice(ask.confirm as Action, 'Confirma')}>Confirmar</button>{/if}
+          {#if ask.cancel}<button class="ask-choice" type="button" data-tone="quiet" onclick={() => takeChoice(ask.cancel as Action, 'Cancelar')}>Cancelar</button>{/if}
+        </div>
+      </div>
+    {/if}
+
+    <!-- reparto de daño: fichas con el número que se puede tocar -->
+    {#if ask.kind === 'distribute'}
+      {@const left = ask.total - Object.values(ask.assignment).reduce((a, b) => a + b, 0)}
+      <div class="distribute" role="group" aria-label={ask.prompt}>
+        <span class="heap"><span class="dice"></span>{left > 0 ? `${left} por repartir` : 'repartido'}</span>
+        {#each ask.entries as entry (entry)}
+          {@const value = ask.assignment[String(entry)] ?? 0}
+          <span class="slot">
+            <span class="nm">{objectName(lab.objects, entry)}</span>
+            <button class="step" type="button" aria-label="Quitar uno" onclick={() => bumpDistribute(entry, -1)}>−</button>
+            <span class="n">{value}</span>
+            <button class="step" type="button" aria-label="Añadir uno" onclick={() => bumpDistribute(entry, 1)}>+</button>
+          </span>
+        {/each}
+        <button class="ask-choice" type="button" disabled={left !== 0} onclick={commitDistribute}>Repartir</button>
+      </div>
+    {/if}
 
     <!-- acciones -->
     <div class="command">
@@ -682,9 +927,17 @@
 
     <!-- asiento propio -->
     <div class="seat" data-side="self">
-      <div class="portrait" data-active={snap.state.active_player === lab.me} aria-label={`Tú, ${lab.myPlayer?.life ?? 0} vidas`}>
+      <div
+        class="portrait"
+        data-active={snap.state.active_player === lab.me}
+        data-pulse={fx.life[String(lab.me)] ? (fx.life[String(lab.me)].delta > 0 ? 'heal' : 'hurt') : undefined}
+        aria-label={`Tú, ${lab.myPlayer?.life ?? 0} vidas`}
+      >
         <span class="life" data-low={(lab.myPlayer?.life ?? 0) <= 5}>{lab.myPlayer?.life ?? '—'}</span>
         <span class="seatname">Tú</span>
+        {#if fx.life[String(lab.me)]}
+          <span class="life-delta" data-up={fx.life[String(lab.me)].delta > 0}>{fx.life[String(lab.me)].delta > 0 ? '+' : ''}{fx.life[String(lab.me)].delta}</span>
+        {/if}
       </div>
       <div class="seat-strip">
         <div class="seat-meta">
@@ -694,15 +947,43 @@
           {#if (lab.myPlayer?.poison_counters ?? 0) > 0}<span class="dot"></span><span>{lab.myPlayer?.poison_counters} veneno</span>{/if}
         </div>
         <div style="display:flex;gap:6px">
-          <button class="pile" data-tone="grave" type="button">
+          <button class="pile" data-tone="grave" type="button" onclick={() => (lab.peek = lab.peek === 'grave' ? null : 'grave')}>
             <span class="swatch"></span><span class="label">Cementerio</span><span>{lab.myPlayer?.graveyard.length ?? 0}</span>
           </button>
-          <button class="pile" data-tone="exile" type="button">
+          <button class="pile" data-tone="exile" type="button" onclick={() => (lab.peek = lab.peek === 'exile' ? null : 'exile')}>
             <span class="swatch"></span><span class="label">Exilio</span><span>{lab.myPlayer?.exile.length ?? 0}</span>
           </button>
         </div>
       </div>
     </div>
+
+    <!-- zonas: cada carta del cementerio o del exilio, no un número -->
+    {#if peekZone}
+      <div class="zone-drawer" role="dialog" aria-label={`${peekZone.title} ${peekZone.who}`}>
+        <div class="zd-head">
+          <span class="zd-title">{peekZone.title} <span style="opacity:.55">{peekZone.who}</span></span>
+          <span class="zd-hint">{peekZone.cards.length ? 'Cada carta sigue siendo un objeto: tócala para leerla.' : 'Vacío.'}</span>
+          <button class="ask-choice" data-tone="quiet" type="button" onclick={() => (lab.peek = null)}>Cerrar</button>
+        </div>
+        <div class="zd-rail">
+          {#if !peekZone.cards.length}
+            <span class="zd-empty">Nada aquí todavía.</span>
+          {:else}
+            {#each peekZone.cards as card (card.id)}
+              {@const playable = (snap.legal.by_object?.[String(card.id)] ?? []).length > 0}
+              <button class="zd-card" type="button" data-playable={playable} onclick={() => { lab.peek = null; lab.inspect(Number(card.id)); }}>
+                <span class="zd-frame"><CardFace object={card} /></span>
+              </button>
+            {/each}
+          {/if}
+        </div>
+      </div>
+    {/if}
+
+    <!-- salidas: el nombre de lo que abandona la mesa, en su sitio -->
+    {#each leaving as [id, entry] (id)}
+      <span class="leave-ghost" style="left:{40 + (Number(id) % 20) * 1.4}%;top:48%">{entry.name}</span>
+    {/each}
 
     <!-- inspector -->
     {#if lab.inspected !== null && lab.objects[String(lab.inspected)]}

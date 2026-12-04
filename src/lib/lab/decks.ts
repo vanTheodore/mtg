@@ -17,7 +17,9 @@ export const LAB_DECKS = {
       'Baneslayer Angel',
       'Kalonian Tusker', 'Kalonian Tusker',
       'Rancor', 'Rancor', 'Giant Growth', 'Giant Growth',
-      'Swords to Plowshares', 'Path to Exile'
+      'Swords to Plowshares', 'Path to Exile', 'Pacifism', 'Holy Day',
+      // una búsqueda real: la mesa tiene que enseñar la biblioteca, no una lista
+      'Sylvan Scrying', 'Sylvan Scrying'
     ]
   },
   opponent: {

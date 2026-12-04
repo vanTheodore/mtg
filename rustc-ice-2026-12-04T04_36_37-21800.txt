@@ -1,0 +1,4 @@
+thread 'opt 1q0919jnroszcrp1y6nsagqic' panicked at 
+
+rustc version: 1.87.0-nightly (f4a216d28 2025-03-02)
+platform: thread '

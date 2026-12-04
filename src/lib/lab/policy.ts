@@ -101,11 +101,19 @@ function blockProfitable(snap: Snapshot): PolicyResult {
 function genericWindow(snap: Snapshot, seat: number): PolicyResult {
   const waiting = snap.state.waiting_for.type;
   const actions = snap.legal.actions ?? [];
-  const mine = snap.viewer === seat;
-  if (!mine) return null;
+  // `legal` siempre se publica desde la perspectiva de `viewer`, así que el
+  // piloto puede resolver la ventana aunque la decisión sea de la otra silla:
+  // quien la firma es `actor`, no la perspectiva.
+
   if (waiting === 'ManaPayment' || waiting === 'ManaAbilityManaPayment' || waiting === 'ManaSourceSelection' || waiting === 'UnlessPayment') {
     const pass = legal(snap, 'PassPriority');
     if (pass) return { action: pass, note: 'confirma el pago' };
+  }
+  if (waiting === 'OptionalEffectChoice' || waiting === 'OptionalCostChoice' || waiting === 'ResolutionOptionalPaymentChoice') {
+    const accept = actions.find((action) => action.type === 'DecideOptionalEffect' && (action.data?.accept === true));
+    if (accept) return { action: accept, note: 'acepta el efecto' };
+    const decline = actions.find((action) => action.type === 'DecideOptionalEffect' && (action.data?.accept === false));
+    if (decline) return { action: decline, note: 'declina' };
   }
   if (waiting === 'TargetSelection' || waiting === 'TriggerTargetSelection' || waiting === 'MultiTargetSelection') {
     const choose = actions.find((action) => action.type === 'ChooseTarget' && action.data?.target);
@@ -122,10 +130,15 @@ function genericWindow(snap: Snapshot, seat: number): PolicyResult {
 export function chooseAction(snap: Snapshot, seat: number): PolicyResult {
   if (!snap.ok || snap.outcome) return null;
   const waiting = snap.state.waiting_for.type;
-  const mine = snap.viewer === seat;
+  const data = snap.state.waiting_for.data ?? {};
+  // A quién pertenece la ventana: Phase lo publica en `player`; la prioridad,
+  // en `priority_player`.
+  const owner = waiting === 'Priority' ? snap.state.priority_player : (typeof data.player === 'number' ? data.player : snap.viewer);
+  const mine = owner === seat;
 
   if (waiting === 'MulliganDecision') {
-    if (!mine) return null;
+    // Las dos sillas se reparten a la vez: cualquier «conservar» de la lista
+    // sirve para que el piloto avance la mano que no estamos mirando.
     const keep = (snap.legal.actions ?? []).find((action) => action.type === 'MulliganDecision' && isObject(action.data?.choice) && action.data.choice.type === 'Keep');
     return keep ? { action: keep, note: 'conserva la mano' } : null;
   }
