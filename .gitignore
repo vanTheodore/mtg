@@ -24,3 +24,7 @@ vendor/
 # Chromium fetched from npm for Linux E2E (scripts/fetch-chromium.ts).
 evidence/ux-combat/
 evidence/ux-combat-declaration/
+
+# Materia prima del laboratorio (recortes y pinturas generadas); los derivados viven en static/lab/.
+lab-art/
+image-search/
