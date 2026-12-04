@@ -541,3 +541,55 @@ Deuda que sigue declarada y no se convierte en misión: los siete casos de
 `AssignCombatDamage` que requieren fixtures canónicas del generador Rust siguen
 `skipped` con motivo, porque este entorno no compila Rust (`cargo` no está
 instalado) y las fixtures se generan ejecutando el motor.
+
+## 11. RESOLUTION 1.3 — recuperar la suite de Chromium (TECH-CI)
+
+Los siete fallos de `ux-combat-resolution.spec.ts` que aparecieron al pasar de
+`2f037dc` (último HEAD verde) a `f23d1b2` no eran rechazos de Phase. La traza de
+despacho (§11.1) lo dejó medido: **la acción nunca salía del cliente**.
+
+### 11.1 Instrumentación
+
+`src/lib/game/dispatch-trace.ts` registra el recorrido completo y sólo escribe
+si `localStorage.mesaTrace === '1'` (lo activan las pruebas de Chromium). Etapas:
+`ui/confirm-click` → `anchor/created` → `confirm/entered` → `confirm/refused` →
+`queue/entered` → `queue/boundary` → `engine/send` → `engine/reply` →
+`confirm/outcome`. La prueba adjunta la traza a la anotación cuando el sondeo no
+ve cambio, así que el diagnóstico deja de depender de la consola del navegador.
+
+### 11.2 Primer punto de divergencia
+
+```
+1363:anchor/created  {identity: 283f8dc8…, revision: 0, actor: 0, game: 1}
+1819:confirm/entered {anchor: 283f8dc8…, revision: 2, viewer: 0, window: AssignBlockerDamage, busy: false}
+1819:confirm/refused {code: stale_window, kind: stale}
+```
+
+La identidad de la ventana era la misma; lo que había cambiado era la **revisión
+global**: la sincronización de preferencias del asiento envía acciones al motor y
+sube `actions_applied` de 0 a 2 sin tocar `waiting_for`. RESOLUTION 1.2 había
+puesto la revisión dentro del ancla del borrador, así que todo borrador nacido
+antes de esa sincronización quedaba «obsoleto» y la confirmación se descartaba en
+la guarda local. Phase no llegó a ver ninguna acción.
+
+Segundo defecto, silencioso: `clearDamageDraft()` ponía `damageNotice` a `null`
+justo después de escribir el motivo, así que la negativa no se veía en ninguna
+parte (`rejection: null` en la evidencia).
+
+### 11.3 Corrección
+
+- La ventana se identifica por `derived.waiting_for_identity`, que Phase publica
+  para eso, más tipo, actor, asiento y partida. `damageWindowStatus` deja de
+  comparar la revisión; el campo sigue en el ancla como diagnóstico.
+- El motivo del rechazo se publica **después** de descartar el borrador muerto.
+- Regresiones: `damage-session.test.ts` §RESOLUTION 1.3 (revisión 0 → 2 con la
+  misma ventana se envía; identidad distinta se rechaza; el motivo queda
+  visible) y `resolution.test.ts` (estado `ok` con revisión nueva; rechazo con
+  otra identidad en el guard y en el límite de envío).
+
+### 11.4 Gates
+
+`bun test src/lib` **1032 / 0** · `bun run check` 0 errores / 2 avisos
+preexistentes · `engine:verify` 6/6 · `bun run build` correcto · CI de
+`d4a92b9` **verde** con los 442 casos de Playwright (434 passed, 7 skips
+declarados, 0 fallos). No se subió ningún timeout ni se omitió ninguna prueba.

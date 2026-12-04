@@ -131,37 +131,21 @@ esa ruta; no hay maquetas ni ilustraciones inventadas.
 | Run | Commit | Resultado |
 | --- | --- | --- |
 | `47244230964` | `9bc6fdc` | rojo: `browser (1)`, `Chromium global gate`, `Required CI gate` |
-| — | `a7a55b3` (sólo documentación) | **rojo, mismo conjunto de fallos** |
+| — | `a7a55b3` (sólo documentación) | rojo, mismo conjunto de fallos |
+| — | `f4115c0` (con traza) | rojo, mismo conjunto, **con la causa medida** |
+| — | `d4a92b9` (corrección) | **verde**: 442 casos de Playwright, 434 passed, 7 skips declarados, 0 fallos |
 
-Los siete fallos están todos en `tests/e2e/ux-combat-resolution.spec.ts`
-(líneas 476 · 498 · 526 · 603 · 648 · 680 · 709) y se repiten **de forma
-determinista** en un commit que sólo toca documentación, así que no los introdujo
-el banco `/lab`.
+Los siete fallos estaban todos en `tests/e2e/ux-combat-resolution.spec.ts` y no
+los introdujo el banco `/lab`: se repetían en un commit que sólo tocaba
+documentación.
 
-Evidencia anotada por el propio spec (`classification: engine`):
+La traza (`src/lib/game/dispatch-trace.ts`) mostró el primer punto de
+divergencia: el ancla del borrador nacía en la revisión 0 y la sincronización de
+preferencias del asiento subía `actions_applied` a 2 sin cambiar `waiting_for`;
+`damageWindowStatus` comparaba la revisión global y devolvía `stale_window`, así
+que **la confirmación nunca salía hacia Phase**. Detalle y corrección en
+[`UX-COMBAT-RESOLUTION.md`](UX-COMBAT-RESOLUTION.md) §11.
 
-```json
-{"classification":"engine","waitingBefore":"AssignBlockerDamage","waitingAfter":"AssignBlockerDamage",
- "actionsApplied":[2,2],"readyRemaining":0,"readyIssues":[],"confirmDisabled":false,
- "clickError":null,"rejection":null,"distribution":[["1",3],["2",0]]}
-```
-
-Lectura: el borrador llega a estado válido (`readyIssues: []`, confirmación
-habilitada), se pulsa confirmar y **la revisión no avanza** (`actionsApplied`
-igual antes y después), de modo que la ventana sigue abierta. La aserción que
-cae es `expect(evidence.actionsApplied[1]).toBeGreaterThan(appliedBefore)`.
-
-En local esas siete pruebas se **saltan** (`la fixture no abre la ventana en este
-entorno`) porque el escenario real exige el motor WASM que compila CI. Es decir:
-la suite de RESOLUTION tiene siete pruebas que **nunca se han ejecutado fuera de
-CI** y fallan allí desde estos commits.
-
-Consecuencias declaradas:
-
-- `main` **no puede certificarse** con este árbol: `#101` sigue en Draft y no se
-  fusiona nada.
-- Es un bloqueante de la etapa 1, no del tablero: el editor produce un reparto
-  válido para Mesa y el motor no lo acepta (o el envío no sale). Primer paso
-  para arreglarlo: reproducir con el motor compilado (artefacto de CI, hoy no
-  descargable desde este entorno) y comparar la forma del payload de
-  `AssignBlockerDamage` con la que publica la ventana.
+Consecuencia: RESOLUTION queda recuperado y este documento ya no bloquea nada;
+UX-BOARD 2.0 sigue detenido y su código vive en el tag
+`ux-board-2.0-experiment`.
