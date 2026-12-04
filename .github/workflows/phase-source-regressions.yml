@@ -752,11 +752,14 @@ jobs:
           # UP-142: the sixteen commits between 3a8a5db3 (0.139.0) and
           # 37c8625b (0.140.0). The root is committed
           # (`tests/mesa_phase_up142.rs`) because the retained-tree job in
-          # `ci.yml` compiles the same target: one file, two gates, no second
-          # generation path that could drift.
-          set -o pipefail
-          cargo test --locked -p phase-engine --test mesa_phase_up142 -- --list 2>&1 \
-            | tee /tmp/up142-list.log > /tmp/up142-list.txt
+          # `ci.yml` compiles the same target: one file, two gates, and no
+          # second generation path that could drift.
+          if ! cargo test --locked -p phase-engine --test mesa_phase_up142 -- --list \
+              2>&1 | tee /tmp/up142-list.log > /tmp/up142-list.txt; then
+            bun scripts/rust-annotations.ts /tmp/up142-list.log || true
+            echo "::error title=UP-142::la lista del objetivo no compiló"
+            exit 1
+          fi
           # One named behaviour per mission commitment, in the audit's order.
           for name in \
             harms_way_redirects_two_of_the_chosen_attackers_damage_to_the_chosen_player \
@@ -766,41 +769,41 @@ jobs:
             yuriko_multiplayer_split_attacks_trigger_twice_while_agent_13_triggers_zero_cr_506_6 \
             archnemesis_drains_enchanted_player_when_controller_attacks_it \
             pacifism_keeps_two_legal_hosts_after_departure \
-            t1_a_conceding_sole_target_completion_settles_the_priority_boundary \
             e1_evoke_variant_completion_owes_the_non_active_caster_priority \
             pg_first_prompt_hides_eligibility_across_land_counts \
             glacial_ray_after_peer_decline_preserves_announced_player \
             jett_reno_surveils_or_draws_instead_at_power_four; do
-            grep -Fq "$name: test" /tmp/up142-list.txt || {
-              echo "Missing required UP-142 test: $name" >&2
+            if ! grep -Fq "$name: test" /tmp/up142-list.txt; then
+              echo "::error title=UP-142::falta la prueba obligatoria $name"
               exit 1
-            }
+            fi
           done
-          for module in harms_way_redirect the_aetherspark_cant_be_attacked attacks_a_player_alone \
-            archnemesis_you_attack_enchanted_player cached_target_prompt_after_departure \
-            departure_completed_announcement_settlement pre_announcement_completion_settlement \
+          for module in harms_way_redirect the_aetherspark_cant_be_attacked \
+            attacks_a_player_alone archnemesis_you_attack_enchanted_player \
+            cached_target_prompt_after_departure pre_announcement_completion_settlement \
             dig_private_prompt_redaction dig_announced_target_preservation dilemma_real_cards; do
-            grep -qE "^ *$module::" /tmp/up142-list.txt || {
-              echo "UP-142 module $module registered no tests" >&2
+            if ! grep -qE "^ *$module::" /tmp/up142-list.txt; then
+              echo "::error title=UP-142::el módulo $module no registró pruebas"
               exit 1
-            }
+            fi
           done
           registered=$(grep -c ': test' /tmp/up142-list.txt || true)
           echo "registered: $registered tests"
           # 82 `#[test]` attributes counted on these nine files (eight verbatim
           # from the 0.140 tarball plus the pruned Archnemesis copy); the floor
           # catches a module that silently stops compiling.
-          # `departure_completed_announcement_settlement` (92 more) is EXCLUDED,
-          # not relaxed: it needs cards Mesa pruned from the corpus.
-          test "$registered" -ge 78 || {
-            echo "UP-142 registered only $registered tests, expected at least 78" >&2
+          # `departure_completed_announcement_settlement` (92 more, a direct
+          # change of the pin) is EXCLUDED, not relaxed: it needs cards Mesa
+          # pruned from `integration_cards` (8.876 of the pin's 9.317).
+          if [ "$registered" -lt 78 ]; then
+            echo "::error title=UP-142::registró $registered pruebas, se esperaban al menos 78"
             exit 1
-          }
+          fi
           if ! bun scripts/phase-source-run.ts mesa_phase_up142 \
             harms_way_redirect:: the_aetherspark_cant_be_attacked:: attacks_a_player_alone:: \
             archnemesis_you_attack_enchanted_player:: cached_target_prompt_after_departure:: \
-            departure_completed_announcement_settlement:: pre_announcement_completion_settlement:: \
-            dig_private_prompt_redaction:: dig_announced_target_preservation:: dilemma_real_cards:: \
+            pre_announcement_completion_settlement:: dig_private_prompt_redaction:: \
+            dig_announced_target_preservation:: dilemma_real_cards:: \
               2>&1 | tee /tmp/up142-exec.log; then
             bun scripts/rust-annotations.ts /tmp/up142-exec.log || true
             exit 1
