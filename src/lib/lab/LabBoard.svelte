@@ -84,6 +84,39 @@
     return set;
   });
 
+  /**
+   * Posibilidades abiertas ahora mismo, sin esconder nada tras un botón. Las
+   * fuentes de maná del mismo tipo se leen como una sola fila: seis tierras
+   * iguales no son seis decisiones.
+   */
+  let openLedger = $state<string[]>([]);
+  const openActions = $derived.by(() => {
+    const byObject = snap?.legal.by_object ?? {};
+    const groups = new Map<string, { id: string; name: string; cards: string[]; actions: Action[] }>();
+    for (const [id, list] of Object.entries(byObject)) {
+      for (const action of list) {
+        const kind = action.type;
+        if (kind === 'PassPriority') continue;
+        const plant = kind === 'TapLandForMana' || kind === 'ActivateManaAbility';
+        const key = plant ? 'maná' : `${kind}-${action.data?.target ? 'x' : ''}${action.data?.object_id ?? id}`;
+        const entry = groups.get(key) ?? {
+          id: key,
+          name: plant ? 'Fuentes de maná' : objectName(lab.objects, Number(id)),
+          cards: [],
+          actions: []
+        };
+        entry.actions.push(action);
+        const card = objectName(lab.objects, Number(id));
+        if (plant && !entry.cards.includes(card)) entry.cards.push(card);
+        groups.set(key, entry);
+      }
+    }
+    return [...groups.values()].sort((a, b) => b.actions.length - a.actions.length).slice(0, 5);
+  });
+  function toggleLedger(id: string) {
+    openLedger = openLedger.includes(id) ? openLedger.filter((x) => x !== id) : [...openLedger, id];
+  }
+
   /** Traducción de la ventana actual: qué se decide y con qué opciones legales. */
   const ask = $derived(lab.ask);
   const asking = $derived(ask.kind !== 'idle');
@@ -836,6 +869,39 @@
           </span>
         {/each}
         <button class="ask-choice" type="button" disabled={left !== 0} onclick={commitDistribute}>Repartir</button>
+      </div>
+    {/if}
+
+    <!--
+      Lo que Phase permite ahora mismo, sin esconder nada tras un botón: cada
+      carta que puede actuar abre su fila de posibilidades al tocarla. El gesto
+      grande de la derecha sigue siendo el único «paso» de la mesa.
+    -->
+    {#if openActions.length}
+      <div class="ledger" aria-label="Posibilidades legales">
+        {#each openActions as entry (entry.id)}
+          <div class="led-book">
+            <button
+              class="led-head"
+              type="button"
+              aria-expanded={openLedger.includes(entry.id)}
+              onclick={() => toggleLedger(entry.id)}
+            >
+              <span class="led-name">{entry.name}</span>
+              {#if entry.cards.length > 1}<span class="led-sub">{entry.cards.length} tierras</span>{/if}
+              <span class="led-count">{entry.actions.length}</span>
+            </button>
+            {#if openLedger.includes(entry.id)}
+              <div class="led-body">
+                {#each entry.actions.slice(0, 6) as action, index (index)}
+                  <button class="led-act" type="button" onclick={() => takeChoice(action, describeAction(action, lab.objects) || entry.name)}>
+                    {describeAction(action, lab.objects) || entry.name}
+                  </button>
+                {/each}
+              </div>
+            {/if}
+          </div>
+        {/each}
       </div>
     {/if}
 

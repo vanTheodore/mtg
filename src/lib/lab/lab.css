@@ -1017,3 +1017,76 @@
   clip-path: polygon(0 0, 100% 0, 100% 26%, 0 26%);
 }
 .perm-edge[data-tone='block'] { box-shadow: inset 0 0 0 1.5px #9fd8ff; clip-path: polygon(0 74%, 100% 74%, 100% 100%, 0 100%); }
+
+/* ---------- registro de posibilidades: nada legal queda escondido ---------- */
+.ledger {
+  position: absolute; right: 34px; top: 118px; z-index: 22; width: 224px;
+  display: flex; flex-direction: column; gap: 6px;
+  font-family: 'Lab Ui', sans-serif;
+}
+.led-book { border-radius: 9px; background: rgb(8 12 11 / 62%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 7%); backdrop-filter: blur(3px); }
+.led-head {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 9px;
+  border: 0; background: none; cursor: pointer; text-align: left; color: #e9e2d2;
+}
+.led-name { flex: 1; font-family: 'Lab Text', serif; font-size: 11.5px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.led-count {
+  min-width: 17px; height: 17px; border-radius: 999px; display: grid; place-items: center;
+  font-size: 9.5px; font-weight: 700; color: #0c1210; background: color-mix(in srgb, var(--gold) 78%, #fff);
+}
+.led-body { display: flex; flex-direction: column; padding: 0 5px 6px; gap: 3px; }
+.led-act {
+  border: 0; text-align: left; padding: 5px 7px; border-radius: 6px; cursor: pointer;
+  font-family: 'Lab Text', serif; font-size: 11px; color: rgb(233 226 210 / 86%);
+  background: rgb(255 255 255 / 4%);
+}
+.led-act:hover { background: color-mix(in srgb, var(--gold) 26%, transparent); color: #fdf7ea; }
+
+@media (max-width: 760px) { .ledger { display: none; } }
+@media (max-width: 1180px) { .ledger { width: 176px; top: 108px; right: 18px; } .led-name { font-size: 10.5px; } }
+.led-sub { font-size: 8.5px; letter-spacing: .08em; text-transform: uppercase; color: rgb(233 226 210 / 45%); }
+
+/* ==========================================================================
+   Móvil · la mano es una fila que se recorre, no un abanico cortado
+   En una pantalla estrecha cada carta tiene que poder leerse: el ancho lo
+   manda el dedo, no la geometría decorativa del abanico.
+   ========================================================================== */
+@media (max-width: 760px) {
+  .hand-zone {
+    left: 0; right: 0; bottom: 112px; height: 148px;
+    padding: 0 16px;
+    background: linear-gradient(0deg, rgb(3 6 5 / 88%) 30%, transparent);
+  }
+  .hand-fan {
+    display: flex; align-items: flex-end; gap: 8px;
+    height: 148px; width: max-content; overflow-x: auto; overflow-y: hidden;
+    padding: 8px calc(50vw - 46px) 10px;
+    scroll-snap-type: x mandatory; scrollbar-width: none;
+    transform: none;
+  }
+  .hand-fan::-webkit-scrollbar { display: none; }
+  .hand-card {
+    position: relative; top: auto; left: auto; flex: 0 0 auto;
+    width: 92px; height: 128px;
+    transform: none; transform-origin: 50% 100%;
+    scroll-snap-align: center;
+  }
+  .hand-card[data-hover='true'], .hand-card[data-selected='true'] {
+    transform: translateY(-10px) scale(1.04);
+  }
+  .hand-frame { box-shadow: 0 10px 18px -10px #000, inset 0 0 0 1px rgb(255 255 255 / 18%); }
+  .hand-card[data-playable='true'] .hand-frame { box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold) 80%, transparent), 0 0 22px -6px color-mix(in srgb, var(--gold) 65%, transparent); }
+
+  /* cabecera: la fase no se parte en dos líneas con guiones */
+  .compass { top: 70px; left: 12px; right: auto; transform: none; flex-wrap: nowrap; }
+  .compass .phase { white-space: nowrap; letter-spacing: .12em; }
+  .seat[data-side='rival'] { padding-top: 10px; }
+}
+
+@media (max-width: 760px) {
+  /* el banco del laboratorio no se apoya en la mesa: en móvil se retira */
+  .bench { display: none !important; }
+  /* la brújula deja respirar la franja del rival */
+  .compass { top: 96px; }
+  .seat[data-side='rival'] { padding-bottom: 4px; }
+}
