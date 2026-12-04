@@ -426,10 +426,11 @@ jobs:
       CARGO_TARGET_DIR: target-phase-retained
       CARGO_BUILD_JOBS: '1'
       CARGO_INCREMENTAL: '0'
-      # `slice_as_chunks` is the only library feature the retained upstream
-      # tests use that this pinned toolchain still gates (`Vec::as_chunks` was
-      # stabilised later). It is scoped to THIS job: the productive WASM and
-      # native builds keep the two crate attributes they already had.
+      # `slice_as_chunks` is the only library feature this pinned toolchain
+      # still gates (`Vec::as_chunks` was stabilised later). Since UP-142 the
+      # productive code uses it too (`ability_utils.rs`), so the same attribute
+      # is part of `scripts/engine-cache.ts`'s base flags; this job keeps its
+      # own copy because it does not go through that script.
       RUSTFLAGS: '-Zcrate-attr=feature(if_let_guard) -Zcrate-attr=feature(let_chains) -Zcrate-attr=feature(slice_as_chunks) -Zthreads=1 -Zshare-generics -Zmir-opt-level=0'
     steps:
       - uses: actions/checkout@v4
