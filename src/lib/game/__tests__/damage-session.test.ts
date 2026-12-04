@@ -177,7 +177,9 @@ describe('§C · ciclo de sesión del reparto de daño', () => {
     session.snapshot = snapshot(13, 'id-2');
     const outcome = await session.submitDamageAssignment(window!, edited);
     expect(outcome.kind).toBe('stale');
-    expect(outcome.code).toBe('stale_window');
+    // RESOLUTION 1.3: la ventana se identifica por `waiting_for_identity`, no
+    // por la revisión global; el código dice qué cambió.
+    expect(outcome.code).toBe('window_identity_changed');
     expect(client.calls.length).toBe(0);
     expect(session.damageDraftAnchor).toBeNull();
   });
@@ -289,7 +291,7 @@ describe('RESOLUTION 1.2 · bloqueantes', () => {
     session.snapshot = snapshot(13, 'id-2');
     const outcome = await session.submitDamageAssignment(window!, edited);
     expect(outcome.kind).toBe('stale');
-    expect(outcome.code).toBe('stale_window');
+    expect(outcome.code).toBe('window_identity_changed');
     expect(client.calls.length).toBe(0);
   });
 
@@ -350,4 +352,37 @@ describe('RESOLUTION 1.2 · bloqueantes', () => {
 
 afterAll(() => {
   session.snapshot = null;
+});
+
+describe('RESOLUTION 1.3 · la revisión no identifica la ventana', () => {
+  test('una sincronización de preferencias que sube la revisión no invalida el borrador', async () => {
+    // Reproduce el fallo medido en Chromium (`stale_window` con la identidad
+    // intacta): la ventana nace en la revisión 0, el asiento sincroniza sus
+    // preferencias —dos acciones que no tocan `waiting_for`— y la confirmación
+    // llegaba con `revision: 2` contra un ancla de revisión 0.
+    const client = mount(snapshot(0, 'id-1'));
+    (client as any).next = snapshot(3, 'id-1', { type: 'Priority' });
+    const { window, draft } = openDraft();
+    const edited = setAmount(window!, draft, 2, 6);
+    session.snapshot = snapshot(2, 'id-1');
+    const outcome = await session.submitDamageAssignment(window!, edited);
+    expect(outcome.kind).toBe('accepted');
+    expect(client.calls.length).toBe(1);
+    expect(client.calls[0].action.type).toBe('AssignCombatDamage');
+    expect(client.calls[0].revision).toBe(2);
+    expect(session.damageNotice).toBeNull();
+  });
+
+  test('un rechazo por ventana muerta deja el motivo visible', async () => {
+    const client = mount(snapshot(0, 'id-1'));
+    const { window, draft } = openDraft();
+    const edited = setAmount(window!, draft, 2, 6);
+    session.snapshot = snapshot(3, 'id-2');
+    const outcome = await session.submitDamageAssignment(window!, edited);
+    expect(outcome.kind).toBe('stale');
+    // Antes, `clearDamageDraft()` borraba el aviso que acababa de escribirse y
+    // la negativa quedaba muda.
+    expect(session.damageNotice).toContain('no es la misma');
+    expect(client.calls.length).toBe(0);
+  });
 });

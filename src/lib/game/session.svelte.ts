@@ -829,9 +829,15 @@ class GameSession {
       trace('queue/boundary', { refused: boundary ? { code: boundary.code, kind: boundary.kind } : null });
       if (boundary) {
         // Ni el asiento ni la ventana del borrador siguen siendo los mismos: la
-        // acción no sale hacia Phase y el borrador muerto se descarta.
+        // acción no sale hacia Phase y el borrador muerto se descarta. El error
+        // se publica **después** de descartar: limpiar el borrador no puede
+        // llevarse por delante el motivo del rechazo.
+        if (boundary.clearDraft) {
+          this.clearCombatDraft();
+          if (action.type === 'AssignCombatDamage' || action.type === 'AssignBlockerDamage') this.clearDamageDraft();
+        }
         this.error = boundary.message;
-        if (boundary.clearDraft) this.clearCombatDraft();
+        if (action.type === 'AssignCombatDamage' || action.type === 'AssignBlockerDamage') this.damageNotice = boundary.message;
         // La guarda del daño distingue `duplicate` de `rejected`; el resultado de
         // despacho sólo conoce las cinco clases de `dispatchOutcome.ts`, así que
         // una confirmación duplicada se informa como rechazo con su código.
@@ -1005,8 +1011,11 @@ class GameSession {
     });
     if (guard) {
       trace('confirm/refused', { code: guard.code, kind: guard.kind, message: guard.message });
-      this.damageNotice = guard.message;
+      // El orden importa: `clearDamageDraft()` borra el aviso, así que primero se
+      // descarta el borrador muerto y después se publica el motivo. Al revés, la
+      // negativa quedaba muda (`rejection: null` en la evidencia de 1.2).
       if (guard.clearDraft) this.clearDamageDraft();
+      this.damageNotice = guard.message;
       return Promise.resolve({ kind: guard.kind === 'stale' ? 'stale' : 'rejected', code: guard.code, message: guard.message } as DispatchOutcome);
     }
     const action = toGameAction(window, draft);

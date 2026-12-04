@@ -637,6 +637,14 @@ export interface DamageWindowAnchor {
   game: number;
   viewer: number;
   actor: number | null;
+  /**
+   * Sólo diagnóstico. La revisión global del snapshot **no** identifica la
+   * ventana: Phase la incrementa con cualquier acción (incluida la
+   * sincronización de preferencias de asiento, que no toca `waiting_for`), así
+   * que usarla como ancla invalidaba borradores válidos —RESOLUTION 1.3,
+   * `stale_window` con la misma identidad—. Lo que identifica la ventana es
+   * `identity`, que Phase publica en `derived.waiting_for_identity`.
+   */
   revision: number;
   window: DamageWindowKind;
   identity: string;
@@ -666,7 +674,6 @@ export type DamageWindowStatus =
   | 'game-changed'
   | 'seat-changed'
   | 'window-changed'
-  | 'revision-changed'
   | 'identity-changed';
 
 export function damageWindowStatus(
@@ -679,7 +686,6 @@ export function damageWindowStatus(
   if (!window) return 'no-window';
   if (window.kind !== anchor.window) return 'window-changed';
   if (s!.viewer !== anchor.viewer) return 'seat-changed';
-  if (window.revision !== anchor.revision) return 'revision-changed';
   if (window.identity !== anchor.identity) return 'identity-changed';
   if (window.actor !== anchor.actor) return 'identity-changed';
   return 'ok';
@@ -690,7 +696,6 @@ const MESSAGES: Record<Exclude<DamageWindowStatus, 'ok'>, string> = {
   'game-changed': 'La partida cambió: ese reparto pertenecía a otra sesión del motor y no se envía.',
   'seat-changed': 'El asiento de la mesa cambió: ese reparto pertenecía a otro asiento y no se envía.',
   'window-changed': 'La ventana de daño cambió de tipo: ese reparto ya no corresponde y no se envía.',
-  'revision-changed': 'Phase avanzó desde que empezaste el reparto: la ventana ya no es la misma y no se envía.',
   'identity-changed': 'La ventana de daño no es la misma en la que empezaste el reparto: no se envía.'
 };
 
@@ -756,7 +761,6 @@ export function damageAssignmentGuard(input: {
     'window-changed': 'window_changed',
     'seat-changed': 'seat_changed',
     'game-changed': 'game_changed',
-    'revision-changed': 'stale_window',
     'identity-changed': 'window_identity_changed'
   }[status];
   return { kind: 'stale', code, message: MESSAGES[status], clearDraft: true };
@@ -800,7 +804,7 @@ export function damageBoundaryRefusal(input: {
   return {
     kind: 'stale',
     code: 'snapshot_changed_before_dispatch',
-    message: MESSAGES['revision-changed'],
+    message: 'La mesa cambió entre la confirmación y el envío: el reparto no se manda y la ventana sigue abierta.',
     clearDraft: true
   };
 }

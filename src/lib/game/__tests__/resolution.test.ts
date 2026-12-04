@@ -464,12 +464,15 @@ describe('C · ancla del borrador y rechazos', () => {
     expect(refusal?.clearDraft).toBe(true);
   });
 
-  test('otra ventana del mismo tipo, misma identidad y otra revisión se rechaza', () => {
+  test('RESOLUTION 1.3 · subir la revisión sin cambiar la ventana no invalida el borrador', () => {
+    // Regresión del fallo de Chromium: el ancla nacía en la revisión 0 y la
+    // sincronización de preferencias del asiento subía `actions_applied` a 2 sin
+    // tocar `waiting_for`. Con la revisión como parte del ancla, la confirmación
+    // se rechazaba como `stale_window` y el motor nunca recibía el reparto.
     const anchor = damageWindowAnchor(base, 3)!;
     const laterRevision = snap('AssignCombatDamage', multiBlock, { waiting_for_identity: 'id-1', ...published(6) }, 0, 13);
-    const refusal = damageAssignmentGuard({ snapshot: laterRevision, game: 3, anchor });
-    expect(refusal?.code).toBe('stale_window');
-    expect(damageWindowStatus(anchor, laterRevision, 3)).toBe('revision-changed');
+    expect(damageWindowStatus(anchor, laterRevision, 3)).toBe('ok');
+    expect(damageAssignmentGuard({ snapshot: laterRevision, game: 3, anchor })).toBeNull();
   });
 
   test('otra identidad en la misma revisión se rechaza', () => {
@@ -498,16 +501,27 @@ describe('C · ancla del borrador y rechazos', () => {
     expect(refusal?.clearDraft).toBe(false);
   });
 
-  test('el ancla vieja no se legitima con el snapshot nuevo en el límite de envío', () => {
+  test('el ancla de otra ventana no se legitima con el snapshot nuevo en el límite de envío', () => {
     const anchor = damageWindowAnchor(base, 3)!;
-    const laterRevision = snap('AssignCombatDamage', multiBlock, { waiting_for_identity: 'id-1', ...published(6) }, 0, 13);
+    const otherWindow = snap('AssignCombatDamage', multiBlock, { waiting_for_identity: 'id-2', ...published(6) }, 0, 13);
     const refusal = damageBoundaryRefusal({
-      snapshot: laterRevision,
+      snapshot: otherWindow,
       game: 3,
       anchor,
       expected: { viewer: 0, revision: 13, window: 'AssignCombatDamage', game: 3 }
     });
     expect(refusal?.kind).toBe('stale');
+  });
+
+  test('RESOLUTION 1.3 · el límite de envío acepta que la revisión haya subido sin cambiar la ventana', () => {
+    const anchor = damageWindowAnchor(base, 3)!;
+    const laterRevision = snap('AssignCombatDamage', multiBlock, { waiting_for_identity: 'id-1', ...published(6) }, 0, 13);
+    expect(damageBoundaryRefusal({
+      snapshot: laterRevision,
+      game: 3,
+      anchor,
+      expected: { viewer: 0, revision: 13, window: 'AssignCombatDamage', game: 3 }
+    })).toBeNull();
   });
 
   test('la expectativa vigente pasa el límite de envío', () => {
