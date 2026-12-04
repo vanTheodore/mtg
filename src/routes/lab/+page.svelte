@@ -204,11 +204,12 @@
   {#if params.get('chrome') !== '0'}
     <p class="caption" data-lab-caption>{caption}</p>
   {/if}
-  <LabBoard {variant} objects={battlefield} {metas} viewer={0} />
+  <div class="stage"><LabBoard {variant} objects={battlefield} {metas} viewer={0} /></div>
 </div>
 
 <style>
   .lab-root { height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); background: #070d18; overflow: hidden; }
+  .stage { position: relative; min-height: 0; overflow: hidden; }
   .caption {
     margin: 0; padding: .3rem .8rem; font: 600 11px/1.4 ui-monospace, monospace;
     color: #7f93b0; background: #05090f; border-bottom: 1px solid #121c2e;

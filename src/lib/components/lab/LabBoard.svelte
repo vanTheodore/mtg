@@ -50,8 +50,8 @@
 
   /** Densidad de fila según la composición: no es una constante global. */
   const rowLimit = $derived(variant === 'm1' ? 3 : variant === 'm2' ? 6 : 9);
-  const cardWidth = $derived(variant === 'd3' ? 112 : variant === 'm1' ? 74 : variant === 'm2' ? 56 : 96);
-  const handWidth = $derived(variant === 'd3' ? 92 : variant === 'm1' ? 84 : variant === 'm2' ? 56 : 84);
+  const cardWidth = $derived(variant === 'd3' ? 112 : variant === 'm1' ? 74 : variant === 'm2' ? 58 : 96);
+  const handWidth = $derived(variant === 'd3' ? 92 : variant === 'm1' ? 72 : variant === 'm2' ? 46 : 84);
   const decisionKind = $derived(waiting === 'Priority' ? 'priority' : waiting);
 </script>
 
@@ -169,6 +169,7 @@
 
 <style>
   .lab {
+    position: absolute; inset: 0; min-height: 0;
     --seat-a: #5eead4;
     --seat-b: #f0abfc;
     --card-w: 96px;
@@ -264,8 +265,12 @@ position: relative;
   .tray.fan { padding: .25rem .6rem .4rem; border-top: 1px solid #16223a; height: 148px; overflow: hidden; }
 
   /* M1 */
-  .lab[data-variant='m1'] { grid-template-rows: auto minmax(0, 46fr) minmax(0, 34fr) 146px; }
+  .lab[data-variant='m1'][data-waiting='AssignCombatDamage'],
+  .lab[data-variant='m1'][data-waiting='DeclareAttackers'],
+  .lab[data-variant='m1'][data-waiting='DeclareBlockers'] { grid-template-rows: auto minmax(0, 30fr) minmax(0, 52fr) 162px; }
+  .lab[data-variant='m1'] { grid-template-rows: auto minmax(0, 52fr) minmax(0, 30fr) 162px; }
   .m-head { display: flex; align-items: center; gap: .4rem; padding: .5rem .55rem; background: #0a1322; border-bottom: 1px solid #1b2740; font-size: 12px; }
+  .lab > * { min-height: 0; }
   .m-field { min-height: 0; overflow: hidden; padding: .35rem .45rem; display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: .3rem; }
   .mslot { min-height: 0; overflow: auto; }
   .m-decision { min-height: 0; overflow: auto; border-top: 1px solid #1b2740; background: #0b1526; padding: .5rem .55rem; }

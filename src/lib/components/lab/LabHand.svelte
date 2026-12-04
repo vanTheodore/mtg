@@ -78,7 +78,7 @@
   .count { font-size: 10px; color: #b8c6dc; }
   .pager { margin-left: auto; display: flex; align-items: center; gap: .2rem; font-size: 10px; color: #b8c6dc; }
   .pager button {
-    width: 30px; height: 30px; border-radius: 8px; border: 1px solid #2a3a55;
+    width: 44px; height: 44px; border-radius: 10px; border: 1px solid #2a3a55;
     background: #121c2e; color: #e6edf7; font-size: 14px; cursor: pointer;
   }
   .pager button:disabled { opacity: .4; }

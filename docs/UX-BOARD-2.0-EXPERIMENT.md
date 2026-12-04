@@ -35,7 +35,11 @@ capturas limpias.
   un permanente por un número sin abrirlo.
 - **Fichas idénticas**: un solo tile con contador `×N`; el resto de objetos
   mantiene su tile.
-- **Densidad por composición**: 9 por fila en D1, 14 en D3, 3 en M1 y 6 en M2.
+- **Densidad por composición**: 9 por fila en D1, 14 en D3, 2 en M1 y 5 en M2.
+- **Prioridad cuando hay decisión**: en M1, si la ventana abierta es de combate o de
+  reparto de daño, la mesa cede alto a la hoja (30/52 en vez de 52/30). Es la
+  única regla de "tablero inteligente" que depende de la decisión actual y no
+  sólo del número de permanentes.
 
 ## 3. Medidas (Chromium real, `/lab`)
 
@@ -46,10 +50,10 @@ capturas limpias.
 | D1 combate | 1920×1080 | 0 px | 15 | `DeclareAttackers` en el raíl |
 | D1 mano 17 | 1920×1080 | 0 px | 24 | bandeja con desplazamiento |
 | D3 densa | 3840×2160 | 0 px | 28 | cartas de 112 px, HUD en esquinas |
-| M1 densa | 390×844 | 164 px | 14 | el panel real excede el alto de la hoja |
-| M1 daño | 390×844 | 237 px | 9 | la hoja desplaza; el tablero sigue arriba |
-| M2 densa | 844×390 | 434 px | 25 | el panel de decisión desborda la página |
-| M2 combate | 844×390 | 219 px | 15 | dos bandas + decisión a la derecha |
+| M1 densa | 390×844 | 0 px | 14 | mano paginada; la hoja desplaza por dentro |
+| M1 daño | 390×844 | 0 px | 9 | la mesa cede alto y el editor completo queda a la vista |
+| M2 densa | 844×390 | 0 px | 25 | dos bandas con scroll interno; mano de 46 px |
+| M2 combate | 844×390 | 0 px | 15 | dos bandas + decisión a la derecha |
 
 ## 4. Hallazgos que condicionan la dirección
 
@@ -61,15 +65,19 @@ capturas limpias.
    misma línea).
 2. **`DecisionPanel` trae su propio ancho y su propio aire.** En la banda de D3
    el contenido se agrupa a la derecha y deja una región vacía a la izquierda; en
-   M1/M2 su altura excede el viewport. Reutilizarlo da fidelidad, pero la
-   dirección final necesita un host que acepte densidad (variante compacta del
-   panel, sin duplicar capacidades).
+   móvil su altura por defecto excede el viewport y hay que darle contenedor
+   acotado con scroll propio (`overflow: auto` + `min-height: 0`) o la página
+   entera crece. Reutilizarlo da fidelidad, pero la dirección final necesita un
+   host que acepte densidad (variante compacta del panel, sin duplicar
+   capacidades).
 3. **La mano en abanico no escala sola.** Con 17 cartas el abanico real se
    recorta; la bandeja con desplazamiento (D1) y el paginador (M1) sí funcionan.
 4. **D3 gana en 4K sin discusión** (mesa a sangre, cartas grandes, cero
    desbordamiento). Su coste es información permanente reducida a una franja.
 5. **M2 es la composición más lejos de estar lista**: en 390 px de alto dos
-   filas por campo no caben con la carta mínima legible.
+   filas por campo no caben con la carta mínima legible. Con 58 px por carta
+   (81 px de alto) cada banda sólo muestra una fila y el resto se desplaza; con
+   menos de 56 px la ficha deja de ser legible.
 
 ## 5. Recomendación
 
@@ -81,8 +89,8 @@ capturas limpias.
 - **Móvil vertical: M1**, con la hoja de decisión y mano paginada; hay que
   resolver el desbordamiento del panel (variante compacta, no scroll de página).
 - **Móvil horizontal: M2 se descarta en su forma actual**; se conserva la idea
-  (bandas + decisión a la derecha) para una segunda iteración con una carta de
-  48–52 px y una fila por campo.
+  (bandas + decisión a la derecha) para una segunda iteración con **una fila por
+  campo** y desbordamiento agrupado, a 58–64 px por carta.
 
 Ninguna de las cuatro se lleva a producción en esta entrega: la decisión de
 dirección es del usuario, y el corte de implementación (host de decisión primero)
