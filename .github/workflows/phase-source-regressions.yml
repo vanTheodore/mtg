@@ -769,7 +769,6 @@ jobs:
             yuriko_multiplayer_split_attacks_trigger_twice_while_agent_13_triggers_zero_cr_506_6 \
             archnemesis_drains_enchanted_player_when_controller_attacks_it \
             pacifism_keeps_two_legal_hosts_after_departure \
-            e1_evoke_variant_completion_owes_the_non_active_caster_priority \
             pg_first_prompt_hides_eligibility_across_land_counts \
             glacial_ray_after_peer_decline_preserves_announced_player; do
             if ! grep -Fq "$name: test" /tmp/up142-list.txt; then
@@ -779,7 +778,7 @@ jobs:
           done
           for module in harms_way_redirect the_aetherspark_cant_be_attacked \
             attacks_a_player_alone archnemesis_you_attack_enchanted_player \
-            cached_target_prompt_after_departure pre_announcement_completion_settlement \
+            cached_target_prompt_after_departure \
             dig_private_prompt_redaction dig_announced_target_preservation; do
             if ! grep -qE "^ *$module::" /tmp/up142-list.txt; then
               echo "::error title=UP-142::el módulo $module no registró pruebas"
@@ -788,22 +787,22 @@ jobs:
           done
           registered=$(grep -c ': test' /tmp/up142-list.txt || true)
           echo "registered: $registered tests"
-          # 76 `#[test]` attributes on these eight files (seven verbatim from
-          # the 0.140 tarball plus the pruned Archnemesis copy); the floor
-          # catches a module that silently stops compiling.
-          # Two modules are EXCLUDED, not relaxed, because their cards are not
+          # 74 `#[test]` attributes on these seven files (six verbatim from the
+          # 0.140 tarball plus the pruned Archnemesis copy); the floor catches a
+          # module that silently stops compiling.
+          # Three modules are EXCLUDED, not relaxed, because their cards are not
           # in Mesa's pruned corpus (8.876 of the pin's 9.317):
           #   * departure_completed_announcement_settlement (92 tests)
           #   * dilemma_real_cards (6 tests; seven of the nine dilemma cards)
-          if [ "$registered" -lt 72 ]; then
-            echo "::error title=UP-142::registró $registered pruebas, se esperaban al menos 72"
+          #   * pre_announcement_completion_settlement (2 tests; Kaervek, Mogg)
+          if [ "$registered" -lt 70 ]; then
+            echo "::error title=UP-142::registró $registered pruebas, se esperaban al menos 70"
             exit 1
           fi
           if ! bun scripts/phase-source-run.ts mesa_phase_up142 \
             harms_way_redirect:: the_aetherspark_cant_be_attacked:: attacks_a_player_alone:: \
             archnemesis_you_attack_enchanted_player:: cached_target_prompt_after_departure:: \
-            pre_announcement_completion_settlement:: dig_private_prompt_redaction:: \
-            dig_announced_target_preservation:: \
+            dig_private_prompt_redaction:: dig_announced_target_preservation:: \
               2>&1 | tee /tmp/up142-exec.log; then
             bun scripts/rust-annotations.ts /tmp/up142-exec.log || true
             exit 1
