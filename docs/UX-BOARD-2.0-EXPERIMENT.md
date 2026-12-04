@@ -118,26 +118,38 @@ esa ruta; no hay maquetas ni ilustraciones inventadas.
 
 | Run | Commit | Resultado |
 | --- | --- | --- |
-| `47244230964` (primero) | `9bc6fdc` | **rojo**: `browser (1)`, `Chromium global gate`, `Required CI gate` |
-| Relanzado sólo lo fallido | `9bc6fdc` | en curso al escribir esto |
+| `47244230964` | `9bc6fdc` | rojo: `browser (1)`, `Chromium global gate`, `Required CI gate` |
+| — | `a7a55b3` (sólo documentación) | **rojo, mismo conjunto de fallos** |
 
-Fallos anotados (7, todos en `tests/e2e/ux-combat-resolution.spec.ts`, líneas
-476 · 498 · 526 · 603 · 648 · 680 · 709). La anotación de contexto los clasifica
-como **`classification: engine`**:
+Los siete fallos están todos en `tests/e2e/ux-combat-resolution.spec.ts`
+(líneas 476 · 498 · 526 · 603 · 648 · 680 · 709) y se repiten **de forma
+determinista** en un commit que sólo toca documentación, así que no los introdujo
+el banco `/lab`.
+
+Evidencia anotada por el propio spec (`classification: engine`):
 
 ```json
 {"classification":"engine","waitingBefore":"AssignBlockerDamage","waitingAfter":"AssignBlockerDamage",
- "actionsApplied":[2,2],"initialIssues":["Faltan 3 de daño por repartir."],
- "partialRemaining":2,"readyRemaining":0,"probe":{"disabled":false,"inViewport":true}}
+ "actionsApplied":[2,2],"readyRemaining":0,"readyIssues":[],"confirmDisabled":false,
+ "clickError":null,"rejection":null,"distribution":[["1",3],["2",0]]}
 ```
 
-Lectura: el escenario `combat-multi-block` abre la ventana con 3 de daño pendientes
-y las acciones aplicadas no avanzan la revisión. En local esas siete pruebas se
-**saltan** (`la fixture no abre la ventana en este entorno`): sin el motor WASM
-compilado por CI no hay fixture. No hay cambios en motor, fixtures ni en el
-editor de daño en estos dos commits, así que la hipótesis es una diferencia de
-entorno del fixture y no una regresión del tablero; **queda sin confirmar** hasta
-que el relanzamiento termine.
+Lectura: el borrador llega a estado válido (`readyIssues: []`, confirmación
+habilitada), se pulsa confirmar y **la revisión no avanza** (`actionsApplied`
+igual antes y después), de modo que la ventana sigue abierta. La aserción que
+cae es `expect(evidence.actionsApplied[1]).toBeGreaterThan(appliedBefore)`.
 
-Consecuencia declarada: `main` **no puede certificarse** con este run, así que
-`#101` sigue en Draft. No se fusiona nada.
+En local esas siete pruebas se **saltan** (`la fixture no abre la ventana en este
+entorno`) porque el escenario real exige el motor WASM que compila CI. Es decir:
+la suite de RESOLUTION tiene siete pruebas que **nunca se han ejecutado fuera de
+CI** y fallan allí desde estos commits.
+
+Consecuencias declaradas:
+
+- `main` **no puede certificarse** con este árbol: `#101` sigue en Draft y no se
+  fusiona nada.
+- Es un bloqueante de la etapa 1, no del tablero: el editor produce un reparto
+  válido para Mesa y el motor no lo acepta (o el envío no sale). Primer paso
+  para arreglarlo: reproducir con el motor compilado (artefacto de CI, hoy no
+  descargable desde este entorno) y comparar la forma del payload de
+  `AssignBlockerDamage` con la que publica la ventana.
