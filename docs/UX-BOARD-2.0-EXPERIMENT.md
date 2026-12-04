@@ -5,6 +5,18 @@ qué recomendación sale de las capturas. No se fusiona la transformación visua
 no se despliega nada. La evidencia visual está en
 [`docs/ux-board-2.0/index.html`](ux-board-2.0/index.html) (10 capturas reales).
 
+> **Estado desde TECH-CI (RESOLUTION 1.3).** UX-BOARD 2.0 queda **detenido** y su
+> código sale del árbol de producción: el banco `/lab` vive en el tag
+> `ux-board-2.0-experiment` (`bd3ddf8`), recuperable con
+> `git show ux-board-2.0-experiment:src/routes/lab/+page.svelte`.
+>
+> **Clasificación corregida de la evidencia.** Las capturas son de la aplicación
+> real en Chromium (no hay maquetas ni arte inventado), pero **los estados son
+> sintéticos**: `+page.svelte` construía a mano un `EngineSnapshot` con objetos y
+> ventanas de ejemplo y lo publicaba en la sesión. No son partidas completas
+> ejecutadas por Phase, no prueban reglas y no certifican el motor. Sirven para
+> comparar geometría y jerarquía, nada más.
+
 ## 1. Qué existe ahora en el árbol
 
 | Pieza | Ruta | Qué es |
