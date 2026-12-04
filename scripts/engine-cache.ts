@@ -141,9 +141,14 @@ export interface VerifyOptions extends IdentityOptions {
   skipWasmInstantiate?: boolean;
 }
 
+// `slice_as_chunks` entra con UP-142: `ability_utils.rs` usa
+// `as_chunks::<2>()` y este toolchain todavía la considera inestable. Es la
+// misma concesión que el job `retained-tree` ya hacía; aquí se extiende al
+// build productivo porque el código que la usa es del motor, no de las pruebas.
 const WASM_BASE_RUSTFLAGS = [
   '-Zcrate-attr=feature(if_let_guard)',
   '-Zcrate-attr=feature(let_chains)',
+  '-Zcrate-attr=feature(slice_as_chunks)',
   '-Zthreads=1',
   '-Zshare-generics',
   '-Zmir-opt-level=0',
@@ -158,6 +163,7 @@ const WASM_BASE_RUSTFLAGS = [
 const NATIVE_BASE_RUSTFLAGS = [
   '-Zcrate-attr=feature(if_let_guard)',
   '-Zcrate-attr=feature(let_chains)',
+  '-Zcrate-attr=feature(slice_as_chunks)',
   '-Zthreads=1',
   '-Zshare-generics',
   '-Zmir-opt-level=0'
