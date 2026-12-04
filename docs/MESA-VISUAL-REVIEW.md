@@ -53,10 +53,14 @@ la pantalla.
 
 ## Lo que empeoró
 
-1. **P0 · Pila larga injugable.** En `?e2e-scenario=priority-long-stack` el aviso «Pasa el dispositivo»
-   reaparece indefinidamente al confirmarlo; `data-viewer` alterna `1 → 0 → 1` y `.handoff` sigue presente
-   tras tres confirmaciones. En `dd531f4` el mismo escenario no pide relevo. No ocurre en la partida real
-   ni en los otros ocho fixtures probados.
+1. **P0 · Pila larga: relevo y auto-paso se turnan sin fin.** En `?e2e-scenario=priority-long-stack` cada
+   confirmación del aviso «Pasa el dispositivo» incrementa la revisión y el contador de auto-pasos
+   (3→6→7→8 y 1→2→3→4) y vuelve a pedir relevo. La causa está localizada: al despachar con ancla de prioridad,
+   `session.svelte.ts` marca `automaticHandoffViewer = reply.viewer` para no enseñar la mano ajena, y el
+   auto-paso sólo corre cuando `!needsHandoff`. En `dd531f4` no existía esa regla y había una salida por
+   `autoPassPending`, así que el mismo escenario no pedía relevo. **Clasificación 1.1:** defecto de interacción
+   entre política de privacidad y política de automatización, no escenario roto ni modal roto; no se ha
+   observado en la partida real ni en los otros ocho fixtures.
 2. **La tira de fases desapareció de la vista.** Antes: fila de fases con la activa resaltada. Ahora: una
    barra vacía rotulada «Controles avanzados · paradas de fase».
 3. **El panel de decisión trunca** el contexto («…Jugador 1 · Priorid…») y el «por qué» («…no garantiza un…»).
@@ -162,3 +166,65 @@ bun run scripts/visual-review/build.mjs
 Sin arte real de carta; sin capturas de Phase; un solo DPI y un solo motor de render; los estados de
 arrollar/planeswalker vienen del laboratorio porque el escenario equivalente no existe en
 `static/e2e-scenarios`. Nada de lo aquí afirmado se apoya en maquetas.
+
+
+# Adenda 1.1 · evidencia y dirección
+
+## A · Entrega visual
+
+- Paquete: `evidence/visual-review/mesa-visual-review-1.0.zip` (informe, galería, seis composiciones,
+  miniaturas, metadatos y manifiesto SHA-256). Los 69 PNG 1× siguen en `evidence/visual-review/shots/`.
+- Hoja de entrega con las seis composiciones y la selección prioritaria: `evidence/visual-review/entrega-1.1.html`.
+- No se regeneró ninguna captura.
+
+## B · Caché de ilustraciones reales
+
+Construida y verificada; vacía en este entorno.
+
+- `scripts/visual-review/art-cache.mjs`: `--collect` (101 cartas: catálogo + escenarios del pin), `--fetch`
+  (Scryfall a 110 ms por petición, con SHA-256, conjunto y artista), `--ingest <dir>` (imágenes propias),
+  `--report` (cobertura por escenario), `--selftest` (cableado del interceptador).
+- `capture.mjs` acepta `ART=1` y sirve el arte desde la caché interceptando `api.scryfall.com` y
+  `cards.scryfall.io`; las capturas salen con sufijo `-art`. No se toca código de producción.
+- **Estado medido:** `--collect` 101 cartas planificadas (18 citadas por escenarios, 8 sintéticas);
+  `--fetch` 0 descargadas / 101 con error de red (`ECONNRESET`: sin salida a Scryfall); `--report` 0/101;
+  `--selftest` 3 peticiones atendidas (2 de metadatos + 1 de imagen) → el cableado funciona, faltan los bytes.
+- Ni Mesa ni Phase contienen ilustraciones de carta (Phase publica arte de arenas). Licencia: © Wizards of the
+  Coast, uso interno, la caché vive en `evidence/visual-review/` (ignorado por Git) y no se redistribuye.
+
+## C · Sanidad de los hallazgos
+
+| Hallazgo | Verificación 1.1 | Estado |
+| --- | --- | --- |
+| Bucle de relevo | 4 confirmaciones medidas; causa en `automaticHandoffViewer` + auto-paso; sin la regla en `dd531f4` | reclasificado (interacción), no generalizado |
+| Tira de fases | comparación directa de capturas | confirmado |
+| Panel truncado | visible en tablero, atacantes, bloqueadores y decisiones | confirmado |
+| Carta «caja vacía» | depende de la red; persiste la falta de marco, texto, P/T y ficha de degradación | reformulado |
+| «Ampliar» | 25×25 px, `pointer-events: none` hasta hover, centro cubierto por `SPAN.fallback-cost` | confirmado · objetivo **44 px** y sin hover |
+| Mano ilegible | etiquetas superpuestas y nombres partidos en ambos clientes | confirmado (independiente del arte) |
+
+## D · Phase como referencia actual
+
+- Referencia principal: **pin integrado `c2fbb7a` (0.119.0)**. Evolución estudiada: **`37c8625b` (0.140.0)**.
+- Intentos de ejecutar el cliente oficial: releases (sólo `phase-server-slim-*`), artifacts de Actions
+  (`github-pages`, `wasm`, `preview-*`; la descarga redirige a `*.blob.core.windows.net`, sin salida → `EOF`),
+  npm (404 para cualquier paquete de cliente) y fuente vía codeload (162 MB; el cliente importa `@wasm/engine`
+  generado con `nightly-2026-11-19` para `wasm32-unknown-unknown` → sin toolchain no compila).
+- 0.140.0: 789 commits, 7.262 archivos (antes 5.760), +84 archivos nuevos en `client/src` centrados en
+  `animation/choreography` (13), `adapter` (codec de estado, P2P, draft) y tablero (`ActionRailStatusRow`,
+  `SleevePicker`, `StaringStage`).
+- Lo que ya estaba en el pin y responde a los huecos de Mesa: `card/CardArtFallback` (ficha de degradación con
+  variantes `artCrop`/`fullCard`/`preview`/`peek`), `board/BattlefieldRow` + `BattlefieldZoneOverflow` +
+  `GroupedPermanent`, `SHORT_LANDSCAPE_QUERY` + `board/CompactStrip` + `hand/MobileHandDrawer`.
+- Receta para cerrar la comparación visual cuando haya CI: compilar `client` en un workflow y publicar `dist`
+  en una rama del repositorio; ese contenido sí se descarga por `codeload.github.com`.
+
+## E · Dirección de producto
+
+`docs/UX-BOARD-2.0.md` + `evidence/visual-review/board-2.0.html` (cinco composiciones D1/D2/D3/M1/M2).
+
+- Diagnóstico en ocho sistemas, ocho principios y especificación de campo, mano, zonas, carta e inspección,
+  pila, decisiones, fases y geometría/densidad.
+- Cuatro cortes verticales de migración (host y fases · carta y mano · geometría · campo y zonas), cada uno con
+  criterios medibles, escenas de captura y actualización de pruebas después del contrato.
+- Cinco decisiones abiertas para el usuario (composición base, 4K, mano, relevo, orden de cortes).

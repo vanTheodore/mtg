@@ -168,6 +168,9 @@ Git: el repositorio guarda el análisis en \`docs/MESA-VISUAL-REVIEW.md\` y los
 scripts en \`scripts/visual-review/\`.
 
 - \`informe.html\` — informe autocontenido (imágenes embebidas).
+- \`entrega-1.1.html\` — hoja de entrega: seis composiciones, selección prioritaria y los cinco esquemas de UX-BOARD 2.0.
+- \`board-2.0.html\` + \`board-2.0/\` — propuesta de composición (SVG y PNG 2×), no capturas.
+- \`art-cache/\` — plan y manifiesto de la caché de arte real (vacía en este entorno; ver informe §14).
 - \`galeria.html\` — ${shots.length} capturas con filtros; la miniatura abre el PNG 1×.
 - \`compare/*.png\` — 6 composiciones lado a lado (anterior | actual).
 - \`shots/now\` — ${now.length} PNG 1× del build actual (\`bcb4ecc\`, PR #101).

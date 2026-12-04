@@ -10,6 +10,7 @@
 <header class="top">
   <div class="meta">
     <span class="chip">MESA-VISUAL-REVIEW 1.0</span>
+    <span class="chip">adenda 1.1 · evidencia y dirección</span>
     <span class="chip">30-nov-2026</span>
     <span class="chip">rama <code>arena/7fa86d3d-mtg</code></span>
     <span class="chip">PR #101 · Draft</span>
@@ -197,16 +198,31 @@ lo que el puente no expone.</p>
 <h2 id="regresiones">5 · Lo que empeoró (anterior → actual)</h2>
 
 <div class="finding p0">
-<h4>5.1 P0 · Pila larga injugable: el relevo de asiento entra en bucle</h4>
-<p>Con <code>?e2e-scenario=priority-long-stack</code> (10 objetos en pila, prioridad del jugador 1), el build
-actual muestra «Pasa el dispositivo al Jugador 2». Al confirmar, el asiento visible cambia a 0 y el aviso
-vuelve a aparecer; al confirmarlo de nuevo, vuelve a 1. Medido con el DOM: <code>.handoff</code> presente tras
-tres confirmaciones consecutivas y <code>data-viewer</code> alternando <code>1 → 0 → 1</code>. En el checkpoint
-anterior el mismo escenario no pide relevo y la mesa es accesible.</p>
-<p class="why">No ocurre en la partida real recién iniciada (los dos mulligans y el primer relevo se resuelven
-normalmente) ni en los otros ocho fixtures probados: es específico de un estado con pila larga y prioridad
-ajena. Es el hallazgo más grave de la revisión porque convierte un estado legítimo del motor en una pantalla
-sin salida.</p>
+<h4>5.1 P0 · Pila larga: el relevo de asiento y el auto-paso se turnan sin fin</h4>
+<p>Con <code>?e2e-scenario=priority-long-stack</code> (10 objetos en la pila, prioridad del jugador 1) el build
+actual muestra «Pasa el dispositivo al Jugador 2». Al confirmar, el asiento visible cambia y —a diferencia de lo
+que parecía en la primera pasada— <strong>el aviso no reaparece por sí solo: lo vuelve a armar un auto-paso</strong>.
+Medido en el DOM, cada confirmación incrementa la revisión y el contador de auto-pasos:</p>
+<pre class="mono">confirmar 1 → viewer 1 · revision 3 · auto-passes 1
+confirmar 2 → viewer 0 · revision 6 · auto-passes 2
+confirmar 3 → viewer 1 · revision 7 · auto-passes 3
+confirmar 4 → viewer 0 · revision 8 · auto-passes 4</pre>
+<p>La causa está en el código y es deliberada: al despachar con un ancla de prioridad, si la respuesta cambia
+de asiento, <code>session.svelte.ts</code> marca <code>automaticHandoffViewer = reply.viewer</code> para no
+enseñar jamás la mano del otro asiento, y <code>needsHandoff</code> devuelve <code>true</code> mientras ese
+valor coincida. Como el auto-paso sólo corre cuando <code>!needsHandoff</code>, cada confirmación habilita un
+auto-paso, ese auto-paso cede la prioridad al otro asiento y vuelve a exigir relevo. En <code>dd531f4</code>
+la comprobación era otra: no existía la regla de <code>automaticHandoffViewer</code> y había una salida por
+<code>autoPassPending</code>, de modo que el mismo escenario no pedía relevo.</p>
+<p><strong>Clasificación.</strong> No es un escenario roto: el estado es legítimo del motor y el checkpoint
+anterior lo jugaba. No es un modal roto: cada confirmación hace lo que promete. Es un <em>defecto de
+interacción</em> entre una política de privacidad (relevo por cambio de asiento automático) y una política de
+automatización (auto-paso de ventanas sin acciones): juntas convierten una resolución automática de la pila en
+un ritual de pasar el dispositivo. Se observa en este escenario con el ajuste por defecto; no se ha observado
+en la partida real ni en los otros ocho fixtures, y así se declara.</p>
+<p class="why">Arreglo sin tocar la privacidad: que el auto-paso no dispare relevo (no hay información privada
+nueva que mostrar), o que el relevo agrupe todas las cesiones automáticas pendientes y muestre progreso de la
+pila. Criterio de aceptación: confirmar una vez deja la mesa operable y el contador de pila avanza.</p>
 </div>
 
 <figure>{{shot:stack-large|1440x900|now}}<figcaption><span class="tag bad">actual</span> El aviso de relevo sobre la pila de 10 objetos. Detrás se adivinan «Pila 10», «Ver los 10 objetos» y «Resoluciones 1»; la mesa no es alcanzable.</figcaption></figure>
@@ -246,18 +262,32 @@ en un contenedor que no reserva altura.</p>
 <section>
 <h2 id="sin-cambios">6 · Lo que no cambió (y es la mayor parte de la pantalla)</h2>
 
-<h3>6.1 La carta no es una carta</h3>
-<p>Sin arte, cada carta es un rectángulo de 110×165 con el nombre arriba (partido en dos líneas), el tipo
-debajo y, en medio, el texto «Sin conexión con el servicio de imágenes» repetido en cada carta de la mesa.
-No hay marco por color, no hay línea de tipo, no hay texto de reglas, no hay símbolo de giro legible. El visor
-tampoco lo resuelve: la «Carta ampliada» dedica 320×440 px a una caja vacía con el mismo mensaje y coloca la
-información útil en una columna al lado.</p>
+<h3>6.1 La carta sin arte: qué es la red y qué es diseño</h3>
+<p><strong>Primero, la parte que no es un defecto.</strong> El arte de carta es remoto: con
+<code>api.scryfall.com</code> y <code>cards.scryfall.io</code> inalcanzables, la aplicación se queda sin imagen y
+lo dice. Un hueco sin ilustración es la degradación offline esperada, no un defecto estético de todas las
+partidas, y así queda etiquetado en toda la evidencia.</p>
+<p><strong>Lo que sí es diseño</strong> es <em>cómo</em> se degrada, y eso se ve con o sin red:</p>
+<ul>
+<li>el mensaje de red se imprime <em>dentro</em> de cada carta, repetido en toda la mesa, en el lugar donde iría
+el texto de reglas;</li>
+<li>no hay marco por color, ni línea de tipo, ni texto de reglas, ni P/T legible: la información existe en el
+motor y no se muestra;</li>
+<li>el nombre se parte en dos líneas y el chip de coste se dibuja encima, hasta tapar el botón «Ampliar» (25×25 px,
+con <code>pointer-events: none</code> hasta el <em>hover</em>);</li>
+<li>el visor dedica 320×440 px a la caja vacía y deja la información útil en una columna lateral.</li>
+</ul>
+<p>La referencia oficial resuelve exactamente esto con una pieza que ya existía en el pin integrado:
+<code>CardArtFallback</code> (Phase 0.119.0 y 0.140.0), una ficha de degradación con variantes
+(<code>artCrop</code>, <code>fullCard</code>, <code>preview</code>, <code>peek</code>), borde derivado del color,
+nombre como encabezado y texto oracle cuando el motor lo conoce. Mesa no tiene equivalente: su fallback es un
+mensaje de error.</p>
 
 {{shot:inspect|1440x900|now}}
 
 <p class="small">El visor sí funciona (se abre desde la mano con ratón y desde la bandeja en móvil) y ofrece
-acciones legales («Jugar tierra: Plains»), lo que es una buena idea. Lo que falta es la carta: marco, tipo,
-texto y una degradación diseñada cuando no hay imagen.</p>
+acciones legales («Jugar tierra: Plains»), lo que es una buena idea. Lo que falta es la carta y la ficha de
+degradación.</p>
 
 <h3>6.2 La mano se pisa</h3>
 <p>El abanico de la mano dibuja las etiquetas «Disponible para jugar» sobre las cartas vecinas, corta los
@@ -320,35 +350,75 @@ diseñada para una ventana de escritorio de 1440×900 y no negocia.</p>
 </section>
 
 <section>
-<h2 id="phase">8 · Mesa frente al cliente oficial de Phase (lectura estructural)</h2>
+<h2 id="phase">8 · Phase como referencia: pin integrado y evolución 0.140.0</h2>
 
-<p><strong>Declaración:</strong> el cliente oficial de Phase no se pudo ejecutar en este entorno. Requiere
-<code>cargo</code> y el toolchain <code>nightly-2026-04-19</code> para compilar el motor a WASM; el sandbox no
-tiene ni uno ni otro, y su instalación no está permitida desde aquí. Por tanto <em>no hay capturas de Phase</em>
-y ninguna afirmación visual de este informe se apoya en él. Lo que sigue es una comparación de arquitectura y
-de superficie de producto, leída del código del pin <code>c2fbb7a</code> (0.119.0).</p>
+<p><strong>Declaración de método.</strong> La referencia principal es el <strong>pin integrado de Mesa</strong>
+—<code>c2fbb7a</code>, 0.119.0—, porque es exactamente el motor y el contrato que Mesa sirve hoy. El commit
+<code>37c8625b</code> (0.140.0) se estudia como <em>evolución</em>: sirve para saber hacia dónde va el cliente
+oficial, no para sustituir la referencia. Ninguna afirmación visual de este informe se apoya en Phase: no se
+pudo ejecutar.</p>
 
+<h3>8.1 Los cuatro intentos de ejecutar el cliente oficial</h3>
 <table>
-<thead><tr><th>Dimensión</th><th>Phase 0.119.0 (pin)</th><th>Mesa (actual)</th></tr></thead>
+<thead><tr><th>Vía</th><th>Resultado</th><th>Conclusión</th></tr></thead>
 <tbody>
-<tr><td>Stack del cliente</td><td>React 19 + TypeScript, Vite, Tailwind 4, Zustand, framer-motion, three.js, i18next, peerjs</td><td>Svelte 5 + Vite, CSS propio por componente, sin framework de estado externo</td></tr>
-<tr><td>Superficie de producto</td><td><code>pages/</code>: Game, GameSetup, Menu, MyDecks, DeckBuilder, Draft, DraftPod, DraftSpectator, Tournament, Replay, Multiplayer, Coverage</td><td>4 rutas: <code>/</code> (partida), <code>/aprender</code>, <code>/stress</code>, <code>/ux</code> (laboratorio)</td></tr>
-<tr><td>Capa de presentación</td><td><code>viewmodel/</code> explícita: <code>cardProps</code>, <code>castableAffordance</code>, <code>zoneAffordance</code>, <code>blockerSorting</code>, <code>priorityAttention</code>, <code>attribution</code></td><td>Lógica de presentación dentro de componentes y <code>session.svelte.ts</code></td></tr>
-<tr><td>Motores de UX ya resueltos</td><td><code>game/autoPass</code>, <code>castPaymentMode</code>, <code>priorityAttention</code>, <code>waitingForRegistry</code>, <code>staleStateWatchdog</code>, <code>loopDetectionMode</code></td><td>Auto-paso, «Tu prioridad» y registro de esperas propios; sin watchdog ni detección de bucles</td></tr>
-<tr><td>Empaquetado</td><td>PWA + escritorio Tauri, i18n (i18next), audio, animación</td><td>Web local, español rioplatense/chileno neutro, sin PWA ni escritorio</td></tr>
-<tr><td>Datos de carta</td><td>Cliente de datos con caché (idb) y arte remoto</td><td>Catálogo local + impresiones en español; arte remoto opcional</td></tr>
+<tr><td>Releases de GitHub</td><td>Los assets son <code>phase-server-slim-*</code> (servidor) y sus firmas; ninguna build del cliente web.</td><td>No hay UI precompilada publicada.</td></tr>
+<tr><td>Artifacts de Actions</td><td>3.687 artifacts, incluidos <code>github-pages</code> (66 MB), <code>wasm</code> y <code>preview-server-*</code>. La descarga redirige a <code>productionresultssa*.blob.core.windows.net</code>, host sin salida en este entorno (<code>EOF</code>).</td><td>El artefacto existe, pero no es descargable desde aquí.</td></tr>
+<tr><td>npm</td><td><code>@phase-rs/client</code>, <code>phase-client</code>, <code>@phase-rs/web</code>, <code>phase-engine</code> → 404.</td><td>No hay paquete de cliente.</td></tr>
+<tr><td>Fuente (codeload)</td><td>Descarga correcta del árbol 0.140.0 (162 MB). El cliente importa <code>@wasm/engine</code>, generado por wasm-bindgen con <code>nightly-2026-11-19</code> y objetivo <code>wasm32-unknown-unknown</code>.</td><td>Compilar exige toolchain Rust: no disponible en el sandbox.</td></tr>
 </tbody>
 </table>
+<p>Conclusión honesta: <strong>la comparación visual con Phase sigue pendiente</strong> y no bloquea el roadmap.
+Receta para cerrarla cuando haya CI: un workflow en un repositorio propio que haga checkout del pin, instale el
+toolchain, compile <code>client</code> (<code>pnpm i &amp;&amp; pnpm build</code>) y publique <code>dist</code> en
+una rama del mismo repositorio; ese contenido sí se puede traer por <code>codeload.github.com</code> y servir en
+local con las mismas capturas de esta revisión.</p>
 
-<p>Dos consecuencias para el roadmap. Primero, Mesa no es «el cliente de Phase en español»: es un cliente
-<em>hot-seat</em> de una sola partida, con su propio vocabulario visual y su propio sistema de decisiones. Eso
-significa que copiar el aspecto de Phase no es el objetivo correcto; sí lo es tomar prestadas sus piezas de
-arquitectura —una capa de viewmodel y un registro de esperas— que son las que permiten que un cliente con 12
-páginas no se rompa al añadir la número 13. Segundo, la comparación de <em>aspecto</em> con Phase queda
-pendiente y así debe declararse: el procedimiento está descrito en el anexo (§10.3).</p>
+<h3>8.2 Qué cambia entre 0.119.0 y 0.140.0 (y qué no)</h3>
+<p>789 commits entre los dos pines; el árbol pasa de 5.760 a 7.262 archivos. En <code>client/src</code> aparecen
+84 archivos nuevos no de prueba, concentrados en tres frentes:</p>
+<table>
+<thead><tr><th>Frente</th><th>Archivos nuevos (muestra)</th><th>Lectura</th></tr></thead>
+<tbody>
+<tr><td>Animación y feedback</td><td><code>animation/choreography/</code> (13): <code>spellCast</code>, <code>damageDealt</code>, <code>destruction</code>, <code>groupedDamageFlurry</code>, <code>turnStarted</code>, <code>zoneChanged</code>; <code>dice3d/</code>, <code>cardVfx/</code>, <code>attackLunge</code></td><td>El cliente oficial invierte en <em>ver</em> lo que el motor hizo: cada transición tiene una coreografía propia.</td></tr>
+<tr><td>Red y formatos</td><td><code>adapter/state-codec-runtime</code>, <code>p2p-seat-assignment</code>, <code>p2pDraftHost/Backup</code>, <code>draft-compatibility</code>, <code>sleeve-input</code></td><td>Multijugador P2P, draft y espectador: superficie que Mesa no tiene por diseño (hot-seat).</td></tr>
+<tr><td>Tablero</td><td><code>board/ActionRailStatusRow</code>, <code>card/SleevePicker</code>, <code>contest/StaringStage</code></td><td>Se refina el «rail de acciones» y la personalización; no cambia la arquitectura de mesa.</td></tr>
+</tbody>
+</table>
+<p>Lo importante para Mesa es lo que <em>ya estaba</em> en el pin integrado y sigue estando en 0.140.0, porque
+responde a tres de los defectos principales de esta revisión:</p>
+<table>
+<thead><tr><th>Problema de Mesa</th><th>Pieza de Phase (0.119.0 y 0.140.0)</th><th>Concepto</th></tr></thead>
+<tbody>
+<tr><td>Carta sin arte = caja vacía</td><td><code>card/CardArtFallback</code></td><td>Ficha de degradación con variantes (<code>artCrop</code>, <code>fullCard</code>, <code>preview</code>, <code>peek</code>), borde por color, nombre y texto oracle.</td></tr>
+<tr><td>Permanentes que no caben</td><td><code>board/BattlefieldRow</code> + <code>BattlefieldZoneOverflow</code> + <code>GroupedPermanent</code></td><td>Filas por zona con desbordamiento agrupado y preferencia de colapso, en lugar de un campo que crece.</td></tr>
+<tr><td>Móvil apaisado sin mesa</td><td><code>SHORT_LANDSCAPE_QUERY</code> + <code>board/CompactStrip</code> + <code>hand/MobileHandDrawer</code></td><td>Modo compacto explícito para <code>max-height: 500px</code> en apaisado y mano como cajón.</td></tr>
+</tbody>
+</table>
+<p>La conclusión de dirección es la contraria a «copiar el aspecto»: el cliente oficial y Mesa comparten
+problemas de mesa y Phase los ha resuelto con <em>piezas con nombre</em>. Adoptar esos conceptos —ficha de
+degradación, filas con desbordamiento, modo compacto— es más útil que imitar su estética.</p>
 </section>
 
 <section>
+<h2 id="sanidad">9 · Sanidad de los hallazgos: qué se verificó y qué se corrigió</h2>
+<p>Esta adenda revisa los hallazgos de 1.0 con tres preguntas: ¿es reproducible?, ¿es del producto o del
+escenario?, ¿persiste con arte?</p>
+<table>
+<thead><tr><th>Hallazgo</th><th>Verificación en 1.1</th><th>Estado</th></tr></thead>
+<tbody>
+<tr><td>Bucle de relevo en <code>priority-long-stack</code></td><td>4 confirmaciones medidas: <code>revision</code> 3→6→7→8, <code>auto-passes</code> 1→2→3→4, <code>viewer</code> 1↔0. Causa localizada en <code>automaticHandoffViewer</code> + auto-paso. En <code>dd531f4</code> no existe esa regla.</td><td><span class="chip warn">reclasificado</span> de «estado injugable» a «defecto de interacción auto-paso × privacidad», reproducible y localizado; no generalizado.</td></tr>
+<tr><td>Tira de fases vacía</td><td>Comparación directa de las dos capturas del tablero; en el checkpoint anterior las fases están presentes con la activa resaltada.</td><td><span class="chip bad">confirmado</span></td></tr>
+<tr><td>Panel de decisión trunco</td><td>Visible en tablero, atacantes, bloqueadores y decisiones.</td><td><span class="chip bad">confirmado</span></td></tr>
+<tr><td>Carta «caja vacía»</td><td>Depende de la red: sin arte no hay ilustración. Lo que persiste es la falta de marco, texto, P/T y ficha de degradación.</td><td><span class="chip warn">reformulado</span> separando degradación offline de defecto de diseño.</td></tr>
+<tr><td>«Ampliar» inalcanzable</td><td>25×25 px, <code>pointer-events: none</code> hasta <em>hover</em>, centro cubierto por el chip de coste (<code>SPAN.fallback-cost</code>).</td><td><span class="chip bad">confirmado</span> · objetivo de 1.1: <strong>44 px</strong> y acceso sin hover.</td></tr>
+<tr><td>Mano ilegible</td><td>Etiquetas superpuestas y nombres partidos en los dos clientes, con y sin ventana de decisión de por medio.</td><td><span class="chip bad">confirmado</span> (independiente del arte)</td></tr>
+<tr><td>Geometría 390/320/844×390/4K</td><td>Capturas propias en cada tamaño.</td><td><span class="chip bad">confirmado</span></td></tr>
+<tr><td>Falta de arte real en la evidencia</td><td>Scryfall inalcanzable; caché preparada y vacía (§14).</td><td><span class="chip">límite declarado</span></td></tr>
+</tbody>
+</table>
+</section>
+
 <h2 id="jugador">9 · Lectura como jugador: ¿se puede jugar?</h2>
 
 <p>El recorrido real de una partida en el build actual, con las capturas delante:</p>
@@ -419,20 +489,22 @@ Altura elástica, título a dos líneas como máximo y el «por qué» completo 
 ningún texto del panel termina en «…» salvo los plegados; medido con <code>scrollHeight ≤ clientHeight</code>
 en los 8 viewports.</li>
 
-<li><strong>Marco de carta legible sin arte</strong> <span class="chip bad">P1</span> · M.
+<li><strong>Ficha de degradación y marco legible</strong> <span class="chip bad">P1</span> · M.
 Frame por color, coste arriba a la derecha, línea de tipo, texto de reglas (con la impresión en español que ya
-existe) y P/T; el mensaje de red se sustituye por un icono discreto. <em>Aceptación:</em> una carta sin imagen
-sigue mostrando nombre completo, coste, tipo, texto y P/T; cero solapamientos en 8 viewports.</li>
+existe) y P/T; el aviso de red se sustituye por una ficha de degradación con nombre, texto y borde por color
+(concepto <code>CardArtFallback</code> de Phase, §8.2). <em>Aceptación:</em> una carta sin imagen sigue mostrando
+nombre completo, coste, tipo, texto y P/T; cero solapamientos en 8 viewports.</li>
 
 <li><strong>Mano con carriles</strong> <span class="chip bad">P1</span> · M.
 Cartas con solape controlado, nombre en una línea con <em>tooltip</em>, etiqueta de disponibilidad sólo en la
 carta enfocada y sin repetir el mensaje de red. <em>Aceptación:</em> con 3 y con 15 cartas no se solapa ninguna
 etiqueta; el nombre es legible en todas.</li>
 
-<li><strong>Herramientas de carta alcanzables</strong> <span class="chip warn">P1</span> · S.
+<li><strong>Herramientas de carta alcanzables sin hover</strong> <span class="chip warn">P1</span> · S.
 Hoy el botón «Ampliar» mide 25×25 px, sólo acepta puntero tras <em>hover</em> y su centro está cubierto por el
 chip de coste (<code>elementFromPoint</code> devuelve <code>SPAN.fallback-cost</code>). <em>Aceptación:</em>
-≥32×32 px, siempre visible en táctil, hit-test sobre el propio botón en 8 viewports.</li>
+superficie táctil de <strong>44×44 px</strong>, visible y accionable sin <em>hover</em>, hit-test sobre el propio
+botón en los 8 viewports.</li>
 
 <li><strong>Responsive de mesa, no de paneles</strong> <span class="chip bad">P1</span> · L.
 Por debajo de 900 px de ancho, la mesa es el contenido y los paneles van a bandejas: decisión inferior
@@ -555,9 +627,59 @@ existen en la CI), para que la revisión no dependa del laboratorio.</li>
 </ul>
 </section>
 
+<section>
+<h2 id="arte">14 · Caché local de arte real: qué se puede y qué no</h2>
+
+<p><strong>Veredicto.</strong> La caché es construible y está construida; lo que este entorno no puede es
+<em>llenarla</em>. Scryfall no es alcanzable desde el sandbox (sólo hay salida a GitHub, npm y PyPI), y ni el
+repositorio de Mesa ni el de Phase contienen ilustraciones de carta: Phase publica arte de <em>arenas</em>
+(<code>client/public/battlefield/*.webp</code>), no de cartas. Por tanto:</p>
+<ul>
+<li>las capturas de esta entrega siguen siendo <strong>offline</strong> y así están etiquetadas;</li>
+<li>no se ha añadido ninguna «selección con arte» porque no había arte real que añadir, y no se ha fabricado
+ninguno;</li>
+<li>el mecanismo queda listo para que la misma matriz se repita con arte en cuanto haya red o se importen
+imágenes propias.</li>
+</ul>
+
+<h3>14.1 Cómo funciona</h3>
+<p>La aplicación resuelve el arte con dos peticiones: <code>api.scryfall.com/cards/named?exact=…</code> para los
+metadatos y una descarga a <code>cards.scryfall.io</code> para la imagen
+(<code>src/lib/game/scryfall.ts</code>). La caché guarda ambas respuestas por carta y la captura las sirve
+interceptando la red con Playwright: <strong>no se toca código de producción</strong> y lo que se fotografía sigue
+siendo la aplicación real.</p>
+
+<pre class="mono">bun run scripts/visual-review/art-cache.mjs --collect      # 101 cartas: catálogo + escenarios del pin
+bun run scripts/visual-review/art-cache.mjs --fetch        # JSON + imagen normal, 110 ms entre peticiones
+bun run scripts/visual-review/art-cache.mjs --ingest DIR   # importar imágenes propias &lt;slug&gt;.jpg|png|webp
+bun run scripts/visual-review/art-cache.mjs --report       # cobertura por escenario
+bun run scripts/visual-review/art-cache.mjs --selftest     # comprueba el interceptador
+ART=1 CLIENT=now bun run scripts/visual-review/capture.mjs # capturas con arte (-art en el nombre)</pre>
+
+<h3>14.2 Estado medido en este entorno</h3>
+<table>
+<thead><tr><th>Paso</th><th>Resultado</th></tr></thead>
+<tbody>
+<tr><td><code>--collect</code></td><td>101 cartas planificadas; 18 citadas por escenarios de motor; 8 sintéticas («2/2 Vanilla»…) que no existen en Scryfall y quedarán como <em>not-found</em>.</td></tr>
+<tr><td><code>--fetch</code></td><td>0 descargadas, 101 con error de red (<code>ECONNRESET</code>): sin salida a Scryfall. La herramienta falla de forma explícita, no silenciosa.</td></tr>
+<tr><td><code>--report</code></td><td>0/101 con imagen; 0/N por escenario.</td></tr>
+<tr><td><code>--selftest</code></td><td>3 peticiones atendidas por el interceptador (2 de metadatos + 1 de imagen). El cableado funciona; sólo faltan los bytes.</td></tr>
+</tbody>
+</table>
+
+<h3>14.3 Reglas de la caché</h3>
+<ul>
+<li>Cada imagen guarda su <strong>SHA-256</strong>, la URL de origen, el conjunto, el número de coleccionista y el
+artista. Nada anónimo, nada inventado.</li>
+<li>Las ilustraciones son © Wizards of the Coast: la caché vive en <code>evidence/visual-review/</code>, ignorado
+por Git, y no se redistribuye. El manifiesto lo declara por escrito.</li>
+<li>Las cartas sintéticas de los fixtures no tienen ilustración posible y se declaran como tales.</li>
+</ul>
+</section>
+
 </main>
 <footer>
-  <p>MESA-VISUAL-REVIEW 1.0 · capturas reales de Chromium sobre Mesa (Svelte + motor Phase/WASM), 30-nov-2026.
+  <p>MESA-VISUAL-REVIEW 1.0 + adenda 1.1 · capturas reales de Chromium sobre Mesa (Svelte + motor Phase/WASM), 30-nov-2026.
   Checkpoint anterior <code>dd531f4</code> · build actual <code>bcb4ecc</code> (PR #101, Draft) · Phase leído en
   <code>c2fbb7a</code> (0.119.0), no ejecutado.</p>
   <p>Ninguna imagen de este informe es una maqueta: todas provienen de la aplicación servida en local, sin
