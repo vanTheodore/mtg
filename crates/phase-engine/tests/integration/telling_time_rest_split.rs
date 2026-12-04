@@ -1008,6 +1008,7 @@ fn a_library_bound_remainder_with_no_split_routes_uniformly() {
         library_owner: P0,
         cards: vec![a, b, c],
         keep_count: 2,
+        public_keep_count: Some(2),
         up_to: false,
         selectable_cards: vec![a, b, c],
         kept_destination: Some(Zone::Hand),
@@ -1017,6 +1018,9 @@ fn a_library_bound_remainder_with_no_split_routes_uniformly() {
         rest_order: engine::types::ability::DigRestOrder::Preserve,
         source_id: None,
         enter_tapped: false,
+        enter_with_counters: vec![],
+        second_keep: None,
+        prior_kept: vec![],
         enters_attacking: false,
     };
 
@@ -1056,6 +1060,7 @@ fn non_splitting_dig_still_auto_routes_its_whole_remainder() {
     let b = add_library_card(&mut runner, "Dug B");
     let c = add_library_card(&mut runner, "Dug C");
     runner.state_mut().waiting_for = WaitingFor::DigChoice {
+        public_keep_count: Some(1),
         player: P0,
         library_owner: P0,
         cards: vec![a, b, c],
@@ -1065,6 +1070,9 @@ fn non_splitting_dig_still_auto_routes_its_whole_remainder() {
         kept_destination: Some(Zone::Hand),
         rest_destination: Some(Zone::Graveyard),
         rest_remainder: engine::types::ability::DigRestRemainder::Route,
+        enter_with_counters: vec![],
+        second_keep: None,
+        prior_kept: vec![],
         rest_split_top_count: None,
         rest_order: engine::types::ability::DigRestOrder::Preserve,
         source_id: None,
@@ -1142,6 +1150,8 @@ fn cross_player_split_cast_revealing(
         keep_count_expr: None,
         up_to: false,
         filter: TargetFilter::Any,
+        enter_with_counters: vec![],
+        second_keep: None,
         rest_destination: Some(Zone::Library),
         rest_remainder: engine::types::ability::DigRestRemainder::Route,
         rest_split_top_count: Some(QuantityExpr::Fixed { value: top }),
