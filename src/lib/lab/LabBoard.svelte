@@ -11,7 +11,7 @@
   import { artFor, isCreature, isLand, pipsOf, typeLine } from './cards.ts';
   import CardFace from './CardFace.svelte';
   import type { Action } from './engine.ts';
-  import { flash } from './feedback.svelte.ts';
+  import { flash, rememberRect } from './feedback.svelte.ts';
   import { voices } from './sound.ts';
   import { describeAction, objectName, targetId } from './windows.ts';
 
@@ -124,7 +124,12 @@
   const targetIds = $derived(lab.targetPool);
   /** Efectos de retroalimentación que Phase acaba de producir. */
   const fx = $derived(flash);
-  const now = $derived(Date.now());
+  // Un reloj que late: las marcas caducan de verdad y las salidas desaparecen.
+  let now = $state(Date.now());
+  onMount(() => {
+    const timer = setInterval(() => { now = Date.now(); }, 180);
+    return () => clearInterval(timer);
+  });
 
   const myField = $derived(lab.battlefield.filter((o) => o.controller === lab.me));
   const rivalField = $derived(lab.battlefield.filter((o) => o.controller !== lab.me));
@@ -195,6 +200,31 @@
 
   /** Arcos de combate medidos sobre el DOM real, no sobre coordenadas inventadas. */
   let combatArcs = $state<{ key: string; d: string; kind: string }[]>([]);
+
+  /** Nombres que acaban de abandonar el campo, para dibujar su salida. */
+  const leaving = $derived(Object.entries(fx.leave).filter(([, entry]) => entry.until > now));
+
+  const opponentSeat = $derived(lab.opponent);
+
+  let root = $state<HTMLElement | null>(null);
+
+  /*
+   * La mesa recuerda dónde está cada permanente. Cuando una carta muere, su
+   * salida se dibuja en ese punto exacto; si nunca se midió, va al centro.
+   */
+  $effect(() => {
+    const ids = lab.battlefield.map((o) => Number(o.id));
+    void ids.length;
+    requestAnimationFrame(() => {
+      const base = root?.getBoundingClientRect();
+      if (!base) return;
+      for (const id of ids) {
+        const box = document.querySelector(`[data-perm-id="${id}"]`)?.getBoundingClientRect();
+        if (!box || !box.width) continue;
+        rememberRect(id, { x: box.left - base.left, y: box.top - base.top, w: box.width });
+      }
+    });
+  });
 
   $effect(() => {
     const attackers = snap?.state.combat?.attackers ?? [];
@@ -487,12 +517,6 @@
     };
   });
 
-  /** Nombres que acaban de abandonar el campo, para dibujar su salida. */
-  const leaving = $derived(Object.entries(fx.leave).filter(([, entry]) => entry.until > now));
-
-  const opponentSeat = $derived(lab.opponent);
-
-  let root = $state<HTMLElement | null>(null);
 
   onMount(() => { void lab.start(); });
 
@@ -1048,7 +1072,12 @@
 
     <!-- salidas: el nombre de lo que abandona la mesa, en su sitio -->
     {#each leaving as [id, entry] (id)}
-      <span class="leave-ghost" style="left:{40 + (Number(id) % 20) * 1.4}%;top:48%">{entry.name}</span>
+      <span
+        class="leave-ghost"
+        style={entry.at
+          ? `left:${entry.at.x + entry.at.w / 2}px;top:${entry.at.y}px;--ghost-w:${entry.at.w}px`
+          : 'left:50%;top:48%'}
+      >{entry.name}</span>
     {/each}
 
     <!-- inspector -->

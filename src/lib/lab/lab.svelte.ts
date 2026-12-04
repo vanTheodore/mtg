@@ -486,4 +486,7 @@ export const lab = new LabStore();
 
 // Sonda de desarrollo: permite mirar el estado real desde la consola sin
 // añadir paneles a la mesa.
-if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as { __lab: LabStore }).__lab = lab;
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  (window as unknown as { __lab: LabStore }).__lab = lab;
+  void import('./feedback.svelte.ts').then((mod) => ((window as unknown as { __flash: unknown }).__flash = mod.flash));
+}

@@ -17,7 +17,7 @@ export type Flash = {
   /** Permanentes que llegan. */
   enter: Record<string, number>;
   /** Permanentes que se van (se dibuja su salida). */
-  leave: Record<string, { name: string; until: number }>;
+  leave: Record<string, { name: string; until: number; at: { x: number; y: number; w: number } | null }>;
   /** Deltas de vida por asiento. */
   life: Record<string, { delta: number; at: number }>;
   /** Última carta robada, para la animación biblioteca → mano. */
@@ -36,6 +36,17 @@ const empty = (): Flash => ({
 });
 
 export const flash = $state<Flash>(empty());
+
+/**
+ * Última posición conocida de cada permanente en la mesa (medida sobre el DOM,
+ * no inventada). La salida de una carta se dibuja donde estaba de verdad.
+ */
+const lastRects = new Map<string, { x: number; y: number; w: number }>();
+
+export function rememberRect(id: number, rect: { x: number; y: number; w: number } | null): void {
+  if (rect) lastRects.set(String(id), rect);
+  else lastRects.delete(String(id));
+}
 
 let lifeTimer: ReturnType<typeof setTimeout> | null = null;
 let drewTimer: ReturnType<typeof setTimeout> | null = null;
@@ -60,7 +71,9 @@ const objectOf = (target: unknown): number | null => {
 export function digest(snap: Snapshot, me: number): void {
   const events = (snap.events ?? []) as EngineEvent[];
   if (!events.length) return;
-  const now = performance.now();
+  // El mismo reloj que usa la mesa para caducar marcas (Date.now), no
+  // performance.now: mezclarlos hacía que toda marca naciera ya vencida.
+  const now = Date.now();
   const next: Flash = { ...flash, hit: { ...flash.hit }, enter: { ...flash.enter }, leave: { ...flash.leave }, life: { ...flash.life }, stack: { push: null, resolve: null, countered: null } };
   let dirty = false;
 
@@ -135,8 +148,33 @@ export function digest(snap: Snapshot, me: number): void {
         }
         if (from === 'Battlefield' && (to === 'Graveyard' || to === 'Exile')) {
           const name = String(snap.state.objects[String(id)]?.name ?? 'Carta');
-          next.leave[String(id)] = { name, until: now + 520 };
+          next.leave[String(id)] = { name, until: now + 520, at: lastRects.get(String(id)) ?? null };
           voices.play(to === 'Exile' ? 'counter' : 'destroy', 0);
+          dirty = true;
+        }
+        break;
+      }
+      case 'CreatureDestroyed': {
+        // Phase lo publica aparte del cambio de zona: si no hay fantasma aún,
+        // se dibuja igual en el sitio que la carta ocupaba.
+        const id = Number(data.object_id ?? -1);
+        if (id >= 0 && !next.leave[String(id)]) {
+          const record = asRecord(data.record);
+          next.leave[String(id)] = { name: String(record.name ?? 'Criatura'), until: now + 520, at: lastRects.get(String(id)) ?? null };
+          voices.play('destroy', -0.1);
+          dirty = true;
+        }
+        break;
+      }
+      case 'CombatDamageDealtToPlayer': {
+        voices.play('damage', 0.2);
+        break;
+      }
+      case 'TokenCreated': {
+        const id = Number(data.object_id ?? -1);
+        if (id >= 0) {
+          next.enter[String(id)] = now;
+          voices.play('land', -0.2);
           dirty = true;
         }
         break;
@@ -186,7 +224,7 @@ export function digest(snap: Snapshot, me: number): void {
   if (lifeTimer) clearTimeout(lifeTimer);
   lifeTimer = setTimeout(() => { flash.life = {}; flash.hit = {}; }, 1500);
   setTimeout(() => {
-    const now2 = performance.now();
+    const now2 = Date.now();
     const leave: Flash['leave'] = {};
     for (const [id, entry] of Object.entries(flash.leave)) if (entry.until > now2) leave[id] = entry;
     flash.leave = leave;
