@@ -1,6 +1,6 @@
 {
   "origin": "https://github.com/phase-rs/phase",
-  "commit": "37c8625b6ef54413a9643d3a291708ad13b49fd8",
+  "commit": "48da1400ea8227b9412c7802c510a741d216e0f7",
   "version": "0.140.0",
   "sourceSha256": "4998d78e45b5f1adec1a99e63ca17bb2563e87e331155b0aa26561cb44e7dc5b",
   "crates": [
@@ -12,26 +12,26 @@
     {
       "local": "crates/phase-engine/src",
       "upstream": "crates/engine/src",
-      "files": 508,
-      "sha256": "4998d78e45b5f1adec1a99e63ca17bb2563e87e331155b0aa26561cb44e7dc5b"
+      "files": 509,
+      "sha256": "8337f7ac88f1950fb7d37d5ba73deb061df27978930e5e81304cabaaca84fa23"
     },
     {
       "local": "crates/phase-ast/src",
       "upstream": "crates/phase-ast/src",
       "files": 34,
-      "sha256": "ea95633f28c40d9c3c1da94b466cd5c79ecf6fce6e5184c91b25d4d410e0dadf"
+      "sha256": "eb9cbf91c4665120c61492b971943402465527f31f8f8a3da11943d42fcecf43"
     },
     {
       "local": "crates/phase-ast/data",
       "upstream": "crates/phase-ast/data",
       "files": 5,
-      "sha256": "309ccd59eb4c5172cf40fdca74d9ce562c3d591ec32650312dfaaff12aabdfde"
+      "sha256": "be8128019130f3da89412a7694f9ecd088f58b64184b707aec86c03ec89ecacf"
     },
     {
       "local": "crates/phase-parser/src",
       "upstream": "crates/phase-parser/src",
-      "files": 404,
-      "sha256": "8453fe6a34b4f8c2173b450699338c81538e4e3838055c31bc165c48772d257e"
+      "files": 405,
+      "sha256": "3eddf2880cf98b25bf4d2daf8dcd055cde007f796c6a6fdebb14d8439ddad2d3"
     },
     {
       "local": "crates/phase-engine/data",
@@ -40,5 +40,7 @@
       "sha256": "86b8a76846990d24538ebbfd51cac4a9cb65953feb882b9307415d4812703bd8"
     }
   ],
-  "tarballSha256": "adb5f4ab332e07def1459237b9259acaad21590f0592aaeea2b4b6bdd8dc360a"
+  "tarballSha256": "adb5f4ab332e07def1459237b9259acaad21590f0592aaeea2b4b6bdd8dc360a",
+  "commitDate": "2026-12-04T21:35:13Z",
+  "importedAt": "2026-12-04"
 }
