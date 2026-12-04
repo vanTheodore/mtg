@@ -95,6 +95,13 @@ export interface DamageDraft {
   amounts: Record<string, number>;
   trampleDamage: number;
   controllerDamage: number;
+  /**
+   * RESOLUTION 1.2 §1: el ancla **pertenece al borrador** y es inmutable. Se
+   * captura al crearlo —no al enviarlo— y la sesión sólo acepta el ancla que
+   * trae el borrador. Un borrador que perdió su ancla no se legitima con la
+   * ventana que esté viva en ese momento: se rechaza.
+   */
+  readonly anchor: DamageWindowAnchor;
 }
 
 export type ExcessRoute =
@@ -312,14 +319,15 @@ export function excessAvailable(window: DamageWindow): boolean {
 /* Borrador                                                            */
 /* ------------------------------------------------------------------ */
 
-export function createDraft(window: DamageWindow): DamageDraft {
+export function createDraft(window: DamageWindow, anchor: DamageWindowAnchor): DamageDraft {
   const amounts: Record<string, number> = {};
   for (const destination of window.destinations) amounts[String(destination.id)] = 0;
   return {
     mode: window.modes.includes('Normal') ? 'Normal' : (window.modes[0] ?? 'Normal'),
     amounts,
     trampleDamage: 0,
-    controllerDamage: 0
+    controllerDamage: 0,
+    anchor
   };
 }
 
@@ -374,13 +382,13 @@ export function clearRow(window: DamageWindow, draft: DamageDraft, id: ObjectId)
 }
 
 export function clearAll(window: DamageWindow, draft: DamageDraft): DamageDraft {
-  return { ...createDraft(window), mode: draft.mode };
+  return { ...createDraft(window, draft.anchor), mode: draft.mode };
 }
 
 export function setMode(window: DamageWindow, draft: DamageDraft, mode: DamageMode): DamageDraft {
   if (!window.modes.includes(mode)) return draft;
   if (mode === 'AsThoughUnblocked') {
-    return { mode, amounts: {}, trampleDamage: 0, controllerDamage: 0 };
+    return { mode, amounts: {}, trampleDamage: 0, controllerDamage: 0, anchor: draft.anchor };
   }
   return { ...draft, mode, amounts: { ...draft.amounts } };
 }
@@ -419,6 +427,7 @@ export function assignRemainder(
  */
 export function draftFromSuggestion(
   window: DamageWindow,
+  anchor: DamageWindowAnchor,
   suggestion: DamageSuggestion | null = window.suggestion
 ): DamageDraft | null {
   if (!suggestion) return null;
@@ -440,7 +449,8 @@ export function draftFromSuggestion(
     mode: 'Normal',
     amounts,
     trampleDamage: suggestion.trampleDamage,
-    controllerDamage: suggestion.controllerDamage
+    controllerDamage: suggestion.controllerDamage,
+    anchor
   };
 }
 
@@ -450,14 +460,18 @@ export function draftFromSuggestion(
  * exceso, destino del exceso y derrame al controlador. No hay un segundo
  * criterio.
  */
-export function suggestionFits(window: DamageWindow): boolean {
-  const draft = draftFromSuggestion(window);
+export function suggestionFits(window: DamageWindow, anchor: DamageWindowAnchor): boolean {
+  const draft = draftFromSuggestion(window, anchor);
   return draft !== null && canConfirm(window, draft);
 }
 
-/** Aplica la sugerencia como atajo de edición; nunca confirma. */
-export function applySuggestion(window: DamageWindow): DamageDraft | null {
-  return suggestionFits(window) ? draftFromSuggestion(window) : null;
+/**
+ * Aplica la sugerencia como atajo de edición; nunca confirma y nunca se aplica
+ * sola. El borrador resultante conserva **el ancla del borrador original**: la
+ * sugerencia cambia importes, no la identidad de la ventana.
+ */
+export function applySuggestion(window: DamageWindow, anchor: DamageWindowAnchor): DamageDraft | null {
+  return suggestionFits(window, anchor) ? draftFromSuggestion(window, anchor) : null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -634,14 +648,16 @@ export function damageWindowAnchor(
 ): DamageWindowAnchor | null {
   const window = projectDamageWindow(s);
   if (!window) return null;
-  return {
+  // Inmutable por construcción: ningún editor puede reescribir el ancla de un
+  // borrador vivo (ni la ventana, ni la revisión, ni el asiento).
+  return Object.freeze({
     game,
     viewer: s!.viewer,
     actor: window.actor,
     revision: window.revision,
     window: window.kind,
     identity: window.identity
-  };
+  });
 }
 
 export type DamageWindowStatus =

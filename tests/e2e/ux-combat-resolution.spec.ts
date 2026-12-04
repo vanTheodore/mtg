@@ -218,18 +218,39 @@ for (const profile of CANONICAL) {
     // Restante y confirmación siempre visibles con la hoja ocupada.
     expect(sheet.remainingVisible).toBe(true);
     expect(sheet.confirmVisible).toBe(true);
-    // El pie (restante + confirmación) está pegado al borde inferior de su
-    // contenedor: con muchas filas sigue a la vista sin volver a buscar el
-    // botón. Se comprueba la propiedad de estilo, no una posición accidental,
-    // porque el laboratorio apila la hoja dentro de una página que sí desplaza.
-    const footPosition = await page.evaluate(
-      () => getComputedStyle(document.querySelector('[data-damage-window] .foot') as Element).position
-    );
-    expect(footPosition).toBe('sticky');
+    // RESOLUTION 1.2 §4 · oclusión: el pie es una fila de la propia hoja y el
+    // cuerpo se desplaza dentro. La confirmación no puede quedar debajo de otra
+    // zona (hallazgo §9.4: con el panel desplazado, `HEADER.zone-head` quedaba
+    // sobre su centro). Se mide con `elementFromPoint` en el punto central, antes
+    // y después de desplazar el cuerpo de la hoja.
     await page.locator('[data-damage-window]').scrollIntoViewIfNeeded();
-    const confirmBox = await page.locator('[data-damage-confirm]').boundingBox();
-    expect(confirmBox).not.toBeNull();
-    expect(confirmBox!.y + confirmBox!.height).toBeLessThanOrEqual(profile.height + 1);
+    const layout = await page.evaluate(() => {
+      const sheet = document.querySelector<HTMLElement>('[data-damage-window]')!;
+      const foot = sheet.querySelector<HTMLElement>('.foot')!;
+      const body = sheet.querySelector<HTMLElement>('.body')!;
+      const confirm = sheet.querySelector<HTMLElement>('[data-damage-confirm]')!;
+      const hitAt = () => {
+        const r = confirm.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return !!hit && (hit === confirm || confirm.contains(hit));
+      };
+      const before = hitAt();
+      body.scrollTop = body.scrollHeight;
+      const after = hitAt();
+      const r = confirm.getBoundingClientRect();
+      return {
+        footPosition: getComputedStyle(foot).position,
+        bodyOverflow: getComputedStyle(body).overflowY,
+        hitBefore: before,
+        hitAfterScroll: after,
+        insideViewport: r.top >= 0 && r.bottom <= window.innerHeight + 1
+      };
+    });
+    expect(['static', 'relative']).toContain(layout.footPosition);
+    expect(layout.bodyOverflow).toBe('auto');
+    expect(layout.hitBefore, `la confirmación está ocluida a ${profile.slug}`).toBe(true);
+    expect(layout.hitAfterScroll, `la confirmación queda ocluida al desplazar la hoja a ${profile.slug}`).toBe(true);
+    expect(layout.insideViewport).toBe(true);
 
     // Aritmética visible: repartir por debajo del mínimo letal deja el restante
     // a la vista y no habilita la confirmación hasta cubrir el total.

@@ -76,10 +76,10 @@
       return;
     }
     if (draftIdentity !== live.identity) {
-      draft = createDraft(live);
+      // RESOLUTION 1.2 §1: el ancla nace con el borrador y viaja dentro de él.
+      const anchor = session.beginDamageDraft();
+      draft = anchor ? createDraft(live, anchor) : null;
       draftIdentity = live.identity;
-      // §C: el ancla se captura aquí, al nacer el borrador.
-      session.beginDamageDraft();
     }
   });
 
@@ -97,7 +97,7 @@
   const foreign = $derived(window_ ? damageAuthority(window_, s?.viewer) : null);
   const own = $derived(Boolean(window_ && !foreign));
   const atuSelected = $derived(active?.mode === 'AsThoughUnblocked');
-  const suggestionAvailable = $derived(Boolean(window_ && suggestionFits(window_)));
+  const suggestionAvailable = $derived(Boolean(window_ && active && suggestionFits(window_, active.anchor)));
   const excess = $derived(window_ ? excessRoute(window_) : null);
   const controller = $derived(window_ ? controllerRoute(window_) : null);
   const blocking = $derived(window_?.destinations ?? []);
@@ -204,6 +204,10 @@
   {:else if !own}
     <p class="empty" data-damage-foreign>{foreign?.message ?? 'Este reparto pertenece a otro asiento.'}</p>
   {:else}
+    <!-- El cuerpo se desplaza dentro de la hoja; el pie ya no flota sobre el
+         contenido siguiente. Así la confirmación no puede quedar debajo del
+         encabezado de otra zona (hallazgo §9.4: `topTag: HEADER`). -->
+    <div class="body">
     <header class="head">
       <h2 id="resolution-title">
         {window_.kind === 'AssignCombatDamage' ? 'Daño de combate' : 'Daño de la bloqueadora'}
@@ -259,9 +263,11 @@
         nada que repartir: se confirma con un reparto vacío.
       </p>
     {:else}
-      {#if !blocking.length && window_.trampleKind === null}
+      {#if total === 0}
         <p class="atu" data-damage-zero-total>
-          Ninguna criatura sigue bloqueando: el reparto normal vale <strong>0</strong> y se confirma vacío.
+          El total normal publicado es <strong>0</strong>{#if window_.publishedPower !== null && window_.publishedPower > 0}
+            (la fuerza publicada, {window_.publishedPower}, no es el total){/if}: se confirma con un reparto vacío y
+          Phase decide qué ocurre con el ataque.
         </p>
       {/if}
 
@@ -428,7 +434,7 @@
           <button
             type="button"
             data-damage-shortcut="suggestion"
-            onclick={() => window_ && edit(applySuggestion(window_))}
+            onclick={() => window_ && active && edit(applySuggestion(window_, active.anchor))}
           >Sugerencia del motor</button>
         {/if}
         <button
@@ -450,6 +456,7 @@
     {#if session.damageNotice}
       <p class="notice" role="status" data-damage-notice>{session.damageNotice}</p>
     {/if}
+    </div>
 
     <footer class="foot">
       <p class="remaining" data-damage-remaining-label>
@@ -459,6 +466,8 @@
           Total no publicado por Phase
         {:else if over > 0}
           Te pasas por <strong>{over}</strong>
+        {:else if total === 0}
+          Nada que repartir · total <strong>0</strong>
         {:else}
           Restante <strong data-damage-restante>{remaining}</strong> de {total}
         {/if}
@@ -479,7 +488,21 @@
 </section>
 
 <style>
-  .resolution { display: grid; gap: .5rem; }
+  .resolution {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: .4rem;
+    max-height: min(70vh, 620px);
+    isolation: isolate;
+  }
+  .body {
+    display: grid;
+    gap: .5rem;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: .15rem;
+  }
   .empty { margin: 0; font-size: .82rem; color: var(--ink-muted); }
   .head { display: grid; gap: .15rem; }
   .head h2 { margin: 0; font-size: .95rem; letter-spacing: .01em; }
@@ -538,9 +561,10 @@
   .issues { margin: 0; padding-left: 1.1rem; font-size: .76rem; color: color-mix(in srgb, #b3261e 70%, var(--ink)); }
   .notice { margin: 0; font-size: .78rem; }
   .foot {
-    position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center;
+    display: flex; flex-wrap: wrap; gap: .4rem; align-items: center;
     justify-content: space-between; padding: .4rem 0 .1rem; background: var(--surface);
     border-top: 1px solid var(--line);
+    position: relative; z-index: 2;
   }
   .remaining { margin: 0; font-size: .82rem; }
   .confirm {

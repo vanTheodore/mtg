@@ -436,3 +436,108 @@ el `HEADER` de la zona de la mano quedaba sobre el punto central de la
 confirmación (`topTag: "HEADER"`, `topClass: "zone-head"`). Sin `elementFromPoint`
 el clic «funcionaba» y el reparto no salía; con él, el editor centra el control y
 el envío ocurre. Es exactamente la diferencia entre llegar y estar alcanzable.
+
+## 10. RESOLUTION 1.2 — los cinco bloqueantes y el bucle de relevo
+
+1.2 no añade funciones: cierra los cinco bloqueantes que 1.1 dejó abiertos y un
+defecto de progresión que la revisión visual encontró fuera del editor.
+
+### §1 · El ancla pertenece al borrador (inmutable)
+
+En 1.1 el ancla vivía en la sesión (`damageDraftAnchor`) y el envío la
+reconstruía con `this.damageDraftAnchor ?? this.beginDamageDraft()`. Eso dejaba
+un agujero demostrable: si la sesión perdía el espejo del ancla y la mesa
+avanzaba a otra ventana, el borrador viejo **se legitimaba solo** con la ventana
+viva. Medido antes del cambio: `submitDamageAssignment` con ancla nula y otra
+ventana → `accepted`, 1 acción enviada.
+
+Ahora `DamageDraft` lleva `readonly anchor` y `damageWindowAnchor()` devuelve un
+objeto congelado. `submitDamageAssignment(window, draft)` usa **sólo**
+`draft.anchor`; sin ancla devuelve `missing_anchor` y no llega a Phase. Ninguna
+copia del borrador pierde el ancla: `setMode`, `clearAll`, `setAmount`,
+`bumpAmount` y `draftFromSuggestion` la conservan.
+
+Pruebas: `damage-session.test.ts` §1 (sin espejo en la sesión → `stale`,
+0 acciones; borrador sin ancla → `missing_anchor`; el ancla está congelada).
+
+### §2 · Total normal cero con fuerza positiva
+
+La ventana puede publicar `combat_damage_normal_total: 0` con
+`total_damage: 7` (`normal_assignment_total` del pin devuelve 0 cuando no hay
+bloqueadoras publicadas ni arrollar). El editor ya confirmaba vacío, pero el pie
+decía «Restante 0 de 0» y la explicación aparecía sólo si no había ninguna fila.
+Ahora el aviso es explícito —«el total normal publicado es 0 (la fuerza
+publicada, 7, no es el total)»—, el pie dice «Nada que repartir · total 0» y la
+sesión envía `assignments: []`. La fuerza publicada se sigue mostrando como
+fuerza y nunca sustituye al total.
+
+### §3 · Reparto manual distinto de la sugerencia
+
+Dos defectos cerrados. En el modelo, la sugerencia se aplicaba con un `onclick`
+que reconstruía el borrador desde la sugerencia y perdía el ancla (§1). En la
+interfaz, `DecisionPanel` evaluaba `{:else if selected}` **antes** de la ventana
+de daño: seleccionar la bloqueadora en el campo sustituía el editor por las
+acciones de esa carta, y el reparto manual quedaba inaccesible mientras la
+sugerencia seguía ofreciéndose. La ventana de daño pasa a tener prioridad sobre
+la selección: con `AssignCombatDamage`/`AssignBlockerDamage` vivo, el panel
+muestra el editor y nada más.
+
+Prueba: sesión, sugerencia `[[2,3],[101,3]]` y reparto manual `[[2,1],[101,5]]`
+→ se envía exactamente `[[2,1],[101,5]]`.
+
+### §4 · Oclusión de la confirmación
+
+El síntoma medido en 1.1: con el panel desplazado, el `HEADER.zone-head` de la
+mano quedaba sobre el centro de la confirmación (`topTag: "HEADER"`); el clic
+«funcionaba» y el reparto no salía. La corrección de 1.1 centraba el control
+(`scrollIntoView`), lo que ocultaba el problema sin resolverlo.
+
+Ahora la hoja es su propio contenedor: `.resolution` es una rejilla de dos
+filas (`minmax(0,1fr) auto`) con altura máxima `min(70vh, 620px)`, el cuerpo
+(`.body`) se desplaza dentro y el pie es una fila más, no `sticky`. La
+confirmación no puede quedar debajo de otra zona porque no comparte superficie
+con el resto de la página. La certificación mide `elementFromPoint` en el punto
+central **antes y después** de desplazar el cuerpo, en los ocho viewports.
+
+### §5 · Decodificación y destinos
+
+Se certifica contra el pin (`crates/phase-ast/src/types/attack_target.rs`,
+`#[serde(tag = "type", content = "data")]`; `DamageSlot` con `blocker_id` y
+`lethal_minimum`; `CombatDamageSplit` con `assignments`, `trample_damage` y
+`controller_damage`) con seis casos nuevos: los tres destinos etiquetados
+(`Player`/`Planeswalker`/`Battle`), una forma antigua numérica que **no** se
+interpreta, ausencia de `attack_targets` (sin exceso inventado), los atacantes
+de `AssignBlockerDamage` en el orden publicado, un `blocker_id` no numérico que
+se descarta y las filas con cero que no viajan.
+
+### §6 · El bucle de relevo (fuera del editor)
+
+Diagnóstico del informe visual §5.1: en `?e2e-scenario=priority-long-stack` el
+aviso «Pasa el dispositivo» volvía a aparecer en cada ventana automática —
+`revision` 3→6→7→8 y auto-pasos 1→4—, porque cada auto-paso que cambiaba de
+asiento marcaba `automaticHandoffViewer` y la barrera bloqueaba a su vez el
+siguiente auto-paso. La partida progresaba, pero exigía una confirmación por
+objeto de la pila.
+
+Regla nueva: la barrera de privacidad se levanta la **primera** vez que un
+asiento aparece en el turno (`revealedSeats`: asiento → turno). Dentro del mismo
+turno, un asiento ya presentado no vuelve a pedir el dispositivo; un turno nuevo
+(con su robo) sí. El modo «cada ventana» conserva su comportamiento y los
+cambios de asiento no automáticos siguen la regla de siempre (turno o mulligan).
+
+Medición en Chromium real de `priority-long-stack`: **1 confirmación** y
+`revision` 22 con la pila vacía al final, frente a las cuatro confirmaciones con
+bucle de 1.1. Pruebas de sesión: `handoff-session.test.ts` (6 casos, incluido un
+recorrido de diez ventanas que exige ≤2 confirmaciones).
+
+### §9 · Gates con este árbol
+
+`bun test src/lib` **1029 / 0** (antes 1012) · `bun run check` 0 errores / 2
+avisos preexistentes · `engine:verify` 6/6 · `bun run build` correcto ·
+`ux-combat-resolution.spec.ts` 8/8 viewports con el nuevo gate de oclusión y
+axe 0 graves · fixtures canónicas intactas · sin dependencias nuevas.
+
+Deuda que sigue declarada y no se convierte en misión: los siete casos de
+`AssignCombatDamage` que requieren fixtures canónicas del generador Rust siguen
+`skipped` con motivo, porque este entorno no compila Rust (`cargo` no está
+instalado) y las fixtures se generan ejecutando el motor.

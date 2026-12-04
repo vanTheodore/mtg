@@ -500,6 +500,12 @@
           {/each}
         </div>
       </div>
+    {:else if kind === 'AssignCombatDamage' || kind === 'AssignBlockerDamage'}
+      <!-- RESOLUTION 1.2 §3: la ventana de daño manda sobre la selección de
+           carta. Antes, seleccionar la bloqueadora en el campo sustituía el
+           editor por las acciones de esa carta y el reparto manual quedaba
+           inaccesible. -->
+      <DamageAssignment />
     {:else if kind === 'DeclareAttackers' || kind === 'DeclareBlockers'}
       <!-- UX-COMBAT-DECLARATION 1.0: una sola superficie para las dos ventanas,
            sobre el mismo borrador que el campo de batalla. -->
@@ -519,8 +525,6 @@
         {#if !selectedActions.length}<span class="muted">Esta carta no tiene una acción disponible ahora.</span>{/if}
         <button type="button" class="link" onclick={() => { session.inspect = selected.id; }}>Ampliar carta</button>
       </div>
-    {:else if kind === 'AssignCombatDamage' || kind === 'AssignBlockerDamage'}
-      <DamageAssignment />
     {:else if kind === 'MulliganDecision'}
       <div class="prompt" aria-label="Mulligan">
         <p>Puedes conservar esta mano de siete cartas o hacer mulligan. Phase aplicará la regla de Londres al robar de nuevo.</p>

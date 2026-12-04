@@ -1,0 +1,150 @@
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import type { EngineSnapshot } from '../../engine/types.ts';
+
+/**
+ * RESOLUTION 1.2 §6 · el relevo de asiento no se repite dentro del mismo turno.
+ *
+ * Traza del defecto (informe §5.1): en `priority-long-stack` cada confirmación
+ * del aviso «Pasa el dispositivo» volvía a levantar la barrera en la siguiente
+ * ventana automática —revision 3→6→7→8 y auto-pasos 1→4—, así que una pila de
+ * diez objetos exigía una decena de confirmaciones para progresar.
+ *
+ * La regla nueva: la barrera de privacidad se levanta la **primera** vez que un
+ * asiento aparece en el turno; después, mientras el turno no cambie, el relevo
+ * automático sigue sin volver a pedir el dispositivo. Un turno nuevo (robo) sí
+ * vuelve a pedirlo.
+ */
+
+type RuneShim = Record<string, unknown>;
+const g = globalThis as unknown as RuneShim;
+let session: any;
+
+function snap(revision: number, viewer: number, turn: number): EngineSnapshot {
+  return {
+    ok: true,
+    viewer,
+    seed: 3,
+    revision,
+    actions_applied: revision,
+    metrics: {},
+    state: {
+      turn_number: turn,
+      active_player: turn % 2 === 0 ? 1 : 0,
+      priority_player: viewer,
+      phase: 'PrecombatMain',
+      players: [
+        { id: 0, name: 'P0', life: 20, poison: 0, mana_pool: {}, lands_played: 0, hand: [], graveyard: [], library: [] },
+        { id: 1, name: 'P1', life: 20, poison: 0, mana_pool: {}, lands_played: 0, hand: [], graveyard: [], library: [] }
+      ],
+      battlefield: [],
+      stack: [],
+      exile: [],
+      objects: {},
+      waiting_for: { type: 'Priority', data: {} },
+      combat: { attackers: [], blocker_assignments: {}, blocker_to_attacker: {} }
+    },
+    derived: {},
+    legal: { actions: [{ type: 'PassPriority' }], spell_costs: {}, by_object: {} },
+    auto_pass_recommended: true
+  } as unknown as EngineSnapshot;
+}
+
+beforeAll(async () => {
+  g.$state = Object.assign((v: unknown) => v, { raw: (v: unknown) => v, snapshot: (v: unknown) => v });
+  g.$derived = Object.assign((v: unknown) => v, { by: (fn: () => unknown) => fn() });
+  g.$effect = () => {};
+  g.$effect_root = () => {};
+  g.$props = () => ({});
+  g.$bindable = (v: unknown) => v;
+  g.$inspect = () => {};
+  g.requestAnimationFrame = (cb: (t: number) => void) => setTimeout(() => cb(Date.now()), 0);
+  g.cancelAnimationFrame = (id: ReturnType<typeof setTimeout>) => clearTimeout(id);
+  const mod = await import('../session.svelte.ts');
+  session = (mod as any).session;
+});
+
+function begin(turn = 3) {
+  session.snapshot = snap(1, 0, turn);
+  session.revealedViewer = 0;
+  session.revealedTurn = turn;
+  session.gameGeneration = 1;
+  session.viewer = 0;
+  session.automaticHandoffViewer = null;
+  session.handoffMode = 'turn';
+  session.revealedSeats.clear();
+  // Lo que hace `start()`/`e2eScenario()` al publicar la primera vista.
+  session.revealedSeats.set(0, turn);
+}
+
+describe('§6 · relevo automático y progreso de la partida', () => {
+  test('el primer cambio de asiento automático pide el dispositivo', () => {
+    begin(3);
+    session.automaticHandoffViewer = 1;
+    session.snapshot = snap(2, 1, 3);
+    expect(session.needsHandoff).toBe(true);
+  });
+
+  test('tras confirmar, el resto del turno no vuelve a pedirlo', () => {
+    begin(3);
+    session.automaticHandoffViewer = 1;
+    session.snapshot = snap(2, 1, 3);
+    expect(session.needsHandoff).toBe(true);
+    session.confirmHandoff();
+    expect(session.needsHandoff).toBe(false);
+    // La cadena sigue alternando asientos dentro del mismo turno.
+    session.automaticHandoffViewer = 0;
+    session.snapshot = snap(3, 0, 3);
+    expect(session.needsHandoff).toBe(false);
+    session.automaticHandoffViewer = 1;
+    session.snapshot = snap(4, 1, 3);
+    expect(session.needsHandoff).toBe(false);
+  });
+
+  test('diez ventanas automáticas cuestan a lo sumo dos confirmaciones', () => {
+    begin(3);
+    let confirmations = 0;
+    for (let revision = 2; revision <= 11; revision += 1) {
+      const viewer = revision % 2;
+      session.automaticHandoffViewer = viewer;
+      session.snapshot = snap(revision, viewer, 3);
+      if (session.needsHandoff) {
+        confirmations += 1;
+        session.confirmHandoff();
+        expect(session.needsHandoff).toBe(false);
+      }
+    }
+    // P0 ya estaba revelado al empezar el turno: sólo P1 se presenta una vez.
+    expect(confirmations).toBe(1);
+  });
+
+  test('un turno nuevo vuelve a pedir el dispositivo', () => {
+    begin(3);
+    session.confirmHandoff();
+    session.automaticHandoffViewer = 1;
+    session.snapshot = snap(9, 1, 4);
+    expect(session.needsHandoff).toBe(true);
+  });
+
+  test('el modo «cada ventana» sigue pidiéndolo siempre', () => {
+    begin(3);
+    session.handoffMode = 'every';
+    session.snapshot = snap(2, 1, 3);
+    expect(session.needsHandoff).toBe(true);
+    session.confirmHandoff();
+    session.snapshot = snap(3, 0, 3);
+    expect(session.needsHandoff).toBe(true);
+    session.handoffMode = 'turn';
+  });
+
+  test('un asiento al que no se llegó automáticamente no exige barrera dentro del turno', () => {
+    begin(3);
+    // Cambio de asiento no automático dentro del mismo turno: la regla de
+    // siempre (turno o mulligan) sigue siendo la única que lo pide.
+    session.snapshot = snap(5, 1, 3);
+    expect(session.needsHandoff).toBe(false);
+  });
+});
+
+afterAll(() => {
+  session.snapshot = null;
+});

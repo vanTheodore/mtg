@@ -608,7 +608,10 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
     }
   });
 
-  test('TECH-CI 1.0.1 (D): all 26 tests from legacy focused target_* jobs exist verbatim in the 4-shard browser catalog with 0 duplicates and single authorized Scryfall skip', () => {
+  // Este caso lanza `playwright test --list` (proceso hijo de ~5 s en esta
+  // máquina). Con el límite por defecto de Bun (5 s) fallaba por carga, no por
+  // el contrato: el margen se declara explícito y las aserciones no cambian.
+  test('TECH-CI 1.0.1 (D): all 26 tests from legacy focused target_* jobs exist verbatim in the 4-shard browser catalog with 0 duplicates and single authorized Scryfall skip', { timeout: 60_000 }, () => {
     const cleanEnv = { ...process.env };
     delete cleanEnv.PLAYWRIGHT_JSON_OUTPUT_NAME;
     delete cleanEnv.PLAYWRIGHT_JSON_OUTPUT_DIR;

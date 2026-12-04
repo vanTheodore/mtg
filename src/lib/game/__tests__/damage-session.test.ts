@@ -4,6 +4,7 @@ import {
   applySuggestion,
   canConfirm,
   createDraft,
+  damageWindowAnchor,
   projectDamageWindow,
   setAmount,
   suggestionFits,
@@ -140,10 +141,10 @@ function mount(fx: EngineSnapshot, game = 3, client = new FakeClient()) {
 
 /** Lo que hace la hoja al nacer el borrador: crea y ancla la ventana. */
 function openDraft(): { window: ReturnType<typeof projectDamageWindow>; draft: DamageDraft } {
-  session.beginDamageDraft();
+  const anchor = session.beginDamageDraft();
   const window = projectDamageWindow(session.snapshot);
-  if (!window) throw new Error('ventana esperada');
-  return { window, draft: createDraft(window) };
+  if (!window || !anchor) throw new Error('ventana esperada');
+  return { window, draft: createDraft(window, anchor) };
 }
 
 describe('§C · ciclo de sesión del reparto de daño', () => {
@@ -255,8 +256,9 @@ describe('§C · ciclo de sesión del reparto de daño', () => {
     };
     const client = mount(fx);
     const { window } = openDraft();
-    expect(suggestionFits(window!)).toBe(true);
-    const draft = applySuggestion(window!)!;
+    const anchor = session.beginDamageDraft()!;
+    expect(suggestionFits(window!, anchor)).toBe(true);
+    const draft = applySuggestion(window!, anchor)!;
     expect(canConfirm(window!, draft)).toBe(true);
     expect(toGameAction(window!, draft)).not.toBeNull();
     (client as any).next = snapshot(13, 'id-2');
@@ -273,6 +275,76 @@ describe('§C · ciclo de sesión del reparto de daño', () => {
     expect(outcome.kind).toBe('rejected');
     expect(outcome.code).toBe('incomplete_assignment');
     expect(client.calls.length).toBe(0);
+  });
+});
+
+
+describe('RESOLUTION 1.2 · bloqueantes', () => {
+  test('§1 el ancla pertenece al borrador: sin ancla de sesión no se legitima', async () => {
+    const client = mount(snapshot(12, 'id-1'));
+    const { window, draft } = openDraft();
+    const edited = setAmount(window!, draft, 2, 6);
+    // La sesión perdió el espejo del ancla y la mesa avanzó a otra ventana.
+    session.damageDraftAnchor = null;
+    session.snapshot = snapshot(13, 'id-2');
+    const outcome = await session.submitDamageAssignment(window!, edited);
+    expect(outcome.kind).toBe('stale');
+    expect(outcome.code).toBe('stale_window');
+    expect(client.calls.length).toBe(0);
+  });
+
+  test('§1 un borrador sin ancla se rechaza (fail-closed), no se re-ancla', async () => {
+    const client = mount(snapshot(12, 'id-1'));
+    const { window } = openDraft();
+    const forged = { mode: 'Normal', amounts: { '2': 6 }, trampleDamage: 0, controllerDamage: 0 } as unknown as DamageDraft;
+    const outcome = await session.submitDamageAssignment(window!, forged);
+    expect(outcome.kind).toBe('rejected');
+    expect(outcome.code).toBe('missing_anchor');
+    expect(client.calls.length).toBe(0);
+  });
+
+  test('§1 el ancla es inmutable: reescribirla no cambia el borrador', () => {
+    const fx = snapshot(12, 'id-1');
+    mount(fx);
+    const { draft } = openDraft();
+    expect(Object.isFrozen(draft.anchor)).toBe(true);
+    expect(() => { (draft.anchor as { identity: string }).identity = 'otra'; }).toThrow();
+    expect(draft.anchor.identity).toBe('id-1');
+    expect(damageWindowAnchor(fx, 3)!.identity).toBe('id-1');
+  });
+
+  test('§2 total normal cero con fuerza positiva: se envía un reparto vacío', async () => {
+    const fx = snapshot(12, 'id-0');
+    (fx.derived as Record<string, unknown>).combat_damage_normal_total = 0;
+    (fx.state.waiting_for.data as Record<string, unknown>).total_damage = 7;
+    (fx.state.waiting_for.data as Record<string, unknown>).blockers = [];
+    const client = mount(fx);
+    const { window, draft } = openDraft();
+    expect(window!.normalTotal).toBe(0);
+    expect(window!.publishedPower).toBe(7);
+    expect(canConfirm(window!, draft)).toBe(true);
+    (client as any).next = snapshot(13, 'id-1');
+    const outcome = await session.submitDamageAssignment(window!, draft);
+    expect(outcome.kind).toBe('accepted');
+    expect(client.calls.length).toBe(1);
+    expect((client.calls[0].action.data as { assignments: unknown[] }).assignments).toEqual([]);
+  });
+
+  test('§3 un reparto manual distinto de la sugerencia viaja tal cual', async () => {
+    const fx = snapshot(12, 'id-1');
+    (fx.derived as Record<string, unknown>).combat_damage_suggestion = {
+      assignments: [[2, 3], [101, 3]],
+      trample_damage: 0,
+      controller_damage: 0
+    };
+    const client = mount(fx);
+    const { window, draft } = openDraft();
+    let manual = setAmount(window!, draft, 2, 1);
+    manual = setAmount(window!, manual, 101, 5);
+    expect(canConfirm(window!, manual)).toBe(true);
+    (client as any).next = snapshot(13, 'id-2');
+    expect((await session.submitDamageAssignment(window!, manual)).kind).toBe('accepted');
+    expect((client.calls[0].action.data as { assignments: [number, number][] }).assignments).toEqual([[2, 1], [101, 5]]);
   });
 });
 

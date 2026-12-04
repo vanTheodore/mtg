@@ -225,6 +225,7 @@ class GameSession {
     localStorage.setItem('mesa:handoffMode', mode);
     this.revealedViewer = this.snapshot?.viewer ?? null;
     this.revealedTurn = this.snapshot?.state.turn_number ?? null;
+    if (this.snapshot) this.revealedSeats.set(this.snapshot.viewer, this.snapshot.state.turn_number);
   }
   /**
    * Per-turn handoff is the normal hotseat boundary. A viewer reached by an
@@ -235,9 +236,21 @@ class GameSession {
     const s = this.snapshot;
     if (!s || s.outcome || this.revealedViewer === null) return false;
     if (s.viewer === this.revealedViewer) return false;
-    if (this.automaticHandoffViewer === s.viewer) return true;
-    return this.handoffMode === 'every' || s.state.turn_number !== this.revealedTurn || s.state.waiting_for.type === 'MulliganDecision';
+    if (this.handoffMode === 'every') return true;
+    if (s.state.waiting_for.type === 'MulliganDecision') return true;
+    if (s.state.turn_number !== this.revealedTurn) return true;
+    // RESOLUTION 1.2 §6: un asiento que ya tomó el dispositivo en este turno no
+    // lo vuelve a pedir en cada ventana automática. Antes, cada auto-paso que
+    // cambiaba de asiento levantaba otra barrera y una pila de diez objetos
+    // exigía una decena de confirmaciones (el «bucle de relevo»).
+    if (this.automaticHandoffViewer === s.viewer) {
+      return this.revealedSeats.get(s.viewer) !== s.state.turn_number;
+    }
+    return false;
   }
+
+  /** Turno en el que cada asiento ya confirmó su relevo (privacidad por turno). */
+  private readonly revealedSeats = new Map<number, number>();
 
   private get preferenceSeat(): number { return this.snapshot?.viewer ?? 0; }
   private preferencesFor(seat: number): SeatPriorityPreferences {
@@ -488,6 +501,7 @@ class GameSession {
     if (!this.snapshot) return;
     this.revealedViewer = this.snapshot.viewer;
     this.revealedTurn = this.snapshot.state.turn_number;
+    this.revealedSeats.set(this.snapshot.viewer, this.snapshot.state.turn_number);
     if (this.automaticHandoffViewer === this.snapshot.viewer) this.automaticHandoffViewer = null;
     this.maybeAutoPass();
   }
@@ -603,6 +617,7 @@ class GameSession {
     this.fullControlOnNextStart = false;
     this.legacyFullControlOnNextStart = false;
     this.automaticHandoffViewer = null;
+    this.revealedSeats.clear();
     this.syncedPreferences.clear();
     this.failedPreferenceSync.clear();
     this.preferenceSyncInFlight = null;
@@ -645,6 +660,7 @@ class GameSession {
       if (reply.ok) {
         this.revealedViewer = reply.viewer;
         this.revealedTurn = reply.state.turn_number;
+        this.revealedSeats.set(reply.viewer, reply.state.turn_number);
         this.status = 'ready';
         this.maybeAutoPass();
       } else this.status = 'error';
@@ -710,6 +726,7 @@ class GameSession {
     this.fullControlOnNextStart = false;
     this.legacyFullControlOnNextStart = false;
     this.automaticHandoffViewer = null;
+    this.revealedSeats.clear();
     this.syncedPreferences.clear();
     this.failedPreferenceSync.clear();
     this.preferenceSyncInFlight = null;
@@ -930,7 +947,16 @@ class GameSession {
 
   submitDamageAssignment(window: DamageWindow, draft: DamageDraft): Promise<DispatchOutcome> {
     const current = this.snapshot;
-    const anchor = this.damageDraftAnchor ?? this.beginDamageDraft();
+    // RESOLUTION 1.2 §1: el ancla la aporta **el borrador**. No se recalcula ni
+    // se hereda la de la sesión: si un borrador llegó sin ancla (por ejemplo,
+    // un objeto reconstruido fuera del editor) no se envía nada.
+    const anchor = draft.anchor ?? null;
+    if (!anchor) {
+      const message = 'El borrador no conserva el ancla de su ventana: no se envía. Vuelve a abrir el reparto.';
+      this.damageNotice = message;
+      return Promise.resolve({ kind: 'rejected', code: 'missing_anchor', message } as DispatchOutcome);
+    }
+    this.damageDraftAnchor = anchor;
     const guard = damageAssignmentGuard({
       snapshot: current,
       game: this.gameGeneration,
