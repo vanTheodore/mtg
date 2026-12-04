@@ -25,6 +25,7 @@ import {
   type BottomOrderPrompt
 } from './interaction.ts';
 import { summarizeEvents, type HistoryEntry } from './events.ts';
+import { trace } from './dispatch-trace.ts';
 import { classifyDispatch, dispatchExpectationMatches, type DispatchExpectation, type DispatchOutcome } from './dispatchOutcome.ts';
 import {
   blockAssignmentCheck,
@@ -804,9 +805,20 @@ class GameSession {
     const run = async () => {
       const current = this.snapshot;
       const anchor = options.automaticAnchor;
+      trace('queue/entered', {
+        game,
+        gameNow: this.gameGeneration,
+        hasSnapshot: !!current,
+        outcome: current?.outcome ?? null,
+        busy: this.busy,
+        action: action.type
+      });
       if (game !== this.gameGeneration || !current || current.outcome || this.busy
         || (options.autoGuard && !options.autoGuard())
-        || (anchor && !priorityWindowMatches(anchor, this.currentPriorityAnchor()))) return outcome;
+        || (anchor && !priorityWindowMatches(anchor, this.currentPriorityAnchor()))) {
+        trace('queue/dropped', { busy: this.busy, game, gameNow: this.gameGeneration, hasSnapshot: !!current });
+        return outcome;
+      }
       const expected = options.expectedSnapshot;
       const boundary = combatBoundaryRefusal({
         snapshot: current,
@@ -814,6 +826,7 @@ class GameSession {
         action,
         expected
       }) ?? this.damageBoundary(action, current, expected);
+      trace('queue/boundary', { refused: boundary ? { code: boundary.code, kind: boundary.kind } : null });
       if (boundary) {
         // Ni el asiento ni la ventana del borrador siguen siendo los mismos: la
         // acción no sale hacia Phase y el borrador muerto se descarta.
@@ -845,7 +858,15 @@ class GameSession {
       let reViewed = false;
       let failure: unknown;
       try {
+        trace('engine/send', { actor: options.actor ?? current.viewer, revision: actionRevision, action: action.type });
         reply = await this.client.action(options.actor ?? current.viewer, action, actionRevision);
+        trace('engine/reply', {
+          ok: reply.ok,
+          code: (reply as { code?: string }).code ?? null,
+          revision: (reply as { revision?: number }).revision ?? null,
+          waiting: (reply as { state?: { waiting_for?: { type?: string } } }).state?.waiting_for?.type ?? null,
+          applied: (reply as { actions_applied?: number }).actions_applied ?? null
+        });
         if (game !== this.gameGeneration) return outcome;
         const requiresHandoff = !!anchor || action.type === 'SetAutoPass'
           || action.type === 'BeginResolveAll' || action.type === 'RespondResolveAllConsent';
@@ -861,6 +882,7 @@ class GameSession {
           reViewed = true;
         }
       } catch (e) {
+        trace('engine/error', { message: e instanceof Error ? e.message : String(e) });
         if (game !== this.gameGeneration) return outcome;
         failure = e;
         this.error = e instanceof Error ? e.message : String(e);
@@ -938,10 +960,17 @@ class GameSession {
   beginDamageDraft(): DamageWindowAnchor | null {
     const current = this.snapshot;
     const anchor = damageWindowAnchor(current, this.gameGeneration);
-    if (!anchor) return null;
+    if (!anchor) {
+      trace('anchor/missing', { viewer: current?.viewer ?? null, waiting: current?.state.waiting_for.type ?? null });
+      return null;
+    }
     const live = this.damageDraftAnchor;
-    if (live && live.identity === anchor.identity && live.game === anchor.game) return live;
+    if (live && live.identity === anchor.identity && live.game === anchor.game) {
+      trace('anchor/reused', { identity: anchor.identity.slice(0, 12) });
+      return live;
+    }
     this.damageDraftAnchor = anchor;
+    trace('anchor/created', { identity: anchor.identity.slice(0, 12), revision: anchor.revision, actor: anchor.actor, game: anchor.game });
     return anchor;
   }
 
@@ -951,7 +980,17 @@ class GameSession {
     // se hereda la de la sesión: si un borrador llegó sin ancla (por ejemplo,
     // un objeto reconstruido fuera del editor) no se envía nada.
     const anchor = draft.anchor ?? null;
+    trace('confirm/entered', {
+      anchor: anchor ? anchor.identity.slice(0, 12) : null,
+      revision: current?.revision ?? null,
+      viewer: current?.viewer ?? null,
+      window: current?.state.waiting_for.type ?? null,
+      busy: this.busy,
+      submitting: this.damageSubmitting,
+      mode: draft.mode
+    });
     if (!anchor) {
+      trace('confirm/refused', { code: 'missing_anchor' });
       const message = 'El borrador no conserva el ancla de su ventana: no se envía. Vuelve a abrir el reparto.';
       this.damageNotice = message;
       return Promise.resolve({ kind: 'rejected', code: 'missing_anchor', message } as DispatchOutcome);
@@ -965,11 +1004,13 @@ class GameSession {
       inFlight: this.damageSubmitting
     });
     if (guard) {
+      trace('confirm/refused', { code: guard.code, kind: guard.kind, message: guard.message });
       this.damageNotice = guard.message;
       if (guard.clearDraft) this.clearDamageDraft();
       return Promise.resolve({ kind: guard.kind === 'stale' ? 'stale' : 'rejected', code: guard.code, message: guard.message } as DispatchOutcome);
     }
     const action = toGameAction(window, draft);
+    trace('confirm/action-built', { action: action ? action.type : null, data: action ? JSON.stringify(action.data).slice(0, 160) : null });
     if (!action) {
       const message = 'El reparto no está completo: revisa la suma y las condiciones de la ventana.';
       this.damageNotice = message;
@@ -985,6 +1026,7 @@ class GameSession {
     this.damageSubmitting = true;
     const sent = this.enqueueDispatch(action, { expectedSnapshot: expected });
     return sent.then((outcome) => {
+      trace('confirm/outcome', { kind: outcome.kind, code: (outcome as { code?: string }).code ?? null, message: (outcome as { message?: string }).message ?? null });
       this.damageSubmitting = false;
       if (outcome.kind === 'accepted') {
         this.damageConfirmedIdentity = window.identity;

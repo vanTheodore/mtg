@@ -40,6 +40,15 @@ const CANONICAL = [
 type Row = Record<string, unknown>;
 const ROWS: Row[] = [];
 
+/** Traza compacta: una línea por etapa, sin claves vacías (cabe en la anotación). */
+function traceLines(events: unknown[]): string[] {
+  const list = events as { at?: number; stage?: string; data?: Record<string, unknown> }[];
+  return list.map((event) => {
+    const data = event.data ? Object.fromEntries(Object.entries(event.data).filter(([, v]) => v !== null && v !== undefined)) : null;
+    return `${event.at ?? '?'}:${event.stage ?? '?'}${data && Object.keys(data).length ? ` ${JSON.stringify(data)}` : ''}`;
+  });
+}
+
 function notice(label: string, value: unknown) {
   console.log(`::notice title=UX-COMBAT-RESOLUTION ${label}::${JSON.stringify(value)}`);
 }
@@ -370,6 +379,9 @@ async function openFixture(page: Page, id: string): Promise<boolean> {
   await page.addInitScript(() => {
     localStorage.setItem('mesa:autoPass', 'off');
     localStorage.setItem('mesa:handoffMode', 'turn');
+    // TECH-CI: la traza de despacho se enciende sólo en las pruebas. Un fallo
+    // `actionsApplied 2→2` no distingue «no llegó» de «fue rechazado» sin ella.
+    localStorage.setItem('mesaTrace', '1');
   });
   await page.route('**/api.scryfall.com/**', (route) => route.abort());
   await page.goto(`/?e2e-scenario=${id}`);
@@ -450,12 +462,23 @@ async function resolveByInterface(page: Page, testInfo: TestInfo) {
   expect(await page.locator('[data-damage-confirm]').isEnabled(), 'la confirmación no está habilitada').toBe(true);
   const started = Date.now();
   await clickAt(page, '[data-damage-confirm]');
-  await expect
-    .poll(async () => `${await waitingOf(page)}/${await appliedOf(page)}`, { timeout: 20_000 })
-    .not.toBe(`${waitingBefore}/${appliedBefore}`);
+  // El sondeo no se adelanta a la evidencia: si no hay cambio, primero se
+  // adjunta la traza del recorrido y después se falla con el mismo criterio.
+  let pollError: string | null = null;
+  try {
+    await expect
+      .poll(async () => `${await waitingOf(page)}/${await appliedOf(page)}`, { timeout: 20_000 })
+      .not.toBe(`${waitingBefore}/${appliedBefore}`);
+  } catch (error) {
+    pollError = error instanceof Error ? error.message.split('\n')[0] : String(error);
+  }
   const elapsed = Date.now() - started;
   const after = { waiting: await waitingOf(page), applied: await appliedOf(page) };
   const log = await page.locator('body').innerText();
+  const trace = await page.evaluate(() => (window as unknown as { __mesaTrace?: unknown[] }).__mesaTrace ?? []);
+  const noticeText = await page.locator('[data-damage-notice]').count()
+    ? (await page.locator('[data-damage-notice]').first().innerText()).trim()
+    : null;
   const evidence = {
     classification: 'engine',
     waitingBefore,
@@ -465,8 +488,16 @@ async function resolveByInterface(page: Page, testInfo: TestInfo) {
     remaining: filled.remaining,
     localGate: localGate ? 'local' : null,
     msToResponse: elapsed,
-    logMentionsDamage: /daño|combate/i.test(log)
+    logMentionsDamage: /daño|combate/i.test(log),
+    noticeText,
+    pollError,
+    trace: traceLines(trace)
   };
+  const lines = traceLines(trace);
+  for (let index = 0; index < lines.length; index += 6) {
+    notice(`trace ${index / 6 + 1}`, { waitingBefore, lines: lines.slice(index, index + 6) });
+  }
+  expect(pollError, `la confirmación no movió la ventana: ${pollError ?? ''}`).toBeNull();
   expect(after.applied).toBeGreaterThan(appliedBefore);
   await testInfo.attach('resolution.json', { body: JSON.stringify(evidence, null, 2), contentType: 'application/json' });
   ROWS.push({ group: 'engine', id: waitingBefore, ...evidence });
@@ -583,11 +614,17 @@ test('daño de bloqueadora: semántica sin arrollar', async ({ page }, testInfo)
   const noticeNode = page.locator('[data-damage-notice]');
   const rejection = (await noticeNode.count()) ? (await noticeNode.first().innerText()).trim() : null;
   const after = { waiting: await waitingOf(page), applied: await appliedOf(page) };
+  const blockerTrace = await page.evaluate(() => (window as unknown as { __mesaTrace?: unknown[] }).__mesaTrace ?? []);
+  const blockerLines = traceLines(blockerTrace);
+  for (let index = 0; index < blockerLines.length; index += 6) {
+    notice(`blocker-trace ${index / 6 + 1}`, { lines: blockerLines.slice(index, index + 6) });
+  }
   const evidence = {
     classification: 'engine',
     steps,
     clickError,
     rejection,
+    trace: blockerLines,
     waitingBefore,
     waitingAfter: after.waiting,
     actionsApplied: [appliedBefore, after.applied],

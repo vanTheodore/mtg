@@ -56,6 +56,7 @@
     type DamageDraft,
     type DamageMode
   } from '#lib/game/resolution.ts';
+  import { trace } from '#lib/game/dispatch-trace.ts';
   import type { GameObject, ObjectId } from '#lib/engine/types.ts';
 
   const s = $derived(session.snapshot);
@@ -155,11 +156,19 @@
   }
 
   async function confirm() {
+    trace('ui/confirm-click', {
+      hasWindow: !!window_,
+      hasDraft: !!active,
+      identity: window_?.identity.slice(0, 12) ?? null,
+      draftIdentity: draftIdentity?.slice(0, 12) ?? null,
+      confirmable: confirmable
+    });
     if (!window_ || !active) return;
     // `submitDamageAssignment` comprueba asiento, ancla, identidad y duplicados,
     // y rechaza localmente un reparto incompleto: la acción que sale de aquí es
     // exactamente la que el editor muestra.
     const outcome = await session.submitDamageAssignment(window_, active);
+    trace('ui/confirm-result', { kind: outcome.kind, code: (outcome as { code?: string }).code ?? null });
     if (outcome.kind === 'accepted') {
       sent = true;
       announced = `Reparto confirmado: ${describeDraft(window_, active)}.`;
