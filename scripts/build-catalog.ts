@@ -17,6 +17,7 @@ const env = {
     process.env.RUSTFLAGS,
     '-Zcrate-attr=feature(if_let_guard)',
     '-Zcrate-attr=feature(let_chains)',
+    '-Zcrate-attr=feature(slice_as_chunks)',
     '-Zthreads=1',
     '-Zshare-generics',
     '-Zmir-opt-level=0'

@@ -25,6 +25,7 @@ import {
   type BottomOrderPrompt
 } from './interaction.ts';
 import { summarizeEvents, type HistoryEntry } from './events.ts';
+import { trace } from './dispatch-trace.ts';
 import { classifyDispatch, dispatchExpectationMatches, type DispatchExpectation, type DispatchOutcome } from './dispatchOutcome.ts';
 import {
   blockAssignmentCheck,
@@ -37,6 +38,16 @@ import {
   type BlockDraft,
   type CombatWindowAnchor
 } from './combat.ts';
+import {
+  damageAssignmentGuard,
+  damageBoundaryRefusal,
+  damageWindowAnchor,
+  type DamageWindowAnchor,
+  projectDamageWindow,
+  toGameAction,
+  type DamageDraft,
+  type DamageWindow
+} from './resolution.ts';
 import {
   autoPassUntilBoundaryAction, cancelAutoPassAction, nextPhaseStopScope, phaseStopApplies, phaseStopsAction, PRIORITY_PHASES,
   priorityModeAction, priorityWindowMatches, PriorityPassGate, readSeatPriorityPreferences,
@@ -91,6 +102,25 @@ class GameSession {
    * borrador.
    */
   combatDraftAnchor = $state<CombatWindowAnchor | null>(null);
+  /**
+   * UX-COMBAT-RESOLUTION: identidad de la ventana de daño en la que ya se
+   * confirmó un reparto. Una segunda confirmación contra la misma identidad no
+   * se manda a Phase —ni por doble clic, ni por un atajo de teclado repetido—,
+   * y el borrador se descarta cuando el snapshot avanza.
+   */
+  damageConfirmedIdentity = $state<string | null>(null);
+  /**
+   * RESOLUTION 1.1 §C: el ancla del borrador de daño se captura **cuando el
+   * borrador nace** —partida, asiento, actor publicado, revisión, tipo de
+   * ventana e identidad—, no cuando se confirma. Un borrador que sobrevive a un
+   * cambio de partida, asiento o revisión no se legitima con el snapshot del
+   * momento de enviar, aunque `waiting_for_identity` coincida.
+   */
+  damageDraftAnchor = $state<DamageWindowAnchor | null>(null);
+  /** Un reparto en vuelo por ventana: el segundo envío no duplica la acción. */
+  damageSubmitting = $state(false);
+  /** Último rechazo del editor de daño, listo para mostrarse (o `null`). */
+  damageNotice = $state<string | null>(null);
 
   history = $state<HistoryEntry[]>([]);
   lifeChanges = $state<Record<string, { amount: number; revision: number }>>({});
@@ -196,6 +226,7 @@ class GameSession {
     localStorage.setItem('mesa:handoffMode', mode);
     this.revealedViewer = this.snapshot?.viewer ?? null;
     this.revealedTurn = this.snapshot?.state.turn_number ?? null;
+    if (this.snapshot) this.revealedSeats.set(this.snapshot.viewer, this.snapshot.state.turn_number);
   }
   /**
    * Per-turn handoff is the normal hotseat boundary. A viewer reached by an
@@ -206,9 +237,21 @@ class GameSession {
     const s = this.snapshot;
     if (!s || s.outcome || this.revealedViewer === null) return false;
     if (s.viewer === this.revealedViewer) return false;
-    if (this.automaticHandoffViewer === s.viewer) return true;
-    return this.handoffMode === 'every' || s.state.turn_number !== this.revealedTurn || s.state.waiting_for.type === 'MulliganDecision';
+    if (this.handoffMode === 'every') return true;
+    if (s.state.waiting_for.type === 'MulliganDecision') return true;
+    if (s.state.turn_number !== this.revealedTurn) return true;
+    // RESOLUTION 1.2 §6: un asiento que ya tomó el dispositivo en este turno no
+    // lo vuelve a pedir en cada ventana automática. Antes, cada auto-paso que
+    // cambiaba de asiento levantaba otra barrera y una pila de diez objetos
+    // exigía una decena de confirmaciones (el «bucle de relevo»).
+    if (this.automaticHandoffViewer === s.viewer) {
+      return this.revealedSeats.get(s.viewer) !== s.state.turn_number;
+    }
+    return false;
   }
+
+  /** Turno en el que cada asiento ya confirmó su relevo (privacidad por turno). */
+  private readonly revealedSeats = new Map<number, number>();
 
   private get preferenceSeat(): number { return this.snapshot?.viewer ?? 0; }
   private preferencesFor(seat: number): SeatPriorityPreferences {
@@ -459,6 +502,7 @@ class GameSession {
     if (!this.snapshot) return;
     this.revealedViewer = this.snapshot.viewer;
     this.revealedTurn = this.snapshot.state.turn_number;
+    this.revealedSeats.set(this.snapshot.viewer, this.snapshot.state.turn_number);
     if (this.automaticHandoffViewer === this.snapshot.viewer) this.automaticHandoffViewer = null;
     this.maybeAutoPass();
   }
@@ -574,6 +618,7 @@ class GameSession {
     this.fullControlOnNextStart = false;
     this.legacyFullControlOnNextStart = false;
     this.automaticHandoffViewer = null;
+    this.revealedSeats.clear();
     this.syncedPreferences.clear();
     this.failedPreferenceSync.clear();
     this.preferenceSyncInFlight = null;
@@ -616,6 +661,7 @@ class GameSession {
       if (reply.ok) {
         this.revealedViewer = reply.viewer;
         this.revealedTurn = reply.state.turn_number;
+        this.revealedSeats.set(reply.viewer, reply.state.turn_number);
         this.status = 'ready';
         this.maybeAutoPass();
       } else this.status = 'error';
@@ -681,6 +727,7 @@ class GameSession {
     this.fullControlOnNextStart = false;
     this.legacyFullControlOnNextStart = false;
     this.automaticHandoffViewer = null;
+    this.revealedSeats.clear();
     this.syncedPreferences.clear();
     this.failedPreferenceSync.clear();
     this.preferenceSyncInFlight = null;
@@ -758,22 +805,44 @@ class GameSession {
     const run = async () => {
       const current = this.snapshot;
       const anchor = options.automaticAnchor;
+      trace('queue/entered', {
+        game,
+        gameNow: this.gameGeneration,
+        hasSnapshot: !!current,
+        outcome: current?.outcome ?? null,
+        busy: this.busy,
+        action: action.type
+      });
       if (game !== this.gameGeneration || !current || current.outcome || this.busy
         || (options.autoGuard && !options.autoGuard())
-        || (anchor && !priorityWindowMatches(anchor, this.currentPriorityAnchor()))) return outcome;
+        || (anchor && !priorityWindowMatches(anchor, this.currentPriorityAnchor()))) {
+        trace('queue/dropped', { busy: this.busy, game, gameNow: this.gameGeneration, hasSnapshot: !!current });
+        return outcome;
+      }
       const expected = options.expectedSnapshot;
       const boundary = combatBoundaryRefusal({
         snapshot: current,
         game: this.gameGeneration,
         action,
         expected
-      });
+      }) ?? this.damageBoundary(action, current, expected);
+      trace('queue/boundary', { refused: boundary ? { code: boundary.code, kind: boundary.kind } : null });
       if (boundary) {
         // Ni el asiento ni la ventana del borrador siguen siendo los mismos: la
-        // acción no sale hacia Phase y el borrador muerto se descarta.
+        // acción no sale hacia Phase y el borrador muerto se descarta. El error
+        // se publica **después** de descartar: limpiar el borrador no puede
+        // llevarse por delante el motivo del rechazo.
+        if (boundary.clearDraft) {
+          this.clearCombatDraft();
+          if (action.type === 'AssignCombatDamage' || action.type === 'AssignBlockerDamage') this.clearDamageDraft();
+        }
         this.error = boundary.message;
-        if (boundary.clearDraft) this.clearCombatDraft();
-        outcome = { kind: boundary.kind, code: boundary.code, message: boundary.message, revision: current?.revision };
+        if (action.type === 'AssignCombatDamage' || action.type === 'AssignBlockerDamage') this.damageNotice = boundary.message;
+        // La guarda del daño distingue `duplicate` de `rejected`; el resultado de
+        // despacho sólo conoce las cinco clases de `dispatchOutcome.ts`, así que
+        // una confirmación duplicada se informa como rechazo con su código.
+        const kind = boundary.kind === 'stale' ? 'stale' : 'rejected';
+        outcome = { kind, code: boundary.code, message: boundary.message, revision: current?.revision };
         return outcome;
       }
       if (expected && !dispatchExpectationMatches(expected, current ? {
@@ -795,7 +864,15 @@ class GameSession {
       let reViewed = false;
       let failure: unknown;
       try {
+        trace('engine/send', { actor: options.actor ?? current.viewer, revision: actionRevision, action: action.type });
         reply = await this.client.action(options.actor ?? current.viewer, action, actionRevision);
+        trace('engine/reply', {
+          ok: reply.ok,
+          code: (reply as { code?: string }).code ?? null,
+          revision: (reply as { revision?: number }).revision ?? null,
+          waiting: (reply as { state?: { waiting_for?: { type?: string } } }).state?.waiting_for?.type ?? null,
+          applied: (reply as { actions_applied?: number }).actions_applied ?? null
+        });
         if (game !== this.gameGeneration) return outcome;
         const requiresHandoff = !!anchor || action.type === 'SetAutoPass'
           || action.type === 'BeginResolveAll' || action.type === 'RespondResolveAllConsent';
@@ -811,6 +888,7 @@ class GameSession {
           reViewed = true;
         }
       } catch (e) {
+        trace('engine/error', { message: e instanceof Error ? e.message : String(e) });
         if (game !== this.gameGeneration) return outcome;
         failure = e;
         this.error = e instanceof Error ? e.message : String(e);
@@ -869,6 +947,126 @@ class GameSession {
     this.autoPassGate.invalidate();
     this.autoPassGate.resume();
     return this.enqueueDispatch(action, { expectedSnapshot });
+  }
+
+  /**
+   * UX-COMBAT-RESOLUTION: envía el reparto del editor.
+   *
+   * El reparto viaja con la identidad de la ventana en la que se construyó y se
+   * comprueba tres veces —antes de encolar, en el límite de envío y cuando
+   * Phase responde—. Un rechazo del motor **conserva** el borrador: el jugador
+   * puede corregir el importe y volver a intentarlo. Una ventana muerta, un
+   * asiento distinto o una confirmación duplicada no llegan a Phase.
+   */
+  /**
+   * Captura el ancla de un borrador **al crearlo**. La hoja del editor la pide
+   * cuando nace el borrador de una identidad de ventana; una identidad distinta
+   * reemplaza el ancla (nunca se hereda la de la ventana anterior).
+   */
+  beginDamageDraft(): DamageWindowAnchor | null {
+    const current = this.snapshot;
+    const anchor = damageWindowAnchor(current, this.gameGeneration);
+    if (!anchor) {
+      trace('anchor/missing', { viewer: current?.viewer ?? null, waiting: current?.state.waiting_for.type ?? null });
+      return null;
+    }
+    const live = this.damageDraftAnchor;
+    if (live && live.identity === anchor.identity && live.game === anchor.game) {
+      trace('anchor/reused', { identity: anchor.identity.slice(0, 12) });
+      return live;
+    }
+    this.damageDraftAnchor = anchor;
+    trace('anchor/created', { identity: anchor.identity.slice(0, 12), revision: anchor.revision, actor: anchor.actor, game: anchor.game });
+    return anchor;
+  }
+
+  submitDamageAssignment(window: DamageWindow, draft: DamageDraft): Promise<DispatchOutcome> {
+    const current = this.snapshot;
+    // RESOLUTION 1.2 §1: el ancla la aporta **el borrador**. No se recalcula ni
+    // se hereda la de la sesión: si un borrador llegó sin ancla (por ejemplo,
+    // un objeto reconstruido fuera del editor) no se envía nada.
+    const anchor = draft.anchor ?? null;
+    trace('confirm/entered', {
+      anchor: anchor ? anchor.identity.slice(0, 12) : null,
+      revision: current?.revision ?? null,
+      viewer: current?.viewer ?? null,
+      window: current?.state.waiting_for.type ?? null,
+      busy: this.busy,
+      submitting: this.damageSubmitting,
+      mode: draft.mode
+    });
+    if (!anchor) {
+      trace('confirm/refused', { code: 'missing_anchor' });
+      const message = 'El borrador no conserva el ancla de su ventana: no se envía. Vuelve a abrir el reparto.';
+      this.damageNotice = message;
+      return Promise.resolve({ kind: 'rejected', code: 'missing_anchor', message } as DispatchOutcome);
+    }
+    this.damageDraftAnchor = anchor;
+    const guard = damageAssignmentGuard({
+      snapshot: current,
+      game: this.gameGeneration,
+      anchor,
+      confirmedIdentity: this.damageConfirmedIdentity,
+      inFlight: this.damageSubmitting
+    });
+    if (guard) {
+      trace('confirm/refused', { code: guard.code, kind: guard.kind, message: guard.message });
+      // El orden importa: `clearDamageDraft()` borra el aviso, así que primero se
+      // descarta el borrador muerto y después se publica el motivo. Al revés, la
+      // negativa quedaba muda (`rejection: null` en la evidencia de 1.2).
+      if (guard.clearDraft) this.clearDamageDraft();
+      this.damageNotice = guard.message;
+      return Promise.resolve({ kind: guard.kind === 'stale' ? 'stale' : 'rejected', code: guard.code, message: guard.message } as DispatchOutcome);
+    }
+    const action = toGameAction(window, draft);
+    trace('confirm/action-built', { action: action ? action.type : null, data: action ? JSON.stringify(action.data).slice(0, 160) : null });
+    if (!action) {
+      const message = 'El reparto no está completo: revisa la suma y las condiciones de la ventana.';
+      this.damageNotice = message;
+      return Promise.resolve({ kind: 'rejected', code: 'incomplete_assignment', message } as DispatchOutcome);
+    }
+    const expected: DispatchExpectation = {
+      viewer: current!.viewer,
+      revision: current!.revision,
+      window: current!.state.waiting_for.type,
+      game: this.gameGeneration
+    };
+    this.damageNotice = null;
+    this.damageSubmitting = true;
+    const sent = this.enqueueDispatch(action, { expectedSnapshot: expected });
+    return sent.then((outcome) => {
+      trace('confirm/outcome', { kind: outcome.kind, code: (outcome as { code?: string }).code ?? null, message: (outcome as { message?: string }).message ?? null });
+      this.damageSubmitting = false;
+      if (outcome.kind === 'accepted') {
+        this.damageConfirmedIdentity = window.identity;
+        this.damageNotice = null;
+      } else if (outcome.message) {
+        // §F: un rechazo de Phase conserva el borrador y se muestra tal cual.
+        this.damageNotice = outcome.message;
+      }
+      return outcome;
+    });
+  }
+
+  /** El borrador de daño se descarta: ninguna fila sobrevive a su ventana. */
+  clearDamageDraft() {
+    this.damageConfirmedIdentity = null;
+    this.damageDraftAnchor = null;
+    this.damageNotice = null;
+  }
+
+  /** Rechazo de límite específico del daño (asiento, identidad, duplicado). */
+  private damageBoundary(action: GameAction, current: EngineSnapshot | null, expected?: DispatchExpectation) {
+    if (action.type !== 'AssignCombatDamage' && action.type !== 'AssignBlockerDamage') return null;
+    return damageBoundaryRefusal({
+      snapshot: current,
+      game: this.gameGeneration,
+      expected,
+      confirmedIdentity: this.damageConfirmedIdentity,
+      // El ancla del borrador viaja hasta el límite de envío: si la ventana, el
+      // asiento o la revisión cambiaron desde que nació el borrador, no se manda.
+      anchor: this.damageDraftAnchor
+    });
   }
 
   /** Quién decide la ventana de combate viva, según Phase. */
@@ -2931,6 +3129,9 @@ class GameSession {
       const windowChanged = this.snapshot?.state.waiting_for.type !== reply.state.waiting_for.type;
       if (this.selected !== null && (windowChanged || !canSelectObject(reply, this.selected))) this.selected = null;
       this.attacks = {}; this.blocks = {}; this.combatDraftAnchor = null;
+      // La identidad de la ventana anterior no autoriza nada en la nueva.
+      this.damageConfirmedIdentity = null;
+      this.damageDraftAnchor = null;
       this.choosing = []; this.searched = []; this.dug = []; this.zonePick = [];
       this.optionalRemember = false; this.optionalSameCard = false; this.payEntry = null; this.revealPick = null; this.revealPicks = []; this.pairPick = null; this.untapSubsetPick = []; this.payCostPick = []; this.phyrexianPick = [];
       this.scryKeep = [];

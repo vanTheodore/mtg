@@ -896,6 +896,7 @@ fn direct_dig_action_preserves_own_target_and_binds_current_conditional_result()
                 library_owner: P0,
                 cards: vec![chosen, rest],
                 keep_count: 1,
+                public_keep_count: Some(1),
                 up_to: true,
                 selectable_cards: vec![chosen],
                 kept_destination: None,
@@ -905,6 +906,9 @@ fn direct_dig_action_preserves_own_target_and_binds_current_conditional_result()
                 rest_order: DigRestOrder::Preserve,
                 source_id: Some(source),
                 enter_tapped: false,
+                enter_with_counters: vec![],
+                second_keep: None,
+                prior_kept: vec![],
                 enters_attacking: false,
             };
             let pending = runner.state().active_ability_continuation().unwrap();
@@ -1006,6 +1010,7 @@ fn paused_dig_action_preserves_own_target_and_binds_settled_result() {
             let state = runner.state_mut();
             state.park_ability_continuation(PendingContinuation::new(Box::new(head), state));
             state.waiting_for = WaitingFor::DigChoice {
+                public_keep_count: Some(1),
                 player: P0,
                 library_owner: P0,
                 cards: vec![image, rest],
@@ -1015,6 +1020,9 @@ fn paused_dig_action_preserves_own_target_and_binds_settled_result() {
                 kept_destination: Some(Zone::Battlefield),
                 rest_destination: Some(Zone::Library),
                 rest_remainder: engine::types::ability::DigRestRemainder::Route,
+                enter_with_counters: vec![],
+                second_keep: None,
+                prior_kept: vec![],
                 rest_split_top_count: None,
                 rest_order: DigRestOrder::Preserve,
                 source_id: Some(source),

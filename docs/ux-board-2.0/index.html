@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="es-419">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>UX-BOARD 2.0 · comparativa de composiciones</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #070d18; color: #e6edf7; font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding: 2.2rem 1.4rem 1rem; background: radial-gradient(120% 120% at 50% 0%, #12203a 0%, #070d18 70%); border-bottom: 1px solid #16223a; }
+  h1 { margin: 0 0 .3rem; font-size: 1.55rem; letter-spacing: -.01em; }
+  p.lead { margin: 0; max-width: 70ch; color: #a9b8d0; }
+  .chip { display: inline-block; margin: .8rem .4rem 0 0; padding: .18rem .55rem; border: 1px solid #24463f; border-radius: 999px; background: #102a26; color: #9ae6d8; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; }
+  main { padding: 1.2rem 1.4rem 3rem; max-width: 1500px; margin: 0 auto; }
+  section { margin-top: 2rem; }
+  h2 { font-size: 1.05rem; margin: 0 0 .5rem; color: #cfe0f7; }
+  .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+  figure { margin: 0; border: 1px solid #1b2740; border-radius: 14px; overflow: hidden; background: #0b1424; }
+  figure img { display: block; width: 100%; height: auto; background: #070d18; }
+  figcaption { display: grid; gap: .15rem; padding: .6rem .75rem .7rem; border-top: 1px solid #1b2740; }
+  figcaption strong { font-size: .86rem; }
+  figcaption span { font-size: .8rem; color: #93a4bd; }
+  table { width: 100%; border-collapse: collapse; font-size: .86rem; margin-top: .4rem; }
+  th, td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid #16223a; vertical-align: top; }
+  th { color: #93a4bd; font-weight: 600; }
+  .ok { color: #86efac; } .warn { color: #fcd34d; } .bad { color: #fca5a5; }
+  code { background: #0e1728; border: 1px solid #1b2740; border-radius: 5px; padding: 0 .3rem; font-size: .85em; }
+  footer { padding: 1.4rem; color: #7f93b0; font-size: .8rem; border-top: 1px solid #16223a; }
+</style>
+</head>
+<body>
+<header>
+  <h1>UX-BOARD 2.0 · cuatro composiciones ejecutables</h1>
+  <p class="lead">Capturas reales de la aplicación en Chromium, con las superficies reales de decisión, pila y mano. No son maquetas ni arte inventado. <strong>Los estados son sintéticos</strong>: el banco <code>/lab</code> armaba a mano un <code>EngineSnapshot</code> de ejemplo (no son partidas ejecutadas por Phase, no prueban reglas y no certifican el motor). El banco queda fuera del árbol de producción en el tag <code>ux-board-2.0-experiment</code>.</p>
+  <span class="chip">1920×1080</span><span class="chip">3840×2160</span><span class="chip">390×844</span><span class="chip">844×390</span>
+</header>
+<main>
+  <section>
+    <h2>Capturas</h2>
+    <div class="grid">
+  <figure>
+    <img src="d1-dense-1920.png" alt="D1 · partida densa · 1920×1080" loading="lazy" />
+    <figcaption><strong>D1 · partida densa · 1920×1080</strong><span>Filas por clase con desbordamiento agrupado («+N»), raíl de 384 px con decisión y pila, mano en bandeja.</span></figcaption>
+  </figure>
+
+  <figure>
+    <img src="d1-damage-1920.png" alt="D1 · reparto de daño · 1920×1080" loading="lazy" />
+    <figcaption><strong>D1 · reparto de daño · 1920×1080</strong><span>El editor real dentro del raíl: dos bloqueadoras, exceso de arrollar y sugerencia del motor a la vista.</span></figcaption>
+  </figure>
+
+  <figure>
+    <img src="d1-combat-1920.png" alt="D1 · declarar atacantes · 1920×1080" loading="lazy" />
+    <figcaption><strong>D1 · declarar atacantes · 1920×1080</strong><span>La decisión de combate ocupa el raíl; la mesa queda intacta y el foco de fase se lee arriba.</span></figcaption>
+  </figure>
+
+  <figure>
+    <img src="d1-hand-1920.png" alt="D1 · mano extensa · 1920×1080" loading="lazy" />
+    <figcaption><strong>D1 · mano extensa · 1920×1080</strong><span>17 cartas en bandeja con desplazamiento; ninguna etiqueta flotante se repite por carta.</span></figcaption>
+  </figure>
+
+  <figure>
+    <img src="d3-dense-4k.png" alt="D3 · mesa a sangre · 3840×2160" loading="lazy" />
+    <figcaption><strong>D3 · mesa a sangre · 3840×2160</strong><span>HUD en esquinas, franja de fase fina, pila flotante cuando existe, banda de decisión y abanico inferior.</span></figcaption>
+  </figure>
+
+  <figure>
+    <img src="d3-damage-1920.png" alt="D3 · reparto de daño · 1920×1080" loading="lazy" />
+    <figcaption><strong>D3 · reparto de daño · 1920×1080</strong><span>La misma ventana en composición limpia: el editor ocupa una banda y no tapa el campo.</span></figcaption>
+  </figure>
+
+  <figure>
+    <img src="m1-dense-390.png" alt="M1 · vertical · 390×844" loading="lazy" />
+    <figcaption><strong>M1 · vertical · 390×844</strong><span>Mesa 46 %, decisión en hoja, mano paginada de tres cartas y contadores de campo por asiento.</span></figcaption>
+  </figure>
+
+  <figure>
+    <img src="m1-damage-390.png" alt="M1 · reparto · 390×844" loading="lazy" />
+    <figcaption><strong>M1 · reparto · 390×844</strong><span>El editor completo cabe en la hoja inferior; el tablero sigue visible por encima.</span></figcaption>
+  </figure>
+
+  <figure>
+    <img src="m2-dense-844.png" alt="M2 · horizontal · 844×390" loading="lazy" />
+    <figcaption><strong>M2 · horizontal · 844×390</strong><span>Dos bandas de mesa, mano a la izquierda y decisión a la derecha; franjas de 44 px arriba.</span></figcaption>
+  </figure>
+
+  <figure>
+    <img src="m2-combat-844.png" alt="M2 · combate · 844×390" loading="lazy" />
+    <figcaption><strong>M2 · combate · 844×390</strong><span>Declaración de atacantes con la mesa completa a la vista en 390 px de alto.</span></figcaption>
+  </figure>
+    </div>
+  </section>
+  <section>
+    <h2>Ventajas, defectos y compromisos</h2>
+    <table>
+      <tr><th>Composición</th><th>Ventaja</th><th>Defecto medido</th><th>Compromiso</th></tr>
+      <tr><td><strong>D1 · raíl</strong></td><td>Mesa ancha y estado siempre visible; la decisión no tapa el campo.</td><td class="warn">A 336 px de raíl los nombres del editor se truncaban; con 384 px entran dos bloqueadoras y aun así el pie del editor necesita desplazamiento.</td><td>Se pierde ancho de mesa; en 1280 el campo queda justo.</td></tr>
+      <tr><td><strong>D3 · limpia</strong></td><td>Máximo espacio de juego y escala real en 4K; la pila flota sólo cuando existe.</td><td class="warn">La banda de decisión deja una región vacía a la izquierda porque el panel real agrupa su contenido a la derecha.</td><td>Menos información permanente: fase y turno se reducen a una franja.</td></tr>
+      <tr><td><strong>M1 · vertical</strong></td><td>Mesa y hoja de decisión visibles a la vez; mano paginada sin etiquetas superpuestas.</td><td class="warn">El panel real midió 1022 px de alto: sin contenedor acotado la página crecía 164–237 px; con scroll propio ya no desborda, pero el primer vistazo no muestra «Controles avanzados».</td><td>Se ven tres cartas de mano por página.</td></tr>
+      <tr><td><strong>M2 · horizontal</strong></td><td>Las dos mesas caben en 390 px de alto; la decisión vive abajo a la derecha.</td><td class="bad">Con carta de 58 px cada banda sólo muestra una fila; el resto se desplaza dentro de la banda.</td><td>Se acepta desplazamiento interno, no de página.</td></tr>
+    </table>
+  </section>
+  <section>
+    <h2>Cómo se reproduce</h2>
+    <p><code>/lab?variant=d1&amp;state=dense</code> · estados <code>initial</code>, <code>dense</code>, <code>combat</code>, <code>damage</code>, <code>hand</code>, <code>stack</code>. La ruta es experimental y no está enlazada desde la aplicación.</p>
+  </section>
+</main>
+<footer>Mesa · UX-BOARD 2.0 · capturas reales de la app; estados sintéticos construidos por el banco <code>/lab</code> (tag <code>ux-board-2.0-experiment</code>). Ninguna captura es una maqueta.</footer>
+</body>
+</html>

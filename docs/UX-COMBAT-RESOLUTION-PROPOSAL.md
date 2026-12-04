@@ -1,4 +1,15 @@
-# UX-COMBAT-RESOLUTION · propuesta técnica (no implementada)
+# UX-COMBAT-RESOLUTION · propuesta técnica
+
+<sub>Implementada en la entrega 1.0 (ver el estado al inicio); el cuerpo conserva la propuesta original.</sub>
+
+> **Estado (UX-COMBAT-RESOLUTION 1.0).** Esta propuesta se implementó como entrega
+> independiente sobre `main` `ce0511ef`: el editor vive en
+> `src/lib/components/DamageAssignment.svelte`, el contrato en
+> `src/lib/game/resolution.ts` y la evidencia por nivel (contrato / modelo /
+> acción aceptada / interacción) en `docs/UX-COMBAT-RESOLUTION.md`. RC-4 sigue
+> **pendiente de ejecución** donde no existen las fixtures canónicas del
+> generador Rust; no se declara certificada.
+
 
 > Estado: **propuesta**. No hay código, ni fixtures, ni cambios de contrato en esta
 > entrega. 1.2 cierra la *declaración*; el **reparto de daño de combate**

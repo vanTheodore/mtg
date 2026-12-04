@@ -426,10 +426,11 @@ jobs:
       CARGO_TARGET_DIR: target-phase-retained
       CARGO_BUILD_JOBS: '1'
       CARGO_INCREMENTAL: '0'
-      # `slice_as_chunks` is the only library feature the retained upstream
-      # tests use that this pinned toolchain still gates (`Vec::as_chunks` was
-      # stabilised later). It is scoped to THIS job: the productive WASM and
-      # native builds keep the two crate attributes they already had.
+      # `slice_as_chunks` is the only library feature this pinned toolchain
+      # still gates (`Vec::as_chunks` was stabilised later). Since UP-142 the
+      # productive code uses it too (`ability_utils.rs`), so the same attribute
+      # is part of `scripts/engine-cache.ts`'s base flags; this job keeps its
+      # own copy because it does not go through that script.
       RUSTFLAGS: '-Zcrate-attr=feature(if_let_guard) -Zcrate-attr=feature(let_chains) -Zcrate-attr=feature(slice_as_chunks) -Zthreads=1 -Zshare-generics -Zmir-opt-level=0'
     steps:
       - uses: actions/checkout@v4
@@ -468,13 +469,13 @@ jobs:
         run: |
           set -o pipefail
           failed=0
-          # `mesa_phase_up140` is the selection the historical-regressions
-          # workflow runs against 0.139's own modules. Its modules are not
-          # declared by any upstream root, so without this target a pin bump
-          # could leave them uncompiled until the (slower) source workflow
-          # reached them; compiling here keeps the mandatory gate honest and
-          # the feedback loop short.
-          for target in integration integration_2 integration_3 integration_4 integration_5 mesa_phase_up140; do
+          # `mesa_phase_up140` and `mesa_phase_up142` are the selections the
+          # historical-regressions workflow runs against the previous and the
+          # current pin. Their modules are not declared by any upstream root, so
+          # without these targets a pin bump could leave them uncompiled until
+          # the (slower) source workflow reached them; compiling here keeps the
+          # mandatory gate honest and the feedback loop short.
+          for target in integration integration_2 integration_3 integration_4 integration_5 mesa_phase_up140 mesa_phase_up142; do
             echo "::group::cargo test -p phase-engine --test $target --no-run"
             if ! cargo test --locked -p phase-engine --test "$target" --no-run 2>&1 | tee "/tmp/$target-build.log"; then
               # Keep going: a broken module can be shared by several roots, and

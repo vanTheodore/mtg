@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="es-419">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mesa · revisión visual 1.0</title>
+<style>{{style}}</style>
+</head>
+<body>
+<header class="top">
+  <div class="meta">
+    <span class="chip">MESA-VISUAL-REVIEW 1.0</span>
+    <span class="chip">adenda 1.1 · evidencia y dirección</span>
+    <span class="chip">30-nov-2026</span>
+    <span class="chip">rama <code>arena/7fa86d3d-mtg</code></span>
+    <span class="chip">PR #101 · Draft</span>
+  </div>
+  <h1>Mesa, a la vista: 18 estados, dos versiones, cero maquetas</h1>
+  <p class="lead">Revisión comparativa de producto entre el Mesa anterior a las iniciativas UX
+  (<code>dd531f4</code>) y el Mesa del PR #101 (<code>bcb4ecc</code>), con capturas reales de
+  Chromium de {{count-all}} estados renderizados por la aplicación, y una lectura estructural
+  del cliente oficial de Phase cuando ejecutarlo no era posible.</p>
+  <div class="meta">
+    <span class="chip ok">{{count-now}} capturas del build actual</span>
+    <span class="chip">{{count-before}} capturas del checkpoint anterior</span>
+    <span class="chip">8 viewports · 2 temas</span>
+    <span class="chip warn">sin arte de carta (red a Scryfall bloqueada)</span>
+    <span class="chip warn">cliente de Phase no ejecutado</span>
+  </div>
+</header>
+
+<main>
+
+<section>
+<h2 id="resumen">1 · Resumen ejecutivo</h2>
+
+<div class="lead-box">
+<p><strong>Tesis.</strong> El Mesa actual ha ganado <em>decisión</em> y ha perdido <em>mesa</em>. Las iniciativas
+UX-DECISION → UX-COMBAT-RESOLUTION construyeron un sistema de decisiones reconocible: un panel con
+título, una acción primaria, opciones secundarias plegadas y componentes dedicados (mulligan, atacantes,
+bloqueadores, reparto de daño). Lo que no cambió —y es la mayor parte de la pantalla— es el tablero:
+cartas sin marco legible, una mano que se pisa a sí misma, una tira de fases que en el build actual
+aparece vacía y una composición que no sobrevive por debajo de 900 px de alto ni por encima de 1600 px de ancho.</p>
+<ul>
+<li><strong>Mejora verificable:</strong> el reparto de daño pasó de una sugerencia de texto a un editor con
+aritmética explícita y confirmación (1.0 → 1.1), y la declaración de atacantes ganó lista de candidatos y
+contador. Son mejoras de capacidad, no de estética.</li>
+<li><strong>Regresión verificable:</strong> en el build actual, <code>?e2e-scenario=priority-long-stack</code>
+queda <em>injugable</em>: el aviso «Pasa el dispositivo» reaparece indefinidamente al confirmarlo, alternando el
+asiento visible (0↔1). En el checkpoint anterior el mismo escenario no pedía relevo.</li>
+<li><strong>Regresión de orientación:</strong> la tira de fases con la fase activa, visible en el checkpoint
+anterior, es ahora una barra vacía rotulada «Controles avanzados · paradas de fase».</li>
+<li><strong>Deuda que ninguna iniciativa tocó:</strong> la mano y la carta. Con el arte bloqueado, cada carta es
+un rectángulo oscuro con el texto «Sin conexión con el servicio de imágenes» dentro; la mano dibuja
+etiquetas «Disponible para jugar» que se solapan entre cartas y nombres partidos en dos líneas.</li>
+<li><strong>Geometría:</strong> a 390 px y 320 px el panel de decisión tapa el campo de batalla; a 844×390 la
+mesa desaparece de la vista; a 3840×2160 la interfaz es una franja de ~1550 px con un vacío central y texto
+de 16 px sin escalar.</li>
+</ul>
+</div>
+
+<p>El informe está organizado para que se pueda leer como una revisión de diseño y como una lista de
+trabajo. Cada afirmación tiene su captura; cada captura tiene su escena, viewport y condición de carga en la
+tabla del §3 y en la galería. Nada de lo aquí descrito se capturó con maquetas, montajes o estados
+inventados: todas las imágenes salen de la aplicación real servida en local con el motor Rust/WASM del pin.</p>
+</section>
+
+<section>
+<h2 id="metodo">2 · Método, condiciones y lo que no se pudo hacer</h2>
+
+<h3>2.1 Los dos clientes</h3>
+<table>
+<thead><tr><th>Lado</th><th>Origen</th><th>Commit</th><th>Servidor</th><th>Notas</th></tr></thead>
+<tbody>
+<tr><td>Mesa anterior</td><td><code>git archive</code> del checkpoint</td><td><code>dd531f4</code> (26-nov-2026, merge #75)</td><td><code>:5176</code></td><td>Inmediatamente anterior a UX-DECISION 1.0 (<code>296ed8c</code>), la primera de las iniciativas UX recientes.</td></tr>
+<tr><td>Mesa actual</td><td>HEAD de la rama del PR #101</td><td><code>bcb4ecc</code></td><td><code>:5173</code></td><td>CI verde 15/15 (run 47183939611).</td></tr>
+<tr><td>Phase (cliente oficial)</td><td><code>phase-rs/phase</code></td><td>pin <code>c2fbb7a</code> = 0.119.0</td><td>no ejecutado</td><td>Sin <code>cargo</code>/<code>rustc</code> ni toolchain <code>nightly-2026-04-19</code> en el sandbox; su cliente exige compilar WASM. Sustituido por lectura de código (§7).</td></tr>
+</tbody>
+</table>
+
+<p>El checkpoint «antes» no es una elección arbitraria: se escogió el último commit anterior a la primera
+iniciativa UX reciente, de modo que la comparación aísla exactamente lo que esas iniciativas cambiaron.
+Todo lo que aparece igual en los dos lados es, por definición, anterior y ajeno a ellas.</p>
+
+<h3>2.2 Igualdad de condiciones</h3>
+<ul>
+<li>Chromium propio del sandbox, <code>deviceScaleFactor: 1</code>, <code>reducedMotion: reduce</code>,
+locale <code>es-419</code>, mismo perfil de arranque y <code>localStorage</code> limpio (salvo el estado que
+la propia aplicación persiste tras cada acción fotografiada).</li>
+<li><code>prefers-color-scheme</code> claro y oscuro. En el tablero el tema oscuro es prácticamente idéntico al
+claro (la mesa es oscura por diseño); se conserva como evidencia de que no existe un tema claro real (§6).</li>
+<li><code>api.scryfall.com</code> bloqueado en ambos lados. Es la condición honesta: el arte remoto no está
+disponible sin red, y ese es justamente el estado en el que hay que decidir qué se ve.</li>
+<li><strong>Datos de carta normalizados.</strong> El cliente anterior se sirve con el <code>static/data</code>
+del repo actual (catálogo, <code>card-meta</code>, mazos, impresiones en español) para que ambos rendericen
+las mismas cartas. Sin esto, el cliente de <code>dd531f4</code> intentaba resolver «2/2 Vanilla» contra
+Scryfall y dejaba el campo vacío: una diferencia de datos, no de interfaz.</li>
+<li>Escenarios idénticos: los mismos <code>?e2e-scenario=</code> (los 23 del pin, copiados como artefacto
+gitignored), las mismas escenas de laboratorio y los mismos parámetros del fixture de estrés.</li>
+</ul>
+
+<h3>2.3 Límites declarados</h3>
+<ul>
+<li><strong>Sin arte de carta.</strong> El arte es remoto. Las capturas muestran el estado «sin conexión»; no se
+ha fabricado arte ni se ha sustituido por marcadores ajenos a la aplicación. Esto afecta a la lectura de
+legibilidad de carta y es, en sí, un hallazgo.</li>
+<li><strong>Phase no se ejecutó.</strong> No hay binario ni toolchain. Cualquier comparación con Phase en este
+informe es estructural (código y arquitectura), nunca visual (§7).</li>
+<li><strong>Estados de laboratorio.</strong> Las escenas <code>/ux?scene=</code> y <code>/stress</code> son
+fixtures de interfaz deterministas, no reglas. Se marcan como tales en cada captura y en la galería. Los
+estados de motor real son los <code>?e2e-scenario=</code> y la partida recién iniciada.</li>
+<li><strong>Un solo DPI.</strong> Todo a 1×; el escalado HiDPI queda fuera de esta revisión.</li>
+</ul>
+</section>
+
+<section>
+<h2 id="matriz">3 · Qué se comparó</h2>
+
+<p>Dieciocho escenas. Las de motor real se obtienen del propio Phase con los fixtures del pin; las de
+laboratorio son la superficie que el equipo usa para probar componentes aislados; la partida recién
+iniciada es el recorrido real de entrada (Iniciar partida → dos mulligans → relevo de asiento).</p>
+
+<table>
+<thead><tr><th>Escena</th><th>Qué muestra</th><th>Fuente</th><th>Viewports</th><th>Temas</th><th>Clientes</th></tr></thead>
+<tbody>
+{{matrix}}
+</tbody>
+</table>
+
+<p class="small">La galería completa —con filtros por cliente, viewport, tema y fuente— está en
+<code>galeria.html</code>. Las composiciones lado a lado están en <code>compare/</code>. Los PNG 1× sin
+retocar viven en <code>shots/</code>.</p>
+</section>
+
+<section>
+<h2 id="mejoras">4 · Lo que mejoró de verdad (anterior → actual)</h2>
+
+<h3>4.1 El reparto de daño pasó de sugerencia a editor</h3>
+<p>En el checkpoint anterior, la ventana de daño era un párrafo con la propuesta del motor y un botón
+(«Repartir como si no estuviera bloqueada»). En el build actual es un editor: una fila por criatura con
+−/+ y «Limpiar», una fila de arrollar separada, accesos «Mínimo letal / Resto a Jugador 2 / Limpiar
+reparto», un contador «Restante 3 de 3» y un botón «Confirmar reparto» que nace deshabilitado hasta que el
+reparto cuadra.</p>
+
+{{shot:lab-damage|1440x900|before}}
+{{shot:lab-damage|1440x900|now}}
+
+<p>Es la mejora más clara de toda la serie: la decisión deja de ser «acepta lo que dice el motor» y pasa a
+ser «decide y comprueba». También es donde aparece el defecto de diseño más fácil de arreglar: el panel
+<em>duplica</em> el mismo mensaje en dos formatos («Faltan 3 de daño por repartir» y «Restante 3 de 3») y
+el botón primario está apagado sin decir qué falta. Nueve controles para tres puntos de daño es el precio
+de haber resuelto el contrato completo antes de jerarquizar.</p>
+
+<figure>
+{{shot:lab-damage|1920x1080|now}}
+<figcaption><span class="tag now">actual</span> El mismo estado a 1920×1080. El panel mantiene el ancho y
+la mesa gana aire, pero las cartas del campo no crecen: siguen a ~110 px de ancho con el nombre partido en
+dos líneas y el coste flotando sobre el nombre.</figcaption>
+</figure>
+
+<h3>4.2 La declaración de atacantes dejó de ser un párrafo</h3>
+<p>Antes: «Elige qué criaturas atacan y a quién», un punto con «No has elegido atacantes» y el botón
+«No atacar». Había que encontrar las criaturas en la mesa y confiar en que el motor aceptaría la selección.
+Ahora: la lista de candidatas con su destino («2/2 Vanilla · 1 destino»), el contador «Atacantes 0 de 2»,
+«Más opciones 5» y la acción primaria explícita.</p>
+
+<div class="pair">
+<figure>{{shot:attackers|1440x900|before}}<figcaption><span class="tag before">anterior</span> Párrafo de ayuda y acción primaria, sin lista.</figcaption></figure>
+<figure>{{shot:attackers|1440x900|now}}<figcaption><span class="tag now">actual</span> Lista de candidatas, contador y opciones plegadas. La ayuda se solapa con el título de la lista.</figcaption></figure>
+</div>
+
+<p>La mejora es real y se nota: la decisión se puede tomar sin mirar la mesa. El precio es un panel que ya
+no cabe: el texto «Toca para elegir; el destino se elige aquí o en el campo» queda debajo de «Atacantes 0 de
+2», y el contador se corta con puntos suspensivos en el encabezado («Pr…»).</p>
+
+<h3>4.3 Un patrón de decisión consistente</h3>
+<p>Los estados de decisión comparten ahora una gramática reconocible: etiqueta de verbo (<span class="chip">ATACAR</span>,
+<span class="chip">DECIDIR</span>, <span class="chip">JUGAR</span>), título de una línea, explicación breve,
+acción primaria grande, «Más opciones N», y debajo la pila y las resoluciones. Se ve en mulligan, atacantes,
+bloqueadores, reparto de daño y decisiones obligatorias. Es la base sobre la que se puede seguir construyendo:
+no hay que inventar el contenedor de cada nueva ventana.</p>
+
+<figure>{{shot:blockers|1440x900|now}}<figcaption><span class="tag now">actual</span> Declaración de bloqueadores con el mismo patrón: verbo, título, lista y acción primaria.</figcaption></figure>
+
+<h3>4.4 La pila se puede leer</h3>
+<p>El panel de pila muestra objetos con su nombre y su controlador, un «Ver los N objetos» cuando la lista se
+recorta y, debajo, «Resoluciones N» con historial plegable. En el checkpoint anterior la pila era una fila de
+contadores; en el build actual es un objeto de consulta.</p>
+
+<h3>4.5 El vocabulario de estado</h3>
+<p>«Tu prioridad», «Esperando al motor», «Te toca decidir», «SIN PARADAS: EL AUTO-PASO DECIDE» — el cliente
+anterior ya tenía frases honestas, y el actual las conserva y las extiende («Cedes la prioridad. Phase decidirá
+el paso continuo»). El tono del producto es uno de sus activos: explica reglas sin infantilizar y no promete
+lo que el puente no expone.</p>
+</section>
+
+<section>
+<h2 id="regresiones">5 · Lo que empeoró (anterior → actual)</h2>
+
+<div class="finding p0">
+<h4>5.1 P0 · Pila larga: el relevo de asiento y el auto-paso se turnan sin fin</h4>
+<p>Con <code>?e2e-scenario=priority-long-stack</code> (10 objetos en la pila, prioridad del jugador 1) el build
+actual muestra «Pasa el dispositivo al Jugador 2». Al confirmar, el asiento visible cambia y —a diferencia de lo
+que parecía en la primera pasada— <strong>el aviso no reaparece por sí solo: lo vuelve a armar un auto-paso</strong>.
+Medido en el DOM, cada confirmación incrementa la revisión y el contador de auto-pasos:</p>
+<pre class="mono">confirmar 1 → viewer 1 · revision 3 · auto-passes 1
+confirmar 2 → viewer 0 · revision 6 · auto-passes 2
+confirmar 3 → viewer 1 · revision 7 · auto-passes 3
+confirmar 4 → viewer 0 · revision 8 · auto-passes 4</pre>
+<p>La causa está en el código y es deliberada: al despachar con un ancla de prioridad, si la respuesta cambia
+de asiento, <code>session.svelte.ts</code> marca <code>automaticHandoffViewer = reply.viewer</code> para no
+enseñar jamás la mano del otro asiento, y <code>needsHandoff</code> devuelve <code>true</code> mientras ese
+valor coincida. Como el auto-paso sólo corre cuando <code>!needsHandoff</code>, cada confirmación habilita un
+auto-paso, ese auto-paso cede la prioridad al otro asiento y vuelve a exigir relevo. En <code>dd531f4</code>
+la comprobación era otra: no existía la regla de <code>automaticHandoffViewer</code> y había una salida por
+<code>autoPassPending</code>, de modo que el mismo escenario no pedía relevo.</p>
+<p><strong>Clasificación.</strong> No es un escenario roto: el estado es legítimo del motor y el checkpoint
+anterior lo jugaba. No es un modal roto: cada confirmación hace lo que promete. Es un <em>defecto de
+interacción</em> entre una política de privacidad (relevo por cambio de asiento automático) y una política de
+automatización (auto-paso de ventanas sin acciones): juntas convierten una resolución automática de la pila en
+un ritual de pasar el dispositivo. Se observa en este escenario con el ajuste por defecto; no se ha observado
+en la partida real ni en los otros ocho fixtures, y así se declara.</p>
+<p class="why">Arreglo sin tocar la privacidad: que el auto-paso no dispare relevo (no hay información privada
+nueva que mostrar), o que el relevo agrupe todas las cesiones automáticas pendientes y muestre progreso de la
+pila. Criterio de aceptación: confirmar una vez deja la mesa operable y el contador de pila avanza.</p>
+</div>
+
+<figure>{{shot:stack-large|1440x900|now}}<figcaption><span class="tag bad">actual</span> El aviso de relevo sobre la pila de 10 objetos. Detrás se adivinan «Pila 10», «Ver los 10 objetos» y «Resoluciones 1»; la mesa no es alcanzable.</figcaption></figure>
+<figure>{{shot:stack-large|1440x900|before}}<figcaption><span class="tag before">anterior</span> El mismo escenario en <code>dd531f4</code>: sin aviso de relevo; la pila se lee y la mesa se puede operar.</figcaption></figure>
+
+<div class="finding p1">
+<h4>5.2 P1 · La tira de fases desapareció de la vista</h4>
+<p>En el tablero anterior, una fila de fases con la fase activa resaltada (<code>Enderezar · Mantener · Robar ·
+Principal · Combate · Atacar · Bloquear · Daño · Fin combate · Principal 2 · Final · Limpieza</code>) permitía
+saber en qué paso estaba la partida y marcar paradas. En el build actual esa fila se sustituye por una barra
+vacía rotulada «Controles avanzados · paradas de fase»: el control existe, pero ya no informa.</p>
+<p class="why">La orientación temporal es lo primero que se pierde al jugar contra uno mismo en un cliente
+hot-seat. Es una regresión de información, no de estilo, y arreglarla es barato.</p>
+</div>
+
+<div class="pair">
+<figure>{{shot:board|1440x900|before}}<figcaption><span class="tag before">anterior</span> Fases visibles bajo la barra del jugador 2, con «Principal» resaltada.</figcaption></figure>
+<figure>{{shot:board|1440x900|now}}<figcaption><span class="tag bad">actual</span> «Controles avanzados · paradas de fase» como barra vacía; el panel de decisión trunca el texto.</figcaption></figure>
+</div>
+
+<div class="finding p1">
+<h4>5.3 P1 · El panel de decisión trunca justo donde explica</h4>
+<p>En el tablero actual, el encabezado del panel corta el contexto («…Jugador 1 · <em>Priorid…</em>») y el
+cuerpo corta la frase («Cedes la prioridad. Phase decidirá el paso continua; una sola sesión no garantiza un…»).
+En el checkpoint anterior el mismo panel muestra el párrafo completo. La causa visible es de altura: el panel
+ganó «Más opciones» y la pila, y el bloque de texto no creció con él.</p>
+</div>
+
+<div class="finding p2">
+<h4>5.4 P2 · La ayuda se solapa con la lista nueva</h4>
+<p>En atacantes, el párrafo de ayuda se dibuja por debajo del título de la lista («Atacantes 0 de 2» y
+«Toca para elegir…» ocupan el mismo espacio). Es un defecto de flujo, no de datos: la lista nueva se insertó
+en un contenedor que no reserva altura.</p>
+</div>
+</section>
+
+<section>
+<h2 id="sin-cambios">6 · Lo que no cambió (y es la mayor parte de la pantalla)</h2>
+
+<h3>6.1 La carta sin arte: qué es la red y qué es diseño</h3>
+<p><strong>Primero, la parte que no es un defecto.</strong> El arte de carta es remoto: con
+<code>api.scryfall.com</code> y <code>cards.scryfall.io</code> inalcanzables, la aplicación se queda sin imagen y
+lo dice. Un hueco sin ilustración es la degradación offline esperada, no un defecto estético de todas las
+partidas, y así queda etiquetado en toda la evidencia.</p>
+<p><strong>Lo que sí es diseño</strong> es <em>cómo</em> se degrada, y eso se ve con o sin red:</p>
+<ul>
+<li>el mensaje de red se imprime <em>dentro</em> de cada carta, repetido en toda la mesa, en el lugar donde iría
+el texto de reglas;</li>
+<li>no hay marco por color, ni línea de tipo, ni texto de reglas, ni P/T legible: la información existe en el
+motor y no se muestra;</li>
+<li>el nombre se parte en dos líneas y el chip de coste se dibuja encima, hasta tapar el botón «Ampliar» (25×25 px,
+con <code>pointer-events: none</code> hasta el <em>hover</em>);</li>
+<li>el visor dedica 320×440 px a la caja vacía y deja la información útil en una columna lateral.</li>
+</ul>
+<p>La referencia oficial resuelve exactamente esto con una pieza que ya existía en el pin integrado:
+<code>CardArtFallback</code> (Phase 0.119.0 y 0.140.0), una ficha de degradación con variantes
+(<code>artCrop</code>, <code>fullCard</code>, <code>preview</code>, <code>peek</code>), borde derivado del color,
+nombre como encabezado y texto oracle cuando el motor lo conoce. Mesa no tiene equivalente: su fallback es un
+mensaje de error.</p>
+
+{{shot:inspect|1440x900|now}}
+
+<p class="small">El visor sí funciona (se abre desde la mano con ratón y desde la bandeja en móvil) y ofrece
+acciones legales («Jugar tierra: Plains»), lo que es una buena idea. Lo que falta es la carta y la ficha de
+degradación.</p>
+
+<h3>6.2 La mano se pisa</h3>
+<p>El abanico de la mano dibuja las etiquetas «Disponible para jugar» sobre las cartas vecinas, corta los
+nombres («Savan nah L ions») y repite el mensaje de imagen en cada carta. Es idéntico en los dos lados de la
+comparación: no es una regresión, es una deuda que las iniciativas UX no abordaron y que aparece en la
+primera pantalla que ve un jugador.</p>
+
+<figure>{{shot:stress-hand-large|1440x900|now}}<figcaption><span class="tag">fixture</span> Con 15 cartas el abanico se vuelve ilegible: sólo se leen fragmentos de nombre. Página de pruebas (tema claro del fixture), no producto, pero usa el mismo componente de mano.</figcaption></figure>
+
+<h3>6.3 La entrada no se tocó</h3>
+<p>La pantalla de entrada es idéntica en los dos commits: un formulario de 570 px a la izquierda, el 60 % de la
+pantalla como arte de arena, «Semilla 42» al descubierto y dos llamadas a la acción que compiten (marrón
+«Aprender a jugar» y marrón «Iniciar partida», mientras el resto del producto usa el teal como acento). El
+constructor de mazos se despliega dentro de la misma columna, por debajo del pliegue: a 1440×900 la página mide
+1229 px de alto y hay que desplazarse para llegar a él.</p>
+
+<div class="pair">
+<figure>{{shot:start|1440x900|before}}<figcaption><span class="tag before">anterior</span> Entrada, 1440×900.</figcaption></figure>
+<figure>{{shot:start|1440x900|now}}<figcaption><span class="tag now">actual</span> Idéntica píxel a píxel. No es un defecto de la comparación: es el alcance de las iniciativas.</figcaption></figure>
+</div>
+
+{{shot:decks|1440x900|now}}
+
+<h3>6.4 Los visores de zona</h3>
+<p>El visor de cementerio abre un modal de ~970×250 px para una sola carta de 85 px, con un velo que apaga la
+mesa casi por completo y un texto de ayuda que ocupa más que el contenido. Reproduce el patrón de Phase
+(<code>zone/ZoneViewer</code> como <code>&lt;dialog&gt;</code>) pero sin adaptar el tamaño al contenido.</p>
+
+{{shot:graveyard|1440x900|now}}
+</section>
+
+<section>
+<h2 id="geometria">7 · Geometría: dónde se rompe la mesa</h2>
+
+<p>Las ocho resoluciones de la matriz cuentan la misma historia desde ángulos distintos: la aplicación está
+diseñada para una ventana de escritorio de 1440×900 y no negocia.</p>
+
+<table>
+<thead><tr><th>Viewport</th><th>Qué ocurre</th><th>Severidad</th></tr></thead>
+<tbody>
+<tr><td>3840×2160</td><td>Columna de contenido de ~1550 px centrada, tipografía a 16 px sin escalar, vacío central de más de 900 px de alto y la mano anclada al borde inferior. Legible sólo de cerca.</td><td><span class="chip bad">alta</span></td></tr>
+<tr><td>2560×1440</td><td>Mismo patrón, menos acusado: la mesa no aprovecha el ancho y las cartas no crecen.</td><td><span class="chip warn">media</span></td></tr>
+<tr><td>1920×1080</td><td>Correcto: es el tamaño para el que está pensada la composición.</td><td><span class="chip ok">ok</span></td></tr>
+<tr><td>1440×900</td><td>Correcto, al límite: el laboratorio corta el campo del jugador 1 por abajo y la mano queda fuera de la vista.</td><td><span class="chip warn">media</span></td></tr>
+<tr><td>844×390</td><td>La mesa no se ve: sólo el panel de decisión, la pila y la barra «Mano 7». El campo de batalla queda fuera del viewport.</td><td><span class="chip bad">alta</span></td></tr>
+<tr><td>768×1024</td><td>Se apila como en móvil; el panel de decisión ocupa la mitad inferior.</td><td><span class="chip warn">media</span></td></tr>
+<tr><td>390×844</td><td>El panel de decisión tapa el campo de batalla del jugador 1; la ayuda se solapa con otros rótulos; el encabezado del motor se corta con puntos suspensivos.</td><td><span class="chip bad">alta</span></td></tr>
+<tr><td>320×844</td><td>Dos zonas quedan detrás del panel; el texto de ayuda de la barra inferior se cuela bajo los rótulos «Tu prioridad / Principal 1 / SIN PARADAS».</td><td><span class="chip bad">alta</span></td></tr>
+</tbody>
+</table>
+
+<div class="pair">
+<figure>{{shot:board|390x844|now}}<figcaption>390×844: el panel de decisión vive en medio de la pantalla, sobre la mesa.</figcaption></figure>
+<figure>{{shot:board|320x844|now}}<figcaption>320×844: el campo del jugador 1 desaparece detrás del panel y las barras inferiores se solapan.</figcaption></figure>
+</div>
+
+<figure>{{shot:board|3840x2160|now}}<figcaption>3840×2160 a escala 1×: el contenido ocupa una franja central; la mesa es un vacío y la mano, una tira al pie.</figcaption></figure>
+
+<figure>{{shot:board|1440x900-dark|now}}<figcaption>Tema oscuro en el tablero: idéntico al claro salvo el velo de los modales. No hay tema claro real; la única superficie clara es la entrada.</figcaption></figure>
+</section>
+
+<section>
+<h2 id="phase">8 · Phase como referencia: pin integrado y evolución 0.140.0</h2>
+
+<p><strong>Declaración de método.</strong> La referencia principal es el <strong>pin integrado de Mesa</strong>
+—<code>c2fbb7a</code>, 0.119.0—, porque es exactamente el motor y el contrato que Mesa sirve hoy. El commit
+<code>37c8625b</code> (0.140.0) se estudia como <em>evolución</em>: sirve para saber hacia dónde va el cliente
+oficial, no para sustituir la referencia. Ninguna afirmación visual de este informe se apoya en Phase: no se
+pudo ejecutar.</p>
+
+<h3>8.1 Los cuatro intentos de ejecutar el cliente oficial</h3>
+<table>
+<thead><tr><th>Vía</th><th>Resultado</th><th>Conclusión</th></tr></thead>
+<tbody>
+<tr><td>Releases de GitHub</td><td>Los assets son <code>phase-server-slim-*</code> (servidor) y sus firmas; ninguna build del cliente web.</td><td>No hay UI precompilada publicada.</td></tr>
+<tr><td>Artifacts de Actions</td><td>3.687 artifacts, incluidos <code>github-pages</code> (66 MB), <code>wasm</code> y <code>preview-server-*</code>. La descarga redirige a <code>productionresultssa*.blob.core.windows.net</code>, host sin salida en este entorno (<code>EOF</code>).</td><td>El artefacto existe, pero no es descargable desde aquí.</td></tr>
+<tr><td>npm</td><td><code>@phase-rs/client</code>, <code>phase-client</code>, <code>@phase-rs/web</code>, <code>phase-engine</code> → 404.</td><td>No hay paquete de cliente.</td></tr>
+<tr><td>Fuente (codeload)</td><td>Descarga correcta del árbol 0.140.0 (162 MB). El cliente importa <code>@wasm/engine</code>, generado por wasm-bindgen con <code>nightly-2026-11-19</code> y objetivo <code>wasm32-unknown-unknown</code>.</td><td>Compilar exige toolchain Rust: no disponible en el sandbox.</td></tr>
+</tbody>
+</table>
+<p>Conclusión honesta: <strong>la comparación visual con Phase sigue pendiente</strong> y no bloquea el roadmap.
+Receta para cerrarla cuando haya CI: un workflow en un repositorio propio que haga checkout del pin, instale el
+toolchain, compile <code>client</code> (<code>pnpm i &amp;&amp; pnpm build</code>) y publique <code>dist</code> en
+una rama del mismo repositorio; ese contenido sí se puede traer por <code>codeload.github.com</code> y servir en
+local con las mismas capturas de esta revisión.</p>
+
+<h3>8.2 Qué cambia entre 0.119.0 y 0.140.0 (y qué no)</h3>
+<p>789 commits entre los dos pines; el árbol pasa de 5.760 a 7.262 archivos. En <code>client/src</code> aparecen
+84 archivos nuevos no de prueba, concentrados en tres frentes:</p>
+<table>
+<thead><tr><th>Frente</th><th>Archivos nuevos (muestra)</th><th>Lectura</th></tr></thead>
+<tbody>
+<tr><td>Animación y feedback</td><td><code>animation/choreography/</code> (13): <code>spellCast</code>, <code>damageDealt</code>, <code>destruction</code>, <code>groupedDamageFlurry</code>, <code>turnStarted</code>, <code>zoneChanged</code>; <code>dice3d/</code>, <code>cardVfx/</code>, <code>attackLunge</code></td><td>El cliente oficial invierte en <em>ver</em> lo que el motor hizo: cada transición tiene una coreografía propia.</td></tr>
+<tr><td>Red y formatos</td><td><code>adapter/state-codec-runtime</code>, <code>p2p-seat-assignment</code>, <code>p2pDraftHost/Backup</code>, <code>draft-compatibility</code>, <code>sleeve-input</code></td><td>Multijugador P2P, draft y espectador: superficie que Mesa no tiene por diseño (hot-seat).</td></tr>
+<tr><td>Tablero</td><td><code>board/ActionRailStatusRow</code>, <code>card/SleevePicker</code>, <code>contest/StaringStage</code></td><td>Se refina el «rail de acciones» y la personalización; no cambia la arquitectura de mesa.</td></tr>
+</tbody>
+</table>
+<p>Lo importante para Mesa es lo que <em>ya estaba</em> en el pin integrado y sigue estando en 0.140.0, porque
+responde a tres de los defectos principales de esta revisión:</p>
+<table>
+<thead><tr><th>Problema de Mesa</th><th>Pieza de Phase (0.119.0 y 0.140.0)</th><th>Concepto</th></tr></thead>
+<tbody>
+<tr><td>Carta sin arte = caja vacía</td><td><code>card/CardArtFallback</code></td><td>Ficha de degradación con variantes (<code>artCrop</code>, <code>fullCard</code>, <code>preview</code>, <code>peek</code>), borde por color, nombre y texto oracle.</td></tr>
+<tr><td>Permanentes que no caben</td><td><code>board/BattlefieldRow</code> + <code>BattlefieldZoneOverflow</code> + <code>GroupedPermanent</code></td><td>Filas por zona con desbordamiento agrupado y preferencia de colapso, en lugar de un campo que crece.</td></tr>
+<tr><td>Móvil apaisado sin mesa</td><td><code>SHORT_LANDSCAPE_QUERY</code> + <code>board/CompactStrip</code> + <code>hand/MobileHandDrawer</code></td><td>Modo compacto explícito para <code>max-height: 500px</code> en apaisado y mano como cajón.</td></tr>
+</tbody>
+</table>
+<p>La conclusión de dirección es la contraria a «copiar el aspecto»: el cliente oficial y Mesa comparten
+problemas de mesa y Phase los ha resuelto con <em>piezas con nombre</em>. Adoptar esos conceptos —ficha de
+degradación, filas con desbordamiento, modo compacto— es más útil que imitar su estética.</p>
+</section>
+
+<section>
+<h2 id="sanidad">9 · Sanidad de los hallazgos: qué se verificó y qué se corrigió</h2>
+<p>Esta adenda revisa los hallazgos de 1.0 con tres preguntas: ¿es reproducible?, ¿es del producto o del
+escenario?, ¿persiste con arte?</p>
+<table>
+<thead><tr><th>Hallazgo</th><th>Verificación en 1.1</th><th>Estado</th></tr></thead>
+<tbody>
+<tr><td>Bucle de relevo en <code>priority-long-stack</code></td><td>4 confirmaciones medidas: <code>revision</code> 3→6→7→8, <code>auto-passes</code> 1→2→3→4, <code>viewer</code> 1↔0. Causa localizada en <code>automaticHandoffViewer</code> + auto-paso. En <code>dd531f4</code> no existe esa regla.</td><td><span class="chip warn">reclasificado</span> de «estado injugable» a «defecto de interacción auto-paso × privacidad», reproducible y localizado; no generalizado.</td></tr>
+<tr><td>Tira de fases vacía</td><td>Comparación directa de las dos capturas del tablero; en el checkpoint anterior las fases están presentes con la activa resaltada.</td><td><span class="chip bad">confirmado</span></td></tr>
+<tr><td>Panel de decisión trunco</td><td>Visible en tablero, atacantes, bloqueadores y decisiones.</td><td><span class="chip bad">confirmado</span></td></tr>
+<tr><td>Carta «caja vacía»</td><td>Depende de la red: sin arte no hay ilustración. Lo que persiste es la falta de marco, texto, P/T y ficha de degradación.</td><td><span class="chip warn">reformulado</span> separando degradación offline de defecto de diseño.</td></tr>
+<tr><td>«Ampliar» inalcanzable</td><td>25×25 px, <code>pointer-events: none</code> hasta <em>hover</em>, centro cubierto por el chip de coste (<code>SPAN.fallback-cost</code>).</td><td><span class="chip bad">confirmado</span> · objetivo de 1.1: <strong>44 px</strong> y acceso sin hover.</td></tr>
+<tr><td>Mano ilegible</td><td>Etiquetas superpuestas y nombres partidos en los dos clientes, con y sin ventana de decisión de por medio.</td><td><span class="chip bad">confirmado</span> (independiente del arte)</td></tr>
+<tr><td>Geometría 390/320/844×390/4K</td><td>Capturas propias en cada tamaño.</td><td><span class="chip bad">confirmado</span></td></tr>
+<tr><td>Falta de arte real en la evidencia</td><td>Scryfall inalcanzable; caché preparada y vacía (§14).</td><td><span class="chip">límite declarado</span></td></tr>
+</tbody>
+</table>
+</section>
+
+<h2 id="jugador">9 · Lectura como jugador: ¿se puede jugar?</h2>
+
+<p>El recorrido real de una partida en el build actual, con las capturas delante:</p>
+<ol>
+<li><strong>Entrada.</strong> Se elige formato y semilla, se pulsa «Iniciar partida». La pantalla no explica qué
+cambia entre los tres formatos más allá de una línea; la semilla está expuesta sin contexto.</li>
+<li><strong>Mulligan.</strong> Ventana clara: «Puedes conservar esta mano de siete cartas o hacer mulligan»,
+con «Conservar mano» primaria. Bien resuelto. Pero la etiqueta cambia según el asiento: al jugador 1 se le
+ofrece «Conservar mano» y al 2 «Estoy listo» para la misma acción, y ese segundo rótulo se confunde con el del
+relevo de dispositivo, que usa exactamente el mismo texto.</li>
+<li><strong>Relevo.</strong> Modal a pantalla completa con velo: «Pasa el dispositivo al Jugador 1». Correcto
+conceptualmente; en la práctica se interpone entre el jugador y la mesa en cada cambio de asiento, y en pila
+larga se vuelve un bucle (§5.1).</li>
+<li><strong>Mesa.</strong> Dos campos vacíos de 200 px cada uno, la barra de asiento, la tira de fases vacía y
+la mano. La mano no se puede leer: los nombres se parten, las etiquetas se pisan y el mensaje de imagen
+repetido ocupa el centro de cada carta.</li>
+<li><strong>Decisión.</strong> El panel derecho es lo mejor del producto: explica qué pasa, ofrece una acción
+primaria y esconde el resto. Salvo cuando trunca el texto (§5.3).</li>
+<li><strong>Combate.</strong> Declaración de atacantes y bloqueadores con lista y contador: se puede jugar sin
+mirar la mesa. El reparto de daño es un editor de verdad (§4.1).</li>
+<li><strong>Consulta.</strong> Pila y resoluciones se leen; el cementerio abre un modal sobredimensionado y
+oscurece la mesa; el visor de carta no muestra una carta (§6.1, §6.4).</li>
+</ol>
+
+<blockquote>Como jugador, puedo completar una partida: el motor decide, las decisiones se entienden y el
+combate se resuelve. Lo que no puedo es <em>leer la mesa de un vistazo</em>, que es exactamente lo que hace un
+jugador entre decisión y decisión.</blockquote>
+
+<p>Como diseñador de producto, el diagnóstico es el inverso al que sugiere el historial de commits: las
+iniciativas UX han resuelto bien la <em>ventana modal de decisión</em> y han dejado sin tocar la
+<em>superficie permanente</em>. La siguiente inversión debería ser mesa, carta y mano, no una séptima ventana.</p>
+</section>
+
+<section>
+<h2 id="funciona">10 · Lo que ya funciona y no hay que tocar</h2>
+
+<div class="cards">
+<div class="card"><h4>Patrón de decisión</h4><p>Verbo + título + explicación + primaria + «Más opciones». Consistente en mulligan, atacantes, bloqueadores, daño y decisiones. No rediseñar: extender.</p></div>
+<div class="card"><h4>Editor de reparto de daño (1.1)</h4><p>Aritmética explícita, arrollar separado, mínimo letal, restante y confirmación. Sólo falta microcopy y jerarquía.</p></div>
+<div class="card"><h4>Barra de asiento</h4><p>Vidas, mano, biblioteca, cementerio, exilio y maná por asiento, con el activo resaltado. Clara y compacta.</p></div>
+<div class="card"><h4>Pila y resoluciones</h4><p>Objetos con controlador, «Ver los N objetos», historial plegable. Legible incluso con 10 objetos.</p></div>
+<div class="card"><h4>Vocabulario de estado</h4><p>«Tu prioridad», «Esperando al motor», «Te toca decidir», «SIN PARADAS: EL AUTO-PASO DECIDE». Honesto y útil.</p></div>
+<div class="card"><h4>Mano móvil como bandeja</h4><p>«Mano 7 · Toca para abrir la mano» ahorra el 20 % de la pantalla en teléfono. Buena idea; falta que la mesa quepa.</p></div>
+<div class="card"><h4>Onboarding</h4><p>«¿Primera vez con Magic?» con lección guiada de diez minutos y el copy que explica qué hace Phase. Es el mejor texto del producto.</p></div>
+<div class="card"><h4>Honestidad del puente</h4><p>«El puente WASM todavía no expone la validación de mazo de Phase». Decir lo que no se puede hacer es una decisión de diseño, no una disculpa.</p></div>
+</div>
+</section>
+
+<section>
+<h2 id="ranking">11 · Ranking: las diez mejoras de mayor impacto</h2>
+
+<p>Orden por impacto sobre la experiencia de juego dividido por esfuerzo estimado, con el criterio de
+aceptación que permitiría verificarlas con capturas y pruebas, no con opiniones.</p>
+
+<ol class="rank">
+<li><strong>Arreglar el bucle de relevo en pila larga</strong> <span class="chip bad">P0</span> · esfuerzo S/M.
+Reproducir <code>priority-long-stack</code>, instrumentar <code>session.needsHandoff</code> y garantizar que
+confirmar el relevo no rearma la condición. <em>Aceptación:</em> el escenario alcanza la mesa en una sola
+confirmación, con prueba e2e que falle si <code>.handoff</code> reaparece.</li>
+
+<li><strong>Devolver la tira de fases con la fase activa</strong> <span class="chip warn">P1</span> · S.
+Sustituir la barra vacía por el rail anterior (o una versión compacta) con fase actual y paradas marcables.
+<em>Aceptación:</em> en el tablero se ve la fase activa en todo momento y se puede marcar una parada en dos
+toques; el rail no ocupa más de 32 px.</li>
+
+<li><strong>Panel de decisión sin truncar</strong> <span class="chip warn">P1</span> · S.
+Altura elástica, título a dos líneas como máximo y el «por qué» completo con despliegue. <em>Aceptación:</em>
+ningún texto del panel termina en «…» salvo los plegados; medido con <code>scrollHeight ≤ clientHeight</code>
+en los 8 viewports.</li>
+
+<li><strong>Ficha de degradación y marco legible</strong> <span class="chip bad">P1</span> · M.
+Frame por color, coste arriba a la derecha, línea de tipo, texto de reglas (con la impresión en español que ya
+existe) y P/T; el aviso de red se sustituye por una ficha de degradación con nombre, texto y borde por color
+(concepto <code>CardArtFallback</code> de Phase, §8.2). <em>Aceptación:</em> una carta sin imagen sigue mostrando
+nombre completo, coste, tipo, texto y P/T; cero solapamientos en 8 viewports.</li>
+
+<li><strong>Mano con carriles</strong> <span class="chip bad">P1</span> · M.
+Cartas con solape controlado, nombre en una línea con <em>tooltip</em>, etiqueta de disponibilidad sólo en la
+carta enfocada y sin repetir el mensaje de red. <em>Aceptación:</em> con 3 y con 15 cartas no se solapa ninguna
+etiqueta; el nombre es legible en todas.</li>
+
+<li><strong>Herramientas de carta alcanzables sin hover</strong> <span class="chip warn">P1</span> · S.
+Hoy el botón «Ampliar» mide 25×25 px, sólo acepta puntero tras <em>hover</em> y su centro está cubierto por el
+chip de coste (<code>elementFromPoint</code> devuelve <code>SPAN.fallback-cost</code>). <em>Aceptación:</em>
+superficie táctil de <strong>44×44 px</strong>, visible y accionable sin <em>hover</em>, hit-test sobre el propio
+botón en los 8 viewports.</li>
+
+<li><strong>Responsive de mesa, no de paneles</strong> <span class="chip bad">P1</span> · L.
+Por debajo de 900 px de ancho, la mesa es el contenido y los paneles van a bandejas: decisión inferior
+colapsable, pila como contador expandible. <em>Aceptación:</em> a 390×844 y 844×390 ambos campos son visibles
+sin desplazarse y sin quedar tapados; el panel puede colapsarse a una línea.</li>
+
+<li><strong>Escalado en pantallas grandes</strong> <span class="chip warn">P2</span> · M.
+Escalar la UI con <code>clamp()</code> y densidad por viewport en lugar de una columna fija de 1440; cartas
+proporcionales al alto. <em>Aceptación:</em> a 2560 y 3840 el tamaño de carta crece con el viewport y desaparece
+el vacío central; el texto se mantiene ≥16 px equivalentes.</li>
+
+<li><strong>Visores de zona y de carta coherentes</strong> <span class="chip warn">P2</span> · S.
+Ancho según contenido, velo moderado (la mesa debe seguir legible), cierre con <kbd>Esc</kbd> y acciones
+legales dentro del visor. <em>Aceptación:</em> un cementerio con una carta no genera un modal de 970 px.</li>
+
+<li><strong>Entrada con jerarquía y constructor como pantalla</strong> <span class="chip warn">P2</span> · M.
+Una sola acción primaria, semilla detrás de «Avanzado», constructor en su propia vista y coherencia cromática
+con el tablero. <em>Aceptación:</em> primer clic sin desplazamiento; una sola CTA compitiendo; ratio de vacío
+&lt; 30 % a 1440.</li>
+</ol>
+
+<p class="small">Mención aparte, transversal: <strong>diseñar el estado sin conexión</strong>. Hoy el fallo de red
+se imprime dentro de cada carta; debería ser un aviso de una línea con reintento y una degradación de carta
+pensada. Está incluido en las mejoras 4 y 5.</p>
+</section>
+
+<section>
+<h2 id="roadmap">12 · Roadmap revisado</h2>
+
+<p>La propuesta sigue el principio que la propia serie UX ya practica: cada fase debe poder verificarse con
+pruebas y con capturas, y ninguna debe empeorar la geometría existente. Los entregables son de producto, no
+de documentación.</p>
+
+<h3>Fase 0 · Sanear la mesa (1–3 días)</h3>
+<ul>
+<li>Bucle de relevo (§5.1): prueba que reproduce, corrección, e2e de no reaparición.</li>
+<li>Tira de fases y panel de decisión sin truncar (§5.2, §5.3).</li>
+<li>Herramientas de carta ≥32 px y sin <em>hover</em> obligatorio (§11.6).</li>
+<li>Microcopy del reparto de daño: un solo contador, el botón primario explica qué falta.</li>
+</ul>
+
+<h3>Fase 1 · La carta y la mano (1–2 semanas)</h3>
+<ul>
+<li>Marco de carta completo con o sin arte, texto de reglas en español desde <code>impressions</code> y coste
+fuera del área de hit.</li>
+<li>Mano por carriles con nombres legibles y sin etiquetas repetidas; misma solución para la bandeja móvil.</li>
+<li>Visores de carta y zona redimensionados al contenido, con la mesa aún visible.</li>
+</ul>
+
+<h3>Fase 2 · Geometría real (2–4 semanas)</h3>
+<ul>
+<li>Composición «mesa primero» por debajo de 900 px de ancho, con la decisión como bandeja.</li>
+<li>Escalado 2560/3840 con densidad y cartas proporcionales; verificación en los 8 viewports de esta revisión.</li>
+<li>Entrada y constructor como superficies propias.</li>
+</ul>
+
+<h3>Fase 3 · Paridad declarada (abierta)</h3>
+<ul>
+<li>Ejecutar Phase 0.119.0 (o 0.140.0 en una rama aparte, nunca mezclada con el pin) y completar la comparación
+visual pendiente (§10.3).</li>
+<li>Decidir si Mesa adopta una capa de viewmodel y un registro de esperas como los de Phase, antes de añadir
+pantallas nuevas (draft, torneo, replay).</li>
+</ul>
+
+<h3>Riesgos</h3>
+<ul>
+<li><strong>Las pruebas actuales fijan la geometría.</strong> <code>arena-quality-gate</code> y las suites de
+alcanzabilidad afirman medidas concretas; cualquier cambio de carta o de panel las toca. Debe hacerse con la
+misma disciplina que UX-COMBAT-RESOLUTION: contrato primero, escena después, evidencia al final.</li>
+<li><strong>El contrato del pin manda.</strong> Ninguna mejora visual puede inventar reglas ni ocultar estados
+legales; el editor de daño es el ejemplo a imitar: enseña el contrato, no lo reinterpreta.</li>
+<li><strong>No tocar Phase.</strong> El cliente oficial se lee, no se parchea; cualquier divergencia se declara.</li>
+</ul>
+</section>
+
+<section>
+<h2 id="anexo">13 · Anexo: reproducir, inventario y deuda</h2>
+
+<h3>13.1 Reproducir</h3>
+<pre class="mono"># anterior (checkpoint)
+git archive dd531f4 | tar -x -C /home/user/before
+cd /home/user/before &amp;&amp; bun install &amp;&amp; bun --bun node_modules/vite/bin/vite.js dev --host 0.0.0.0 --port 5176
+# actual
+cd /home/user/mtg &amp;&amp; bun run dev --port 5173
+# capturas + composiciones + informe
+CLIENT=now bun run scripts/visual-review/capture.mjs
+CLIENT=before PROFILE=control bun run scripts/visual-review/capture.mjs
+bun run scripts/visual-review/compose.mjs
+bun run scripts/visual-review/build.mjs</pre>
+
+<h3>13.2 Inventario</h3>
+<ul>
+<li><code>shots/now</code> — {{count-now}} PNG 1×, build <code>bcb4ecc</code>.</li>
+<li><code>shots/before</code> — {{count-before}} PNG 1×, checkpoint <code>dd531f4</code> (perfil de control: 1440×900, 390×844 y 3840×2160 del tablero).</li>
+<li><code>compare/</code> — 6 composiciones lado a lado con cabecera y pie generados (contenido al 80 %).</li>
+<li><code>thumbs/</code> — miniaturas WebP 1200 px para la galería y este informe (imágenes embebidas).</li>
+<li><code>capture-now.json</code>, <code>capture-before.json</code> — metadatos por captura: viewport, tema, fuente de estado, <code>data-waiting</code>, número de cartas, diálogos abiertos, si se descartó el relevo, texto visible.</li>
+<li><code>galeria.html</code> — navegador de las {{count-all}} capturas con filtros.</li>
+</ul>
+
+<h3>13.3 Deuda de esta revisión</h3>
+<ul>
+<li>Sin arte real de carta: el juicio sobre legibilidad de carta se limita al estado sin conexión.</li>
+<li>Sin capturas de Phase: la comparación con el cliente oficial queda en arquitectura (§8).</li>
+<li>Un solo DPI y un solo motor de render (Chromium); Safari/Firefox no se probaron.</li>
+<li>Los estados de combate con arrollar y planeswalker provienen del laboratorio (<code>/ux?scene=damage</code>),
+no de un fixture de motor del pin: el escenario equivalente no existe en <code>static/e2e-scenarios</code>.</li>
+<li>En el build actual, las cartas de la mano no publican <code>data-card-id</code> (el cliente anterior sí lo
+hacía: 7 nodos frente a 0 en el mismo estado). Las pruebas pasan porque usan otros selectores, pero es una
+pérdida de instrumentación que conviene revisar.</li>
+</ul>
+
+<h3>13.4 Qué miraría a continuación</h3>
+<ul>
+<li>Repetir esta matriz con arte real (red a Scryfall permitida) para medir la legibilidad de carta con
+imágenes: es la variable que falta y la que más cambia la percepción.</li>
+<li>Añadir a la matriz los estados de daño con planeswalker y multi-bloqueo desde fixtures de motor (hoy sólo
+existen en la CI), para que la revisión no dependa del laboratorio.</li>
+<li>Ejecutar Phase y cerrar la comparación visual con su cliente en los mismos cuatro viewports.</li>
+</ul>
+</section>
+
+<section>
+<h2 id="arte">14 · Caché local de arte real: qué se puede y qué no</h2>
+
+<p><strong>Veredicto.</strong> La caché es construible y está construida; lo que este entorno no puede es
+<em>llenarla</em>. Scryfall no es alcanzable desde el sandbox (sólo hay salida a GitHub, npm y PyPI), y ni el
+repositorio de Mesa ni el de Phase contienen ilustraciones de carta: Phase publica arte de <em>arenas</em>
+(<code>client/public/battlefield/*.webp</code>), no de cartas. Por tanto:</p>
+<ul>
+<li>las capturas de esta entrega siguen siendo <strong>offline</strong> y así están etiquetadas;</li>
+<li>no se ha añadido ninguna «selección con arte» porque no había arte real que añadir, y no se ha fabricado
+ninguno;</li>
+<li>el mecanismo queda listo para que la misma matriz se repita con arte en cuanto haya red o se importen
+imágenes propias.</li>
+</ul>
+
+<h3>14.1 Cómo funciona</h3>
+<p>La aplicación resuelve el arte con dos peticiones: <code>api.scryfall.com/cards/named?exact=…</code> para los
+metadatos y una descarga a <code>cards.scryfall.io</code> para la imagen
+(<code>src/lib/game/scryfall.ts</code>). La caché guarda ambas respuestas por carta y la captura las sirve
+interceptando la red con Playwright: <strong>no se toca código de producción</strong> y lo que se fotografía sigue
+siendo la aplicación real.</p>
+
+<pre class="mono">bun run scripts/visual-review/art-cache.mjs --collect      # 101 cartas: catálogo + escenarios del pin
+bun run scripts/visual-review/art-cache.mjs --fetch        # JSON + imagen normal, 110 ms entre peticiones
+bun run scripts/visual-review/art-cache.mjs --ingest DIR   # importar imágenes propias &lt;slug&gt;.jpg|png|webp
+bun run scripts/visual-review/art-cache.mjs --report       # cobertura por escenario
+bun run scripts/visual-review/art-cache.mjs --selftest     # comprueba el interceptador
+ART=1 CLIENT=now bun run scripts/visual-review/capture.mjs # capturas con arte (-art en el nombre)</pre>
+
+<h3>14.2 Estado medido en este entorno</h3>
+<table>
+<thead><tr><th>Paso</th><th>Resultado</th></tr></thead>
+<tbody>
+<tr><td><code>--collect</code></td><td>101 cartas planificadas; 18 citadas por escenarios de motor; 8 sintéticas («2/2 Vanilla»…) que no existen en Scryfall y quedarán como <em>not-found</em>.</td></tr>
+<tr><td><code>--fetch</code></td><td>0 descargadas, 101 con error de red (<code>ECONNRESET</code>): sin salida a Scryfall. La herramienta falla de forma explícita, no silenciosa.</td></tr>
+<tr><td><code>--report</code></td><td>0/101 con imagen; 0/N por escenario.</td></tr>
+<tr><td><code>--selftest</code></td><td>3 peticiones atendidas por el interceptador (2 de metadatos + 1 de imagen). El cableado funciona; sólo faltan los bytes.</td></tr>
+</tbody>
+</table>
+
+<h3>14.3 Reglas de la caché</h3>
+<ul>
+<li>Cada imagen guarda su <strong>SHA-256</strong>, la URL de origen, el conjunto, el número de coleccionista y el
+artista. Nada anónimo, nada inventado.</li>
+<li>Las ilustraciones son © Wizards of the Coast: la caché vive en <code>evidence/visual-review/</code>, ignorado
+por Git, y no se redistribuye. El manifiesto lo declara por escrito.</li>
+<li>Las cartas sintéticas de los fixtures no tienen ilustración posible y se declaran como tales.</li>
+</ul>
+</section>
+
+</main>
+<footer>
+  <p>MESA-VISUAL-REVIEW 1.0 + adenda 1.1 · capturas reales de Chromium sobre Mesa (Svelte + motor Phase/WASM), 30-nov-2026.
+  Checkpoint anterior <code>dd531f4</code> · build actual <code>bcb4ecc</code> (PR #101, Draft) · Phase leído en
+  <code>c2fbb7a</code> (0.119.0), no ejecutado.</p>
+  <p>Ninguna imagen de este informe es una maqueta: todas provienen de la aplicación servida en local, sin
+  retoques ni recortes. Las composiciones están al 80 % para caber; los originales 1× están en
+  <code>shots/</code>.</p>
+</footer>
+</body>
+</html>

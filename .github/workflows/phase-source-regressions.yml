@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   targeted-rust:
-    name: Original Phase Rust regressions (base, UP-131, UP-133, UP-134, UP-136, UP-137, UP-138, UP-139, UP-140, UP-141)
+    name: Original Phase Rust regressions (base, UP-131, UP-133, UP-134, UP-136, UP-137, UP-138, UP-139, UP-140, UP-141, UP-142)
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -746,6 +746,67 @@ jobs:
             bun scripts/rust-annotations.ts /tmp/up141-exec.log || true
             exit 1
           fi
+      - name: Execute the UP-142 regression selection
+        run: |
+          set -euo pipefail
+          # UP-142: the sixteen commits between 3a8a5db3 (0.139.0) and
+          # 37c8625b (0.140.0). The root is committed
+          # (`tests/mesa_phase_up142.rs`) because the retained-tree job in
+          # `ci.yml` compiles the same target: one file, two gates, and no
+          # second generation path that could drift.
+          if ! cargo test --locked -p phase-engine --test mesa_phase_up142 -- --list \
+              2>&1 | tee /tmp/up142-list.log > /tmp/up142-list.txt; then
+            bun scripts/rust-annotations.ts /tmp/up142-list.log || true
+            echo "::error title=UP-142::la lista del objetivo no compiló"
+            exit 1
+          fi
+          # One named behaviour per mission commitment, in the audit's order.
+          for name in \
+            harms_way_redirects_two_of_the_chosen_attackers_damage_to_the_chosen_player \
+            harms_way_offers_only_the_any_target_domain \
+            phased_out_aetherspark_is_not_a_legal_attack_destination \
+            loyalty_attachment_excludes_the_aetherspark_from_the_next_attack_prompt \
+            yuriko_multiplayer_split_attacks_trigger_twice_while_agent_13_triggers_zero_cr_506_6 \
+            archnemesis_drains_enchanted_player_when_controller_attacks_it \
+            pacifism_keeps_two_legal_hosts_after_departure \
+            pg_first_prompt_hides_eligibility_across_land_counts \
+            glacial_ray_after_peer_decline_preserves_announced_player; do
+            if ! grep -Fq "$name: test" /tmp/up142-list.txt; then
+              echo "::error title=UP-142::falta la prueba obligatoria $name"
+              exit 1
+            fi
+          done
+          for module in harms_way_redirect the_aetherspark_cant_be_attacked \
+            attacks_a_player_alone archnemesis_you_attack_enchanted_player \
+            cached_target_prompt_after_departure \
+            dig_private_prompt_redaction dig_announced_target_preservation; do
+            if ! grep -qE "^ *$module::" /tmp/up142-list.txt; then
+              echo "::error title=UP-142::el módulo $module no registró pruebas"
+              exit 1
+            fi
+          done
+          registered=$(grep -c ': test' /tmp/up142-list.txt || true)
+          echo "registered: $registered tests"
+          # 74 `#[test]` attributes on these seven files (six verbatim from the
+          # 0.140 tarball plus the pruned Archnemesis copy); the floor catches a
+          # module that silently stops compiling.
+          # Three modules are EXCLUDED, not relaxed, because their cards are not
+          # in Mesa's pruned corpus (8.876 of the pin's 9.317):
+          #   * departure_completed_announcement_settlement (92 tests)
+          #   * dilemma_real_cards (6 tests; seven of the nine dilemma cards)
+          #   * pre_announcement_completion_settlement (2 tests; Kaervek, Mogg)
+          if [ "$registered" -lt 70 ]; then
+            echo "::error title=UP-142::registró $registered pruebas, se esperaban al menos 70"
+            exit 1
+          fi
+          if ! bun scripts/phase-source-run.ts mesa_phase_up142 \
+            harms_way_redirect:: the_aetherspark_cant_be_attacked:: attacks_a_player_alone:: \
+            archnemesis_you_attack_enchanted_player:: cached_target_prompt_after_departure:: \
+            dig_private_prompt_redaction:: dig_announced_target_preservation:: \
+              2>&1 | tee /tmp/up142-exec.log; then
+            bun scripts/rust-annotations.ts /tmp/up142-exec.log || true
+            exit 1
+          fi
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -758,7 +819,7 @@ jobs:
         run: |
           # Newest first: the runner caps annotations at ~10 per step, and the
           # step that just failed is the one whose log matters.
-          for log in /tmp/{up141-exec,up141-list,up140-exec,up140-list,up139-exec,up139-list,up138-exec,up138-list,up137-exec,up137-list,up136-exec,up134-list,up133-list,pin-mechanics,phase-tests}.log; do
+          for log in /tmp/{up142-exec,up142-list,up141-exec,up141-list,up140-exec,up140-list,up139-exec,up139-list,up138-exec,up138-list,up137-exec,up137-list,up136-exec,up134-list,up133-list,pin-mechanics,phase-tests}.log; do
             # No `grep` gate: a failed assertion or an assertion-only failure has
             # no `error[...]` line, and the script's tail fallback is what makes
             # those visible. A non-empty log always yields one annotation.

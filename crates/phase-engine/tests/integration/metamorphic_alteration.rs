@@ -678,6 +678,7 @@ fn non_spell_aura_entry_copies_chosen_creature() {
         library_owner: P0,
         cards: vec![aura],
         keep_count: 1,
+        public_keep_count: Some(1),
         up_to: false,
         selectable_cards: vec![aura],
         kept_destination: Some(Zone::Battlefield),
@@ -687,6 +688,9 @@ fn non_spell_aura_entry_copies_chosen_creature() {
         rest_order: engine::types::ability::DigRestOrder::Preserve,
         source_id: None,
         enter_tapped: false,
+        enter_with_counters: vec![],
+        second_keep: None,
+        prior_kept: vec![],
         enters_attacking: false,
     };
 

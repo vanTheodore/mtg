@@ -24,3 +24,6 @@ vendor/
 # Chromium fetched from npm for Linux E2E (scripts/fetch-chromium.ts).
 evidence/ux-combat/
 evidence/ux-combat-declaration/
+
+# MESA-VISUAL-REVIEW 1.0: capturas y paquete generados localmente.
+evidence/visual-review/
