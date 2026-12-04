@@ -1090,3 +1090,10 @@
   .compass { top: 96px; }
   .seat[data-side='rival'] { padding-bottom: 4px; }
 }
+
+.fallback-rail {
+  position: absolute; left: 34px; bottom: 148px; z-index: 30;
+  display: flex; gap: 4px;
+}
+.fallback-rail .variant-btn { width: auto; height: 24px; border-radius: 999px; padding: 0 10px; font-size: 8.5px; letter-spacing: .12em; text-transform: uppercase; }
+@media (max-width: 760px) { .fallback-rail { display: none; } }

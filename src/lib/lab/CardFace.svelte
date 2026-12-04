@@ -6,7 +6,8 @@
    * ilustración es la superficie y el texto va *debajo* del arte, no encima de
    * un panel. Sin acciones: el padre decide qué significa un clic.
    */
-  import { artFor, isLand, paletteOf, pipsOf, typeLine } from './cards.ts';
+  import { artFor, cropFor, isLand, paletteOf, pipsOf, typeLine, typefaceOf } from './cards.ts';
+  import { lab } from './lab.svelte.ts';
 
   let {
     object,
@@ -24,8 +25,18 @@
   } = $props();
 
   const name = $derived(String(object.name ?? 'Carta'));
+  /**
+   * Sin pintura propia hay tres formas de relleno, no una. Se comparan en la
+   * propia mesa (variante) en vez de decidirlas de antemano:
+   *  - `veil`: un velo mineral con la inicial, casi abstracto;
+   *  - `sigil`: un sello heráldico con el color y el tipo de la carta;
+   *  - `plate`: una lámina de color plano, la más sobria y la más rápida.
+   */
+  const fallback = $derived(lab.fallback);
+  const face = $derived(typefaceOf(object));
   const pal = $derived(paletteOf(object));
   const art = $derived(artFor(name));
+  const crop = $derived(cropFor(name));
   const pips = $derived(pipsOf(object.mana_cost));
   const line = $derived(typeLine(object));
   const text = $derived(String(object.oracle_text ?? ''));
@@ -35,14 +46,29 @@
 
 <div class="face" data-pal={pal} data-variant={variant}>
   {#if art}
-    <img src={art} alt="" draggable="false" />
+    <img
+      src={art}
+      alt=""
+      draggable="false"
+      style="object-position:{String(crop.x)}% {String(crop.y)}%;transform:scale({String(crop.zoom)})"
+    />
   {:else if isLand(object)}
     <div class="landart" data-pal={pal} aria-hidden="true">
       <span class="monogram">{name.slice(0, 1)}</span>
       <span class="rings"></span>
     </div>
+  {:else if fallback === 'veil'}
+    <div class="veil" data-pal={pal} aria-hidden="true">
+      <span class="veil-mark">{name.slice(0, 1)}</span>
+      <span class="veil-grain"></span>
+    </div>
+  {:else if fallback === 'sigil'}
+    <div class="sigil" data-pal={pal} aria-hidden="true">
+      <span class="sigil-ring"></span>
+      <span class="sigil-kind">{face === 'creature' ? '✦' : face === 'spell' ? '◈' : '◆'}</span>
+    </div>
   {:else}
-    <div class="noart" aria-hidden="true"><span>{name.slice(0, 1)}</span></div>
+    <div class="plate" data-pal={pal} aria-hidden="true"></div>
   {/if}
   {#if cost && pips.length}
     <div class="costs">
@@ -145,4 +171,44 @@
   .pip[data-c='g'] { background: linear-gradient(180deg, #cfeac0, #85af74); }
   .pip[data-c='c'] { background: linear-gradient(180deg, #e6e5e1, #a9a8a2); }
   .pip[data-c='x'] { background: linear-gradient(180deg, #e3d6ff, #a08ec9); }
+
+  /* --- relleno comparado: tres formas de estar sin pintura --- */
+  .veil, .sigil, .plate { position: absolute; inset: 0; overflow: hidden; }
+
+  .veil::before {
+    content: ''; position: absolute; inset: -10%;
+    background:
+      conic-gradient(from 210deg at 30% 20%, rgb(255 255 255 / 16%), transparent 40%),
+      radial-gradient(80% 60% at 70% 90%, rgb(0 0 0 / 55%), transparent 70%);
+  }
+  .veil-grain {
+    position: absolute; inset: 0; opacity: .35; mix-blend-mode: overlay;
+    background-image: radial-gradient(rgb(255 255 255 / 45%) .5px, transparent .5px);
+    background-size: 3px 3px;
+  }
+  .veil-mark {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    font-family: 'Lab Display', serif; font-size: 54px; letter-spacing: .04em;
+    color: rgb(255 255 255 / 34%); text-shadow: 0 8px 24px rgb(0 0 0 / 55%);
+  }
+
+  .sigil { display: grid; place-items: center; }
+  .sigil::before {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(70% 70% at 50% 46%, rgb(255 255 255 / 22%), transparent 68%);
+  }
+  .sigil-ring {
+    position: absolute; width: 56%; aspect-ratio: 1; border-radius: 50%;
+    border: 1px solid rgb(255 255 255 / 40%);
+    box-shadow: inset 0 0 0 6px rgb(0 0 0 / 18%), 0 0 24px rgb(0 0 0 / 35%);
+  }
+  .sigil-kind {
+    position: relative; z-index: 2; font-size: 26px; color: rgb(255 255 255 / 62%);
+    text-shadow: 0 4px 14px rgb(0 0 0 / 60%);
+  }
+
+  .plate::before {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(168deg, rgb(255 255 255 / 14%), transparent 54%, rgb(0 0 0 / 34%));
+  }
 </style>

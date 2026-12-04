@@ -23,6 +23,8 @@ class LabStore {
   status = $state<Status>('idle');
   error = $state<string | null>(null);
   variant = $state<Variant>('atelier');
+  /** Relleno cuando una carta no tiene pintura propia: se comparan tres. */
+  fallback = $state<'veil' | 'sigil' | 'plate'>('veil');
   pilot = $state(true);
   seed = $state(7);
   busy = $state(false);

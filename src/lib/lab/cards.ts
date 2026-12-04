@@ -114,6 +114,32 @@ export function artFor(name: string): string | null {
   return key ? `/lab/art/${key}.jpg` : null;
 }
 
+/** Cuántas cartas comparten la misma pintura (para avisar de duplicados). */
+export function artShare(name: string): number {
+  const key = ART[name.toLowerCase()];
+  if (!key) return 0;
+  return Object.values(ART).filter((value) => value === key).length;
+}
+
+/**
+ * Recorte estable por carta. Cuando una sola pintura sirve a varias cartas, el
+ * encuadre es parte de la identidad: la misma lámina da un primer plano de la
+ * figura para una y un plano general para otra. Es determinista (mismo nombre,
+ * mismo encuadre) para que la carta se reconozca sin leerla.
+ */
+export function cropFor(name: string): { x: number; y: number; zoom: number } {
+  const shared = artShare(name) > 1;
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) % 9973;
+  // Sin duplicado se deja el cuadro entero; con duplicado se abre el encuadre.
+  if (!shared) return { x: 50, y: 50, zoom: 1 };
+  return {
+    x: 32 + (hash % 36),
+    y: 22 + ((hash >> 3) % 40),
+    zoom: 1.25 + ((hash >> 5) % 9) / 10
+  };
+}
+
 export type Typeface = 'land' | 'creature' | 'spell';
 
 export function typefaceOf(object: Record<string, unknown>): Typeface {

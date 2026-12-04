@@ -1112,6 +1112,12 @@
     </div>
   {/if}
 
+  <div class="fallback-rail" aria-label="Relleno sin ilustración">
+    <button class="variant-btn" data-on={lab.fallback === 'veil'} type="button" title="Velo" onclick={() => (lab.fallback = 'veil')}>Velo</button>
+    <button class="variant-btn" data-on={lab.fallback === 'sigil'} type="button" title="Sello" onclick={() => (lab.fallback = 'sigil')}>Sello</button>
+    <button class="variant-btn" data-on={lab.fallback === 'plate'} type="button" title="Lámina" onclick={() => (lab.fallback = 'plate')}>Lámina</button>
+  </div>
+
   <div class="variant-rail" aria-label="Variantes visuales">
     <button class="variant-btn" data-on={lab.variant === 'atelier'} type="button" title="Atelier" onclick={() => lab.setVariant('atelier')}>A</button>
     <button class="variant-btn" data-on={lab.variant === 'vitral'} type="button" title="Vitral" onclick={() => lab.setVariant('vitral')}>V</button>
