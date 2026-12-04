@@ -593,3 +593,9 @@ parte (`rejection: null` en la evidencia).
 preexistentes · `engine:verify` 6/6 · `bun run build` correcto · CI de
 `d4a92b9` **verde** con los 442 casos de Playwright (434 passed, 7 skips
 declarados, 0 fallos). No se subió ningún timeout ni se omitió ninguna prueba.
+
+### 11.5 · Cierre
+
+RESOLUTION entró en `main` con el merge commit **`4526595`** (PR #101), junto con
+UP-142. La certificación de `main` —Mesa CI 15/15, las once selecciones de Phase
+y el smoke de Windows— está en [`UP-142.md`](UP-142.md) §9.
