@@ -9,6 +9,8 @@ combate.
 - Código: `src/lib/lab/` (`engine.ts`, `lab.svelte.ts`, `LabBoard.svelte`, `CardFace.svelte`,
   `cards.ts`, `decks.ts`, `policy.ts`, `lab.css`).
 - Capturas 1920×1080: `docs/lab-reimagined/`.
+- Ronda 3 (escenas de pila, combate, reparto, mano larga y móvil): `docs/LAB-MESA-RONDA3.md` y
+  `docs/lab-ronda3/`.
 
 ## Qué se ha reinterpretado
 

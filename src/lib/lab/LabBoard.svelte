@@ -8,6 +8,7 @@
    */
   import { onMount, tick } from 'svelte';
   import { lab } from './lab.svelte.ts';
+  import { SCENES } from './scenes.ts';
   import { artFor, isCreature, isLand, pipsOf, typeLine } from './cards.ts';
   import CardFace from './CardFace.svelte';
   import type { Action } from './engine.ts';
@@ -36,6 +37,10 @@
   // con quién tiene que elegir (mano inicial, objetivos, bloqueo).
   const mine = $derived(waiting === 'Priority' ? lab.priority : lab.owner === lab.me);
   const attackers = $derived(new Set((lab.combat?.attackers ?? []).map((a) => a.object_id)));
+  /** Cuántas criaturas marchan ahora mismo (declaradas o en borrador). */
+  const marching = $derived(
+    new Set([...(lab.combat?.attackers ?? []).map((a) => a.object_id), ...Object.keys(lab.attacks).map(Number)])
+  );
   const blockers = $derived(new Set(Object.keys(lab.combat?.blocker_to_attacker ?? {}).map(Number)));
 
   /** Un objeto es accionable si Phase publica alguna acción para él. */
@@ -122,6 +127,13 @@
   const asking = $derived(ask.kind !== 'idle');
   /** Ids que la mesa ofrece como objetivo ahora mismo. */
   const targetIds = $derived(lab.targetPool);
+  /** Quién tiene la mesa ahora: no es lo mismo «puedo actuar» que «me toca». */
+  const priorityState = $derived(
+    waiting === 'Priority'
+      ? (snap?.state.priority_player === lab.me ? 'mine' : 'theirs')
+      : (lab.owner === lab.me ? 'mine' : 'theirs')
+  );
+
   /** Efectos de retroalimentación que Phase acaba de producir. */
   const fx = $derived(flash);
   // Un reloj que late: las marcas caducan de verdad y las salidas desaparecen.
@@ -170,8 +182,47 @@
     const usable = Math.min(budget, viewportWidth - 560);
     return Math.max(96, Math.min(max, Math.floor((usable - (count - 1) * 14) / count)));
   }
-  const myWidth = $derived(cardWidth(myCreatures.length, 178, 1180));
-  const rivalWidth = $derived(cardWidth(rivalCreatures.length, 164, 1080));
+  /**
+   * El ancho de carta se deriva de la fila más poblada *y* de la altura que la
+   * mesa concede a cada mitad: una carta nunca se recorta, se estrecha. Con dos
+   * filas por mitad (criaturas + apoyo) la altura manda antes que el ancho.
+   */
+  /**
+   * El tamaño de carta sale de la mesa real: la fila más poblada reparte el
+   * ancho disponible y la altura de la mitad pone el techo. Se mide, no se
+   * adivina; una carta se estrecha antes que recortarse.
+   */
+  const fit = (count: number, lane: number, gap: number, cap: number) => {
+    if (count <= 0) return cap;
+    const width = (lane - (count - 1) * gap) / count;
+    return Math.max(60, Math.min(cap, Math.floor(width)));
+  };
+  /** Se mide la fila real de cada mitad: ancho y alto disponibles, no una cuenta. */
+  let selfLane = $state(0);
+  let selfLaneH = $state(0);
+  let rivalLane = $state(0);
+  let rivalLaneH = $state(0);
+  $effect(() => {
+    void lab.battlefield.length;
+    void viewportWidth;
+    const measure = () => {
+      const myLaneEl = document.querySelector('.half[data-side="self"] .lane[data-kind="creatures"]');
+      const theirLaneEl = document.querySelector('.half[data-side="rival"] .lane[data-kind="creatures"]');
+      const mine = myLaneEl?.getBoundingClientRect();
+      const theirs = theirLaneEl?.getBoundingClientRect();
+      if (mine?.width) { selfLane = mine.width; selfLaneH = mine.height; }
+      if (theirs?.width) { rivalLane = theirs.width; rivalLaneH = theirs.height; }
+    };
+    const raf = requestAnimationFrame(measure);
+    return () => cancelAnimationFrame(raf);
+  });
+  const myWidth = $derived(Math.min(fit(myCreatures.length, selfLane - 10, 12, 214), Math.round(selfLaneH * 0.94 * (488 / 680))));
+  const rivalWidth = $derived(Math.min(fit(rivalCreatures.length, rivalLane - 10, 12, 198), Math.round(rivalLaneH * 0.94 * (488 / 680))));
+  const myScale = $derived(Math.max(0.42, myWidth / 214));
+  /** Comparación en la misma mesa: una mitad en cromo, la otra en tratamiento propio. */
+  const myTreatment = $derived(lab.treatment);
+  const rivalTreatment = $derived(lab.compare ? (lab.treatment === 'traditional' ? 'reimagined' : 'traditional') : lab.treatment);
+  const rivalScale = $derived(Math.max(0.42, rivalWidth / 198));
 
   /** Marcas efímeras de retroalimentación (se reinician con cada evento). */
   function fxAttrs(object: Record<string, unknown>) {
@@ -199,7 +250,8 @@
   }
 
   /** Arcos de combate medidos sobre el DOM real, no sobre coordenadas inventadas. */
-  let combatArcs = $state<{ key: string; d: string; kind: string }[]>([]);
+  let arcList = $state<Arc[]>([]);
+  const combatArcs = $derived(arcList);
 
   /** Nombres que acaban de abandonar el campo, para dibujar su salida. */
   const leaving = $derived(Object.entries(fx.leave).filter(([, entry]) => entry.until > now));
@@ -226,11 +278,37 @@
     });
   });
 
+  /**
+   * Relaciones de combate medidas sobre el DOM real.
+   *
+   * La regla de la ronda: la geometría *es* la información. Bloqueadora y
+   * atacante comparten un arco corto que no cruza ninguna otra carta; lo que va
+   * al jugador sale por el margen izquierdo de la mesa como un solo trazo, no
+   * como una madeja. Nada se dibuja si no hay una relación declarada.
+   */
+  type Arc = { key: string; d: string; kind: 'attack' | 'block' | 'assign'; count?: number; x: number; y: number };
+  const pairsFor = () => {
+    const declared = snap?.state?.combat;
+    const pairs: [number, number][] = [];
+    if (declared?.blocker_to_attacker) {
+      for (const [blocker, list] of Object.entries(declared.blocker_to_attacker)) {
+        for (const attacker of list ?? []) pairs.push([Number(blocker), Number(attacker)]);
+      }
+    }
+    for (const [blocker, list] of Object.entries(lab.blocks)) {
+      for (const attacker of list) if (!pairs.some(([b, a]) => b === Number(blocker) && a === attacker)) pairs.push([Number(blocker), attacker]);
+    }
+    return pairs;
+  };
+
   $effect(() => {
-    const attackers = snap?.state.combat?.attackers ?? [];
+    const marchingIds = [
+      ...(snap?.state?.combat?.attackers ?? []).map((a) => Number(a.object_id)),
+      ...Object.keys(lab.attacks).map(Number)
+    ];
+    const pairs = pairsFor();
     void lab.blocks;
-    void lab.attacks;
-    if (!attackers.length && !Object.keys(lab.blocks).length && !Object.keys(lab.attacks).length) { combatArcs = []; return; }
+    if (!marchingIds.length && !pairs.length) { arcList = []; return; }
     let cancelled = false;
     const plan = async () => {
       await tick();
@@ -239,65 +317,34 @@
       const layer = document.querySelector('.lab');
       if (!layer) return;
       const base = layer.getBoundingClientRect();
-      const center = (el: Element | null) => {
-        if (!el) return null;
-        const box = el.getBoundingClientRect();
-        if (!box.width) return null;
-        return { x: box.left - base.left + box.width / 2, y: box.top - base.top + box.height / 2 };
-      };
-      const seats = document.querySelectorAll('.portrait');
-      const arcs: { key: string; d: string; kind: string }[] = [];
-      const arc = (fromId: number, to: { x: number; y: number } | null, kind: string) => {
-        if (!to) return;
-        const el = document.querySelector(`[data-perm-id="${fromId}"]`);
-        const from = center(el);
-        if (!from) return;
-        // El arco sale del borde de la carta, no de su centro: la ilustración no
-        // se tacha.
+      const boxOf = (id: number) => {
+        const el = document.querySelector(`[data-perm-id="${id}"]`);
         const box = el?.getBoundingClientRect();
-        if (box) from.y = box.top - base.top + 6;
-        // El arco rodea la mesa por el margen: nunca cruza las cartas del rival.
-        const side = Math.sign(from.x - to.x) || 1;
-        const control = { x: to.x + side * 330, y: from.y };
-        arcs.push({
-          key: `${kind}-${fromId}`,
-          kind,
-          d: `M ${from.x} ${from.y} Q ${control.x} ${control.y} ${to.x} ${to.y}`
-        });
+        if (!box || !box.width) return null;
+        return {
+          left: box.left - base.left, right: box.right - base.left,
+          top: box.top - base.top, bottom: box.bottom - base.top,
+          cx: box.left - base.left + box.width / 2, cy: box.top - base.top + box.height / 2
+        };
       };
-      // Un solo trazo: la línea de ataque es una, no una madeja. Las cartas
-      // que avanzan son las que dicen cuántos van.
-      const marching = [
-        ...attackers.map((a) => Number(a.object_id)),
-        ...Object.keys(lab.attacks).map(Number)
-      ];
-      if (marching.length) {
-        let leftX = Infinity;
-        let sumY = 0;
-        let counted = 0;
-        for (const id of marching) {
-          const box = document.querySelector(`[data-perm-id="${id}"]`)?.getBoundingClientRect();
-          if (!box) continue;
-          leftX = Math.min(leftX, box.left - base.left);
-          sumY += box.top - base.top + box.height / 2;
-          counted += 1;
-        }
-        const seat = center(seats[0] ?? null);
-        if (counted && seat && Number.isFinite(leftX)) {
-          const fromX = leftX - 6;
-          const fromY = sumY / counted;
-          // Rodea la mesa por el margen: el trazo no tapa ninguna ilustración.
-          arcs.push({
-            key: 'assault',
-            kind: 'attack',
-            d: `M ${fromX} ${fromY} C ${fromX - 200} ${fromY - 10}, ${seat.x + 210} ${fromY - 90}, ${seat.x + 22} ${seat.y + 34}`
-          });
-        }
+      const arcs: Arc[] = [];
+      for (const [blockerId, attackerId] of pairs) {
+        const from = boxOf(blockerId);
+        const to = boxOf(attackerId);
+        if (!from || !to) continue;
+        // Sale del borde más cercano: el arco es corto y no tapa ilustraciones.
+        const fromIsAbove = from.cy < to.cy;
+        const start = { x: from.cx, y: fromIsAbove ? from.bottom : from.top };
+        const end = { x: to.cx, y: fromIsAbove ? to.top : to.bottom };
+        const bend = Math.min(70, Math.abs(end.x - start.x) * .3 + 22);
+        arcs.push({
+          key: `block-${blockerId}-${attackerId}`,
+          kind: 'block',
+          x: end.x, y: end.y,
+          d: `M ${start.x} ${start.y} C ${start.x} ${start.y + (fromIsAbove ? bend : -bend)}, ${end.x} ${end.y + (fromIsAbove ? -bend : bend)}, ${end.x} ${end.y}`
+        });
       }
-      for (const [blockerId, list] of Object.entries(lab.blocks)) {
-        for (const attackerId of list) arc(Number(blockerId), center(document.querySelector(`[data-perm-id="${attackerId}"]`)), 'block');
-      }
-      combatArcs = arcs;
+      arcList = arcs;
     };
     void plan();
     return () => { cancelled = true; };
@@ -342,6 +389,45 @@
   function takeChoice(action: Action | Record<string, unknown>, label: string) {
     voices.play('priority', 0);
     void lab.send(action as Action, label);
+  }
+
+  /**
+   * Reparto de daño: todas las distribuciones legales, no una «recomendada».
+   *
+   * El total es fijo; cada receptor lleva su cantidad. La mesa deja recorrer
+   * todas las combinaciones completas con un solo gesto (repartir el resto),
+   * y también repartir a mano con + / − sobre la propia carta.
+   */
+  const distributeEntries = $derived(ask.kind === 'distribute' ? ask.entries : []);
+  const distributeTotal = $derived(ask.kind === 'distribute' ? ask.total : 0);
+  const distributeLeft = $derived(
+    ask.kind === 'distribute' ? ask.total - Object.values(ask.assignment).reduce((sum, value) => sum + value, 0) : 0
+  );
+  /** Todas las combinaciones de reparto completas (en orden determinista). */
+  const distributions = $derived.by(() => {
+    if (ask.kind !== 'distribute' || !distributeEntries.length) return [] as number[][];
+    const total = distributeTotal;
+    const n = distributeEntries.length;
+    const out: number[][] = [];
+    const walk = (index: number, left: number, acc: number[]) => {
+      if (out.length > 40) return;
+      if (index === n - 1) { out.push([...acc, left]); return; }
+      for (let value = 0; value <= left; value++) walk(index + 1, left - value, [...acc, value]);
+      if (index === 0) out.push([total]);
+    };
+    walk(0, total, []);
+    return out;
+  });
+  const distributionIndex = $derived(
+    distributions.findIndex((combo) => distributeEntries.every((entry, i) => (ask.kind === 'distribute' ? ask.assignment[String(entry)] ?? 0 : 0) === combo[i]))
+  );
+  function cycleDistribution(delta: number) {
+    if (!distributions.length) return;
+    const next = (Math.max(0, distributionIndex) + delta + distributions.length) % distributions.length;
+    const combo = distributions[next];
+    const mapping: Record<string, number> = {};
+    distributeEntries.forEach((entry, i) => { if (combo[i]) mapping[String(entry)] = combo[i]; });
+    lab.assignment = mapping;
   }
 
   /** Reparto: suma exacta del total publicado por Phase. */
@@ -462,7 +548,13 @@
 
   function pass() { const action = lab.passAction; if (action) void lab.send(action, 'Pasa'); }
 
-  /** Texto de la ventana en curso, en el idioma de la mesa. */
+  /**
+   * Texto de la ventana en curso.
+   *
+   * Con la pila cargada nunca se dice «Resolver»: el gesto legal es *pasar la
+   * prioridad* —y si algo queda por debajo, eso significa que el rival todavía
+   * puede responder—. La mesa nombra lo que de verdad ocurre al pulsar.
+   */
   const prompt = $derived.by(() => {
     if (!snap) return 'Preparando la mesa…';
     if (snap.outcome) return snap.outcome.draw ? 'Tablas.' : (snap.outcome.winner === lab.me ? 'Victoria.' : 'Derrota.');
@@ -471,11 +563,29 @@
     if (waiting === 'DeclareBlockers') return snap.state.active_player === lab.me ? 'El rival declara bloqueadoras.' : 'Elige bloqueadoras.';
     if (waiting === 'TargetSelection' || waiting === 'TriggerTargetSelection' || waiting === 'MultiTargetSelection') return 'Elige un objetivo en la mesa.';
     if (waiting === 'ManaPayment' || waiting === 'ManaAbilityManaPayment' || waiting === 'ManaSourceSelection') return 'Paga el coste.';
+    if (waiting === 'AssignCombatDamage' || waiting === 'AssignBlockerDamage') return 'Reparte el daño.';
     if (waiting === 'Priority') {
-      if (lab.stack.length) return `La pila se resuelve. ${lab.priority ? 'Puedes responder.' : 'Espera.'}`;
+      const under = lab.stack.length;
+      if (under > 1) return lab.priority
+        ? `Quedan ${under} objetos. Si pasas, el rival aún puede responder antes de que se resuelva el de arriba.`
+        : 'El rival tiene la prioridad.';
+      if (under === 1) return lab.priority
+        ? 'Un objeto en la pila. Pasas ahora: si nadie responde, se resuelve.'
+        : 'El rival decide si responde al objeto en la pila.';
       return lab.priority ? (lab.myTurn ? 'Tu turno.' : 'Puedes responder.') : 'El rival decide.';
     }
     return PHASE_COPY[snap.state.phase] ?? 'Decisión de Phase.';
+  });
+
+  /**
+   * El verbo del único botón grande. Pasar prioridad no es resolver: es dar la
+   * oportunidad de responder. Cuando la pila baja a un objeto y no hay nada
+   * nuestro que pueda entrar, se dice «dejar resolver».
+   */
+  const passLabel = $derived.by(() => {
+    if (lab.stack.length > 1) return 'Pasar prioridad';
+    if (lab.stack.length === 1) return 'Dejar resolver';
+    return lab.myTurn ? 'Pasar' : 'Pasar prioridad';
   });
 
   /**
@@ -488,14 +598,14 @@
     const count = cards.length;
     const viewport = root?.clientWidth ?? 1920;
     const narrow = viewport < 760;
-    const cardWidth = narrow ? 80 : viewport < 1100 ? 116 : 158;
-    const room = viewport - (narrow ? 28 : 520);
+    const cardWidth = narrow ? 80 : viewport < 1100 ? 116 : 150;
+    const room = viewport - (narrow ? 28 : viewport < 1280 ? 620 : 520);
     const step = count <= 1 ? cardWidth : Math.min(narrow ? 58 : 126, Math.max(24, (room - cardWidth) / (count - 1)));
     return cards.map((_, index) => {
       const center = (count - 1) / 2;
       const offset = (index - center) * step;
       const rot = (index - center) * Math.min(narrow ? 1.5 : 2.6, 16 / Math.max(1, count));
-      const lift = Math.abs(index - center) ** 2 * (count > 6 ? 2.2 : narrow ? 1.4 : 4);
+      const lift = Math.abs(index - center) ** 2 * (count > 6 ? 1.35 : narrow ? 1.4 : 4);
       return { offset, rot, lift };
     });
   });
@@ -524,7 +634,40 @@
     if (event.key === 'Escape') lab.inspected = null;
     if (event.key === ' ' && mine && waiting === 'Priority') { event.preventDefault(); pass(); }
   }
+
+  /**
+   * Un aura o un equipo no ocupa sitio de carta: se cuelga del borde de su
+   * huésped como una lengüeta con su ilustración y su nombre corto. Si hay
+   * varias, se apilan hacia arriba y el huésped no crece.
+   */
+  const hostExtras = (object: Record<string, unknown>): Record<string, unknown>[] =>
+    (Array.isArray(object.attachments) ? (object.attachments as unknown[]) : [])
+      .map((attachedId) => lab.objects[String(attachedId)])
+      .filter((entry): entry is Record<string, unknown> => Boolean(entry));
 </script>
+
+{#snippet Assignee(object: Record<string, unknown>)}
+  {#if ask.kind === 'distribute' && distributeEntries.includes(Number(object.id))}
+    {@const value = ask.assignment[String(object.id)] ?? 0}
+    <span class="assign" data-empty={value === 0} data-perm-assign={object.id}>
+      <button class="assign-step" type="button" aria-label="Quitar uno" onclick={(event) => { event.stopPropagation(); bumpDistribute(Number(object.id), -1); }}>−</button>
+      <span class="assign-n">{value}</span>
+      <button class="assign-step" type="button" aria-label="Añadir uno" onclick={(event) => { event.stopPropagation(); bumpDistribute(Number(object.id), 1); }}>+</button>
+    </span>
+  {/if}
+{/snippet}
+
+{#snippet Attachments(object: Record<string, unknown>)}
+  {#if hostExtras(object).length}
+    <span class="attach-stack">
+      {#each hostExtras(object) as extra (String(extra.id))}
+        <span class="attach" title={String(extra.name)}>
+          <CardFace object={extra} variant="thumb" cost={false} treatment={lab.treatment} />
+        </span>
+      {/each}
+    </span>
+  {/if}
+{/snippet}
 
 <svelte:window onkeydown={keydown} />
 
@@ -538,6 +681,8 @@
   data-asking={asking}
   data-priority={lab.priority && waiting === 'Priority'}
   data-resolving={fx.stack.resolve !== null}
+  data-stack={lab.stack.length > 0}
+  data-gallery={ask.kind === 'gallery'}
   bind:this={root}
   onpointerdown={() => voices.unlock()}
 >
@@ -572,6 +717,7 @@
         role="button"
         tabindex="0"
         data-active={snap.state.active_player === opponentSeat}
+        data-under={marching.size > 0 ? 'true' : undefined}
         data-pulse={fx.life[String(opponentSeat)] ? (fx.life[String(opponentSeat)].delta > 0 ? 'heal' : 'hurt') : undefined}
         aria-label={`Jugador rival, ${lab.rival?.life ?? 0} vidas`}
         onclick={() => {
@@ -585,6 +731,12 @@
       >
         <span class="life" data-low={(lab.rival?.life ?? 0) <= 5}>{lab.rival?.life ?? '—'}</span>
         <span class="seatname">Rival</span>
+        {#if marching.size}
+          <span class="incoming" aria-label={`${marching.size} criaturas atacan`}>
+            <span class="incoming-n">{marching.size}</span>
+            <span class="incoming-k">en marcha</span>
+          </span>
+        {/if}
         {#if fx.life[String(opponentSeat)]}
           <span class="life-delta" data-up={fx.life[String(opponentSeat)].delta > 0}>{fx.life[String(opponentSeat)].delta > 0 ? '+' : ''}{fx.life[String(opponentSeat)].delta}</span>
         {/if}
@@ -611,7 +763,13 @@
       </div>
     </div>
 
-    <!-- campo -->
+    <!--
+      campo: dos mitades que respiran. Las criaturas son el sujeto y conservan
+      su proporción real de carta; las tierras no ocupan sitio de carta porque
+      una tierra girada y otra libre son *una* fuente con estado. Los objetos de
+      apoyo (aura, equipo, planeswalker, artefacto) van en la fila de apoyo, que
+      sólo aparece si hay algo que poner en ella.
+    -->
     <div class="field">
       <div class="half" data-side="rival">
         <div class="mat-line" aria-hidden="true"></div>
@@ -623,11 +781,14 @@
                 data-tapped={object.tapped === true}
                 data-hover={hovered === object.id}
                 data-attacking={attackers.has(Number(object.id))}
+                data-blocking={blockers.has(Number(object.id))}
                 data-candidate={targetIds.has(Number(object.id)) ? 'true' : undefined}
                 data-perm-id={object.id}
                 data-dim={targetIds.size > 0 && !targetIds.has(Number(object.id))}
                 data-target={targetIds.has(Number(object.id)) ? 'true' : undefined}
+                data-assign={ask.kind === 'distribute' && distributeEntries.includes(Number(object.id)) ? 'true' : undefined}
                 {...fxAttrs(object)}
+                style="--w:{rivalWidth}px"
                 role="button"
                 tabindex="0"
                 aria-label={String(object.name)}
@@ -638,47 +799,55 @@
                 onclick={() => clickPermanent(object)}
                 oncontextmenu={(event) => { event.preventDefault(); lab.inspect(Number(object.id)); }}
               >
-                <div class="perm-frame"><CardFace {object} /></div>
-                {#if counterList(object).length}
-                  <span class="perm-counters">
-                    {#each counterList(object) as [kind, value] (kind)}<span class="counter" title={kind}>{value > 1 ? `${value}` : ''}{kind === '+1/+1' ? '+' : kind === '-1/-1' ? '−' : kind.slice(0, 2)}</span>{/each}
-                  </span>
-                {/if}
-                {#if object.summoning_sick === true}<span class="perm-mark" data-tone="sick">Indisp.</span>{/if}
-                {#if Number(object.damage_marked ?? 0) > 0}<span class="perm-badge" style="background:linear-gradient(180deg,#ffc2b4,#d97b62)">{object.damage_marked}</span>{/if}
+                <div class="perm-frame"><CardFace object={object} scale={rivalScale} treatment={rivalTreatment} /></div>
+                {@render Attachments(object)}
+                {@render Assignee(object)}
               </div>
             {/each}
           </div>
-          <div class="lane" data-kind="lands">
-            {#each rivalLandGroups as group (group.key)}
-              <span class="land-pill" data-color={landColor(group.name)} data-tapped={group.items.every((o) => o.tapped === true)}>
-                <span class="gem"></span><span class="pl">{group.name}</span><span class="pn">{group.items.length}</span>
-              </span>
-            {/each}
+          <div class="support" data-empty={rivalOther.length + rivalLandGroups.length === 0}>
             {#each rivalOther as object (object.id)}
-              <div class="perm" style="--w:72px" data-tapped={object.tapped === true} role="button" tabindex="0" aria-label={String(object.name)} onclick={() => clickPermanent(object)}>
-                <div class="perm-frame"><CardFace {object} /></div>
+              <div class="chip-perm" role="button" tabindex="0" aria-label={String(object.name)} onclick={() => clickPermanent(object)}>
+                <CardFace object={object} variant="thumb" treatment={lab.treatment} />
+                <span class="chip-name">{String(object.name)}</span>
               </div>
+            {/each}
+            {#each rivalLandGroups as group (group.key)}
+              <span class="land-chip" data-color={landColor(group.name)} data-tapped={group.items.every((o) => o.tapped === true)}>
+                <span class="gem"></span><span class="pl">{group.name}</span>
+                <span class="pn">{group.items.filter((o) => o.tapped !== true).length}<span class="pof">/{group.items.length}</span></span>
+              </span>
             {/each}
           </div>
         </div>
       </div>
 
-      {#if lab.battlefield.length === 0}
-      <div class="medallion" data-busy={lab.priority && waiting === 'Priority'}>
-        <span class="who">{lab.priority ? 'Tu prioridad' : 'Prioridad rival'}</span>
-        <span class="num">{snap.state.turn_number}</span>
-        <span class="sub">{snap.state.active_player === lab.me ? 'tu turno' : 'turno rival'}</span>
+      <!--
+        El centro no es un hueco: es la prioridad. Qué se está decidiendo, quién
+        decide y cuánto queda por resolver se lee en la misma franja que une las
+        dos mitades. Cuando la mesa está vacía, la franja ocupa el sitio entero.
+      -->
+
+      <div class="axis" data-state={priorityState} data-empty={lab.battlefield.length === 0}>
+        <span class="axis-rule" aria-hidden="true"></span>
+        <div class="axis-core">
+          <span class="axis-who">{priorityState === 'mine' ? 'Tu prioridad' : priorityState === 'theirs' ? 'Prioridad rival' : 'Sin prioridad'}</span>
+          {#if ask.kind !== 'idle' || (priorityState === 'mine' && !lab.myTurn)}
+            <span class="axis-what">{ask.kind !== 'idle' ? ask.prompt : 'puedes responder'}</span>
+          {/if}
+          {#if lab.stack.length}
+            <span class="axis-stack">{lab.stack.length} en la pila</span>
+          {/if}
+        </div>
       </div>
-      {/if}
 
       <div class="half" data-side="self">
         <div class="mat-line" aria-hidden="true"></div>
         <div class="rows">
-          <div class="lane" data-kind="lands">
+          <div class="support" data-empty={myOther.length + myLandGroups.length === 0}>
             {#each myLandGroups as group (group.key)}
               <button
-                class="land-pill"
+                class="land-chip"
                 type="button"
                 data-color={landColor(group.name)}
                 data-tapped={group.items.every((o) => o.tapped === true)}
@@ -692,8 +861,7 @@
             {/each}
             {#each myOther as object (object.id)}
               <div
-                class="perm"
-                style="--w:84px"
+                class="chip-perm"
                 data-hover={hovered === object.id}
                 data-actable={actable.has(Number(object.id))}
                 role="button"
@@ -703,7 +871,8 @@
                 onmouseleave={() => (hovered = null)}
                 onclick={() => clickPermanent(object)}
               >
-                <div class="perm-frame"><CardFace {object} /></div>
+                <CardFace object={object} variant="thumb" treatment={lab.treatment} />
+                <span class="chip-name">{String(object.name)}</span>
               </div>
             {/each}
           </div>
@@ -719,6 +888,7 @@
                 data-attacking={attackers.has(Number(object.id)) || !!lab.attacks[String(object.id)]}
                 data-blocked={blockers.has(Number(object.id)) || !!lab.blocks[String(object.id)]}
                 data-target={targetIds.has(Number(object.id)) ? 'true' : undefined}
+                data-assign={ask.kind === 'distribute' && distributeEntries.includes(Number(object.id)) ? 'true' : undefined}
                 {...fxAttrs(object)}
                 data-perm-id={object.id}
                 style="--w:{myWidth}px"
@@ -730,26 +900,13 @@
                 onfocus={() => (hovered = Number(object.id))}
                 onblur={() => (hovered = null)}
                 onclick={() => clickPermanent(object)}
+                oncontextmenu={(event) => { event.preventDefault(); lab.inspect(Number(object.id)); }}
               >
-                <div class="perm-frame"><CardFace {object} /></div>
-                {#if Array.isArray(object.attachments) && object.attachments.length}
-                  <div class="attachments">
-                    {#each object.attachments as attachedId (String(attachedId))}
-                      {@const aura = lab.objects[String(attachedId)]}
-                      <span class="aura" title={String(aura?.name ?? '')}>
-                        {#if aura && artFor(String(aura.name))}<img src={artFor(String(aura.name))} alt="" />{/if}
-                      </span>
-                    {/each}
-                  </div>
-                {/if}
-                {#if counterList(object).length}
-                  <span class="perm-counters">
-                    {#each counterList(object) as [kind, value] (kind)}<span class="counter" title={kind}>{value > 1 ? `${value}` : ''}{kind === '+1/+1' ? '+' : kind === '-1/-1' ? '−' : kind.slice(0, 2)}</span>{/each}
-                  </span>
-                {/if}
+                <div class="perm-frame"><CardFace object={object} scale={myScale} treatment={lab.treatment} /></div>
+                {@render Attachments(object)}
+                {@render Assignee(object)}
                 {#if lab.attacks[String(object.id)]}<span class="perm-edge" data-tone="attack" aria-hidden="true"></span>{/if}
                 {#if lab.blocks[String(object.id)]}<span class="perm-edge" data-tone="block" aria-hidden="true"></span>{/if}
-                {#if Number(object.damage_marked ?? 0) > 0}<span class="perm-badge" style="background:linear-gradient(180deg,#ffc2b4,#d97b62)">{object.damage_marked}</span>{/if}
               </div>
             {/each}
           </div>
@@ -759,46 +916,69 @@
 
     <!-- arcos de combate -->
     <svg class="combat-lines" aria-hidden="true">
-      {#each combatArcs as arc (arc.key)}
+      {#each arcList as arc (arc.key)}
         <path d={arc.d} data-kind={arc.kind}></path>
+        {#if arc.kind === 'attack' && arc.count}
+          <g class="march">
+            <circle cx={arc.x} cy={arc.y} r="13"></circle>
+            <text x={arc.x} y={arc.y + 4}>{arc.count}</text>
+          </g>
+        {:else}
+          <circle class="tip" data-kind={arc.kind} cx={arc.x} cy={arc.y} r="4"></circle>
+        {/if}
       {/each}
-      {#if combatArcs.length}
-        <circle class="tip" r="4.5" cx={String(combatArcs[0].d).split(' ').slice(-2)[0]} cy={String(combatArcs[0].d).split(' ').slice(-1)[0]}></circle>
-      {/if}
     </svg>
 
-    <!-- pila: la carta que está por resolver, no una lista de trámites -->
+    <!--
+      pila: no es una tabla de trámites, es un *acontecimiento*. Cada objeto se
+      dibuja como carta, escalonado en profundidad: lo primero que resuelve está
+      delante y abajo; lo último que entró, detrás y arriba. El número dice
+      cuántos objetos quedan por resolver, no un índice administrativo.
+    -->
     {#if lab.stack.length}
       {@const top = lab.stack[lab.stack.length - 1]}
       {@const topCard = lab.objects[String(top.source_id)]}
-      <div class="stack-zone" aria-label="Pila">
-        {#each lab.stack as entry, index (entry.id)}
-          {@const source = lab.objects[String(entry.source_id)]}
-          <div
-            class="stack-entry"
-            data-top={index === lab.stack.length - 1}
-            data-new={index === lab.stack.length - 1 && fx.stack.push !== null ? 'true' : undefined}
-            data-resolving={fx.stack.resolve === Number(entry.id) ? 'true' : undefined}
-          >
-            <span class="stack-thumb">
-              {#if source && artFor(String(source.name))}<img src={artFor(String(source.name))} alt="" />{/if}
-            </span>
-            <span class="stack-copy">
-              <span class="stack-name">{source?.name ?? 'Objeto'}</span>
-              <span class="stack-kind">{index === lab.stack.length - 1 ? 'Se resuelve ahora' : `${lab.stack.length - index}º en resolverse`}</span>
-            </span>
-            {#if index === lab.stack.length - 1 && lab.priority && lab.passAction}
-              <button class="stack-go" type="button" onclick={pass}>Resolver</button>
-            {/if}
-          </div>
-        {/each}
-        {#if fx.stack.countered !== null && topCard}
-          <span class="stack-countered">Contrarrestado</span>
-        {/if}
-      </div>
+      <section class="stack" aria-label="Pila" data-count={lab.stack.length}>
+        <header class="stack-head">
+          <span class="stack-count">{lab.stack.length}</span>
+          <span class="stack-copy">
+            <span class="stack-title">{lab.stack.length === 1 ? 'Un objeto esperando' : `${lab.stack.length} objetos en la pila`}</span>
+            <span class="stack-sub">{topCard?.name ? `Arriba: ${String(topCard.name)}` : 'Resuelve el último en entrar'}</span>
+          </span>
+        </header>
+        <div class="stack-tower">
+          {#each [...lab.stack].reverse() as entry, index (entry.id)}
+            {@const source = lab.objects[String(entry.source_id)]}
+            {@const depth = index}
+            {@const isTop = index === 0}
+            <div
+              class="stack-card"
+              style="--depth:{depth}"
+              data-top={isTop}
+              data-controller={entry.controller === lab.me ? 'mine' : 'theirs'}
+              data-new={isTop && fx.stack.push !== null ? 'true' : undefined}
+              data-resolving={fx.stack.resolve === Number(entry.id) ? 'true' : undefined}
+            >
+              <div class="stack-frame">
+                {#if source}
+                  <CardFace object={source} variant="thumb" cost={false} />
+                {:else}
+                  <span class="stack-blank"></span>
+                {/if}
+              </div>
+              <span class="stack-badge" data-side={entry.controller === lab.me ? 'mine' : 'theirs'}>
+                {entry.controller === lab.me ? 'tú' : 'rival'}
+              </span>
+              {#if isTop}<span class="stack-next">resuelve ahora</span>{/if}
+            </div>
+          {/each}
+          {#if fx.stack.countered !== null && topCard}
+            <span class="stack-countered">Contrarrestado</span>
+          {/if}
+        </div>
+      </section>
     {/if}
 
-    <!-- registro -->
     <div class="log" aria-live="polite">
       {#each lab.history.slice(-7) as line (line.id)}
         <span class="log-line" data-tone={line.tone}>{line.text}</span>
@@ -878,21 +1058,19 @@
       </div>
     {/if}
 
-    <!-- reparto de daño: fichas con el número que se puede tocar -->
+    <!--
+      El reparto vive en las cartas: aquí sólo quedan el total y los gestos
+      que recorren todas las distribuciones legales.
+    -->
     {#if ask.kind === 'distribute'}
-      {@const left = ask.total - Object.values(ask.assignment).reduce((a, b) => a + b, 0)}
       <div class="distribute" role="group" aria-label={ask.prompt}>
-        <span class="heap"><span class="dice"></span>{left > 0 ? `${left} por repartir` : 'repartido'}</span>
-        {#each ask.entries as entry (entry)}
-          {@const value = ask.assignment[String(entry)] ?? 0}
-          <span class="slot">
-            <span class="nm">{objectName(lab.objects, entry)}</span>
-            <button class="step" type="button" aria-label="Quitar uno" onclick={() => bumpDistribute(entry, -1)}>−</button>
-            <span class="n">{value}</span>
-            <button class="step" type="button" aria-label="Añadir uno" onclick={() => bumpDistribute(entry, 1)}>+</button>
-          </span>
-        {/each}
-        <button class="ask-choice" type="button" disabled={left !== 0} onclick={commitDistribute}>Repartir</button>
+        <span class="heap" data-done={distributeLeft === 0}>
+          {distributeLeft > 0 ? `${distributeLeft} por repartir` : 'reparto completo'}
+        </span>
+        <button class="ask-choice" data-tone="quiet" type="button" aria-label="Distribución anterior" onclick={() => cycleDistribution(-1)}>‹</button>
+        <span class="dist-index">{distributions.length ? Math.max(0, distributionIndex) + 1 : 0}/{distributions.length}</span>
+        <button class="ask-choice" data-tone="quiet" type="button" aria-label="Distribución siguiente" onclick={() => cycleDistribution(1)}>›</button>
+        <button class="ask-choice" type="button" disabled={distributeLeft !== 0} onclick={commitDistribute}>Repartir</button>
       </div>
     {/if}
 
@@ -964,7 +1142,7 @@
         {/if}
         {#if waiting === 'Priority' && lab.passAction}
           <button class="btn" data-tone={mine ? 'default' : 'ghost'} data-size={mine ? 'hero' : 'default'} type="button" disabled={!mine || lab.busy} onclick={pass}>
-            {lab.stack.length ? 'Resolver' : 'Pasar'}
+            {passLabel}
           </button>
         {/if}
         {#if snap.outcome}
@@ -1134,10 +1312,37 @@
 
   {#if snap}
     <div class="bench" aria-label="Controles del laboratorio">
-      <button class="bench-btn" type="button" onclick={() => void lab.autoplay(8)} title="Deja que las dos sillas jueguen">Avanzar mesa</button>
-      <button class="bench-btn" type="button" onclick={() => { lab.attacks = {}; lab.blocks = {}; void lab.settleOwn(); }} title="Juega tu ventana">Mi turno</button>
-      <button class="bench-btn" type="button" onclick={() => void lab.stageCombat(14, 3)} title="Avanza hasta una declaración de ataque">Preparar combate</button>
-      <button class="bench-btn" type="button" onclick={() => lab.inspect(lab.inspected === null ? Number(snap.state.battlefield[0] ?? snap.state.players[lab.me].hand[0]) : null)} title="Abrir una carta">Inspeccionar</button>
+      <span class="bench-tag" data-engine={lab.engineMissing ? 'missing' : 'ready'}>{lab.provenance}</span>
+      <div class="bench-row">
+        {#each SCENES as scene (scene.id)}
+          <button
+            class="bench-btn"
+            type="button"
+            data-on={lab.source === 'scene' && lab.scene === scene.id}
+            title={scene.note}
+            onclick={() => void lab.openScene(scene.id, 0)}
+          >{scene.title}</button>
+        {/each}
+      </div>
+      {#if lab.compare}
+        <span class="compare-legend">
+          <span data-side="self">tu mitad · {myTreatment === 'traditional' ? 'cromo' : 'propio'}</span>
+          <span data-side="rival">rival · {rivalTreatment === 'traditional' ? 'cromo' : 'propio'}</span>
+        </span>
+      {/if}
+      <div class="bench-row">
+        <button class="bench-btn" type="button" onclick={() => void lab.openScene(lab.scene, (lab.sceneStep + 1) % (SCENES.find((s2) => s2.id === lab.scene)?.steps ?? 1))}>Siguiente paso</button>
+        <button class="bench-btn" type="button" data-on={lab.treatment === 'reimagined'} onclick={() => (lab.treatment = lab.treatment === 'traditional' ? 'reimagined' : 'traditional')}>Tratamiento</button>
+        <button class="bench-btn" type="button" data-on={lab.compare} onclick={() => (lab.compare = !lab.compare)}>Comparar</button>
+        <button
+          class="bench-btn"
+          type="button"
+          data-on={lab.artPreference === 'study'}
+          title={lab.artPreference === 'official' ? 'Usar el estudio del laboratorio en vez del arte oficial' : 'Volver al arte oficial'}
+          onclick={() => (lab.artPreference = lab.artPreference === 'official' ? 'study' : 'official')}
+        >{lab.artPreference === 'official' ? 'Arte oficial' : 'Estudio'}</button>
+        <button class="bench-btn" type="button" onclick={() => lab.inspect(lab.inspected === null ? Number(snap.state.battlefield[0] ?? 0) : null)}>Inspeccionar</button>
+      </div>
     </div>
   {/if}
 

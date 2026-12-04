@@ -10,9 +10,18 @@ import { chooseAction } from './policy.ts';
 import { LAB_DECKS } from './decks.ts';
 import { digest, resetFlash } from './feedback.svelte.ts';
 import { actionsOfType, readAsk, targetId, windowOwner, type Ask } from './windows.ts';
+import { SCENES, loadCatalog, nextStep, sceneSnapshot, type SceneId } from './scenes.ts';
+import type { ArtTreatment } from './art.ts';
 
 type Status = 'idle' | 'loading' | 'ready' | 'error';
 type Variant = 'atelier' | 'vitral' | 'nocturno';
+/**
+ * De dónde viene la mesa. `phase` es la partida real del motor WASM; `scene`
+ * es una posición preparada sobre el mismo catálogo de cartas, para mirar
+ * situaciones que una partida al azar no trae. La mesa nunca las confunde: el
+ * origen se lee en el pie («Escena · pila de cinco»).
+ */
+type Source = 'phase' | 'scene';
 
 export type Toast = { id: number; text: string; tone: 'info' | 'error' | 'good' };
 
@@ -24,10 +33,22 @@ class LabStore {
   error = $state<string | null>(null);
   variant = $state<Variant>('atelier');
   /** Relleno cuando una carta no tiene pintura propia: se comparan tres. */
-  fallback = $state<'veil' | 'sigil' | 'plate'>('veil');
+  fallback = $state<'veil' | 'sigil' | 'plate'>('sigil');
   pilot = $state(true);
   seed = $state(7);
   busy = $state(false);
+  /** Origen de la mesa y, si es escena, cuál y en qué paso. */
+  source = $state<Source>('phase');
+  scene = $state<SceneId>('stack-five');
+  sceneStep = $state(0);
+  /** El motor no está disponible (WASM ausente): se dice, no se disimula. */
+  engineMissing = $state(false);
+  /** Tratamiento de carta: cromo tradicional o sólo arte (tema opcional). */
+  treatment = $state<ArtTreatment>('traditional');
+  /** De dónde sale la ilustración cuando hay más de una fuente. */
+  artPreference = $state<'official' | 'study'>('official');
+  /** Comparación lado a lado en la mesa (tradicional vs. propio). */
+  compare = $state(false);
   /** Carta enfocada: se eleva y muestra su texto. */
   focus = $state<number | null>(null);
   /** Carta abierta a tamaño lectura. */
@@ -83,6 +104,14 @@ class LabStore {
   get myTurn(): boolean { return this.snapshot?.state.active_player === this.me; }
   get priority(): boolean { return this.snapshot?.state.priority_player === this.me; }
   get combat() { return this.snapshot?.state.combat ?? null; }
+  /** Rótulo del origen, en voz baja: «Escena · pila de cinco». */
+  get provenance(): string {
+    if (this.source === 'scene') {
+      const found = SCENES.find((s) => s.id === this.scene);
+      return `Escena · ${found?.title.toLowerCase() ?? 'preparada'}`;
+    }
+    return `Phase · semilla ${this.seed}`;
+  }
 
   get actionsFor(): (id: number) => Action[] {
     const byObject = this.snapshot?.legal.by_object ?? {};
@@ -144,14 +173,58 @@ class LabStore {
       ]);
       const reply = await this.engine.init({ ...fixture, ...tenE }, LAB_DECKS, seed);
       this.seat = reply.viewer;
+      this.source = 'phase';
+      this.engineMissing = false;
       this.apply(reply);
       this.status = 'ready';
       this.note(`Semilla ${seed} · manos repartidas`, 'system');
       this.kickPilot();
     } catch (err) {
-      this.status = 'error';
-      this.error = err instanceof Error ? err.message : String(err);
+      // Sin WASM no hay partida. La mesa no se queda en blanco: abre la escena
+      // preparada y lo dice, para que nadie crea que está jugando contra Phase.
+      this.engineMissing = true;
+      await this.openScene('stack-five', 0);
+      this.note('Motor no disponible · mesa preparada sobre el catálogo', 'system');
+      void err;
     }
+  }
+
+  /**
+   * Abre una posición preparada. Los objetos salen del catálogo que la app ya
+   * publica; la forma del snapshot es la del motor, así que la mesa no cambia
+   * de camino de datos entre una partida y una escena.
+   */
+  async openScene(id: SceneId, step = 0) {
+    await loadCatalog();
+    this.source = 'scene';
+    this.scene = id;
+    this.sceneStep = step;
+    this.status = 'ready';
+    this.error = null;
+    this.attacks = {};
+    this.blocks = {};
+    this.chosen = [];
+    this.assignment = {};
+    this.history = [];
+    resetFlash();
+    const snap = sceneSnapshot(id, step);
+    this.seat = 0;
+    this.snapshot = snap;
+    this.error = null;
+    digest(snap, this.seat);
+    const found = SCENES.find((s) => s.id === id);
+    if (found) this.note(found.title, 'system');
+  }
+
+  /** Avanza el guion de la escena con la acción elegida. */
+  private async advanceScene(action: Action) {
+    const result = nextStep(this.scene, this.sceneStep, action);
+    if (!result.ok) {
+      this.lastEvent = result.note ?? 'La escena no admite esa acción.';
+      this.toast(this.lastEvent, 'error');
+      return;
+    }
+    await this.openScene(this.scene, result.step);
   }
 
   /**
@@ -265,7 +338,19 @@ class LabStore {
   }
 
   async send(action: Action, label: string | null = null) {
-    if (!this.engine || !this.snapshot || this.busy) return;
+    if (!this.snapshot || this.busy) return;
+    // Una escena tiene guion propio: no se le pide al motor lo que no hay.
+    if (this.source === 'scene') {
+      this.busy = true;
+      try {
+        if (label) this.note(label, 'mine');
+        await this.advanceScene(action);
+      } finally {
+        this.busy = false;
+      }
+      return;
+    }
+    if (!this.engine) return;
     const actor = this.seat;
     this.busy = true;
     try {
@@ -290,6 +375,11 @@ class LabStore {
    */
   /** Juega sola las dos sillas hasta dejar la mesa en un estado interesante. */
   async autoplay(turns = 7) {
+    if (this.source === 'scene') {
+      const found = SCENES.find((s) => s.id === this.scene);
+      await this.openScene(this.scene, (this.sceneStep + 1) % (found?.steps ?? 1));
+      return;
+    }
     if (!this.engine || !this.snapshot) return;
     this.autoPlaying = true;
     this.pilot = true;
@@ -330,6 +420,7 @@ class LabStore {
    * pobladas; cualquier ventana real (objetivos, bloqueo, reparto) se detiene.
    */
   async develop(turns = 4) {
+    if (this.source === 'scene') return;
     if (!this.engine || !this.snapshot) return;
     this.autoPlaying = true;
     const stopAt = this.snapshot.state.turn_number + turns;
@@ -378,6 +469,7 @@ class LabStore {
    * decide qué criaturas pueden atacar y contra qué.
    */
   async stageCombat(turns = 6, minAttackers = 1) {
+    if (this.source === 'scene') { await this.openScene('combat-multi', 0); return; }
     if (!this.engine || !this.snapshot) return;
     this.autoPlaying = true;
     const stopAt = this.snapshot.state.turn_number + turns;
@@ -414,6 +506,7 @@ class LabStore {
   }
 
   async kickPilot() {
+    if (this.source === 'scene') return;
     if (this.autoPlaying) return;
     if (!this.pilot || this.pilotRunning || !this.snapshot || this.snapshot.outcome) return;
     const snap = this.snapshot;
@@ -464,6 +557,7 @@ class LabStore {
 
   /** Avanza las ventanas triviales de la silla propia (mantener mano, pasar). */
   async settleOwn() {
+    if (this.source === 'scene') { await this.send(this.passAction ?? { type: 'PassPriority' }, 'Pasa la prioridad'); return; }
     const snap = this.snapshot;
     if (!snap || this.busy) return;
     const type = snap.state.waiting_for.type;

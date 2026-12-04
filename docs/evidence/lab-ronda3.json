@@ -1,0 +1,1669 @@
+{
+  "url": "http://127.0.0.1:5173",
+  "shots": [
+    {
+      "file": "01-tablero-denso.jpg",
+      "note": "mesa densa: contadores, aura, equipo, giradas",
+      "scene": "board-dense",
+      "step": 0,
+      "size": [
+        1920,
+        1080
+      ],
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "horizontalOverflow": 0,
+      "verticalOverflow": 0,
+      "waiting": "Priority",
+      "source": "scene",
+      "error": null,
+      "permWidths": [
+        198,
+        198,
+        198,
+        198,
+        230,
+        214,
+        214,
+        214,
+        214,
+        214
+      ],
+      "handCardsOverflow": 0,
+      "boxes": {
+        "field": {
+          "x": 0,
+          "y": 104,
+          "w": null,
+          "h": null
+        },
+        "selfLane": {
+          "x": 104,
+          "y": 540,
+          "w": null,
+          "h": null
+        },
+        "rivalLane": {
+          "x": 104,
+          "y": 104,
+          "w": null,
+          "h": null
+        },
+        "hand": {
+          "x": 150,
+          "y": 810,
+          "w": null,
+          "h": null
+        },
+        "handCards": null,
+        "seatSelf": {
+          "x": 34,
+          "y": 1008,
+          "w": null,
+          "h": null
+        },
+        "seatRival": {
+          "x": 34,
+          "y": 18,
+          "w": null,
+          "h": null
+        },
+        "command": {
+          "x": 1772,
+          "y": 760,
+          "w": null,
+          "h": null
+        },
+        "ask": null,
+        "gallery": null,
+        "distribute": null,
+        "stack": null,
+        "bench": {
+          "x": 34,
+          "y": 648,
+          "w": null,
+          "h": null
+        }
+      },
+      "collisions": {
+        "cartas de la mano/asiento propio": false,
+        "cartas de la mano/mando": false,
+        "pregunta/cartas de la mano": false,
+        "galería/cartas de la mano": false,
+        "reparto/cartas de la mano": false
+      },
+      "problems": []
+    },
+    {
+      "file": "02-pila-cinco.jpg",
+      "note": "cuatro objetos, el de arriba entró el último",
+      "scene": "stack-five",
+      "step": 0,
+      "size": [
+        1920,
+        1080
+      ],
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "horizontalOverflow": 0,
+      "verticalOverflow": 0,
+      "waiting": "Priority",
+      "source": "scene",
+      "error": null,
+      "permWidths": [
+        198,
+        214
+      ],
+      "handCardsOverflow": 0,
+      "boxes": {
+        "field": {
+          "x": 0,
+          "y": 104,
+          "w": null,
+          "h": null
+        },
+        "selfLane": {
+          "x": 104,
+          "y": 540,
+          "w": null,
+          "h": null
+        },
+        "rivalLane": {
+          "x": 104,
+          "y": 104,
+          "w": null,
+          "h": null
+        },
+        "hand": {
+          "x": 150,
+          "y": 810,
+          "w": null,
+          "h": null
+        },
+        "handCards": null,
+        "seatSelf": {
+          "x": 34,
+          "y": 1008,
+          "w": null,
+          "h": null
+        },
+        "seatRival": {
+          "x": 34,
+          "y": 18,
+          "w": null,
+          "h": null
+        },
+        "command": {
+          "x": 1580,
+          "y": 741,
+          "w": null,
+          "h": null
+        },
+        "ask": null,
+        "gallery": null,
+        "distribute": null,
+        "stack": {
+          "x": 1222,
+          "y": 356,
+          "w": null,
+          "h": null
+        },
+        "bench": {
+          "x": 34,
+          "y": 648,
+          "w": null,
+          "h": null
+        }
+      },
+      "collisions": {
+        "cartas de la mano/asiento propio": false,
+        "cartas de la mano/mando": false,
+        "pregunta/cartas de la mano": false,
+        "galería/cartas de la mano": false,
+        "reparto/cartas de la mano": false
+      },
+      "problems": []
+    },
+    {
+      "file": "03-pila-crece.jpg",
+      "note": "el rival responde: cinco objetos",
+      "scene": "stack-five",
+      "step": 1,
+      "size": [
+        1920,
+        1080
+      ],
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "horizontalOverflow": 0,
+      "verticalOverflow": 0,
+      "waiting": "Priority",
+      "source": "scene",
+      "error": null,
+      "permWidths": [
+        198,
+        214
+      ],
+      "handCardsOverflow": 0,
+      "boxes": {
+        "field": {
+          "x": 0,
+          "y": 104,
+          "w": null,
+          "h": null
+        },
+        "selfLane": {
+          "x": 104,
+          "y": 540,
+          "w": null,
+          "h": null
+        },
+        "rivalLane": {
+          "x": 104,
+          "y": 104,
+          "w": null,
+          "h": null
+        },
+        "hand": {
+          "x": 150,
+          "y": 810,
+          "w": null,
+          "h": null
+        },
+        "handCards": null,
+        "seatSelf": {
+          "x": 34,
+          "y": 1008,
+          "w": null,
+          "h": null
+        },
+        "seatRival": {
+          "x": 34,
+          "y": 18,
+          "w": null,
+          "h": null
+        },
+        "command": {
+          "x": 1580,
+          "y": 791,
+          "w": null,
+          "h": null
+        },
+        "ask": null,
+        "gallery": null,
+        "distribute": null,
+        "stack": {
+          "x": 1194,
+          "y": 356,
+          "w": null,
+          "h": null
+        },
+        "bench": {
+          "x": 34,
+          "y": 648,
+          "w": null,
+          "h": null
+        }
+      },
+      "collisions": {
+        "cartas de la mano/asiento propio": false,
+        "cartas de la mano/mando": false,
+        "pregunta/cartas de la mano": false,
+        "galería/cartas de la mano": false,
+        "reparto/cartas de la mano": false
+      },
+      "problems": []
+    },
+    {
+      "file": "04-pila-resuelta.jpg",
+      "note": "la pila se vació",
+      "scene": "stack-five",
+      "step": 3,
+      "size": [
+        1920,
+        1080
+      ],
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "horizontalOverflow": 0,
+      "verticalOverflow": 0,
+      "waiting": "Priority",
+      "source": "scene",
+      "error": null,
+      "permWidths": [
+        198,
+        214
+      ],
+      "handCardsOverflow": 0,
+      "boxes": {
+        "field": {
+          "x": 0,
+          "y": 104,
+          "w": null,
+          "h": null
+        },
+        "selfLane": {
+          "x": 104,
+          "y": 540,
+          "w": null,
+          "h": null
+        },
+        "rivalLane": {
+          "x": 104,
+          "y": 104,
+          "w": null,
+          "h": null
+        },
+        "hand": {
+          "x": 150,
+          "y": 810,
+          "w": null,
+          "h": null
+        },
+        "handCards": null,
+        "seatSelf": {
+          "x": 34,
+          "y": 1008,
+          "w": null,
+          "h": null
+        },
+        "seatRival": {
+          "x": 34,
+          "y": 18,
+          "w": null,
+          "h": null
+        },
+        "command": {
+          "x": 1772,
+          "y": 760,
+          "w": null,
+          "h": null
+        },
+        "ask": null,
+        "gallery": null,
+        "distribute": null,
+        "stack": null,
+        "bench": {
+          "x": 34,
+          "y": 648,
+          "w": null,
+          "h": null
+        }
+      },
+      "collisions": {
+        "cartas de la mano/asiento propio": false,
+        "cartas de la mano/mando": false,
+        "pregunta/cartas de la mano": false,
+        "galería/cartas de la mano": false,
+        "reparto/cartas de la mano": false
+      },
+      "problems": []
+    },
+    {
+      "file": "05-combate-bloqueo.jpg",
+      "note": "dos bloqueadoras sobre una atacante",
+      "scene": "combat-multi",
+      "step": 1,
+      "size": [
+        1920,
+        1080
+      ],
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "horizontalOverflow": 0,
+      "verticalOverflow": 0,
+      "waiting": "DeclareBlockers",
+      "source": "scene",
+      "error": null,
+      "permWidths": [
+        198,
+        198,
+        198,
+        220,
+        256,
+        214
+      ],
+      "handCardsOverflow": 0,
+      "boxes": {
+        "field": {
+          "x": 0,
+          "y": 104,
+          "w": null,
+          "h": null
+        },
+        "selfLane": {
+          "x": 104,
+          "y": 540,
+          "w": null,
+          "h": null
+        },
+        "rivalLane": {
+          "x": 104,
+          "y": 104,
+          "w": null,
+          "h": null
+        },
+        "hand": {
+          "x": 150,
+          "y": 810,
+          "w": null,
+          "h": null
+        },
+        "handCards": null,
+        "seatSelf": {
+          "x": 34,
+          "y": 1008,
+          "w": null,
+          "h": null
+        },
+        "seatRival": {
+          "x": 34,
+          "y": 18,
+          "w": null,
+          "h": null
+        },
+        "command": {
+          "x": 1703,
+          "y": 810,
+          "w": null,
+          "h": null
+        },
+        "ask": null,
+        "gallery": null,
+        "distribute": null,
+        "stack": null,
+        "bench": {
+          "x": 34,
+          "y": 636,
+          "w": null,
+          "h": null
+        }
+      },
+      "collisions": {
+        "cartas de la mano/asiento propio": false,
+        "cartas de la mano/mando": false,
+        "pregunta/cartas de la mano": false,
+        "galería/cartas de la mano": false,
+        "reparto/cartas de la mano": false
+      },
+      "problems": []
+    },
+    {
+      "file": "06-reparto-dano.jpg",
+      "note": "reparto de 5 entre dos atacantes",
+      "scene": "damage-assignment",
+      "step": 0,
+      "size": [
+        1920,
+        1080
+      ],
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "horizontalOverflow": 0,
+      "verticalOverflow": 0,
+      "waiting": "AssignCombatDamage",
+      "source": "scene",
+      "error": null,
+      "permWidths": [
+        198,
+        198,
+        220,
+        214
+      ],
+      "handCardsOverflow": 0,
+      "boxes": {
+        "field": {
+          "x": 0,
+          "y": 104,
+          "w": null,
+          "h": null
+        },
+        "selfLane": {
+          "x": 104,
+          "y": 540,
+          "w": null,
+          "h": null
+        },
+        "rivalLane": {
+          "x": 104,
+          "y": 104,
+          "w": null,
+          "h": null
+        },
+        "hand": {
+          "x": 150,
+          "y": 810,
+          "w": null,
+          "h": null
+        },
+        "handCards": null,
+        "seatSelf": {
+          "x": 34,
+          "y": 1008,
+          "w": null,
+          "h": null
+        },
+        "seatRival": {
+          "x": 34,
+          "y": 18,
+          "w": null,
+          "h": null
+        },
+        "command": {
+          "x": 1782,
+          "y": 810,
+          "w": null,
+          "h": null
+        },
+        "ask": null,
+        "gallery": null,
+        "distribute": {
+          "x": 817,
+          "y": 978,
+          "w": null,
+          "h": null
+        },
+        "stack": null,
+        "bench": {
+          "x": 34,
+          "y": 648,
+          "w": null,
+          "h": null
+        }
+      },
+      "collisions": {
+        "cartas de la mano/asiento propio": false,
+        "cartas de la mano/mando": false,
+        "pregunta/cartas de la mano": false,
+        "galería/cartas de la mano": false,
+        "reparto/cartas de la mano": false
+      },
+      "problems": []
+    },
+    {
+      "file": "07-mano-larga.jpg",
+      "note": "diez cartas en mano",
+      "scene": "hand-large",
+      "step": 0,
+      "size": [
+        1920,
+        1080
+      ],
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "horizontalOverflow": 0,
+      "verticalOverflow": 0,
+      "waiting": "Priority",
+      "source": "scene",
+      "error": null,
+      "permWidths": [
+        198,
+        198,
+        198,
+        198,
+        230,
+        214,
+        214,
+        214,
+        214,
+        214
+      ],
+      "handCardsOverflow": 0,
+      "boxes": {
+        "field": {
+          "x": 0,
+          "y": 104,
+          "w": null,
+          "h": null
+        },
+        "selfLane": {
+          "x": 104,
+          "y": 540,
+          "w": null,
+          "h": null
+        },
+        "rivalLane": {
+          "x": 104,
+          "y": 104,
+          "w": null,
+          "h": null
+        },
+        "hand": {
+          "x": 150,
+          "y": 810,
+          "w": null,
+          "h": null
+        },
+        "handCards": {
+          "x": 304,
+          "y": 811,
+          "w": 1312,
+          "h": 208
+        },
+        "seatSelf": {
+          "x": 34,
+          "y": 1008,
+          "w": null,
+          "h": null
+        },
+        "seatRival": {
+          "x": 34,
+          "y": 18,
+          "w": null,
+          "h": null
+        },
+        "command": {
+          "x": 1772,
+          "y": 760,
+          "w": null,
+          "h": null
+        },
+        "ask": null,
+        "gallery": null,
+        "distribute": null,
+        "stack": null,
+        "bench": {
+          "x": 34,
+          "y": 648,
+          "w": null,
+          "h": null
+        }
+      },
+      "collisions": {
+        "cartas de la mano/asiento propio": false,
+        "cartas de la mano/mando": false,
+        "pregunta/cartas de la mano": false,
+        "galería/cartas de la mano": false,
+        "reparto/cartas de la mano": false
+      },
+      "problems": []
+    },
+    {
+      "file": "08-busqueda.jpg",
+      "note": "la biblioteca se enseña como cartas",
+      "scene": "search-and-optional",
+      "step": 0,
+      "size": [
+        1920,
+        1080
+      ],
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "horizontalOverflow": 0,
+      "verticalOverflow": 0,
+      "waiting": "SearchChoice",
+      "source": "scene",
+      "error": null,
+      "permWidths": [
+        198,
+        214,
+        214
+      ],
+      "handCardsOverflow": 0,
+      "boxes": {
+        "field": {
+          "x": 0,
+          "y": 104,
+          "w": null,
+          "h": null
+        },
+        "selfLane": {
+          "x": 104,
+          "y": 515,
+          "w": null,
+          "h": null
+        },
+        "rivalLane": {
+          "x": 104,
+          "y": 104,
+          "w": null,
+          "h": null
+        },
+        "hand": {
+          "x": 150,
+          "y": 810,
+          "w": null,
+          "h": null
+        },
+        "handCards": null,
+        "seatSelf": {
+          "x": 34,
+          "y": 1008,
+          "w": null,
+          "h": null
+        },
+        "seatRival": {
+          "x": 34,
+          "y": 18,
+          "w": null,
+          "h": null
+        },
+        "command": {
+          "x": 1795,
+          "y": 810,
+          "w": null,
+          "h": null
+        },
+        "ask": null,
+        "gallery": {
+          "x": 728,
+          "y": 882,
+          "w": null,
+          "h": null
+        },
+        "distribute": null,
+        "stack": null,
+        "bench": {
+          "x": 34,
+          "y": 636,
+          "w": null,
+          "h": null
+        }
+      },
+      "collisions": {
+        "cartas de la mano/asiento propio": false,
+        "cartas de la mano/mando": false,
+        "pregunta/cartas de la mano": false,
+        "galería/cartas de la mano": false,
+        "reparto/cartas de la mano": false
+      },
+      "problems": []
+    },
+    {
+      "file": "09-efecto-opcional.jpg",
+      "note": "el «puedes» se pregunta bajo la mesa",
+      "scene": "search-and-optional",
+      "step": 1,
+      "size": [
+        1920,
+        1080
+      ],
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "horizontalOverflow": 0,
+      "verticalOverflow": 0,
+      "waiting": "OptionalEffectChoice",
+      "source": "scene",
+      "error": null,
+      "permWidths": [
+        198,
+        214,
+        214
+      ],
+      "handCardsOverflow": 0,
+      "boxes": {
+        "field": {
+          "x": 0,
+          "y": 104,
+          "w": null,
+          "h": null
+        },
+        "selfLane": {
+          "x": 104,
+          "y": 540,
+          "w": null,
+          "h": null
+        },
+        "rivalLane": {
+          "x": 104,
+          "y": 104,
+          "w": null,
+          "h": null
+        },
+        "hand": {
+          "x": 150,
+          "y": 810,
+          "w": null,
+          "h": null
+        },
+        "handCards": null,
+        "seatSelf": {
+          "x": 34,
+          "y": 1008,
+          "w": null,
+          "h": null
+        },
+        "seatRival": {
+          "x": 34,
+          "y": 18,
+          "w": null,
+          "h": null
+        },
+        "command": {
+          "x": 1795,
+          "y": 810,
+          "w": null,
+          "h": null
+        },
+        "ask": {
+          "x": 828,
+          "y": 1004,
+          "w": null,
+          "h": null
+        },
+        "gallery": null,
+        "distribute": null,
+        "stack": null,
+        "bench": {
+          "x": 34,
+          "y": 636,
+          "w": null,
+          "h": null
+        }
+      },
+      "collisions": {
+        "cartas de la mano/asiento propio": false,
+        "cartas de la mano/mando": false,
+        "pregunta/cartas de la mano": false,
+        "galería/cartas de la mano": false,
+        "reparto/cartas de la mano": false
+      },
+      "problems": []
+    },
+    {
+      "file": "10-comparacion-arte.jpg",
+      "note": "dos mitades, dos tratamientos",
+      "scene": "board-dense",
+      "step": 0,
+      "size": [
+        1920,
+        1080
+      ],
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "horizontalOverflow": 0,
+      "verticalOverflow": 0,
+      "waiting": "Priority",
+      "source": "scene",
+      "error": null,
+      "permWidths": [
+        198,
+        198,
+        198,
+        198,
+        230,
+        214,
+        214,
+        214,
+        214,
+        214
+      ],
+      "handCardsOverflow": 0,
+      "boxes": {
+        "field": {
+          "x": 0,
+          "y": 104,
+          "w": null,
+          "h": null
+        },
+        "selfLane": {
+          "x": 104,
+          "y": 540,
+          "w": null,
+          "h": null
+        },
+        "rivalLane": {
+          "x": 104,
+          "y": 104,
+          "w": null,
+          "h": null
+        },
+        "hand": {
+          "x": 150,
+          "y": 810,
+          "w": null,
+          "h": null
+        },
+        "handCards": null,
+        "seatSelf": {
+          "x": 34,
+          "y": 1008,
+          "w": null,
+          "h": null
+        },
+        "seatRival": {
+          "x": 34,
+          "y": 18,
+          "w": null,
+          "h": null
+        },
+        "command": {
+          "x": 1772,
+          "y": 760,
+          "w": null,
+          "h": null
+        },
+        "ask": null,
+        "gallery": null,
+        "distribute": null,
+        "stack": null,
+        "bench": {
+          "x": 34,
+          "y": 608,
+          "w": null,
+          "h": null
+        }
+      },
+      "collisions": {
+        "cartas de la mano/asiento propio": false,
+        "cartas de la mano/mando": false,
+        "pregunta/cartas de la mano": false,
+        "galería/cartas de la mano": false,
+        "reparto/cartas de la mano": false
+      },
+      "problems": []
+    },
+    {
+      "file": "11-tratamiento-propio.jpg",
+      "note": "tratamiento propio en toda la mesa",
+      "scene": "board-dense",
+      "step": 0,
+      "size": [
+        1920,
+        1080
+      ],
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "horizontalOverflow": 0,
+      "verticalOverflow": 0,
+      "waiting": "Priority",
+      "source": "scene",
+      "error": null,
+      "permWidths": [
+        198,
+        198,
+        198,
+        198,
+        230,
+        214,
+        214,
+        214,
+        214,
+        214
+      ],
+      "handCardsOverflow": 0,
+      "boxes": {
+        "field": {
+          "x": 0,
+          "y": 104,
+          "w": null,
+          "h": null
+        },
+        "selfLane": {
+          "x": 104,
+          "y": 540,
+          "w": null,
+          "h": null
+        },
+        "rivalLane": {
+          "x": 104,
+          "y": 104,
+          "w": null,
+          "h": null
+        },
+        "hand": {
+          "x": 150,
+          "y": 810,
+          "w": null,
+          "h": null
+        },
+        "handCards": null,
+        "seatSelf": {
+          "x": 34,
+          "y": 1008,
+          "w": null,
+          "h": null
+        },
+        "seatRival": {
+          "x": 34,
+          "y": 18,
+          "w": null,
+          "h": null
+        },
+        "command": {
+          "x": 1772,
+          "y": 760,
+          "w": null,
+          "h": null
+        },
+        "ask": null,
+        "gallery": null,
+        "distribute": null,
+        "stack": null,
+        "bench": {
+          "x": 34,
+          "y": 648,
+          "w": null,
+          "h": null
+        }
+      },
+      "collisions": {
+        "cartas de la mano/asiento propio": false,
+        "cartas de la mano/mando": false,
+        "pregunta/cartas de la mano": false,
+        "galería/cartas de la mano": false,
+        "reparto/cartas de la mano": false
+      },
+      "problems": []
+    },
+    {
+      "file": "12-movil-mesa.jpg",
+      "note": "móvil: una columna, mano táctil",
+      "scene": "board-dense",
+      "step": 0,
+      "size": [
+        390,
+        844
+      ],
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "horizontalOverflow": 0,
+      "verticalOverflow": 0,
+      "waiting": "Priority",
+      "source": "scene",
+      "error": null,
+      "permWidths": [
+        70,
+        70,
+        70,
+        70,
+        81,
+        70,
+        70,
+        70,
+        70,
+        70
+      ],
+      "handCardsOverflow": 0,
+      "boxes": {
+        "field": {
+          "x": 0,
+          "y": 74,
+          "w": null,
+          "h": null
+        },
+        "selfLane": {
+          "x": 8,
+          "y": 352,
+          "w": null,
+          "h": null
+        },
+        "rivalLane": {
+          "x": 8,
+          "y": 88,
+          "w": null,
+          "h": null
+        },
+        "hand": {
+          "x": 0,
+          "y": 584,
+          "w": null,
+          "h": null
+        },
+        "handCards": null,
+        "seatSelf": {
+          "x": 0,
+          "y": 782,
+          "w": null,
+          "h": null
+        },
+        "seatRival": {
+          "x": 0,
+          "y": 6,
+          "w": null,
+          "h": null
+        },
+        "command": {
+          "x": 304,
+          "y": 750,
+          "w": null,
+          "h": null
+        },
+        "ask": null,
+        "gallery": null,
+        "distribute": null,
+        "stack": null,
+        "bench": null
+      },
+      "collisions": {
+        "cartas de la mano/asiento propio": false,
+        "cartas de la mano/mando": false,
+        "pregunta/cartas de la mano": false,
+        "galería/cartas de la mano": false,
+        "reparto/cartas de la mano": false
+      },
+      "problems": []
+    },
+    {
+      "file": "13-movil-combate.jpg",
+      "note": "móvil: combate",
+      "scene": "combat-multi",
+      "step": 1,
+      "size": [
+        390,
+        844
+      ],
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "horizontalOverflow": 0,
+      "verticalOverflow": 0,
+      "waiting": "DeclareBlockers",
+      "source": "scene",
+      "error": null,
+      "permWidths": [
+        86,
+        86,
+        86,
+        89,
+        103,
+        86
+      ],
+      "handCardsOverflow": 0,
+      "boxes": {
+        "field": {
+          "x": 0,
+          "y": 74,
+          "w": null,
+          "h": null
+        },
+        "selfLane": {
+          "x": 8,
+          "y": 352,
+          "w": null,
+          "h": null
+        },
+        "rivalLane": {
+          "x": 8,
+          "y": 88,
+          "w": null,
+          "h": null
+        },
+        "hand": {
+          "x": 0,
+          "y": 584,
+          "w": null,
+          "h": null
+        },
+        "handCards": null,
+        "seatSelf": {
+          "x": 0,
+          "y": 782,
+          "w": null,
+          "h": null
+        },
+        "seatRival": {
+          "x": 0,
+          "y": 6,
+          "w": null,
+          "h": null
+        },
+        "command": {
+          "x": 229,
+          "y": 788,
+          "w": null,
+          "h": null
+        },
+        "ask": null,
+        "gallery": null,
+        "distribute": null,
+        "stack": null,
+        "bench": null
+      },
+      "collisions": {
+        "cartas de la mano/asiento propio": false,
+        "cartas de la mano/mando": false,
+        "pregunta/cartas de la mano": false,
+        "galería/cartas de la mano": false,
+        "reparto/cartas de la mano": false
+      },
+      "problems": []
+    },
+    {
+      "file": "14-movil-pila.jpg",
+      "note": "móvil: la pila ocupa la pantalla",
+      "scene": "stack-five",
+      "step": 1,
+      "size": [
+        390,
+        844
+      ],
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "horizontalOverflow": 0,
+      "verticalOverflow": 0,
+      "waiting": "Priority",
+      "source": "scene",
+      "error": null,
+      "permWidths": [
+        86,
+        86
+      ],
+      "handCardsOverflow": 0,
+      "boxes": {
+        "field": {
+          "x": 0,
+          "y": 74,
+          "w": null,
+          "h": null
+        },
+        "selfLane": {
+          "x": 8,
+          "y": 352,
+          "w": null,
+          "h": null
+        },
+        "rivalLane": {
+          "x": 8,
+          "y": 88,
+          "w": null,
+          "h": null
+        },
+        "hand": null,
+        "handCards": null,
+        "seatSelf": {
+          "x": 0,
+          "y": 782,
+          "w": null,
+          "h": null
+        },
+        "seatRival": {
+          "x": 0,
+          "y": 6,
+          "w": null,
+          "h": null
+        },
+        "command": {
+          "x": 101,
+          "y": 775,
+          "w": null,
+          "h": null
+        },
+        "ask": null,
+        "gallery": null,
+        "distribute": null,
+        "stack": {
+          "x": 33,
+          "y": 331,
+          "w": null,
+          "h": null
+        },
+        "bench": null
+      },
+      "collisions": {
+        "cartas de la mano/asiento propio": false,
+        "cartas de la mano/mando": false,
+        "pregunta/cartas de la mano": false,
+        "galería/cartas de la mano": false,
+        "reparto/cartas de la mano": false
+      },
+      "problems": []
+    },
+    {
+      "file": "15-movil-mano.jpg",
+      "note": "móvil: mano larga en fila",
+      "scene": "hand-large",
+      "step": 0,
+      "size": [
+        390,
+        844
+      ],
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "horizontalOverflow": 0,
+      "verticalOverflow": 0,
+      "waiting": "Priority",
+      "source": "scene",
+      "error": null,
+      "permWidths": [
+        70,
+        70,
+        70,
+        70,
+        81,
+        70,
+        70,
+        70,
+        70,
+        70
+      ],
+      "handCardsOverflow": 0,
+      "boxes": {
+        "field": {
+          "x": 0,
+          "y": 74,
+          "w": null,
+          "h": null
+        },
+        "selfLane": {
+          "x": 8,
+          "y": 352,
+          "w": null,
+          "h": null
+        },
+        "rivalLane": {
+          "x": 8,
+          "y": 88,
+          "w": null,
+          "h": null
+        },
+        "hand": {
+          "x": 0,
+          "y": 584,
+          "w": null,
+          "h": null
+        },
+        "handCards": {
+          "x": 149,
+          "y": 594,
+          "w": 225,
+          "h": 128
+        },
+        "seatSelf": {
+          "x": 0,
+          "y": 782,
+          "w": null,
+          "h": null
+        },
+        "seatRival": {
+          "x": 0,
+          "y": 6,
+          "w": null,
+          "h": null
+        },
+        "command": {
+          "x": 304,
+          "y": 750,
+          "w": null,
+          "h": null
+        },
+        "ask": null,
+        "gallery": null,
+        "distribute": null,
+        "stack": null,
+        "bench": null
+      },
+      "collisions": {
+        "cartas de la mano/asiento propio": false,
+        "cartas de la mano/mando": false,
+        "pregunta/cartas de la mano": false,
+        "galería/cartas de la mano": false,
+        "reparto/cartas de la mano": false
+      },
+      "problems": []
+    },
+    {
+      "file": "16-movil-dano.jpg",
+      "note": "móvil: reparto de daño",
+      "scene": "damage-assignment",
+      "step": 0,
+      "size": [
+        390,
+        844
+      ],
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "horizontalOverflow": 0,
+      "verticalOverflow": 0,
+      "waiting": "AssignCombatDamage",
+      "source": "scene",
+      "error": null,
+      "permWidths": [
+        86,
+        86,
+        89,
+        86
+      ],
+      "handCardsOverflow": 0,
+      "boxes": {
+        "field": {
+          "x": 0,
+          "y": 74,
+          "w": null,
+          "h": null
+        },
+        "selfLane": {
+          "x": 8,
+          "y": 352,
+          "w": null,
+          "h": null
+        },
+        "rivalLane": {
+          "x": 8,
+          "y": 88,
+          "w": null,
+          "h": null
+        },
+        "hand": {
+          "x": 0,
+          "y": 584,
+          "w": null,
+          "h": null
+        },
+        "handCards": null,
+        "seatSelf": {
+          "x": 0,
+          "y": 782,
+          "w": null,
+          "h": null
+        },
+        "seatRival": {
+          "x": 0,
+          "y": 6,
+          "w": null,
+          "h": null
+        },
+        "command": {
+          "x": 289,
+          "y": 788,
+          "w": null,
+          "h": null
+        },
+        "ask": null,
+        "gallery": null,
+        "distribute": {
+          "x": 59,
+          "y": 713,
+          "w": null,
+          "h": null
+        },
+        "stack": null,
+        "bench": null
+      },
+      "collisions": {
+        "cartas de la mano/asiento propio": false,
+        "cartas de la mano/mando": false,
+        "pregunta/cartas de la mano": false,
+        "galería/cartas de la mano": false,
+        "reparto/cartas de la mano": false
+      },
+      "problems": []
+    },
+    {
+      "file": "17-portatil-mesa.jpg",
+      "note": "1280×800: cinco criaturas por mitad",
+      "scene": "board-dense",
+      "step": 0,
+      "size": [
+        1280,
+        800
+      ],
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "horizontalOverflow": 0,
+      "verticalOverflow": 0,
+      "waiting": "Priority",
+      "source": "scene",
+      "error": null,
+      "permWidths": [
+        140,
+        140,
+        140,
+        140,
+        163,
+        140,
+        140,
+        140,
+        140,
+        140
+      ],
+      "handCardsOverflow": 0,
+      "boxes": {
+        "field": {
+          "x": 0,
+          "y": 92,
+          "w": null,
+          "h": null
+        },
+        "selfLane": {
+          "x": 104,
+          "y": 396,
+          "w": null,
+          "h": null
+        },
+        "rivalLane": {
+          "x": 104,
+          "y": 92,
+          "w": null,
+          "h": null
+        },
+        "hand": {
+          "x": 200,
+          "y": 580,
+          "w": null,
+          "h": null
+        },
+        "handCards": null,
+        "seatSelf": {
+          "x": 34,
+          "y": 728,
+          "w": null,
+          "h": null
+        },
+        "seatRival": {
+          "x": 34,
+          "y": 18,
+          "w": null,
+          "h": null
+        },
+        "command": {
+          "x": 1132,
+          "y": 516,
+          "w": null,
+          "h": null
+        },
+        "ask": null,
+        "gallery": null,
+        "distribute": null,
+        "stack": null,
+        "bench": {
+          "x": 34,
+          "y": 371,
+          "w": null,
+          "h": null
+        }
+      },
+      "collisions": {
+        "cartas de la mano/asiento propio": false,
+        "cartas de la mano/mando": false,
+        "pregunta/cartas de la mano": false,
+        "galería/cartas de la mano": false,
+        "reparto/cartas de la mano": false
+      },
+      "problems": []
+    },
+    {
+      "file": "18-portatil-mano.jpg",
+      "note": "1280×800: mano larga",
+      "scene": "hand-large",
+      "step": 0,
+      "size": [
+        1280,
+        800
+      ],
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "horizontalOverflow": 0,
+      "verticalOverflow": 0,
+      "waiting": "Priority",
+      "source": "scene",
+      "error": null,
+      "permWidths": [
+        140,
+        140,
+        140,
+        140,
+        163,
+        140,
+        140,
+        140,
+        140,
+        140
+      ],
+      "handCardsOverflow": 0,
+      "boxes": {
+        "field": {
+          "x": 0,
+          "y": 92,
+          "w": null,
+          "h": null
+        },
+        "selfLane": {
+          "x": 104,
+          "y": 396,
+          "w": null,
+          "h": null
+        },
+        "rivalLane": {
+          "x": 104,
+          "y": 92,
+          "w": null,
+          "h": null
+        },
+        "hand": {
+          "x": 200,
+          "y": 580,
+          "w": null,
+          "h": null
+        },
+        "handCards": {
+          "x": 272,
+          "y": 582,
+          "w": 737,
+          "h": 156
+        },
+        "seatSelf": {
+          "x": 34,
+          "y": 728,
+          "w": null,
+          "h": null
+        },
+        "seatRival": {
+          "x": 34,
+          "y": 18,
+          "w": null,
+          "h": null
+        },
+        "command": {
+          "x": 1132,
+          "y": 516,
+          "w": null,
+          "h": null
+        },
+        "ask": null,
+        "gallery": null,
+        "distribute": null,
+        "stack": null,
+        "bench": {
+          "x": 34,
+          "y": 371,
+          "w": null,
+          "h": null
+        }
+      },
+      "collisions": {
+        "cartas de la mano/asiento propio": false,
+        "cartas de la mano/mando": false,
+        "pregunta/cartas de la mano": false,
+        "galería/cartas de la mano": false,
+        "reparto/cartas de la mano": false
+      },
+      "problems": []
+    }
+  ]
+}

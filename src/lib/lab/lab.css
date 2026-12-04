@@ -96,8 +96,15 @@
   z-index: 4;
 }
 .seat[data-side='rival'] { top: 18px; }
-.seat[data-side='self'] { bottom: 18px; }
-
+.seat[data-side='self'] { bottom: 10px; }
+/* la mano es dueña de la franja inferior: el asiento propio se recoge a la izquierda */
+.seat[data-side='self'] { justify-content: flex-start; gap: 12px; }
+.seat[data-side='self'] .portrait { width: 62px; height: 62px; }
+.seat[data-side='self'] .portrait .life { font-size: 23px; }
+.seat[data-side='self'] .seatname { bottom: -13px; font-size: 8px; }
+.seat[data-side='self'] .seat-strip { max-width: 176px; }
+.seat[data-side='self'] .seat-meta { flex-wrap: wrap; gap: 4px 10px; font-size: 9.5px; }
+.seat[data-side='self'] .pile { padding: 4px 8px; }
 .portrait {
   position: relative; pointer-events: auto;
   width: 84px; height: 84px; border-radius: 50%;
@@ -161,26 +168,30 @@
 .compass .phase-name { color: #efe8da; letter-spacing: .14em; font-size: 10px; }
 
 /* ---------- campo de batalla ---------- */
+/* Mientras eliges de la biblioteca, la mesa sube y la mano espera. */
+.lab[data-gallery='true'] .field { inset: 104px 0 250px 0; transition: inset .28s var(--ease); }
+.lab[data-gallery='true'] .hand-zone { opacity: .18; filter: saturate(.6); pointer-events: none; transition: opacity .25s var(--ease); }
+
 .field {
-  position: absolute; inset: 96px 0 274px 0;
+  position: absolute; inset: 104px 0 200px 0;
   z-index: 2;
   display: grid;
   grid-template-rows: 1fr 1fr;
-  padding: 0 96px;
+  padding: 0 104px;
 }
 .half {
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 14px;
-  padding: 0 0 74px;
+  gap: 8px;
+  padding: 0;
   min-height: 0;
 }
 /* Las tierras cuelgan del gozne central en ambos asientos: el centro de la mesa
    queda para las criaturas, que son las protagonistas. */
 .half[data-side='self'] .lane[data-kind='lands'] { order: -1; }
-.half[data-side='rival'] { padding: 74px 0 0; }
+.half[data-side='rival'] { padding: 0; }
 .half[data-side='rival'] .lane[data-kind='lands'] { order: 1; }
 .half::before {
   content: ''; position: absolute; left: 12%; right: 12%; bottom: -6px; height: 46px;
@@ -202,8 +213,45 @@
 .lane { display: flex; align-items: flex-end; justify-content: center; gap: 12px; min-height: 0; }
 .lane[data-kind='lands'] { align-items: center; gap: 0; min-height: 30px; }
 .half[data-side='rival'] .lane[data-kind='creatures'] { align-items: flex-start; }
-.rows { display: flex; flex-direction: column; gap: 14px; justify-content: space-between; flex: 1 1 auto; min-height: 0; }
+.rows { display: flex; flex-direction: column; gap: 8px; justify-content: space-between; flex: 1 1 auto; min-height: 0; }
 .half[data-side='rival'] .rows { flex-direction: column; }
+/* la fila de criaturas se queda con el alto sobrante; la carta nunca se recorta */
+.lane[data-kind='creatures'] { flex: 1 1 auto; overflow: visible; }
+
+/* ---------- fila de apoyo: tierras, artefactos, auras sueltas ---------- */
+.support { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; flex: 0 0 auto; overflow: hidden; justify-content: center; height: 40px; }
+.support[data-empty='true'] { height: 0; }
+.support .chip-perm { flex: 0 0 auto; }
+/*
+  La mesa se lee de fuera hacia dentro: las criaturas del rival arriba, las
+  tierras de los dos cerca del gozne, las mías abajo. La distancia es jerarquía
+  —lo lejos es del rival— y el centro queda libre para la prioridad.
+*/
+.half[data-side='rival'] .lane[data-kind='creatures'] { align-items: flex-start; }
+.half[data-side='self'] .lane[data-kind='creatures'] { align-items: flex-end; }
+.support .chip-perm {
+  position: relative; width: 30px; aspect-ratio: 488 / 680; border-radius: 4px; cursor: pointer;
+  overflow: hidden; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 14%), 0 4px 10px -6px #000;
+  transition: transform .22s var(--ease), box-shadow .22s var(--ease);
+}
+.support .chip-perm:hover { transform: translateY(-3px); box-shadow: inset 0 0 0 1px var(--gold-soft), 0 10px 16px -8px #000; }
+.support .chip-perm[data-actable='true'] { box-shadow: inset 0 0 0 1px var(--gold-soft), 0 0 14px -4px color-mix(in srgb, var(--gold) 70%, transparent); }
+.chip-name {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 2px 3px;
+  font-size: 6.4px; letter-spacing: .04em; text-align: center; color: rgb(246 240 226 / 82%);
+  background: linear-gradient(180deg, transparent, rgb(4 8 7 / 92%));
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* ---------- lengüetas de aura / equipo ---------- */
+/* el aura se engancha al marco: media lengüeta fuera, con su filo dorado */
+.attach-stack { position: absolute; right: -14px; bottom: 12%; z-index: 5; display: flex; flex-direction: column-reverse; gap: 4px; }
+.attach-stack::before {
+  content: ''; position: absolute; right: 100%; top: 30%; width: 12px; height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(235 214 170 / 70%));
+}
+.attach { display: block; width: 34px; aspect-ratio: 488 / 680; border-radius: 4px; overflow: hidden;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 72%), inset 0 0 0 1px rgb(235 214 170 / 62%); }
 
 /* ---------- permanente ---------- */
 .perm {
@@ -275,7 +323,7 @@
 .perm-mark[data-tone='sick'] { background: linear-gradient(180deg, #d8d2c4, #a9a294); }
 
 /* tierras: una gema y un número, no una fila de cajas */
-.land-pill {
+.land-chip {
   display: inline-flex; align-items: center; gap: 7px;
   height: 27px; padding: 0 11px 0 8px; margin: 0 3px;
   border: 0; border-radius: 999px; cursor: pointer;
@@ -283,23 +331,23 @@
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 9%), 0 6px 14px -10px #000;
   transition: transform .2s var(--ease), box-shadow .2s var(--ease), opacity .25s var(--ease);
 }
-.land-pill:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 18%), 0 10px 18px -10px #000; }
-.land-pill[data-actable='true'] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 62%, transparent), 0 0 16px -5px color-mix(in srgb, var(--gold) 55%, transparent); }
-.land-pill[data-tapped='true'] { opacity: .52; }
-.land-pill .gem {
+.land-chip:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 18%), 0 10px 18px -10px #000; }
+.land-chip[data-actable='true'] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 62%, transparent), 0 0 16px -5px color-mix(in srgb, var(--gold) 55%, transparent); }
+.land-chip[data-tapped='true'] { opacity: .52; }
+.land-chip .gem {
   width: 13px; height: 13px; border-radius: 50%;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 45%), 0 1px 4px rgb(0 0 0 / 60%);
   background: var(--gem);
 }
-.land-pill[data-color='w'] { --gem: linear-gradient(180deg,#fffdf2,#e0d3b2); }
-.land-pill[data-color='u'] { --gem: linear-gradient(180deg,#cfe6ff,#86aed4); }
-.land-pill[data-color='b'] { --gem: linear-gradient(180deg,#bbaea7,#5e5450); }
-.land-pill[data-color='r'] { --gem: linear-gradient(180deg,#ffcdb4,#d97a5a); }
-.land-pill[data-color='g'] { --gem: linear-gradient(180deg,#cfeac0,#85af74); }
-.land-pill[data-color='c'] { --gem: linear-gradient(180deg,#e6e5e1,#a9a8a2); }
-.land-pill .pl { font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: rgb(240 234 220 / 82%); }
-.land-pill .pof { font-size: 9px; font-weight: 500; opacity: .55; }
-.land-pill .pn { font-size: 11.5px; font-weight: 700; color: #f7f2e4; font-variant-numeric: tabular-nums; }
+.land-chip[data-color='w'] { --gem: linear-gradient(180deg,#fffdf2,#e0d3b2); }
+.land-chip[data-color='u'] { --gem: linear-gradient(180deg,#cfe6ff,#86aed4); }
+.land-chip[data-color='b'] { --gem: linear-gradient(180deg,#bbaea7,#5e5450); }
+.land-chip[data-color='r'] { --gem: linear-gradient(180deg,#ffcdb4,#d97a5a); }
+.land-chip[data-color='g'] { --gem: linear-gradient(180deg,#cfeac0,#85af74); }
+.land-chip[data-color='c'] { --gem: linear-gradient(180deg,#e6e5e1,#a9a8a2); }
+.land-chip .pl { font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: rgb(240 234 220 / 82%); }
+.land-chip .pof { font-size: 9px; font-weight: 500; opacity: .55; }
+.land-chip .pn { font-size: 11.5px; font-weight: 700; color: #f7f2e4; font-variant-numeric: tabular-nums; }
 
 /* auras / equipos enganchados */
 .attachments { position: absolute; right: -13px; top: 30px; display: flex; flex-direction: column; z-index: 5; }
@@ -327,16 +375,16 @@
 
 /* ---------- mano ---------- */
 .hand-zone {
-  position: absolute; left: 240px; right: 240px; bottom: 44px; height: 246px; z-index: 8;
+  position: absolute; left: 150px; right: 150px; bottom: 70px; height: 200px; z-index: 8;
   display: flex; align-items: flex-start; justify-content: center;
   pointer-events: none;
 }
-.hand-fan { position: relative; width: 100%; height: 246px; pointer-events: auto; margin: 0 auto; }
+.hand-fan { position: relative; width: 100%; height: 200px; pointer-events: auto; margin: 0 auto; }
 .hand-card {
   --i: 0; --n: 1;
-  position: absolute; top: 20px; left: 50%;
-  width: 158px; height: 221px;
-  transform-origin: 50% 118%;
+  position: absolute; top: 2px; left: 50%;
+  width: 124px; height: 172px;
+  transform-origin: 50% 128%;
   transform:
     translateX(calc(-50% + var(--x)))
     translateY(var(--y))
@@ -369,33 +417,74 @@
   font-size: 8px; letter-spacing: .12em; text-transform: uppercase; color: #0d1211; background: var(--gold-soft);
 }
 
-.hand-empty { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); color: rgb(185 178 164 / 55%); font-family: 'Lab Text', serif; font-style: italic; font-size: 13px; letter-spacing: .04em; white-space: nowrap; }
+.hand-empty { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); color: rgb(185 178 164 / 42%); font-family: 'Lab Text', serif; font-style: italic; font-size: 12.5px; letter-spacing: .04em; white-space: nowrap; }
 
 /* abanico cerrado tipo "baraja": sólo la primera carta se eleva */
-.hand-fan[data-collapsed='true'] .hand-card { width: 120px; height: 168px; }
-
 /* ---------- pila ---------- */
-.stack-zone {
-  position: absolute; top: 132px; right: 46px; z-index: 9;
-  display: flex; flex-direction: column; gap: 6px; align-items: flex-end;
+/*
+  La pila como acontecimiento: una torre escalonada en el gozne, no una lista.
+  El objeto que resuelve ahora está delante; los demás retroceden y se atenúan
+  en profundidad, y la lengüeta dice quién lo controla.
+*/
+.stack {
+  position: absolute; left: 72%; top: 46%; transform: translate(-50%, -50%);
+  z-index: 26; display: flex; flex-direction: column; align-items: flex-end; gap: 30px;
   pointer-events: none;
 }
-.stack-entry {
-  pointer-events: auto; position: relative;
-  display: flex; align-items: center; gap: 9px;
-  padding: 6px 12px 6px 7px; border-radius: 10px;
-  background: linear-gradient(120deg, rgb(16 22 20 / 90%), rgb(8 12 11 / 94%));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 26%, transparent), 0 10px 22px -12px #000;
-  transform-origin: 100% 50%;
-  animation: stack-in .32s var(--ease) both;
+/* la pila es el acontecimiento: la mesa cede foco, no se esconde */
+.lab[data-stack='true'] .field { opacity: .62; filter: saturate(.78) brightness(.92); }
+.lab[data-stack='true'] .field,
+.lab .field { transition: opacity .4s var(--ease), filter .4s var(--ease); }
+.stack-head { display: flex; align-items: center; gap: 10px; }
+.stack-count {
+  font-family: 'Lab Display', serif; font-weight: 700; font-size: 44px; line-height: .9;
+  color: var(--gold-soft); font-variant-numeric: tabular-nums; text-shadow: 0 4px 24px rgb(0 0 0 / 80%);
 }
-@keyframes stack-in { from { opacity: 0; transform: translateX(14px) scale(.96); } to { opacity: 1; transform: none; } }
-.stack-entry[data-top='true'] { box-shadow: inset 0 0 0 1px var(--gold-soft), 0 0 22px -6px color-mix(in srgb, var(--gold) 60%, transparent), 0 10px 22px -12px #000; }
-.stack-thumb { width: 30px; height: 42px; border-radius: 3px; overflow: hidden; box-shadow: 0 2px 6px rgb(0 0 0 / 70%); flex: 0 0 auto; }
-.stack-thumb img { width: 100%; height: 100%; object-fit: cover; }
-.stack-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.stack-name { font-family: 'Lab Display', serif; font-size: 10.5px; letter-spacing: .02em; color: #f5efe1; }
-.stack-kind { font-size: 8.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-dim); }
+.stack-copy { display: flex; flex-direction: column; gap: 2px; max-width: 210px; }
+.stack-title { font-family: 'Lab Text', serif; font-size: 13px; color: #f2ebdc; text-shadow: 0 2px 10px #000; }
+.stack-sub { font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-dim); }
+/*
+  Una pila se lee como un abanico apoyado: la carta que resuelve queda entera a
+  la derecha y las anteriores se ven por el canto, más viejas cuanto más lejos.
+*/
+.stack-tower { position: relative; display: flex; flex-direction: row-reverse; align-items: flex-start; }
+.stack-card {
+  position: relative; width: 108px; margin-right: -52px;
+  transform: translateY(calc(var(--depth) * 7px));
+  transform-origin: 100% 50%;
+  transition: transform .38s var(--ease), opacity .38s var(--ease), filter .38s var(--ease), width .3s var(--ease);
+  filter: drop-shadow(0 14px 20px rgb(0 0 0 / 72%)) brightness(calc(1 - var(--depth) * .07));
+  pointer-events: auto; z-index: calc(20 - var(--depth));
+}
+.stack-card:first-child { margin-right: 0; }
+.stack-card[data-top='true'] { z-index: 30; width: 152px; }
+.stack-frame { position: relative; width: 100%; aspect-ratio: 488 / 680; border-radius: 7px; overflow: hidden;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 16%), 0 2px 0 rgb(0 0 0 / 40%); }
+.stack-card[data-top='true'] .stack-frame { box-shadow: inset 0 0 0 1px var(--gold-soft), 0 0 30px -6px color-mix(in srgb, var(--gold) 62%, transparent); }
+.stack-card[data-controller='theirs'] .stack-frame { box-shadow: inset 0 0 0 1px rgb(150 190 215 / 60%), 0 0 24px -8px rgb(120 190 255 / 48%); }
+.stack-blank { display: block; width: 100%; height: 100%; background: linear-gradient(160deg, #26302d, #0d1211); }
+.stack-badge {
+  position: absolute; left: 6px; bottom: 6px;
+  padding: 1px 6px; border-radius: 999px; white-space: nowrap;
+  font-size: 7px; letter-spacing: .14em; text-transform: uppercase;
+  background: rgb(8 12 11 / 92%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 16%);
+}
+.stack-badge[data-side='mine'] { color: var(--gold-soft); }
+.stack-badge[data-side='theirs'] { color: #a8cde8; }
+.stack-next {
+  position: absolute; right: 2px; bottom: calc(100% + 6px);
+  font-size: 7.4px; letter-spacing: .16em; text-transform: uppercase;
+  color: var(--gold-soft); white-space: nowrap; opacity: .92;
+  text-shadow: 0 2px 8px #000;
+}
+.stack-card[data-new='true'] { animation: stack-in .4s var(--ease) both; }
+@keyframes stack-in { from { opacity: 0; transform: translate(0, 26px) scale(.9); } }
+.stack-countered {
+  position: absolute; left: 50%; bottom: 46%; transform: translateX(-50%) rotate(-6deg);
+  padding: 3px 10px; border-radius: 3px; white-space: nowrap;
+  font-size: 9px; letter-spacing: .2em; text-transform: uppercase;
+  color: #ffd9cc; background: rgb(70 20 12 / 78%); box-shadow: inset 0 0 0 1px rgb(255 170 150 / 40%);
+}
 
 /* ---------- acciones ---------- */
 .command {
@@ -507,10 +596,13 @@
 
 /* ---------- líneas de combate ---------- */
 .combat-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; overflow: visible; }
-.combat-lines path { stroke: rgb(255 186 138 / 90%); stroke-width: 2.6; fill: none; stroke-dasharray: 8 9; stroke-linecap: round; animation: dash 1.6s linear infinite; filter: drop-shadow(0 0 7px rgb(255 130 90 / 60%)); }
-.combat-lines path[data-kind='block'] { stroke: rgb(150 208 255 / 78%); animation-direction: reverse; }
+.combat-lines path { stroke: rgb(255 186 138 / 88%); stroke-width: 2.4; fill: none; stroke-dasharray: 7 8; stroke-linecap: round; animation: dash 1.6s linear infinite; filter: drop-shadow(0 0 7px rgb(255 130 90 / 60%)); }
+.combat-lines path[data-kind='block'] { stroke: rgb(150 208 255 / 74%); stroke-width: 2.2; stroke-dasharray: 5 6; animation-direction: reverse; filter: drop-shadow(0 0 6px rgb(110 180 255 / 50%)); }
 /* La punta de la marcha se enciende junto al asiento atacado. */
 .combat-lines .tip { fill: rgb(255 186 138 / 95%); filter: drop-shadow(0 0 8px rgb(255 130 90 / 80%)); }
+.combat-lines .tip[data-kind='block'] { fill: rgb(160 214 255 / 95%); filter: drop-shadow(0 0 8px rgb(110 180 255 / 80%)); }
+.combat-lines .march circle { fill: rgb(24 12 8 / 92%); stroke: rgb(255 186 138 / 92%); stroke-width: 1.6; }
+.combat-lines .march text { fill: #ffe0cc; font-family: 'Lab Ui', sans-serif; font-size: 13px; font-weight: 700; text-anchor: middle; }
 @keyframes dash { to { stroke-dashoffset: -28; } }
 /* En combate la crónica cede el sitio a la mesa. */
 .lab[data-combat='true'] .log { opacity: .26; }
@@ -542,41 +634,123 @@
   .veil-title { font-size: 30px; }
 }
 
-/* ---------- banco de pruebas ---------- */
-.bench { position: absolute; left: 36px; bottom: 196px; z-index: 20; display: flex; flex-direction: column; gap: 5px; }
+/* ---------- banco de pruebas: al margen, y siempre declarando el origen ---------- */
+.bench { position: absolute; left: 34px; bottom: 148px; z-index: 20; display: flex; flex-direction: column; gap: 6px; max-width: 208px; }
+.bench-tag {
+  font-size: 8.6px; letter-spacing: .16em; text-transform: uppercase;
+  color: rgb(233 226 210 / 52%); padding-left: 2px;
+}
+.bench-tag[data-engine='missing'] { color: rgb(216 178 106 / 70%); }
+.bench-row { display: flex; flex-wrap: wrap; gap: 4px; }
 .bench-btn {
-  border: 0; cursor: pointer; padding: 5px 9px; border-radius: 6px; text-align: left;
-  font-size: 9px; letter-spacing: .1em; text-transform: uppercase;
-  color: rgb(233 226 210 / 46%); background: rgb(8 12 11 / 40%);
+  border: 0; cursor: pointer; padding: 5px 8px; border-radius: 6px; text-align: left;
+  font-size: 8.8px; letter-spacing: .08em; text-transform: uppercase;
+  color: rgb(233 226 210 / 48%); background: rgb(8 12 11 / 44%);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 6%);
-  transition: color .2s var(--ease), box-shadow .2s var(--ease);
+  transition: color .2s var(--ease), box-shadow .2s var(--ease), background .2s var(--ease);
 }
-.bench-btn:hover { color: #f3ecdd; background: rgb(8 12 11 / 72%); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 40%, transparent); }
-.stack-zone { top: 96px; left: 34px; right: auto; align-items: flex-start; }
+.bench-btn:hover { color: #f3ecdd; background: rgb(8 12 11 / 76%); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 40%, transparent); }
+.bench-btn[data-on='true'] { color: #0f1310; background: linear-gradient(180deg, #f0e0bd, #cdb183); box-shadow: none; }
 
-/* ---------- medallón central: ancla la mirada cuando la mesa está vacía ---------- */
-.medallion {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  z-index: 3; display: grid; place-items: center; gap: 4px;
-  width: 210px; height: 210px; border-radius: 50%;
-  background: radial-gradient(circle, rgb(216 178 106 / 10%) 0%, transparent 68%);
-  box-shadow: inset 0 0 0 1px rgb(216 178 106 / 16%), inset 0 0 44px rgb(216 178 106 / 6%);
+/* Comparación: dos etiquetas, una por mitad, donde se juntan las dos mesas. */
+.compare-legend {
+  display: flex; flex-direction: column; gap: 3px; align-items: flex-start;
+  font-size: 8px; letter-spacing: .16em; text-transform: uppercase;
   pointer-events: none;
-  opacity: .9; transition: opacity .6s var(--ease);
 }
-.medallion[data-busy='true'] { opacity: 1; box-shadow: inset 0 0 0 1px rgb(216 178 106 / 30%), inset 0 0 54px rgb(216 178 106 / 12%), 0 0 34px -10px rgb(216 178 106 / 30%); }
-.medallion .who { font-size: 9px; letter-spacing: .3em; text-transform: uppercase; color: rgb(216 178 106 / 72%); }
-.medallion .num { font-family: 'Lab Display', serif; font-weight: 700; font-size: 34px; line-height: 1; color: rgba(244 238 228 / 78%); font-variant-numeric: tabular-nums; }
-.medallion .sub { font-family: 'Lab Text', serif; font-style: italic; font-size: 11px; color: rgb(233 226 210 / 50%); }
+.compare-legend span { padding: 2px 8px; border-radius: 999px; background: rgb(6 10 9 / 62%); }
+.compare-legend span[data-side='self'] { color: var(--gold-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 34%, transparent); }
+.compare-legend span[data-side='rival'] { color: #a8cde8; box-shadow: inset 0 0 0 1px rgb(140 190 225 / 30%); }
 
-/* contadores */
-.perm-counters { position: absolute; z-index: 4; left: 6px; bottom: 34px; display: flex; gap: 3px; }
-.perm-counters .counter {
-  min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; display: grid; place-items: center;
-  font-size: 9px; font-weight: 700; color: #10140f;
-  background: linear-gradient(180deg, #f3f1e6, #b9b6a6);
-  box-shadow: 0 2px 6px rgb(0 0 0 / 60%), inset 0 1px 0 rgb(255 255 255 / 70%);
+/* ---------- reparto de daño sobre la carta ---------- */
+.perm[data-assign='true'] .perm-frame { box-shadow: inset 0 0 0 1px rgb(255 176 148 / 72%), 0 0 26px -8px rgb(255 130 90 / 56%); }
+/* el reparto se toca sobre la propia carta, no debajo de ella */
+.assign {
+  position: absolute; left: 50%; bottom: 30%; transform: translateX(-50%);
+  z-index: 8; display: flex; align-items: center; gap: 2px;
+  padding: 3px 5px; border-radius: 999px;
+  background: linear-gradient(180deg, rgb(28 16 12 / 94%), rgb(12 8 7 / 96%));
+  box-shadow: inset 0 0 0 1px rgb(255 176 148 / 56%), 0 6px 16px -8px #000;
+  animation: assign-in .26s var(--ease) both;
 }
+@keyframes assign-in { from { opacity: 0; transform: translate(-50%, 6px); } }
+.assign[data-empty='true'] { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 18%); }
+.assign-step {
+  border: 0; cursor: pointer; width: 19px; height: 19px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 11px; line-height: 1; font-weight: 700;
+  color: #f6e6da; background: rgb(255 255 255 / 10%);
+}
+.assign-step:hover { background: rgb(255 255 255 / 22%); }
+.assign-n {
+  min-width: 17px; text-align: center; font-size: 12px; font-weight: 700;
+  color: #ffd9c9; font-variant-numeric: tabular-nums;
+}
+.assign[data-empty='true'] .assign-n { color: rgb(246 230 218 / 44%); }
+
+.distribute {
+  position: absolute; left: 50%; bottom: 62px; transform: translateX(-50%); z-index: 24;
+  display: flex; align-items: center; gap: 8px; width: max-content; max-width: 46vw;
+  padding: 5px 7px 5px 14px; border-radius: 999px;
+  background: linear-gradient(180deg, rgb(14 20 18 / 92%), rgb(7 11 10 / 96%));
+  box-shadow: inset 0 0 0 1px rgb(255 176 148 / 40%), 0 14px 30px -20px #000;
+}
+.distribute .heap {
+  font-family: 'Lab Text', serif; font-size: 12px; color: #ffd2c0; white-space: nowrap;
+}
+.distribute .heap[data-done='true'] { color: rgb(200 236 200 / 86%); }
+.distribute .heap .dice { width: 13px; height: 13px; border-radius: 3px; background: linear-gradient(180deg, #ffcdb4, #d97b5a); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 30%); }
+.distribute .step { border: 0; width: 19px; height: 19px; border-radius: 6px; cursor: pointer; background: rgb(255 255 255 / 10%); color: #f0e8da; font-size: 12px; line-height: 1; }
+.dist-index { font-size: 9.5px; letter-spacing: .1em; color: var(--ink-dim); font-variant-numeric: tabular-nums; min-width: 30px; text-align: center; }
+
+/* ---------- quien recibe la marcha ---------- */
+.incoming {
+  position: absolute; left: 50%; bottom: -30px; transform: translateX(-50%);
+  display: flex; align-items: baseline; gap: 5px; white-space: nowrap;
+  padding: 1px 9px; border-radius: 999px;
+  background: linear-gradient(180deg, rgb(58 26 16 / 92%), rgb(26 12 8 / 96%));
+  box-shadow: inset 0 0 0 1px rgb(255 176 128 / 52%);
+  animation: incoming-in .3s var(--ease) both;
+}
+@keyframes incoming-in { from { opacity: 0; transform: translate(-50%, -4px); } }
+.incoming-n { font-family: 'Lab Display', serif; font-weight: 700; font-size: 14px; color: #ffd9c4; font-variant-numeric: tabular-nums; }
+.incoming-k { font-size: 7.6px; letter-spacing: .16em; text-transform: uppercase; color: rgb(255 202 176 / 74%); }
+
+/* ---------- eje central: la prioridad vive entre las dos mitades ---------- */
+.axis {
+  position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%);
+  z-index: 6; display: flex; align-items: center; padding-left: 232px;
+  pointer-events: none; transition: opacity .4s var(--ease);
+}
+.axis[data-empty='false'] { opacity: 1; }
+.axis-rule {
+  position: absolute; left: 6%; right: 6%; top: 50%; height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(216 178 106 / 26%) 18%, rgb(216 178 106 / 26%) 82%, transparent);
+}
+.axis-core {
+  position: relative; display: flex; flex: 0 0 auto; align-items: center; gap: 14px;
+  padding: 7px 20px; border-radius: 999px;
+  background: linear-gradient(180deg, rgb(10 15 14 / 72%), rgb(5 9 8 / 82%));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 7%), 0 12px 26px -18px #000;
+  backdrop-filter: blur(3px);
+}
+.axis-who { font-size: 9px; letter-spacing: .2em; text-transform: uppercase; color: rgb(233 226 210 / 56%); white-space: nowrap; }
+.axis[data-state='mine'] .axis-who { color: var(--gold-soft); }
+.axis-what { font-family: 'Lab Text', serif; font-style: italic; font-size: 12px; color: rgb(240 233 219 / 78%); white-space: nowrap; }
+.axis-stack {
+  padding: 1px 8px; border-radius: 999px; white-space: nowrap;
+  font-size: 8.5px; letter-spacing: .14em; text-transform: uppercase;
+  color: #0f1310; background: linear-gradient(180deg, #f6e8c6, #d7bd8c);
+}
+/* mesa vacía: el centro se convierte en el tablero de la prioridad */
+.axis[data-empty='true'] { padding-left: 0; justify-content: center; }
+.axis[data-empty='true'] .axis-core {
+  flex-direction: column; gap: 6px; padding: 34px 54px; border-radius: 50%;
+  background: radial-gradient(circle, rgb(216 178 106 / 10%) 0%, transparent 70%);
+  box-shadow: inset 0 0 0 1px rgb(216 178 106 / 16%);
+  backdrop-filter: none;
+}
+.axis[data-empty='true'] .axis-turn { font-size: 34px; letter-spacing: 0; }
+.axis[data-empty='true'] .axis-what { font-size: 12px; }
 
 /* ---------- variantes: no sólo tinte, también trato de la carta ---------- */
 /* Atelier: la pintura manda. Sin aro, borde de papel oscuro. */
@@ -613,7 +787,7 @@
 }
 .lab[data-variant='nocturno'] .perm-name,
 .lab[data-variant='nocturno'] .hand-name { color: #dffaf2; }
-.lab[data-variant='nocturno'] .land-pill { background: linear-gradient(180deg, rgb(6 16 16 / 88%), rgb(3 8 9 / 92%)); }
+.lab[data-variant='nocturno'] .land-chip { background: linear-gradient(180deg, rgb(6 16 16 / 88%), rgb(3 8 9 / 92%)); }
 .lab[data-variant='nocturno'] .lab-canvas img { filter: saturate(.22) contrast(1.2) brightness(.3) hue-rotate(148deg); }
 
 /* ==========================================================================
@@ -645,8 +819,8 @@
   .compass .tick[data-on='true'] { width: 5px; height: 5px; }
 
   .log, .variant-rail, .bench { display: none; }
-  .stack-zone { top: 84px; left: 12px; right: 12px; align-items: flex-start; }
-  .stack-entry { padding: 6px 8px; }
+  .stack { transform: translate(-50%, -46%) scale(.78); }
+  .stack { transform: translate(-50%, -46%) scale(.86); }
 
   /* --- campo --- */
   .field { inset: 92px 8px 258px 8px; }
@@ -667,14 +841,13 @@
   .perm-counters { bottom: 24px; left: 4px; }
   .perm-counters .counter { min-width: 13px; height: 13px; font-size: 7px; }
 
-  .land-pill { height: 22px; padding: 0 8px 0 6px; gap: 5px; margin: 0 2px; }
-  .land-pill .gem { width: 10px; height: 10px; }
-  .land-pill .pl { font-size: 8px; letter-spacing: .06em; }
-  .land-pill .pn { font-size: 9.5px; }
+  .land-chip { height: 22px; padding: 0 8px 0 6px; gap: 5px; margin: 0 2px; }
+  .land-chip .gem { width: 10px; height: 10px; }
+  .land-chip .pl { font-size: 8px; letter-spacing: .06em; }
+  .land-chip .pn { font-size: 9.5px; }
 
-  .medallion { width: 148px; height: 148px; }
-  .medallion .num { font-size: 24px; }
-  .medallion .who, .medallion .sub { font-size: 8px; }
+  .axis-core { gap: 8px; padding: 5px 12px; }
+  .axis-what { display: none; }
 
   /* --- mano: abanico bajo, carta grande de verdad --- */
   .hand-zone { left: 0; right: 0; bottom: 118px; height: 150px; }
@@ -707,6 +880,34 @@
 }
 
 /* Móvil horizontal / tablet: se vuelve a la mesa ancha, con menos aire. */
+/* En una pantalla de portátil el andamiaje del laboratorio se aprieta y se
+   aparta: las cartas mandan, los botones se hacen discretos. */
+@media (max-width: 1500px) {
+  .variant-rail { display: none; }
+  .fallback-rail { bottom: 96px; }
+  .bench { bottom: 126px; max-width: 186px; gap: 4px; }
+  .bench-btn { font-size: 8px; padding: 4px 6px; }
+  .bench-tag { font-size: 7.6px; }
+  .ledger { top: 92px; right: 16px; width: 190px; opacity: .5; }
+  .bench { opacity: .66; }
+  .bench:hover, .bench:focus-within { opacity: 1; }
+}
+
+/* En pantallas bajas la mano no puede comerle sitio a la mesa. */
+@media (min-width: 761px) and (max-height: 900px) {
+  .field { inset: 92px 0 196px 0; }
+  .hand-zone { left: 200px; right: 200px; bottom: 84px; height: 136px; }
+  .hand-fan { height: 136px; }
+  .hand-card { width: 88px; height: 123px; }
+  .hand-band { padding: 5px 6px 6px; gap: 4px; }
+  .hand-name { font-size: 8.6px; }
+  .hand-type { display: none; }
+  .hand-empty { bottom: 92px; }
+  .bench { bottom: 182px; }
+  .fallback-rail { display: none; }
+  .command { bottom: 178px; }
+}
+
 @media (min-width: 761px) and (max-width: 1100px) {
   .field { inset: 88px 0 232px 0; }
   .perm { --w: 124px !important; }
@@ -717,14 +918,54 @@
   .log { display: none; }
 }
 
-/* En móvil el banco de pruebas no desaparece: se reduce a dos gestos. */
+/* En móvil la pantalla es de la mesa: el banco se recoge a un solo gesto. */
 @media (max-width: 760px) {
-  .bench {
-    display: flex; flex-direction: column; gap: 4px;
-    left: auto; right: 10px; bottom: 116px; align-items: flex-end;
+  .compare-legend { display: none; }
+  .field { inset: 74px 0 306px 0; padding: 0 8px; }
+  .support { gap: 4px; }
+  /* en vertical la fila no se parte: las cartas se reparten el ancho */
+  .lane[data-kind='creatures'] { flex-wrap: nowrap; }
+  .lane[data-kind='creatures'] .perm { width: auto !important; flex: 1 1 0; max-width: 86px; min-width: 52px; }
+  .chip-perm { display: none; }
+  .axis { padding-left: 0; justify-content: center; }
+  .axis-rule { left: 2%; right: 2%; }
+  .axis-core { gap: 6px; padding: 4px 10px; }
+  .portrait .seatname { display: none; }
+  .seat[data-side='rival'] .seat-strip, .seat[data-side='self'] .seat-strip { display: none; }
+  .seat[data-side='self'] .portrait { width: 52px; height: 52px; }
+  .seat[data-side='self'] .portrait .life { font-size: 20px; }
+  /* con la pila cargada, la pila *es* la pantalla */
+  .stack { left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.86); }
+  .stack-head { display: none; }
+  .lab[data-stack='true'] .field { opacity: .16; }
+  .lab[data-stack='true'] .axis { display: none; }
+  .lab[data-stack='true'] .hand-zone { display: none; }
+  .distribute { bottom: 92px; max-width: 94vw; }
+
+  /* en un móvil la fase es contexto, no cabecera: el espacio es de las cartas */
+  .compass { display: none; }
+  .seat[data-side='rival'] { top: 6px; }
+  .seat[data-side='self'] { bottom: 6px; }
+  .portrait { width: 46px; height: 46px; }
+  .portrait .life { font-size: 18px; }
+  .incoming { bottom: -7px; padding: 0 6px; }
+  .incoming-n { font-size: 10px; }
+  .incoming-k { display: none; }
+  .hand-zone { bottom: 132px; height: 148px; left: 0; right: 0; }
+  /* el texto de la ventana no se esconde: es lo único que dice qué pasa */
+  /* el mando se aparta al rincón opuesto de la vida: la mano queda libre */
+  .command {
+    left: auto; right: 8px; bottom: 10px; width: auto; max-width: 72%; height: auto;
+    flex-direction: column; align-items: flex-end; gap: 5px;
   }
-  .bench-btn { font-size: 8px; padding: 4px 7px; opacity: .62; }
-  .bench-btn:nth-child(2), .bench-btn:nth-child(4) { display: none; }
+  .command .prompt {
+    display: block; max-width: 100%; text-align: right; font-size: 10px; line-height: 1.32;
+    color: rgb(240 233 219 / 86%);
+    padding: 4px 9px; border-radius: 9px; background: rgb(6 10 9 / 74%);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 7%);
+  }
+  .command .btn { padding: 10px 16px; font-size: 12px; }
+  .lab[data-stack='true'] .command { bottom: 10px; }
 }
 
 /* ==========================================================================
@@ -829,17 +1070,12 @@
 }
 
 /* --- pila: la carta sube al centro y el contador de hechizos se ordena --- */
-.stack-zone { transition: transform .3s var(--ease); }
-.stack-entry[data-new='true'] { animation: stack-in .34s cubic-bezier(.2,.9,.3,1) both; }
-@keyframes stack-in {
-  from { opacity: 0; transform: translateY(-14px) scale(.94); }
-  to { opacity: 1; transform: none; }
-}
-.stack-entry[data-resolving='true'] { animation: stack-out .34s ease-in both; }
+.stack-card { transition: transform .38s var(--ease), opacity .38s var(--ease); }
+.stack-card[data-resolving='true'] { animation: stack-out .34s ease-in both; }
 @keyframes stack-out {
   to { opacity: 0; transform: translateY(-10px) scale(1.06); filter: brightness(1.8); }
 }
-.lab[data-resolving='true'] .stack-zone { filter: brightness(1.18); }
+.lab[data-resolving='true'] .stack-tower { filter: brightness(1.14); }
 
 /* --- giro / enderezar: el giro se ve, no se salta --- */
 .perm .perm-frame { transition: transform .3s cubic-bezier(.3,.8,.3,1), box-shadow .25s var(--ease), filter .25s var(--ease); }
@@ -859,8 +1095,8 @@
   .life-delta,
   .draw-flight,
   .portrait[data-pulse],
-  .stack-entry[data-new='true'],
-  .stack-entry[data-resolving='true'] { animation: none !important; }
+  .stack-card[data-new='true'],
+  .stack-card[data-resolving='true'] { animation: none !important; }
 }
 
 /* ==========================================================================
@@ -868,12 +1104,14 @@
    ========================================================================== */
 
 /* petición: tira de objetos en juego, pegada a la mesa, no un formulario */
+/* Una pregunta se hace sobre la mesa, pero sin tapar las cartas: se apoya en la
+   franja libre entre la mano y las criaturas. */
 .ask-tray {
-  position: absolute; left: 50%; bottom: 292px; transform: translateX(-50%);
+  position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%);
   z-index: 26; display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 14px;
   border-radius: 999px; max-width: min(1200px, 82vw);
-  background: linear-gradient(180deg, rgb(14 19 17 / 92%), rgb(6 10 9 / 94%));
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%), 0 22px 40px -22px #000;
+  background: linear-gradient(180deg, rgb(14 19 17 / 96%), rgb(6 10 9 / 98%));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%), 0 22px 40px -18px #000;
   animation: tray-in .28s var(--ease) both;
 }
 @keyframes tray-in { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
@@ -892,20 +1130,7 @@
 .ask-choice[data-tone='danger'] { color: #2a120c; background: linear-gradient(180deg, #ffcdb4, #e08f6e); }
 
 /* reparto de daño: cada destinatario es una ficha con su número editable */
-.distribute {
-  position: absolute; left: 50%; bottom: 292px; transform: translateX(-50%); z-index: 27;
-  display: flex; align-items: center; gap: 8px; padding: 8px 10px;
-  border-radius: 14px; background: linear-gradient(180deg, rgb(16 12 11 / 94%), rgb(8 6 6 / 96%));
-  box-shadow: inset 0 0 0 1px rgb(255 160 120 / 26%), 0 22px 40px -22px #000;
-}
-.distribute .heap { display: flex; align-items: center; gap: 5px; padding-right: 10px; font-size: 11px; color: #ffd7c4; letter-spacing: .08em; text-transform: uppercase; }
-.distribute .heap .dice { width: 14px; height: 14px; border-radius: 3px; background: linear-gradient(180deg, #ffcdb4, #d97b5a); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 30%); }
-.distribute .slot { display: flex; align-items: center; gap: 5px; padding: 4px 6px 4px 10px; border-radius: 9px; background: rgb(255 255 255 / 6%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%); }
-.distribute .slot .nm { font-size: 10.5px; color: #efe6d7; max-width: 108px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.distribute .slot .n { font-family: 'Lab Ui', sans-serif; font-weight: 700; font-size: 15px; color: #ffcdb4; min-width: 16px; text-align: center; font-variant-numeric: tabular-nums; }
-.distribute .step { border: 0; width: 20px; height: 20px; border-radius: 6px; cursor: pointer; background: rgb(255 255 255 / 10%); color: #f0e8da; font-size: 13px; line-height: 1; }
-.distribute .step:hover { background: rgb(255 255 255 / 20%); }
-.distribute .left { margin-left: 4px; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: rgb(233 226 210 / 62%); }
+
 
 /* --- zonas navegables: cementerio y exilio se abren sobre la mesa --- */
 .zone-drawer {
@@ -941,15 +1166,6 @@
 }
 .trigger-row .n { font-family: 'Lab Ui'; font-weight: 700; font-size: 12px; color: var(--gold); }
 
-/* la pila es una torre de cartas a la izquierda, no un panel central */
-.stack-zone { left: 34px; right: auto; top: 96px; align-items: flex-start; }
-.stack-entry[data-top='true'] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 48%, transparent), 0 18px 34px -20px #000; }
-.stack-go {
-  margin-left: 8px; border: 0; cursor: pointer; padding: 5px 11px; border-radius: 999px;
-  font-size: 10px; letter-spacing: .08em; text-transform: uppercase;
-  color: #12140f; background: linear-gradient(180deg, #f6e8c6, #d7bd8c);
-  box-shadow: 0 6px 14px -8px #000;
-}
 .stack-countered {
   align-self: flex-start; margin-top: 2px; padding: 3px 9px; border-radius: 999px;
   font-size: 9px; letter-spacing: .16em; text-transform: uppercase;
@@ -968,20 +1184,29 @@
 .ask-tray .ask-options .ask-card .face { aspect-ratio: 488 / 680; }
 
 /* ---------- galería: elegir de una zona, con las cartas delante ---------- */
+/*
+  Una búsqueda no es un panel: la biblioteca sube a la mesa como una fila de
+  cartas. Sin caja alrededor; el velo detrás es lo que la separa del resto y se
+  va en cuanto se elige.
+*/
 .gallery {
-  position: absolute; left: 50%; bottom: 292px; transform: translateX(-50%);
-  width: min(1240px, 88vw); z-index: 25; padding: 10px 14px 12px; border-radius: 16px;
-  background: linear-gradient(180deg, rgb(13 18 16 / 88%), rgb(6 10 9 / 94%));
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 9%), 0 26px 50px -28px #000;
-  animation: tray-in .26s var(--ease) both;
+  position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%);
+  width: max-content; max-width: 92vw; z-index: 25; padding: 0; border-radius: 0;
+  background: none; box-shadow: none; animation: tray-in .26s var(--ease) both;
 }
-.gal-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+.gallery::before {
+  content: ''; position: fixed; inset: 0; z-index: -1;
+  background:
+    linear-gradient(180deg, rgb(4 7 6 / 78%) 0%, rgb(4 7 6 / 86%) 58%, rgb(4 7 6 / 94%) 100%);
+}
+.gal-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; padding-left: 2px; }
 .gal-title { font-family: 'Lab Display', serif; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #f6eedf; }
 .gal-hint { font-family: 'Lab Text', serif; font-style: italic; font-size: 11.5px; color: rgb(233 226 210 / 62%); margin-right: auto; }
-.gal-rail { display: flex; gap: 7px; overflow-x: auto; padding: 4px 2px 6px; scrollbar-width: thin; }
+.gal-rail { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: thin; }
 .gal-rail::-webkit-scrollbar { height: 5px; }
 .gal-rail::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 18%); border-radius: 3px; }
 .gal-card {
+  flex: 0 0 auto; width: 104px;
   flex: 0 0 auto; width: 84px; padding: 0; border: 0; background: none; cursor: pointer;
   border-radius: 5px; overflow: hidden;
   box-shadow: 0 10px 18px -12px #000, inset 0 0 0 1px rgb(255 255 255 / 14%);
@@ -992,8 +1217,8 @@
 .gal-card[data-chosen='true'] { transform: translateY(-8px); box-shadow: 0 0 0 2px #ffd9a8, 0 0 26px -4px rgb(255 190 120 / 80%); }
 
 @media (max-width: 760px) {
-  .gallery { bottom: 232px; width: 94vw; padding: 8px 10px 10px; }
-  .gal-card { width: 66px; }
+  .gallery { bottom: 176px; width: 92vw; }
+  .gal-card { width: 74px; }
   .gal-title { font-size: 11px; }
   .gal-hint { display: none; }
 }
@@ -1020,11 +1245,16 @@
 
 /* ---------- registro de posibilidades: nada legal queda escondido ---------- */
 .ledger {
-  position: absolute; right: 34px; top: 118px; z-index: 22; width: 224px;
-  display: flex; flex-direction: column; gap: 6px;
-  font-family: 'Lab Ui', sans-serif;
+  position: absolute; right: 26px; top: 96px; z-index: 22; width: 224px;
+  display: flex; flex-direction: column; gap: 5px; align-items: flex-end;
+  font-family: 'Lab Ui', sans-serif; opacity: .72;
+  transition: opacity .25s var(--ease);
 }
-.led-book { border-radius: 9px; background: rgb(8 12 11 / 62%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 7%); backdrop-filter: blur(3px); }
+.ledger:hover, .ledger:focus-within { opacity: 1; }
+.led-book {
+  width: 100%; border-radius: 7px; background: rgb(8 12 11 / 52%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 6%);
+}
 .led-head {
   display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 9px;
   border: 0; background: none; cursor: pointer; text-align: left; color: #e9e2d2;
@@ -1097,3 +1327,25 @@
 }
 .fallback-rail .variant-btn { width: auto; height: 24px; border-radius: 999px; padding: 0 10px; font-size: 8.5px; letter-spacing: .12em; text-transform: uppercase; }
 @media (max-width: 760px) { .fallback-rail { display: none; } }
+
+/* ==========================================================================
+   Móvil · diálogos de decisión
+   La pregunta y el reparto se apoyan sobre el mando, a lo ancho de la pantalla,
+   y nunca encima de las cartas que hay que leer para responder.
+   ========================================================================== */
+@media (max-width: 760px) {
+  .ask-tray {
+    left: 8px; right: 8px; bottom: 92px; transform: none;
+    max-width: none; justify-content: space-between; padding: 7px 10px 7px 12px;
+    border-radius: 14px;
+    /* la animación de bandeja deja un translate final: aquí no cabe */
+    animation: sheet-in .26s var(--ease) both;
+  }
+  @keyframes sheet-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .ask-tray .ask-copy { font-size: 11px; white-space: normal; }
+  .ask-choice { padding: 7px 11px; font-size: 10.5px; }
+  .distribute { bottom: 92px; max-width: 94vw; border-radius: 14px; }
+  .gallery { bottom: 96px; width: 94vw; }
+  .gal-card { width: 92px; }
+  .gal-title { font-size: 10.5px; }
+}
