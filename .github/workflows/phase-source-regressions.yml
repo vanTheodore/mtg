@@ -771,8 +771,7 @@ jobs:
             pacifism_keeps_two_legal_hosts_after_departure \
             e1_evoke_variant_completion_owes_the_non_active_caster_priority \
             pg_first_prompt_hides_eligibility_across_land_counts \
-            glacial_ray_after_peer_decline_preserves_announced_player \
-            jett_reno_surveils_or_draws_instead_at_power_four; do
+            glacial_ray_after_peer_decline_preserves_announced_player; do
             if ! grep -Fq "$name: test" /tmp/up142-list.txt; then
               echo "::error title=UP-142::falta la prueba obligatoria $name"
               exit 1
@@ -781,7 +780,7 @@ jobs:
           for module in harms_way_redirect the_aetherspark_cant_be_attacked \
             attacks_a_player_alone archnemesis_you_attack_enchanted_player \
             cached_target_prompt_after_departure pre_announcement_completion_settlement \
-            dig_private_prompt_redaction dig_announced_target_preservation dilemma_real_cards; do
+            dig_private_prompt_redaction dig_announced_target_preservation; do
             if ! grep -qE "^ *$module::" /tmp/up142-list.txt; then
               echo "::error title=UP-142::el módulo $module no registró pruebas"
               exit 1
@@ -789,21 +788,22 @@ jobs:
           done
           registered=$(grep -c ': test' /tmp/up142-list.txt || true)
           echo "registered: $registered tests"
-          # 82 `#[test]` attributes counted on these nine files (eight verbatim
-          # from the 0.140 tarball plus the pruned Archnemesis copy); the floor
+          # 76 `#[test]` attributes on these eight files (seven verbatim from
+          # the 0.140 tarball plus the pruned Archnemesis copy); the floor
           # catches a module that silently stops compiling.
-          # `departure_completed_announcement_settlement` (92 more, a direct
-          # change of the pin) is EXCLUDED, not relaxed: it needs cards Mesa
-          # pruned from `integration_cards` (8.876 of the pin's 9.317).
-          if [ "$registered" -lt 78 ]; then
-            echo "::error title=UP-142::registró $registered pruebas, se esperaban al menos 78"
+          # Two modules are EXCLUDED, not relaxed, because their cards are not
+          # in Mesa's pruned corpus (8.876 of the pin's 9.317):
+          #   * departure_completed_announcement_settlement (92 tests)
+          #   * dilemma_real_cards (6 tests; seven of the nine dilemma cards)
+          if [ "$registered" -lt 72 ]; then
+            echo "::error title=UP-142::registró $registered pruebas, se esperaban al menos 72"
             exit 1
           fi
           if ! bun scripts/phase-source-run.ts mesa_phase_up142 \
             harms_way_redirect:: the_aetherspark_cant_be_attacked:: attacks_a_player_alone:: \
             archnemesis_you_attack_enchanted_player:: cached_target_prompt_after_departure:: \
             pre_announcement_completion_settlement:: dig_private_prompt_redaction:: \
-            dig_announced_target_preservation:: dilemma_real_cards:: \
+            dig_announced_target_preservation:: \
               2>&1 | tee /tmp/up142-exec.log; then
             bun scripts/rust-annotations.ts /tmp/up142-exec.log || true
             exit 1
@@ -820,7 +820,7 @@ jobs:
         run: |
           # Newest first: the runner caps annotations at ~10 per step, and the
           # step that just failed is the one whose log matters.
-          for log in /tmp/{up141-exec,up141-list,up140-exec,up140-list,up139-exec,up139-list,up138-exec,up138-list,up137-exec,up137-list,up136-exec,up134-list,up133-list,pin-mechanics,phase-tests}.log; do
+          for log in /tmp/{up142-exec,up142-list,up141-exec,up141-list,up140-exec,up140-list,up139-exec,up139-list,up138-exec,up138-list,up137-exec,up137-list,up136-exec,up134-list,up133-list,pin-mechanics,phase-tests}.log; do
             # No `grep` gate: a failed assertion or an assertion-only failure has
             # no `error[...]` line, and the script's tail fallback is what makes
             # those visible. A non-empty log always yields one annotation.

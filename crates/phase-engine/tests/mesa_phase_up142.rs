@@ -23,7 +23,11 @@
 //! 5. **Contratos de selección**: `DigChoice` gana `public_keep_count`,
 //!    `enter_with_counters`, `second_keep` y `prior_kept`, y el anuncio se
 //!    conserva a través de una respuesta del par.
-//! 6. **Dilemas de cara visible** (`FaceDilemma`), mecánica nueva del pin.
+//! `dilemma_real_cards` queda FUERA también, y por la misma razón: siete de las
+//! nueve cartas de dilema del pin (Sisko, Jett Reno, Garak, Lorca, Melkotian
+//! Adjudicator, Obsidian Order Operative, Seven of Nine, Tell Me What You See)
+//! no están en el corpus podado de Mesa. `FaceDilemma` está declarado como deuda
+//! en `docs/UP-142.md`: el pin lo trae, Mesa no tiene cartas que lo disparen.
 
 #[path = "integration/support.rs"]
 mod support;
@@ -56,6 +60,3 @@ mod dig_private_prompt_redaction;
 #[path = "integration/dig_announced_target_preservation.rs"]
 mod dig_announced_target_preservation;
 
-// 6. Dilemas de cara visible.
-#[path = "integration/dilemma_real_cards.rs"]
-mod dilemma_real_cards;
