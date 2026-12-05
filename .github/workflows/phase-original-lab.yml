@@ -1,0 +1,92 @@
+name: Phase original experience lab
+
+# Explicitly invoked: this is exploratory evidence, not a required parity gate.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  original-client:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Checkout Mesa branch
+        uses: actions/checkout@v4
+        with:
+          path: mesa
+      - name: Checkout unmodified Phase pin
+        uses: actions/checkout@v4
+        with:
+          repository: phase-rs/phase
+          ref: 48da1400ea8227b9412c7802c510a741d216e0f7
+          path: phase
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Try the exact upstream CI WASM artifact
+        id: upstream-wasm
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 47446131626 --repo phase-rs/phase --name wasm --dir phase/client/src/wasm
+          test -s phase/client/src/wasm/engine_wasm.js
+          test -s phase/client/src/wasm/engine_wasm_bg.wasm
+          test -s phase/client/src/wasm/draft_wasm.js
+          test -s phase/client/src/wasm/draft_wasm_bg.wasm
+      - name: Install pinned Rust and target if artifact cannot be reused
+        if: steps.upstream-wasm.outcome != 'success'
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: nightly-2026-11-19
+          target: wasm32-unknown-unknown
+          rustflags: ''
+      - name: Install exact wasm-bindgen if building
+        if: steps.upstream-wasm.outcome != 'success'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@0.2.121
+      - name: Build original WASM, without changing upstream source
+        if: steps.upstream-wasm.outcome != 'success'
+        working-directory: phase
+        run: ./scripts/build-wasm.sh wasm-dev
+      - name: Record binary and source provenance
+        run: |
+          mkdir -p mesa/test-results/phase-original
+          git -C phase rev-parse HEAD | tee mesa/test-results/phase-original/phase-commit.txt
+          sha256sum phase/client/src/wasm/{engine_wasm.js,engine_wasm_bg.wasm,draft_wasm.js,draft_wasm_bg.wasm} | tee mesa/test-results/phase-original/wasm-sha256.txt
+      - name: Install original client and build production bundle
+        working-directory: phase/client
+        run: |
+          corepack enable
+          corepack prepare pnpm@9.15.9 --activate
+          pnpm install --frozen-lockfile
+          pnpm exec vite build
+      - name: Install Mesa browser harness
+        working-directory: mesa
+        run: |
+          bun install --frozen-lockfile
+          bunx playwright install --with-deps chromium
+      - name: Serve original client and import the real fixture via UI
+        run: |
+          cd phase/client
+          pnpm exec vite preview --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/phase-preview.log" 2>&1 &
+          cd ../../mesa
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node scripts/phase-original-capture.mjs
+      - name: Upload observed results (including failures)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase-original-observations
+          path: |
+            mesa/test-results/phase-original/
+            ${{ runner.temp }}/phase-preview.log
+          if-no-files-found: warn
+          retention-days: 14
