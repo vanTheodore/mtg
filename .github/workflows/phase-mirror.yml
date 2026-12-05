@@ -1,0 +1,83 @@
+name: Phase Mirror initial observations
+
+# Exploratory, not a parity certification or a required PR check. On mismatch
+# the report and screenshots are still uploaded; a mismatch makes the job fail.
+on:
+  push:
+    branches: [arena/287b719b-mtg]
+    paths:
+      - .github/workflows/phase-mirror.yml
+      - scripts/phase-mirror/**
+      - src/lib/components/Hand.svelte
+      - src/lib/game/hand-wings.ts
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  observe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: mesa
+      - uses: actions/checkout@v4
+        with:
+          repository: phase-rs/phase
+          ref: 4aafdda3b33db2d34685cfcd9cb644b54f57f8d2
+          path: phase
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: nightly-2026-11-19
+          targets: wasm32-unknown-unknown
+          rustflags: ''
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@0.2.121
+      - name: Install Mesa toolchain
+        run: rustup toolchain install nightly-2025-03-02 --profile minimal --target wasm32-unknown-unknown
+      - name: Check sources and build both engines and fixtures from this checkout
+        run: |
+          test "$(git -C phase rev-parse HEAD)" = "$(node -p "require('./mesa/docs/PHASE-UPSTREAM-PIN.json').commit")"
+          (cd phase && ./scripts/build-wasm.sh wasm-dev)
+          cd mesa
+          bun install --frozen-lockfile
+          bun run phase:audit
+          bun run engine:build-e2e
+          bun run e2e:scenarios static/e2e-scenarios
+      - name: Install clients and browser
+        run: |
+          corepack enable
+          corepack prepare pnpm@9.15.9 --activate
+          (cd phase/client && pnpm install --frozen-lockfile)
+          (cd mesa && bunx playwright install --with-deps chromium)
+      - name: Observe real clients
+        run: |
+          (cd phase/client && pnpm exec vite --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/phase-mirror-original.log" 2>&1) &
+          (cd mesa && bun run dev --port 5173 --strictPort > "$RUNNER_TEMP/phase-mirror-mesa.log" 2>&1) &
+          for port in 4173 5173; do
+            ready=0
+            for i in $(seq 1 90); do if curl -fsS "http://127.0.0.1:$port/" >/dev/null; then ready=1; break; fi; sleep 1; done
+            test "$ready" = 1
+          done
+          cd mesa
+          PHASE_CHECKOUT=../phase node scripts/phase-mirror/run.mjs
+      - name: Upload observations including failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase-mirror-initial-observations
+          path: |
+            mesa/test-results/phase-mirror/
+            ${{ runner.temp }}/phase-mirror-original.log
+            ${{ runner.temp }}/phase-mirror-mesa.log
+          if-no-files-found: warn
+          retention-days: 14

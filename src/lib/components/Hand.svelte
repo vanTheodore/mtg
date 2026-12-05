@@ -16,6 +16,7 @@
   import { session } from '#lib/game/session.svelte.ts';
   import { canSelectObject, objectSelectLabel } from '#lib/game/interaction.ts';
   import { sheetActions } from '#lib/game/handSheetActions.ts';
+  import { handWingObjects } from '#lib/game/hand-wings.ts';
   import { computeHandFanGeometry } from '#lib/ui/fan-geometry.ts';
   import type { CardMeta, GameObject } from '#lib/engine/types.ts';
 
@@ -62,23 +63,7 @@
 
   // Cards castable/activatable from Exile or Graveyard (Adventure, Impulse, Flashback, Escape)
   const wingCards = $derived.by(() => {
-    if (!s) return [] as GameObject[];
-    const viewer = s.viewer;
-    const handIds = new Set(objects.map((o) => o.id));
-    const list: GameObject[] = [];
-    for (const [idStr, acts] of Object.entries(s.legal.by_object ?? {})) {
-      if (!acts?.length) continue;
-      const id = Number(idStr);
-      if (handIds.has(id)) continue;
-      const obj = s.state.objects[idStr];
-      if (!obj) continue;
-      if (obj.zone === 'Exile' || obj.zone === 'Graveyard') {
-        if (obj.owner === viewer || obj.controller === viewer || acts.length > 0) {
-          list.push(obj);
-        }
-      }
-    }
-    return list;
+    return s ? handWingObjects(s, new Set(objects.map((object) => object.id))) : [];
   });
 
   const wingReservePx = $derived(wingCards.length > 0 ? Math.min(200, wingCards.length * (compactViewport ? 62 : 84) + 18) : 0);

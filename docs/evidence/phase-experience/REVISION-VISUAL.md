@@ -76,3 +76,23 @@ Las imágenes de cartas son de Magic: The Gathering; se utilizaron imágenes de 
 - [Mountain, Sixth Edition #344](https://scryfall.com/card/6ed/344/mountain) y [Island, Magic 2014 #235](https://scryfall.com/card/m14/235/island)
 
 Estas capturas son evidencia visual del producto, no una promesa de disponibilidad de imágenes ni de equivalencia de estados. La decisión de dirección visual queda pendiente de revisión.
+
+### Phase Mirror · comparación de estados iniciales (en construcción)
+
+El flujo exploratorio `Phase Mirror initial observations` construye ambos motores
+con el pin provisional, importa exactamente el `state` de cada fixture en el
+Phase original sin modificar y abre la misma fixture en Mesa. El índice navegable
+`test-results/phase-mirror/index.html` y su manifiesto están en el artefacto
+`phase-mirror-initial-observations` de cada ejecución. La galería marca errores
+visibles y no llama equivalente a ninguna captura cuando la perspectiva, actor,
+estado proyectado u ofertas comparadas difieren. Se registra el hash de ambos
+WASM; el hash por sí solo no demuestra su procedencia: la ejecución CI los
+construye explícitamente desde el pin.
+
+**Alcance:** solo proyección inicial, modo AI de Phase con asiento 0, tema oscuro,
+arte remoto desactivado y dos fixtures; no compara aún acciones, consecuencias,
+semilla posterior a restauración, tema claro ni fidelidad visual. Cualquier fila
+`initial-projection-matches` significa únicamente que los campos documentados
+por el comparador coinciden, no equivalencia completa. Las capturas aún deben
+examinarse visualmente. El flujo es exploratorio y su estado no sustituye los
+gates de PR #103.
