@@ -25,6 +25,11 @@ describe('Phase hand wings', () => {
     const s = fixture(); s.legal.by_object['4'].push({ type: 'CastSpellForFree' });
     expect(ids(s)).toEqual([1, 3, 4]);
   });
+  test('a partial scripted snapshot without an exile list remains renderable', () => {
+    const s = fixture();
+    delete (s.state as { exile?: number[] }).exile;
+    expect(ids(s)).toEqual([3]);
+  });
   test('hand object is not duplicated', () => {
     expect(handWingObjects(fixture(), new Set([1])).map(o => o.id)).toEqual([3]);
   });

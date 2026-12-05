@@ -8,6 +8,11 @@ on:
     paths:
       - .github/workflows/phase-mirror.yml
       - scripts/phase-mirror/**
+      - docs/PHASE-UPSTREAM-PIN.json
+      - crates/phase-engine/**
+      - crates/phase-ast/**
+      - crates/phase-parser/**
+      - crates/mtg-engine-wasm/**
       - src/lib/components/Hand.svelte
       - src/lib/game/hand-wings.ts
   workflow_dispatch:
@@ -23,10 +28,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: mesa
+      - name: Read Phase pin
+        id: phase-pin
+        run: echo "sha=$(node -p "require('./mesa/docs/PHASE-UPSTREAM-PIN.json').commit")" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: phase-rs/phase
-          ref: 4aafdda3b33db2d34685cfcd9cb644b54f57f8d2
+          ref: ${{ steps.phase-pin.outputs.sha }}
           path: phase
       - uses: actions/setup-node@v4
         with:

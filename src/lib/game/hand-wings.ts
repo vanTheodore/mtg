@@ -6,7 +6,7 @@ export function handWingObjects(snapshot: EngineSnapshot, handIds: ReadonlySet<n
   const { state, viewer, legal, derived } = snapshot;
   const shared = (derived.shared_piles as { graveyard?: number | null } | undefined)?.graveyard;
   const graveyard = state.players[shared ?? viewer]?.graveyard ?? [];
-  const exile = state.exile.filter((id) => state.objects[String(id)]?.owner === viewer);
+  const exile = (state.exile ?? []).filter((id) => state.objects[String(id)]?.owner === viewer);
   const result: GameObject[] = [];
   for (const id of [...exile, ...graveyard]) {
     if (handIds.has(id)) continue;
