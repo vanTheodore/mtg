@@ -770,7 +770,7 @@
     transition: opacity 120ms ease;
   }
   .card-shell:focus-within .card-tools,
-  .card-shell.has-error:hover .card-tools {
+  .card-shell:hover .card-tools {
     opacity: 1;
     pointer-events: auto;
   }
@@ -785,5 +785,10 @@
     font-size: 0.68rem;
     display: grid;
     place-items: center;
+  }
+  /* The tools appear when a card receives focus on touch. They must be usable
+     with a finger, not merely scaled-up versions of desktop hover icons. */
+  @media (pointer: coarse) {
+    .card-tools button { width: 44px; height: 44px; font-size: .9rem; }
   }
 </style>

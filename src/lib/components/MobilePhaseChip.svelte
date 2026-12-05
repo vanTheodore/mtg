@@ -186,7 +186,7 @@
     gap: .45rem;
     align-items: baseline;
     width: 100%;
-    min-height: 36px;
+    min-height: 44px;
     padding: .3rem .55rem;
     border: 1px solid var(--line);
     border-radius: 10px;

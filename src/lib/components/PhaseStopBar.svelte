@@ -54,7 +54,7 @@
         ? `Parada activa · ${current?.label ?? phase}`
         : stopped.length === 0
           ? 'Sin paradas configuradas'
-          : `${stopped.length} paradas`}
+          : `${stopped.length} parada${stopped.length === 1 ? '' : 's'} configurada${stopped.length === 1 ? '' : 's'}`}
     </span>
   </p>
   <span class="turn-pill" title={`Turno ${turn} · Jugador ${activePlayer + 1}`}>T{turn}</span>

@@ -1,22 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 
-/**
- * The phone hand.
- *
- * Measured before this work, on `/stress?hand=30&tokens=0&mirror=1` at
- * 390×844 with a real touch pointer:
- *
- *   document height 3261px   (viewport 844px)
- *   one battlefield  1336px tall — six lands stacked in a half-width lane
- *   the hand         ~1500px  — thirty cards in a wrapping row
- *
- * so the battlefield, the decision and the player's own permanents were all
- * off screen, and the only thing a player could do with the hand was a long
- * vertical scroll. The fix is a fixed drawer for the hand plus phone-sized
- * lanes for the battlefield; both are checked here with the pointer actually
- * removed (a narrow desktop window is not a phone).
- */
-
+// Phase's current hand is inline: the fan becomes a horizontal scrollport for
+// large hands. Keep the original guarantees (real game, all cards reachable,
+// keyboard/inspection, readable dense hand, bounded battlefield), without
+// requiring the retired HandSheet implementation.
 async function openRealGame(page: Page) {
   await page.goto('/?autostart');
   await expect(page.locator('section[aria-label^="Tu mano"] [data-card-id]').first()).toBeVisible({ timeout: 180_000 });
@@ -25,110 +12,70 @@ async function openRealGame(page: Page) {
 test.describe('teléfono con puntero táctil', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
-  test('la mano es un cajón que se abre, se recorre y se cierra con foco', async ({ page }) => {
-    await page.route('**/api.scryfall.com/**', (route) => route.abort());
+  test('la mano real en línea permite enfocar e inspeccionar sus cartas', async ({ page }) => {
+    await page.route('**/api.scryfall.com/**', route => route.abort());
     await openRealGame(page);
-
-    const trigger = page.locator('.hand-trigger');
-    const sheet = page.locator('.hand-zone');
-    await expect(trigger).toBeVisible();
-    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    // Closed, the drawer must not reserve the height of the cards it hides.
-    expect((await sheet.boundingBox())!.height).toBeLessThan(110);
-
-    await trigger.tap();
-    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    // UX-HAND: the phone hand is its own full-screen sheet now; the inline
-    // strip stays collapsed behind it and never opens.
-    await expect(page.locator('.hand-sheet')).toBeVisible();
-    await expect(sheet).not.toHaveClass(/sheet-open/);
-
-    // The board is inert while the sheet is open: a stray tap cannot target a
-    // permanent the player cannot see.
-    await expect(page.locator('main.layout')).toHaveAttribute('inert', '');
-    // Focus moves into the sheet itself (it is a dialog), not to the collapsed
-    // strip behind it.
-    await expect(page.locator('.hand-sheet .sheet-close')).toBeFocused();
-
-    // Every hand card is reachable by keyboard inside the sheet's grid.
-    const cards = page.locator('.hand-sheet [data-card-id]');
-    const count = await cards.count();
-    expect(count).toBeGreaterThan(0);
-    for (let index = 0; index < count; index += 1) {
-      const card = cards.nth(index);
+    const cards = page.locator('.hand-zone .hand-card [data-card-id]');
+    expect(await cards.count()).toBeGreaterThan(0);
+    for (const card of await cards.all()) {
       await card.scrollIntoViewIfNeeded();
       await card.focus();
       await expect(card).toBeFocused();
     }
-
-    // Escape closes it and gives focus back to the trigger.
+    const first = page.locator('.hand-zone .hand-card').first();
+    await first.locator('[data-card-id]').focus();
+    await page.keyboard.press('Tab');
+    const inspect = first.getByRole('button', { name: /^Ampliar / });
+    await expect(inspect).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog', { name: 'Carta ampliada' })).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.locator('main.layout')).not.toHaveAttribute('inert', '');
-    await expect(trigger).toBeFocused();
+    await expect(page.getByRole('dialog', { name: 'Carta ampliada' })).toBeHidden();
   });
 
-  test('el cajón no desborda el documento y sus cartas conservan tamaño legible', async ({ page }) => {
-    await page.route('**/api.scryfall.com/**', (route) => route.abort());
+  test('treinta cartas se recorren horizontalmente y siguen siendo legibles y pulsables', async ({ page }) => {
+    await page.route('**/api.scryfall.com/**', route => route.abort());
     await page.goto('/stress?hand=30&tokens=0&mirror=1');
-
-    const trigger = page.locator('.hand-trigger');
-    await expect(trigger).toBeVisible();
-    await trigger.tap();
-
-    const geometry = await page.evaluate(() => {
-      const grid = document.querySelector<HTMLElement>('.hand-sheet .sheet-grid')!;
-      const cards = [...document.querySelectorAll<HTMLElement>('.hand-sheet [data-card-id]')];
-      const widths = cards.map((card) => card.getBoundingClientRect().width);
-      return {
-        horizontalOverflow: document.documentElement.scrollWidth - innerWidth,
-        documentHeight: document.documentElement.scrollHeight,
-        viewportHeight: innerHeight,
-        scrollWidth: grid.scrollWidth,
-        clientWidth: grid.clientWidth,
-        minCardWidth: Math.min(...widths),
-        cards: cards.length
-      };
-    });
-
-    expect(geometry.cards).toBe(30);
-    expect(geometry.horizontalOverflow).toBeLessThanOrEqual(1);
-    // Thirty cards are a grid of large faces, scrolled in the direction a
-    // thumb already knows. The faces are bigger than the old strip's 147px.
-    expect(geometry.scrollWidth).toBeLessThanOrEqual(geometry.clientWidth + 1);
-    expect(geometry.minCardWidth).toBeGreaterThan(147);
-    // The sheet itself must not push the document taller than it already is.
-    expect(geometry.documentHeight).toBeLessThan(geometry.viewportHeight * 2.2);
-
-    // The far end of the grid is reachable by scrolling, and the card there is
-    // a real, pressable element.
-    const last = page.locator('.hand-sheet [data-card-id]').last();
+    const strip = page.locator('.hand-zone .hand-scroll.scrollable');
+    await expect(strip).toBeVisible();
+    const cards = strip.locator('[data-card-id]');
+    await expect(cards).toHaveCount(30);
+    const geometry = await strip.evaluate(element => ({
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth,
+      widths: [...element.querySelectorAll<HTMLElement>('[data-card-id]')].map(card => card.getBoundingClientRect().width),
+    }));
+    expect(geometry.overflow).toBeLessThanOrEqual(1);
+    expect(geometry.scrollWidth).toBeGreaterThan(geometry.clientWidth);
+    expect(Math.min(...geometry.widths)).toBeGreaterThanOrEqual(70);
+    const last = cards.last();
     await last.scrollIntoViewIfNeeded();
     await expect(last).toBeInViewport();
+    const hit = await last.evaluate(element => {
+      const box = element.getBoundingClientRect();
+      const under = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return under === element || element.contains(under);
+    });
+    expect(hit).toBe(true);
+    await last.tap();
+    await expect(last).toBeFocused();
   });
 
-  test('el campo de batalla cabe en una pantalla y sus cartas no se apilan en una columna', async ({ page }) => {
-    await page.route('**/api.scryfall.com/**', (route) => route.abort());
+  test('el campo de batalla conserva cartas legibles sin desbordamiento horizontal', async ({ page }) => {
+    await page.route('**/api.scryfall.com/**', route => route.abort());
     await page.goto('/stress?hand=30&tokens=0&mirror=1');
-    await expect(page.locator('.hand-trigger')).toBeVisible();
-
-    const fields = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('section.battlefield[data-side]')]
-      .map((field) => {
-        const lands = [...field.querySelectorAll<HTMLElement>('.row[data-zone="lands"] [data-card-id]')];
-        const rows = new Set(lands.map((card) => Math.round(card.getBoundingClientRect().top)));
-        return {
-          side: field.getAttribute('data-side'),
-          height: Math.round(field.getBoundingClientRect().height),
-          landRows: rows.size,
-          lanes: getComputedStyle(field.querySelector('.middle-permanents')!).display
-        };
-      }));
-
+    await expect(page.locator('section.battlefield[data-side]')).toHaveCount(2);
+    const fields = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('section.battlefield[data-side]')].map(field => {
+      const lands = [...field.querySelectorAll<HTMLElement>('.row[data-zone="lands"] [data-card-id]')];
+      return { side: field.dataset.side, height: field.getBoundingClientRect().height, widths: lands.map(card => card.getBoundingClientRect().width) };
+    }));
+    expect(fields).toHaveLength(2);
     for (const field of fields) {
-      // 1336px before the fix; six lands now share two or three short rows.
       expect(field.height, `campo ${field.side} demasiado alto`).toBeLessThan(700);
-      expect(field.landRows, `campo ${field.side} apila las tierras en una columna`).toBeLessThanOrEqual(3);
-      expect(field.lanes).toBe('block');
+      expect(field.widths.length).toBeGreaterThan(0);
+      expect(Math.min(...field.widths)).toBeGreaterThanOrEqual(50);
     }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   });
 });

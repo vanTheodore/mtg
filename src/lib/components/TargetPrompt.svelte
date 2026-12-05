@@ -120,24 +120,6 @@
       </ul>
     {/if}
 
-    <p class="board-hint" data-board-hint>
-      Toca un objetivo resaltado ◎ en el campo de batalla, la pila, la barra de asientos o una zona; o elígelo en la lista.
-    </p>
-
-    <!-- CR 115.6: the empty answer is a real one, and only exists because Phase
-         published it. It is a first-class button, never buried in a drawer. -->
-    {#if prompt.canSkip}
-      <div class="actions">
-        <button type="button" class="primary skip" data-target-skip disabled={session.busy} onclick={sendSkip}>
-          Sin objetivo · omitir este objetivo
-        </button>
-      </div>
-    {:else}
-      <p class="irreversible" data-target-irreversible>
-        Phase recibe el objetivo al elegirlo y el anuncio no se puede deshacer.
-      </p>
-    {/if}
-
     <!-- `group` (not `region`) keeps the panel a single landmark; the buttons
          inside are the keyboard stops for the list, so the scroll box itself
          never needs to be focusable (axe `scrollable-region-focusable`). -->
@@ -168,6 +150,25 @@
         </p>
       {/if}
     </section>
+
+    <!-- CR 115.6: the empty answer is a real one, and only exists because Phase
+         published it. It is a first-class button, never buried in a drawer. -->
+    {#if prompt.canSkip}
+      <div class="actions">
+        <button type="button" class="primary skip" data-target-skip disabled={session.busy} onclick={sendSkip}>
+          Sin objetivo · omitir este objetivo
+        </button>
+      </div>
+    {/if}
+
+    <p class="board-hint" data-board-hint>
+      Toca un objetivo resaltado ◎ en el campo de batalla, la pila, la barra de asientos o una zona; o elígelo en la lista.
+    </p>
+    {#if !prompt.canSkip}
+      <p class="irreversible" data-target-irreversible>
+        Phase recibe el objetivo al elegirlo y el anuncio no se puede deshacer.
+      </p>
+    {/if}
 
     <p class="keys" data-target-keys>
       Teclado: <kbd>Tab</kbd> recorre los objetivos, <kbd>Enter</kbd> elige y <kbd>Mayús</kbd>+<kbd>Enter</kbd> inspecciona una carta.

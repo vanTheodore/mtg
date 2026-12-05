@@ -536,6 +536,13 @@
             </div>
           {/if}
           <PlayerPanel player={rival!} showHand />
+          <div class="mobile-phase-track">
+            <MobilePhaseChip
+              phase={snapshot.state.phase ?? ''}
+              turn={snapshot.state.turn_number ?? 0}
+              activePlayer={snapshot.state.active_player ?? 0}
+            />
+          </div>
         </div>
 
         <!-- Row 2: Opponent Battlefield (Lands/Support back row, Creatures front row) -->
@@ -577,13 +584,6 @@
           <PlayerPanel player={player!} isViewer />
           <div class="desktop-phase-track">
             <PhaseStopBar
-              phase={snapshot.state.phase ?? ''}
-              turn={snapshot.state.turn_number ?? 0}
-              activePlayer={snapshot.state.active_player ?? 0}
-            />
-          </div>
-          <div class="mobile-phase-track">
-            <MobilePhaseChip
               phase={snapshot.state.phase ?? ''}
               turn={snapshot.state.turn_number ?? 0}
               activePlayer={snapshot.state.active_player ?? 0}
@@ -1328,6 +1328,9 @@
     .rival-hand { margin-top: 0; }
     .desktop-phase-track { display: none; }
     .mobile-phase-track { display: block; }
+    /* The legacy fixed chip covered the seat's zone controls. In this HUD it
+       belongs in the flex row, so both priority stops and zones remain tappable. */
+    .mobile-phase-track :global(.phase-chip) { position: static; }
     .log-pill { display: none; }
     .phase-tabletop {
       grid-template-rows: auto minmax(0, 0.92fr) 1px minmax(0, 1.02fr) auto 78px;
@@ -1342,17 +1345,47 @@
   }
 
   @media (max-width: 640px) {
+    /* During combat the cards in the front row are the primary controls.
+       Lower the action rail so it does not cover their touch targets. */
+    .app:is([data-waiting='DeclareAttackers'], [data-waiting='DeclareBlockers']) .right-floating-dock {
+      bottom: 6px;
+    }
     /* Keep the opponent HUD clear for direct targeting; long option lists
      * scroll within the banner rather than covering the entire table. */
     .contextual-decision-host.host-banner {
       top: auto;
       bottom: 84px;
       width: min(228px, calc(100vw - 12px));
-      max-height: min(45dvh, 360px);
+      /* Leave room for both a legal target and the optional empty answer.
+         The explicit peek control still uncovers the board when needed. */
+      max-height: min(65dvh, 520px);
     }
   }
 
+  /* Peeking is an explicit request to uncover the table. Keep the return
+     control away from both seat bars, and move a non-targetable stack out of
+     the way; a stack that Phase offers as a target remains directly usable. */
+  .contextual-decision-host.host-banner:has(:global([data-peeking='true'])) {
+    top: 40%;
+    bottom: auto;
+    left: 50%;
+    right: auto;
+    transform: translate(-50%, -50%);
+    width: auto;
+  }
+  .app:has(.contextual-decision-host.host-banner :global([data-peeking='true'])) .right-floating-dock:not(:has(:global([data-stack-target-id]))),
+  .app:has(.contextual-decision-host.host-banner :global([data-peeking='true'])) .bottom-hand-dock {
+    visibility: hidden;
+  }
+
   @media (max-height: 540px) {
+    /* Landscape phones need room for the target choices, not just the
+       announcement header. The banner stays below the top controls. */
+    .contextual-decision-host.host-banner {
+      top: 52px;
+      bottom: auto;
+      max-height: calc(100dvh - 60px);
+    }
     .phase-tabletop {
       grid-template-rows: auto minmax(0, 1fr) 1px minmax(0, 1fr) auto 64px;
     }

@@ -675,7 +675,7 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
           'tests/e2e/ui-deck-10e.spec.ts',
           'tests/e2e/ui-game.spec.ts'
         ],
-        grep: '390×844: la acción de la carta|320×800: la hoja más estrecha|tablet con la mesa llena|escritorio con la mesa llena|partida real: inicializa WASM|bloqueo real: asignar bloqueadora|la partida se juega hasta el final|partida completa y victoria|la interfaz explica objetivos|objetivo elegido con clic',
+        grep: '390×844: la acción de la carta|320×800: la mano en el teléfono más estrecho|tablet con la mesa llena|escritorio con la mesa llena|partida real: inicializa WASM|bloqueo real: asignar bloqueadora|la partida se juega hasta el final|partida completa y victoria|la interfaz explica objetivos|objetivo elegido con clic',
         expected: 10
       },
       {
@@ -687,7 +687,7 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
       {
         name: 'target_accessibility',
         specs: ['tests/e2e/ux-lab.spec.ts'],
-        grep: 'cromo de mesa nombra la prioridad|en el teléfono la ficha de fase',
+        grep: 'la mesa real muestra turno, mano y prioridad|en el teléfono la ficha de fase',
         expected: 2
       }
     ];

@@ -264,7 +264,8 @@
   }
 
   .compact-hand .hand-card {
-    bottom: -10px;
+    /* Keep the bottom of the fanned cards on screen on a phone. */
+    bottom: 10px;
   }
 
   .hand-card:hover,
@@ -318,7 +319,9 @@
     overflow-y: auto;
     overscroll-behavior: contain;
   }
-  .scrollable .quick-cast-pill { min-height: 44px; }
+  @media (pointer: coarse) {
+    .quick-cast-pill { min-height: 44px; }
+  }
   .quick-cast-pill:hover:not(:disabled) {
     background: linear-gradient(180deg, #0891b2, #0e7490);
   }

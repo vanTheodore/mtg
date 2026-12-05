@@ -339,6 +339,10 @@
   }
 
   .back-cluster {
+    /* A flex item's intrinsic width otherwise exceeds the narrow battlefield,
+     * centering cards beyond its clipped left edge where they cannot be hit. */
+    min-width: 0;
+    max-width: 100%;
     justify-content: center;
   }
 

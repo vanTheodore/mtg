@@ -700,6 +700,22 @@
   .muted { color: var(--ink-muted); font-size: .8rem; }
   .finished { font-weight: 700; color: var(--ok); }
   button:disabled { opacity: .55; cursor: wait; }
+  @media (max-height: 540px) {
+    /* The target specialist repeats these facts in its own heading and the
+       phase track. Keep them available to assistive technology without
+       forcing the actionable list below the fold on a landscape phone. */
+    .decision:has(:global([data-target-prompt])) :global(.decision-context .phase),
+    .decision:has(:global([data-target-prompt])) :global(.decision-context .consequence),
+    .decision:has(:global([data-target-prompt])) :global(.decision-context .progress) {
+      position: absolute;
+      width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+    }
+    .decision:has(:global([data-target-prompt])) :global(.decision-context h2) {
+      font-size: .75rem;
+      white-space: nowrap;
+    }
+  }
   @media (max-width: 640px) {
     /* Keep the rail title on one line so it does not cover the active field. */
     .mode-rail :global(.decision-context .heading h2) { font-size: .72rem; white-space: nowrap; }

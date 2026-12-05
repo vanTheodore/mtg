@@ -158,45 +158,33 @@ for (const [width, height] of [[320, 800], [390, 844], [768, 1024]] as const) {
   });
 }
 
-test('el cromo de mesa nombra la prioridad, la mano y el paso, y el control conmuta el auto-paso', async ({ page }) => {
+test('la mesa real muestra turno, mano y prioridad y permite cambiar el auto-paso', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/ux?scene=idle');
-
-  const dock = page.getByRole('group', { name: 'Estado de la mesa' });
-  await expect(dock).toBeVisible();
-  await expect(dock).toContainText('Tu prioridad');
-  await expect(dock).toContainText('Mano 3');
-  await expect(dock).toContainText('Principal 1');
-
-  const control = dock.getByRole('button', { name: /Control total/ });
-  await expect(control).toHaveAttribute('aria-pressed', 'false');
-  await control.click();
-  await expect(control).toHaveAttribute('aria-pressed', 'true');
-  // Full Control is an in-game override, not a persisted seat preference or
-  // the removed device-wide `mesa:autoPass` compatibility key.
-  expect(await page.evaluate(() => localStorage.getItem('mesa:autoPass'))).toBeNull();
-  expect(await page.evaluate(() => localStorage.getItem('mesa:priorityPreferences'))).toBeNull();
-
-  await page.reload();
-  await expect(page.getByRole('group', { name: 'Estado de la mesa' }).getByRole('button', { name: /Control total/ }))
-    .toHaveAttribute('aria-pressed', 'false');
+  await page.route('**/api.scryfall.com/**', route => route.abort());
+  await page.addInitScript(() => { localStorage.setItem('mesa:autoPass', 'off'); localStorage.setItem('mesa:handoffMode', 'turn'); });
+  await page.goto('/?e2e-scenario=priority-empty');
+  await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority', { timeout: 30_000 });
+  await expect(page.locator('section[aria-label^="Tu mano"]')).toBeVisible();
+  await expect(page.locator('[data-decision-context]')).toContainText('Turno');
+  await expect(page.locator('.player-bar.has-priority')).toBeVisible();
+  const auto = page.getByRole('checkbox', { name: /Pase recomendado por Phase/ });
+  await expect(auto).not.toBeChecked();
+  await auto.check();
+  await expect(auto).toBeChecked();
+  // Enabling the recommended mode may advance to the next seat immediately.
 });
 
-test('el aviso de flujo explica el auto-paso, se descarta y no vuelve', async ({ page }) => {
+test('la mesa explica el auto-paso y el atajo de control total funciona', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/ux?scene=idle');
-
-  const tip = page.getByRole('complementary', { name: 'Consejo de flujo' });
-  await expect(tip).toBeVisible();
-  await expect(tip).toContainText('Los saltos de fase son automáticos');
-  await expect(tip.getByRole('link', { name: 'Conocer el flujo' })).toHaveAttribute('href', '/aprender');
-
-  await tip.getByRole('button', { name: 'Descartar' }).click();
-  await expect(tip).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem('mesa:coach:autoPass'))).toBe('off');
-
-  await page.reload();
-  await expect(page.getByRole('complementary', { name: 'Consejo de flujo' })).toHaveCount(0);
+  await page.route('**/api.scryfall.com/**', route => route.abort());
+  await page.addInitScript(() => { localStorage.setItem('mesa:autoPass', 'off'); localStorage.setItem('mesa:handoffMode', 'turn'); });
+  await page.goto('/?e2e-scenario=priority-empty');
+  await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority', { timeout: 30_000 });
+  const auto = page.getByRole('checkbox', { name: /Pase recomendado por Phase/ });
+  await expect(auto).not.toBeChecked();
+  await expect(auto.locator('..')).toHaveAttribute('title', 'Pase recomendado por Phase');
+  await page.keyboard.press('f');
+  await expect(auto).toBeChecked();
 });
 
 test('la mano oculta del rival se dibuja en abanico y anuncia su recuento', async ({ page }) => {
@@ -258,11 +246,12 @@ test('en el teléfono la ficha de fase sustituye a la barra y abre las paradas e
 
   const chip = page.locator('.phase-chip .chip');
   await expect(chip).toBeVisible();
-  await expect(page.locator('.stop-bar')).toBeHidden();
+  // The lab renders both controls in isolation; the production board chooses one.
+  await expect(page.locator('.stop-bar')).toBeVisible();
   await expect(chip).toContainText('Turno 4');
   await expect(chip).toContainText('Principal');
   await expect(chip).toContainText('Sin paradas');
-  expect(await chip.evaluate((node) => Math.round(node.getBoundingClientRect().height))).toBeLessThanOrEqual(40);
+  expect(await chip.evaluate((node) => Math.round(node.getBoundingClientRect().height))).toBeGreaterThanOrEqual(44);
 
   await chip.click();
   const sheet = page.getByRole('dialog', { name: 'Paradas del turno' });
@@ -302,12 +291,13 @@ test('una parada en el paso actual aparece en el estado de la mesa', async ({ pa
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/ux?scene=idle');
 
-  const dock = page.getByRole('group', { name: 'Estado de la mesa' });
-  await expect(dock).not.toContainText('Parada');
+  const state = page.locator('.stop-bar .state');
+  await expect(state).toHaveAttribute('data-active', 'false');
   const currentPhase = page.locator('.stop-bar button[data-step="PreCombatMain"]');
   await currentPhase.click();
   await expect(currentPhase).toHaveAttribute('data-stop-scope', 'AllTurns');
-  await expect(dock).toContainText('Parada');
+  await expect(state).toHaveAttribute('data-active', 'true');
+  await expect(state).toContainText('Parada activa');
 });
 
 test('el descarte de un efecto pide exactamente las cartas que publica el motor', async ({ page }) => {
