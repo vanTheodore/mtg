@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: phase-mirror-${{ github.event.pull_request.number || github.ref }}
@@ -37,25 +38,53 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      # This immutable GitHub Actions artifact was compiled from precisely the
+      # provisional pin in this repository. Reuse only after checking both the
+      # producing run and original job; a new Phase pin forces a fresh build.
+      - name: Restore matching original build
+        id: reference
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git -C phase rev-parse HEAD)" = "${{ steps.pin.outputs.sha }}"
+          if [ "${{ steps.pin.outputs.sha }}" = "4aafdda3b33db2d34685cfcd9cb644b54f57f8d2" ]; then
+            run=47575566943
+            test "$(gh run view "$run" --repo "$GITHUB_REPOSITORY" --json headSha --jq .headSha)" = "0203ea2754ea38f31cba83e20609d75339b55309"
+            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '[.jobs[] | select(.name == "original" and .conclusion == "success")] | length')" = 1
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name phase-mirror-original-wasm --dir phase/client/src/wasm
+            echo "restored=true" >> "$GITHUB_OUTPUT"
+            echo "reference_run=$run" >> "$GITHUB_OUTPUT"
+          else
+            echo "restored=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions-rust-lang/setup-rust-toolchain@v1
+        if: steps.reference.outputs.restored != 'true'
         with:
           toolchain: nightly-2026-11-19
-          targets: wasm32-unknown-unknown
+          target: wasm32-unknown-unknown
           rustflags: ''
       - uses: taiki-e/install-action@v2
+        if: steps.reference.outputs.restored != 'true'
         with:
           tool: wasm-bindgen-cli@0.2.121
-      - name: Compile unmodified original WASM
+      - name: Compile unmodified original WASM if pin changed
+        if: steps.reference.outputs.restored != 'true'
+        run: (cd phase && ./scripts/build-wasm.sh wasm-dev)
+      - name: Record original build provenance
+        env:
+          PHASE_PIN: ${{ steps.pin.outputs.sha }}
+          REFERENCE_RUN: ${{ steps.reference.outputs.reference_run }}
         run: |
-          test "$(git -C phase rev-parse HEAD)" = "${{ steps.pin.outputs.sha }}"
-          (cd phase && ./scripts/build-wasm.sh wasm-dev)
           sha256sum phase/client/src/wasm/{engine_wasm.js,engine_wasm_bg.wasm,draft_wasm.js,draft_wasm_bg.wasm}
+          node -e 'require("fs").writeFileSync("phase/client/src/wasm/mirror-provenance.json",JSON.stringify({phaseCommit:process.env.PHASE_PIN, referenceRun:process.env.REFERENCE_RUN || process.env.GITHUB_RUN_ID, reused:!!process.env.REFERENCE_RUN}))'
       - uses: actions/upload-artifact@v4
         with:
           name: phase-mirror-original-wasm
           path: |
             phase/client/src/wasm/*.wasm
             phase/client/src/wasm/*.js
+            phase/client/src/wasm/mirror-provenance.json
           if-no-files-found: error
           retention-days: 7
   mesa:

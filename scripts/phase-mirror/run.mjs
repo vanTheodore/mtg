@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { resolve, join } from 'node:path';
-import { observe, differences } from './compare.mjs';
+import { observe, differences, compareInteraction, compareFeedback, detectSecretExposure, zoneRelations } from './compare.mjs';
 
 const root = process.cwd();
 const output = resolve(process.env.PHASE_MIRROR_OUTPUT ?? 'test-results/phase-mirror');
@@ -18,7 +18,15 @@ const actual = execFileSync('git', ['-C', phaseDir, 'rev-parse', 'HEAD'], { enco
 if (actual !== pin) throw new Error(`Phase checkout ${actual} does not match pin ${pin}`);
 execFileSync('git', ['-C', phaseDir, 'diff', '--exit-code'], { stdio: 'inherit' });
 execFileSync('bun', ['run', 'phase:audit'], { stdio: 'inherit' });
+// Never compare a fresh checkout against an old local WASM or stale fixtures.
+for (const [kind, dir] of [['wasm-e2e', 'static/wasm-e2e'], ['game-scenario-fixtures', 'static/e2e-scenarios']]) {
+  execFileSync('bun', ['scripts/engine-cache.ts', 'verify', '--kind', kind, '--dir', dir, '--require-ci'], { stdio: 'inherit' });
+}
+const mesaCommit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+const mesaDirty = Boolean(execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim());
 const sha = async file => createHash('sha256').update(await readFile(file)).digest('hex');
+const originalProvenance = JSON.parse(await readFile(join(phaseDir, 'client/src/wasm/mirror-provenance.json'), 'utf8'));
+if (originalProvenance.phaseCommit !== pin || !originalProvenance.referenceRun) throw new Error('Original WASM provenance does not match Phase pin');
 const hashes = {
   phaseEngine: await sha(join(phaseDir, 'client/src/wasm/engine_wasm_bg.wasm')),
   mesaE2eEngine: await sha('static/wasm-e2e/mtg_engine_wasm_e2e.wasm')
@@ -44,6 +52,88 @@ const mesaObservation = async page => page.evaluate(async () => {
   const s = session.snapshot;
   return JSON.parse(JSON.stringify(s ? { state: s.state, viewer: s.viewer, legalActions: s.legal.actions, byObject: s.legal.by_object } : null));
 });
+const renderedContent = page => page.evaluate(() => {
+  const parts = [document.body.innerText];
+  for (const element of document.querySelectorAll('[aria-label], [title], img[alt], img[src]')) {
+    const style = getComputedStyle(element);
+    const r = element.getBoundingClientRect();
+    if (style.display === 'none' || style.visibility === 'hidden' || r.width <= 0 || r.height <= 0) continue;
+    for (const attr of ['aria-label', 'title', 'alt', 'src']) {
+      const value = element.getAttribute(attr);
+      if (value) { parts.push(value); try { parts.push(decodeURIComponent(value)); } catch {} }
+    }
+  }
+  return parts.join('\n');
+});
+// Only test identities that are unique to the opposing hidden hand. Common card
+// names visible elsewhere are not evidence of a leak. Never output secret names.
+const fixtureSecrets = fixture => {
+  const state = fixture.state;
+  const objects = state.objects;
+  const hiddenIds = new Set(state.players[1].hand.map(String));
+  const publicNames = new Set(Object.entries(objects).filter(([id]) => !hiddenIds.has(id)).map(([, obj]) => obj.name));
+  return [...hiddenIds].map(id => objects[id]?.name).filter(name => typeof name === 'string' && name.length >= 4 && !publicNames.has(name));
+};
+// Observe the real Worker messages caused by pointer actions. Keep only the
+// public combat result; never copy hidden zones into the report. Pair replies
+// by worker instance AND request id so retries cannot masquerade as one action.
+const installCombatTrace = page => page.addInitScript(() => {
+  window.__mirrorCombatTrace = []; window.__mirrorCombatRequests = [];
+  const NativeWorker = window.Worker;
+  let nextWorker = 0;
+  const publicPosition = raw => {
+    const s = raw?.state && raw?.derived ? raw.state : raw;
+    if (!s) return null;
+    return { turn: s.turn_number, phase: s.phase, waiting: s.waiting_for?.type,
+      battlefield: s.battlefield, life: s.players?.map(p => p.life),
+      attackers: (s.combat?.attackers ?? []).map(a => ({ id: a.object_id, target: a.attack_target, blocked: a.blocked })) };
+  };
+  window.Worker = class extends NativeWorker {
+    constructor(url, options) {
+      super(url, options);
+      this.mirrorWorkerId = ++nextWorker;
+      this.mirrorPending = new Map();
+      this.addEventListener('message', event => {
+        const msg = event.data;
+        const request = this.mirrorPending.get(msg?.id);
+        if (!request) return;
+        this.mirrorPending.delete(msg.id);
+        const phaseReceipt = msg.data;
+        const phaseSnapshot = phaseReceipt?.pair?.snapshot?.state;
+        const mesaReply = msg.reply;
+        window.__mirrorCombatTrace.push({ worker: this.mirrorWorkerId, id: msg.id, request,
+          accepted: phaseReceipt ? phaseReceipt.kind === 'completed' && phaseReceipt.outcome?.status === 'applied' && phaseReceipt.pair?.kind === 'read'
+            : mesaReply?.ok === true,
+          result: publicPosition(phaseSnapshot ?? mesaReply?.state) });
+      });
+    }
+    postMessage(message, transfer) {
+      const command = message?.request?.command;
+      const action = command?.kind === 'action' ? command.action : message?.op === 2 ? message.payload?.action : null;
+      if (action?.type === 'DeclareAttackers') {
+        const request = { actor: command?.actor ?? message.payload?.actor, action };
+        this.mirrorPending.set(message.id, request);
+        window.__mirrorCombatRequests.push(request);
+      }
+      if (transfer === undefined) super.postMessage(message);
+      else super.postMessage(message, transfer);
+    }
+  };
+});
+const combatTrace = page => page.evaluate(() => window.__mirrorCombatTrace);
+const phaseSelection = page => page.evaluate(async () => {
+  const { useUiStore } = await import('/src/stores/uiStore.ts');
+  return [...useUiStore.getState().selectedAttackers].sort((a, b) => a - b);
+});
+const mesaSelection = page => page.evaluate(async () => {
+  const { session } = await import('/src/lib/game/session.svelte.ts');
+  return Object.keys(session.attacks).map(Number).sort((a, b) => a - b);
+});
+const bounds = async (page, selector) => {
+  const box = await page.locator(selector).boundingBox();
+  if (!box) throw new Error(`zone is not visible: ${selector}`);
+  return { x: box.x, y: box.y, width: box.width, height: box.height };
+};
 try {
   for (const scenario of scenarios) for (const [width, height] of viewports) {
     const raw = await readFile(`static/e2e-scenarios/${scenario}.json`);
@@ -64,6 +154,7 @@ try {
       await phase.route('**/scryfall-sets.json', r => r.fulfill({ json: {} }));
       await context.route('**/api.scryfall.com/**', r => r.abort());
       await context.route('**/cards.scryfall.io/**', r => r.abort());
+      await installCombatTrace(phase); await installCombatTrace(mesa);
       await phase.addInitScript(() => localStorage.setItem('phase-preferences', JSON.stringify({ version: 42, state: { language: 'en', animationSpeedMultiplier: 0, nativeEngineEnabled: false, priorityPassingMode: 'FullControl' } })));
       await mesa.addInitScript(() => { localStorage.setItem('mesa:autoPass', 'off'); localStorage.setItem('mesa:theme', 'dark'); });
       await phase.goto(phaseUrl, { waitUntil: 'domcontentloaded' });
@@ -82,11 +173,86 @@ try {
       if (p.state.waiting_for?.data?.player !== 0 || m.state.waiting_for?.data?.player !== 0) throw new Error('Actor advanced or is not seat 0');
       const phaseProjected = observe(p), mesaProjected = observe(m);
       row.differences = differences(phaseProjected, mesaProjected);
-      row.status = row.differences.length ? 'unmatched-observation' : 'initial-projection-matches';
+      row.privacy = { secretsTested: fixtureSecrets(fixture).length,
+        phaseExposures: detectSecretExposure(await renderedContent(phase), fixtureSecrets(fixture)),
+        mesaExposures: detectSecretExposure(await renderedContent(mesa), fixtureSecrets(fixture)) };
+      if (row.privacy.phaseExposures || row.privacy.mesaExposures) throw new Error('Hidden-hand identity appeared in a rendered surface');
       row.phase = `${scenario}-${width}x${height}-phase.png`;
       row.mesa = `${scenario}-${width}x${height}-mesa.png`;
-      await phase.screenshot({ path: join(output, row.phase) });
-      await mesa.screenshot({ path: join(output, row.mesa) });
+      await phase.mouse.move(0, 0); await mesa.mouse.move(0, 0);
+      const phaseBefore = await phase.screenshot({ path: join(output, row.phase) });
+      const mesaBefore = await mesa.screenshot({ path: join(output, row.mesa) });
+      // Re-read after both screenshots: a capture straddling a state change is
+      // not admitted as an equivalent initial pair.
+      if (differences(phaseProjected, observe(await phaseObservation(phase))).length ||
+          differences(mesaProjected, observe(await mesaObservation(mesa))).length) throw new Error('position changed while capturing the pair');
+      // Record relationship separately: the bounds are structurally different
+      // surfaces, so this is a diagnostic, not a claim of visual equivalence.
+      try {
+        const phaseZones = { own: await bounds(phase, '[data-testid="player-area-0"]'), opponent: await bounds(phase, '[data-testid="player-area-1"]') };
+        const mesaZones = { own: await bounds(mesa, 'section[aria-label^="Tu campo de batalla"]'), opponent: await bounds(mesa, 'section[aria-label^="Campo de batalla"]') };
+        row.geometry = { phase: phaseZones, mesa: mesaZones, differences: differences(zoneRelations(phaseZones), zoneRelations(mesaZones)) };
+      } catch (error) { row.geometry = { error: String(error) }; }
+      row.status = row.differences.length ? 'unmatched-observation'
+        : row.geometry.error ? 'geometry-unavailable'
+        : row.geometry.differences.length ? 'unmatched-zone-relations' : 'initial-projection-matches';
+      // Only begin an interaction after the engine-published initial projection
+      // agrees. These two pointer clicks select and then cancel one attacker;
+      // neither is an engine mutation and no randomness is consumed.
+      if (!row.differences.length && scenario === 'declare-attackers') {
+        const id = fixture.state.waiting_for.data.valid_attacker_ids[0];
+        if (!Number.isInteger(id)) throw new Error('no attacker published');
+        if ((await phaseSelection(phase)).length || (await mesaSelection(mesa)).length) throw new Error('unexpected existing attack selection');
+        await phase.locator(`[data-permanent-card="${id}"]`).click();
+        await mesa.locator(`[data-card-id="${id}"]`).click();
+        await phase.waitForFunction(async id => (await import('/src/stores/uiStore.ts')).useUiStore.getState().selectedAttackers.includes(id), id);
+        await mesa.waitForFunction(async id => Object.hasOwn((await import('/src/lib/game/session.svelte.ts')).session.attacks, String(id)), id);
+        await phase.mouse.move(0, 0); await mesa.mouse.move(0, 0);
+        row.phaseSelected = `${scenario}-${width}x${height}-phase-selected.png`;
+        row.mesaSelected = `${scenario}-${width}x${height}-mesa-selected.png`;
+        const phaseAfter = await phase.screenshot({ path: join(output, row.phaseSelected) });
+        const mesaAfter = await mesa.screenshot({ path: join(output, row.mesaSelected) });
+        const pAfter = observe(await phaseObservation(phase));
+        const mAfter = observe(await mesaObservation(mesa));
+        const selectedDiff = compareInteraction({ selected: await phaseSelection(phase), position: pAfter }, { selected: await mesaSelection(mesa), position: mAfter });
+        if (differences(phaseProjected, pAfter).length || differences(mesaProjected, mAfter).length) throw new Error('engine changed during draft selection');
+        const feedback = compareFeedback(phaseBefore, phaseAfter, mesaBefore, mesaAfter);
+        row.interaction = { kind: 'select-and-cancel-attacker', id, selectedDiff, feedback };
+        if (selectedDiff.length) throw new Error('attack selections differ');
+        if (feedback.phaseChanged && !feedback.mesaChanged) throw new Error('missing visual selection feedback');
+        await phase.locator(`[data-permanent-card="${id}"]`).click();
+        await mesa.locator(`[data-card-id="${id}"]`).click();
+        await phase.waitForFunction(async id => !(await import('/src/stores/uiStore.ts')).useUiStore.getState().selectedAttackers.includes(id), id);
+        await mesa.waitForFunction(async id => !Object.hasOwn((await import('/src/lib/game/session.svelte.ts')).session.attacks, String(id)), id);
+        row.interaction.cancelled = (await phaseSelection(phase)).length === 0 && (await mesaSelection(mesa)).length === 0;
+        if (!row.interaction.cancelled) throw new Error('attack selection did not cancel');
+        // A complete declaration after cancellation. Capture the single worker
+        // receipt before the AI can advance its own turn; compare only public
+        // resulting facts because Mesa may hand the device to seat 1 afterwards.
+        await phase.locator(`[data-permanent-card="${id}"]`).click();
+        await mesa.locator(`[data-card-id="${id}"]`).click();
+        await phase.waitForFunction(async id => (await import('/src/stores/uiStore.ts')).useUiStore.getState().selectedAttackers.includes(id), id);
+        await mesa.waitForFunction(async id => Object.hasOwn((await import('/src/lib/game/session.svelte.ts')).session.attacks, String(id)), id);
+        await phase.getByRole('button', { name: /Confirm Attackers/ }).click();
+        await mesa.locator('[data-origin="draft"]').click();
+        await phase.waitForFunction(() => window.__mirrorCombatTrace.length > 0, null, { timeout: 30000 });
+        await mesa.waitForFunction(() => window.__mirrorCombatTrace.length > 0, null, { timeout: 30000 });
+        const phaseTrace = await combatTrace(phase), mesaTrace = await combatTrace(mesa);
+        const phaseRequests = await phase.evaluate(() => window.__mirrorCombatRequests.length);
+        const mesaRequests = await mesa.evaluate(() => window.__mirrorCombatRequests.length);
+        row.interaction.declaration = { phase: phaseTrace, mesa: mesaTrace, phaseRequests, mesaRequests };
+        if (phaseTrace.length !== 1 || mesaTrace.length !== 1 || phaseRequests !== 1 || mesaRequests !== 1) throw new Error('declaration was not dispatched exactly once');
+        const targets = fixture.state.waiting_for.data.valid_attack_targets_by_attacker?.[String(id)];
+        if (!Array.isArray(targets) || targets.length !== 1) throw new Error('fixture does not have exactly one published attack target');
+        const expected = { type: 'DeclareAttackers', data: { attacks: [[id, targets[0]]] } };
+        if (differences(expected, phaseTrace[0].request.action).length || differences(expected, mesaTrace[0].request.action).length || phaseTrace[0].request.actor !== 0 || mesaTrace[0].request.actor !== 0) throw new Error('declaration does not match the selected attacker and published target');
+        if (!phaseTrace[0].accepted || !mesaTrace[0].accepted || !phaseTrace[0].result || !mesaTrace[0].result) throw new Error('declaration was not accepted or has no resulting state');
+        const actionDiff = differences(phaseTrace[0].request.action, mesaTrace[0].request.action);
+        const resultDiff = differences(phaseTrace[0].result, mesaTrace[0].result);
+        if (!phaseTrace[0].result.attackers.some(a => a.id === id) || !mesaTrace[0].result.attackers.some(a => a.id === id)) throw new Error('accepted declaration did not record the selected attacker');
+        row.interaction.declaration.differences = [...actionDiff, ...resultDiff];
+        if (actionDiff.length || resultDiff.length) throw new Error('declared attack or immediate public result differs');
+      }
       if (errors.length) throw new Error(errors.join('; '));
     } catch (error) {
       row.status = 'error'; row.error = String(error); row.errors = errors;
@@ -94,11 +260,11 @@ try {
   }
 } finally {
   await browser.close();
-  const report = { pin, hashes, browser: browser.version(), conditions: { theme: 'dark', locale: 'en-US', remoteArt: false, phaseMode: 'ai', viewer: 0 },
-    limitations: 'Only the projected initial state and published actions are compared. Binary hashes record identity, not build provenance; build both binaries from this pin. No semantic UI action or visual equality has been tested. Original loads the state without the scenario seed; do not treat subsequent random actions as equivalent.', results: rows };
+  const report = { pin, mesaCommit, mesaDirty, ciRunId: process.env.GITHUB_RUN_ID ?? null, originalProvenance, hashes, browser: browser.version(), conditions: { theme: 'dark', locale: 'en-US', remoteArt: false, phaseMode: 'ai', viewer: 0 },
+    limitations: 'Only the projected initial state and published actions are compared. Mesa WASM and fixture manifests pass content-addressed CI provenance checks; the original binary hash records identity, while its compilation provenance requires the workflow run. For matching attacker projections the harness attempts selection, cancellation and one declaration, comparing the immediate public engine receipt; no later AI continuation, random consequence, meaningful animation or visual equality is certified. Original loads the state without the scenario seed; do not treat subsequent random actions as equivalent.', results: rows };
   await writeFile(join(output, 'manifest.json'), JSON.stringify(report, null, 2));
   const escape = s => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-  const sections = rows.map(r => `<section><h2>${escape(r.scenario)} · ${r.viewport.width}×${r.viewport.height}</h2><p>${escape(r.status)}</p>${r.error ? `<pre>${escape(r.error)}</pre>` : ''}${r.differences?.length ? `<pre>${escape(JSON.stringify(r.differences, null, 2))}</pre>` : ''}${r.phase && r.mesa ? `<div class="pair"><figure><figcaption>Phase original</figcaption><img loading="lazy" src="${escape(r.phase)}"></figure><figure><figcaption>Mesa Svelte</figcaption><img loading="lazy" src="${escape(r.mesa)}"></figure></div>` : ''}</section>`).join('\n');
+  const sections = rows.map(r => `<section><h2>${escape(r.scenario)} · ${r.viewport.width}×${r.viewport.height}</h2><p>${escape(r.status)}</p>${r.error ? `<pre>${escape(r.error)}</pre>` : ''}${r.differences?.length ? `<pre>${escape(JSON.stringify(r.differences, null, 2))}</pre>` : ''}<details><summary>Geometría, privacidad y acciones</summary><pre>${escape(JSON.stringify({ geometry: r.geometry, privacy: r.privacy, interaction: r.interaction }, null, 2))}</pre></details>${r.phase && r.mesa ? `<div class="pair"><figure><figcaption>Phase original · inicial</figcaption><img loading="lazy" src="${escape(r.phase)}"></figure><figure><figcaption>Mesa Svelte · inicial</figcaption><img loading="lazy" src="${escape(r.mesa)}"></figure></div>` : ''}${r.phaseSelected && r.mesaSelected ? `<div class="pair"><figure><figcaption>Phase · selección</figcaption><img loading="lazy" src="${escape(r.phaseSelected)}"></figure><figure><figcaption>Mesa · selección</figcaption><img loading="lazy" src="${escape(r.mesaSelected)}"></figure></div>` : ''}</section>`).join('\n');
   await writeFile(join(output, 'index.html'), `<!doctype html><html lang="es"><meta charset="utf-8"><title>Phase Mirror · estado inicial</title><style>body{font:16px system-ui;background:#121923;color:#f1f5f9;margin:2rem}section{border-top:1px solid #64748b;padding:1rem 0}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}figure{margin:0}img{width:100%}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style><h1>Phase Mirror · observación inicial</h1><p>${escape(report.limitations)}</p><p>Pin: ${pin}. Los artefactos sin proyección equivalente no son comparaciones válidas.</p>${sections}</html>`);
 }
 console.log(JSON.stringify(rows, null, 2));

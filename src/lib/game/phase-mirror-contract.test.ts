@@ -3,9 +3,9 @@ import { differences, observe } from '../../../scripts/phase-mirror/compare.mjs'
 
 const input = () => ({
   viewer: 0,
-  state: { active_player: 0, priority_player: 0, phase: 'PreCombatMain', waiting_for: { type: 'Priority', data: { player: 0 } },
-    players: [{ id: 0, life: 20, hand: [7] }, { id: 1, life: 20, hand: [99] }],
-    objects: { '7': { id: 7, name: 'A', zone: 'Hand', controller: 0 }, '99': { id: 99, name: 'SECRET', zone: 'Hand' } }, battlefield: [], stack: [] },
+  state: { turn_number: 3, active_player: 0, priority_player: 0, phase: 'PreCombatMain', waiting_for: { type: 'Priority', data: { player: 0 } },
+    players: [{ id: 0, life: 20, hand: [7], graveyard: [], library_count: 20 }, { id: 1, life: 20, hand: [99], graveyard: [], library_count: 20 }],
+    objects: { '7': { id: 7, name: 'A', zone: 'Hand', controller: 0 }, '99': { id: 99, name: 'SECRET', zone: 'Hand' } }, battlefield: [], exile: [], stack: [] },
   legalActions: [{ type: 'PassPriority' }], byObject: { '7': [{ type: 'CastSpell', data: { object_id: 7 } }] }
 });
 describe('Phase Mirror observable contract', () => {
@@ -32,5 +32,36 @@ describe('Phase Mirror observable contract', () => {
     expect(differences(observe(a), observe(b))).toEqual([]);
     b.byObject['7'].push(b.byObject['7'][0]);
     expect(differences(observe(a), observe(b)).length).toBeGreaterThan(0);
+  });
+});
+
+import { compareFeedback, compareInteraction, detectSecretExposure, zoneRelations } from '../../../scripts/phase-mirror/compare.mjs';
+describe('Phase Mirror controlled mutations', () => {
+  test('a missing legal action and a duplicated action are both detected', () => {
+    const original = input();
+    original.legalActions.push({ type: 'Undo' });
+    const missing = input();
+    expect(differences(observe(original), observe(missing)).some((d: {path: string}) => d.path === '$.legal')).toBe(true);
+    const duplicate = input(); duplicate.legalActions.push({ type: 'PassPriority' });
+    expect(differences(observe(input()), observe(duplicate)).some((d: {path: string}) => d.path === '$.legal')).toBe(true);
+  });
+  test('wrong selection and a capture of the wrong position fail independently', () => {
+    const phase = { selected: [7], position: { viewer: 0, turn: 3, phase: 'DeclareAttackers' } };
+    expect(compareInteraction(phase, { ...phase, selected: [8] }).map((x: {path: string}) => x.path)).toContain('$.selected[0]');
+    expect(compareInteraction(phase, { ...phase, position: { ...phase.position, turn: 4 } }).map((x: {path: string}) => x.path)).toContain('$.position.turn');
+  });
+  test('a rendered secret is detected without reporting its identity', () => {
+    expect(detectSecretExposure('Opponent: two cards', ['Unique secret name'])).toBe(0);
+    expect(detectSecretExposure('Opponent: Unique secret name', ['Unique secret name'])).toBe(1);
+  });
+  test('moving the own zone above the opponent reverses the measured relation', () => {
+    const a = { opponent: { x: 0, y: 0, width: 100, height: 40 }, own: { x: 0, y: 100, width: 100, height: 40 } };
+    const b = { ...a, own: { ...a.own, y: -100 } };
+    expect(differences(zoneRelations(a), zoneRelations(b)).length).toBeGreaterThan(0);
+  });
+  test('a missing visual transition is detected against two reference frames', () => {
+    const before = Buffer.from('frame-before'), after = Buffer.from('frame-after');
+    expect(compareFeedback(before, after, before, before)).toEqual({ phaseChanged: true, mesaChanged: false });
+    expect(() => compareFeedback(before, after, before, Buffer.alloc(0))).toThrow('missing visual frame');
   });
 });
