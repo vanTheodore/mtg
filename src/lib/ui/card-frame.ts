@@ -172,7 +172,7 @@ export function resolveFramePalette(obj: GameObject, meta?: CardMeta): FramePale
 export function formatGameMagnitude(value: number | string | undefined | null): string {
   if (value === undefined || value === null) return '0';
   if (typeof value === 'string') return value === 'Infinity' || value === 'Unbounded' ? '∞' : value;
-  if (!Number.isFinite(value) || value >= 1_000_000_000) return '∞';
+  if (!Number.isFinite(value)) return value === Infinity || value === -Infinity ? '∞' : String(value);
   return String(value);
 }
 

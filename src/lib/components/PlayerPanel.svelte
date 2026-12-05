@@ -11,7 +11,8 @@
   import ZonePile from './ZonePile.svelte';
   import { session } from '#lib/game/session.svelte.ts';
   import { attackTargets, playerTarget, targetAction } from '#lib/game/interaction.ts';
-  import { formatGameMagnitude } from '#lib/ui/card-frame.ts';
+  import { playerLifeReadout } from '#lib/game/life-readout.ts';
+  import type { DerivedViews } from '../../../client/src/adapter/types.ts';
   import type { PlayerView } from '#lib/engine/types.ts';
 
   let {
@@ -40,10 +41,7 @@
   const recent = $derived(
     change && s && s.revision - change.revision <= 2 && change.amount !== 0 ? change.amount : null
   );
-  const sharedLife = $derived.by(() => {
-    const shared = (s?.derived as { shared_life?: Record<string, number> } | undefined)?.shared_life;
-    return shared?.[String(player.id)] ?? null;
-  });
+  const life = $derived(playerLifeReadout(player, s?.derived as Pick<DerivedViews, 'shared_life' | 'life_magnitude'> | undefined));
 </script>
 
 <section
@@ -54,7 +52,7 @@
   class:is-targetable={selectable}
   aria-label={`Jugador ${player.id + 1}`}
   data-player-id={player.id}
-  data-life={player.life}
+  data-life={life.value}
   data-player-target={String(isTarget)}
 >
   <div class="identity">
@@ -71,22 +69,20 @@
         onclick={() => session.selectPlayer(player.id)}
       >
         <span class="life-label">{label}</span>
-        <span class="life-value">{formatGameMagnitude(player.life)} vidas</span>
+        <span class="life-value">{life.value} vidas{life.shared ? ' compartidas' : ''}</span>
         <span class="target-mark" aria-hidden="true">◎</span>
       </button>
     {:else}
       <div
         class="life"
-        class:low={player.life <= 5}
+        class:low={life.low}
         role="group"
-        aria-label={`Jugador ${player.id + 1}, ${player.life} vidas`}
+        aria-label={`Jugador ${player.id + 1}, ${life.value} vidas${life.shared ? ' compartidas' : ''}`}
       >
         <span class="seat-tag">{isViewer ? 'Tú' : `J${player.id + 1}`}</span>
-        <span class="life-value">{formatGameMagnitude(player.life)}</span>
-        {#if sharedLife !== null && sharedLife !== player.life}
-          <span class="shared-tag" title="Vida compartida de equipo">({formatGameMagnitude(sharedLife)})</span>
-        {/if}
-        <span class="sr-only">vidas</span>
+        <span class="life-value">{life.value}</span>
+        {#if life.shared}<span class="shared-tag" title="Vida compartida de equipo" aria-hidden="true">♟</span>{/if}
+        <span class="sr-only">vidas{life.shared ? ' compartidas' : ''}</span>
       </div>
     {/if}
 

@@ -140,6 +140,7 @@ describe('Phase-Svelte 1.0 parabolic hand fan & card frame helpers', () => {
       ).kindLabel
     ).toBe('Equipo');
     expect(formatGameMagnitude('Infinity')).toBe('∞');
+    expect(formatGameMagnitude(1_000_000_000)).toBe('1000000000');
     expect(isEditableTarget(null)).toBe(false);
     expect(PHASE_SHORTCUTS_LIST.length).toBeGreaterThanOrEqual(6);
   });

@@ -63,16 +63,8 @@ test('la banda de fases refleja el snapshot de Phase durante una partida', async
   // The arena band is the step bar with stops (`PhaseStopBar`), which replaced
   // the five-segment drawing: one stop per step Phase names, and the step the
   // engine reports as current is marked by the engine's own phase string.
-  // UX-DECISION: the twelve stops are an advanced control under progressive
-  // disclosure, so open that surface before asserting what it still renders.
-  // El `main` puede estar `inert` por un traspaso de asiento: abrir con un
-  // clic sería interceptado. Se fija `open` directamente, que es exactamente
-  // lo que haría el jugador al desplegar el control avanzado.
-  await page.locator('details[data-advanced-controls]').waitFor({ state: 'attached', timeout: 30_000 });
-  await page.evaluate(() => {
-    const details = document.querySelector<HTMLDetailsElement>('details[data-advanced-controls]');
-    if (details) details.open = true;
-  });
+  // The desktop Phase track is directly visible, not nested in the retired
+  // advanced-controls disclosure. Check the published current step itself.
   const phases = page.locator('.stop-bar');
   await expect(phases).toBeVisible({ timeout: 30_000 });
   await expect(phases.locator('ol > li')).toHaveCount(12);
