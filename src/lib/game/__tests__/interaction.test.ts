@@ -67,6 +67,8 @@ test('permanent states include counters and hidden objects expose no name', () =
   expect(permanentStates({ ...object, tapped: true, counters: { PlusOnePlusOne: 2 } })).toEqual(['Girada', '2 +1/+1']);
   expect(isHiddenObject({ ...object, face_down: true })).toBe(true);
   expect(permanentStates({ ...object, face_down: true })).toEqual([]);
+  expect(isHiddenObject({ ...object, face_down: true, display_visible_to_viewer: true })).toBe(false);
+  expect(isHiddenObject({ ...object, face_down: true, display_visible_to_viewer: false })).toBe(true);
 });
 test('mana actions are filtered from engine buckets only', () => {
   const s = { ...snapshot, legal: { ...snapshot.legal, actions: [{ type: 'TapLandForMana', data: { selection: { source: { object_id: 5 }, mana_type: 'Green' } } }], by_object: { '5': [{ type: 'ActivateManaSource', data: { selection: { source: { object_id: 5 }, mana_type: 'Green' } } }] } } } as unknown as EngineSnapshot;

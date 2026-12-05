@@ -47,7 +47,7 @@ describe('image identity and faces', () => {
   test('hidden objects never request an image', async () => {
     let calls = 0;
     const resolver = new CardImageResolver({ storage: null, fetcher: (async () => { calls++; return response(card('Forest')); }) as unknown as typeof fetch });
-    const descriptor = cardImageLookup({ ...base, face_down: true });
+    const descriptor = cardImageLookup({ ...base, face_down: true, display_visible_to_viewer: false });
     expect(await resolver.resolve(descriptor)).toEqual({ status: 'unavailable', reason: 'no-identity' });
     expect(calls).toBe(0);
   });

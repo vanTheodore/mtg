@@ -1,6 +1,6 @@
 import type { AttackTarget, EngineSnapshot, GameAction, GameObject, ObjectId, PlayerId, TargetRef } from '#lib/engine/types.ts';
 import { combatAuthority, blockPairsOf, type BlockDraft } from './combat.ts';
-import { manaText } from './cards.ts';
+import { isHidden, manaText } from './cards.ts';
 
 /** Presentation of Phase's legal-action DTO. This module never evaluates rules. */
 export type NormalizedTarget = { kind: 'player'; id: PlayerId } | { kind: 'object'; id: ObjectId };
@@ -148,7 +148,7 @@ export function canSelectObject(s: EngineSnapshot | null, id: ObjectId): boolean
   if (!s || isHiddenObject(s.state.objects[String(id)])) return false;
   return !!targetAction(s, objectTarget(id)) || manaActions(s, id).length > 0 || attackTargets(s, id).length > 0 || blockTargets(s, id).length > 0;
 }
-export function isHiddenObject(o?: GameObject) { return !!o && (o.face_down === true || o.display_visible_to_viewer === false); }
+export function isHiddenObject(o?: GameObject) { return !!o && isHidden(o); }
 
 /**
  * The cleanup step (CR 514.1) asks the active player to discard down to the

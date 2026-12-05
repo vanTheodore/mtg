@@ -45,7 +45,11 @@ export function cardImageLookup(obj: ImageObject): CardImageLookup {
 }
 
 export function isHidden(obj: Pick<GameObject, 'face_down' | 'display_visible_to_viewer'>): boolean {
-  return obj.face_down === true || obj.display_visible_to_viewer === false;
+  // Phase's viewer-scoped visibility is authoritative for face-down cards:
+  // their owner may see a foretold card or other permitted face. Missing
+  // visibility remains fail-closed for face-down objects.
+  return obj.display_visible_to_viewer === false
+    || (obj.face_down === true && obj.display_visible_to_viewer !== true);
 }
 
 /**
