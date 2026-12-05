@@ -21,7 +21,9 @@ for (const scenario of scenarios.filter(s => !selected || selected.split(',').in
       const trace = await readEngineWorkerTrace(page).catch(() => []);
       const relevantIds = new Set(trace.filter(e => e.kind === 'request' && e.op === ENGINE_ACTION_OP).map(e => e.id));
       await writeFile(`${out}/campaign.json`, JSON.stringify({ scenario, status, error, steps, clicks, errors,
-        workerActions: trace.filter(e => relevantIds.has(e.id)), terminal: await page.evaluate(() => (window as any).__campaignTerminal ?? null).catch(() => null) }, null, 2));
+        workerActions: trace.filter(e => relevantIds.has(e.id)),
+        workerReplies: trace.filter(e => e.kind === 'response'),
+        terminal: await page.evaluate(() => (window as any).__campaignTerminal ?? null).catch(() => null) }, null, 2));
     };
     page.on('pageerror', e => errors.push(e.message));
     await installEngineWorkerTrace(page);
@@ -39,7 +41,7 @@ for (const scenario of scenarios.filter(s => !selected || selected.split(',').in
       };
       document.addEventListener('click', event => {
         const el = (event.target as Element | null)?.closest('button, [data-card-id], label');
-        if (el) (window as any).__campaignClicks?.push({ text: (el.textContent ?? '').trim().slice(0, 120), aria: el.getAttribute('aria-label'), card: el.getAttribute('data-card-id') });
+        if (el) (window as any).__campaignClicks?.push({ text: (el.textContent ?? '').trim().slice(0, 120), aria: el.getAttribute('aria-label'), card: el.getAttribute('data-card-id'), trusted: event.isTrusted, waiting: document.querySelector('.app')?.getAttribute('data-waiting'), revision: document.querySelector('.app')?.getAttribute('data-revision') });
       }, true);
       (window as any).__campaignClicks = [];
     });
@@ -52,18 +54,19 @@ for (const scenario of scenarios.filter(s => !selected || selected.split(',').in
       await page.getByLabel('Semilla determinista').fill(String(scenario.seed));
       await page.getByRole('button', { name: 'Iniciar partida' }).click();
       await driver.waitForDecision(120_000);
-      await page.screenshot({ path: `${out}/initial.png` });
+      await page.screenshot({ path: `${out}/initial.jpg`, type: 'jpeg', quality: 82 });
       let stalled = 0, lastTurn = -1;
       for (let step = 0; step < 1200; step++) {
         if (await driver.settleSeat() === 'game-over') break;
         const before = await driver.revision();
         const waiting = await driver.waiting();
         const viewer = await driver.viewer();
+        const revision = Number(await driver.app.getAttribute('data-revision'));
         const turn = await page.evaluate(() => (window as any).__campaignTurn ?? null);
         const turnText = turn === null ? null : String(turn);
         if (turn > 0 && turn % 5 === 0 && turn !== lastTurn) {
           lastTurn = turn;
-          await page.screenshot({ path: `${out}/turn-${turn}.png` });
+          await page.screenshot({ path: `${out}/turn-${turn}.jpg`, type: 'jpeg', quality: 82 });
         }
         let action = 'none', success = false;
         if (waiting === 'DeclareAttackers') { action = 'attack-all'; success = await driver.declareAttackers(); }
@@ -75,20 +78,33 @@ for (const scenario of scenarios.filter(s => !selected || selected.split(',').in
         }
         if (!success) { action += ' / answer-prompt'; success = await driver.answerAnyPrompt(); }
         const after = await driver.revision();
-        steps.push({ step, waiting, viewer, turn: turnText, before, after, action, success });
+        steps.push({ step, waiting, viewer, revision, turn: turnText, before, after, action, success });
         if (step % 20 === 0) console.log(`${scenario.name} step=${step} turn=${turnText} waiting=${waiting} viewer=${viewer} actions=${after} ${action} ${success}`);
         if (after > before || success) stalled = 0; else stalled++;
         if (stalled >= 8) throw new Error(`Controlador sin progreso: ${JSON.stringify(steps.slice(-3))}; botones=${JSON.stringify(await driver.decision.locator('button:visible').allInnerTexts())}`);
       }
       await expect(page.locator('.game-over'), 'no se alcanzó un resultado terminal').toBeVisible({ timeout: 15_000 });
-      await page.screenshot({ path: `${out}/terminal.png` });
+      await expect(page.locator('.game-over').getByRole('button', { name: 'Revancha' })).toBeVisible();
+      await expect(driver.decision, 'GameOver no es una decisión pendiente').toHaveCount(0);
+      await page.screenshot({ path: `${out}/terminal.jpg`, type: 'jpeg', quality: 82 });
       clicks.push(...await page.evaluate(() => (window as any).__campaignClicks));
       await save('terminal');
       const terminal = await page.evaluate(() => (window as any).__campaignTerminal ?? null);
       expect(terminal?.waiting?.type, 'el motor confirma GameOver').toBe('GameOver');
+      const winner = terminal?.waiting?.data?.winner;
+      if (typeof winner === 'number') await expect(page.locator('.game-over')).toContainText(`Jugador ${winner + 1} gana`);
+      const trace = await readEngineWorkerTrace(page);
+      const actions = trace.filter(e => e.kind === 'request' && e.op === ENGINE_ACTION_OP)
+        .map(e => (e as { payload?: { action?: { type?: string; data?: { assignments?: unknown[] } } } }).payload?.action)
+        .filter(a => a !== undefined);
+      expect(actions.some(a => a.type === 'PlayLand')).toBe(true);
+      expect(actions.some(a => a.type === 'CastSpell')).toBe(true);
+      if (scenario.mode === 'Duelo de práctica') expect(actions.some(a => a.type === 'DeclareAttackers')).toBe(true);
+      if (scenario.block) expect(actions.some(a => a.type === 'DeclareBlockers' && (a.data?.assignments?.length ?? 0) > 0)).toBe(true);
+      if (scenario.mode === 'Duelo de chispas') expect(actions.some(a => a.type === 'ChooseTarget')).toBe(true);
       expect(errors).toEqual([]);
     } catch (e) {
-      await page.screenshot({ path: `${out}/failure.png` }).catch(() => {});
+      await page.screenshot({ path: `${out}/failure.jpg`, type: 'jpeg', quality: 82 }).catch(() => {});
       clicks.push(...await page.evaluate(() => (window as any).__campaignClicks ?? []).catch(() => []));
       await save('failed', String(e));
       throw e;

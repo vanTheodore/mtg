@@ -1,6 +1,6 @@
 /** Executable, deliberately conservative evidence inventory. A passed case
  * proves only the specific example noted here, not the entire WaitingFor kind.
- * Usage: bun scripts/phase-semantic-matrix.ts [playwright-json] [output-json]
+ * Usage: bun scripts/phase-semantic-matrix.ts [playwright-json] [output-json] [campaign-coverage-json]
  * The JSON reporter must be from the current test run. Without it no
  * behavioral status is promoted. Never infer Phase equivalence from a census.
  */
@@ -39,20 +39,44 @@ function passed(c: Evidence) {
   return matching.length === 1 && matching[0].tests.length > 0 && matching[0].tests.every(t =>
     t.status === 'expected' && t.results.length > 0 && t.results.every(r => r.status === 'passed'));
 }
+// Campaign examples are produced mechanically from trusted clicks, matching
+// revision/actor/window and accepted worker responses. Verify source hashes so
+// a stale analysis cannot silently promote changed campaign files.
+type CampaignExample = { kind: string; file: string; sha256: string; scenario: string; action: string; step: number };
+const campaignPath = process.argv[4];
+const campaignBytes = campaignPath ? readFileSync(campaignPath) : null;
+const campaign = campaignBytes ? JSON.parse(campaignBytes.toString()) as { groups: { kind: string; count: number; examples: CampaignExample[] }[] } : null;
+for (const group of campaign?.groups ?? []) {
+  if (!kinds.includes(group.kind) || group.count !== group.examples.length) throw new Error('Grupo de campaña incoherente');
+  for (const example of group.examples) {
+    if (example.kind !== group.kind || createHash('sha256').update(readFileSync(example.file)).digest('hex') !== example.sha256) {
+      throw new Error(`Evidencia de campaña obsoleta: ${example.file}`);
+    }
+  }
+}
 const stageNames: Stage[] = ['rendered', 'legalOptions', 'interaction', 'engineResult', 'phaseEquivalence'];
 const rows = kinds.map(kind => ({
   kind,
   registered: Object.prototype.hasOwnProperty.call(WAITING_FOR_SURFACE_MODES, kind),
   surface: WAITING_FOR_SURFACE_MODES[kind as keyof typeof WAITING_FOR_SURFACE_MODES] ?? null,
   stages: Object.fromEntries(stageNames.map(stage => {
-    const evidence = cases.filter(c => c.kind === kind && c.stages.includes(stage) && passed(c));
-    return [stage, { status: evidence.length ? 'observed-example' : 'unverified', evidence: evidence.map(({ file, title, scope }) => ({ file, title, scope })) }];
+    const evidence = cases.filter(c => c.kind === kind && c.stages.includes(stage) && passed(c))
+      .map(({ file, title, scope }) => ({ file, title, scope }));
+    if (stage === 'rendered' || stage === 'legalOptions' || stage === 'interaction') {
+      const group = campaign?.groups.find(g => g.kind === kind);
+      if (group?.count) evidence.push({
+        file: campaignPath!, title: `Campañas: ${group.count} interacción(es) aceptadas`,
+        scope: 'Ejemplos de control confiable, revisión y asiento correlacionados con respuesta aceptada; no demuestra todas las opciones ni equivalencia Phase.'
+      });
+    }
+    return [stage, { status: evidence.length ? 'observed-example' : 'unverified', evidence }];
   }))
 }));
 const output = {
   schema: 1,
   definition: 'observed-example is partial case evidence, never exhaustive equivalence; unverified includes not run, failed, skipped and unmapped',
   reportSha256: reportBytes ? createHash('sha256').update(reportBytes).digest('hex') : null,
+  campaignCoverageSha256: campaignBytes ? createHash('sha256').update(campaignBytes).digest('hex') : null,
   reportStart: report?.stats?.startTime ?? null,
   cases: cases.map(c => ({ ...c, passed: passed(c) })),
   rows

@@ -2,6 +2,7 @@
   "schema": 1,
   "definition": "observed-example is partial case evidence, never exhaustive equivalence; unverified includes not run, failed, skipped and unmapped",
   "reportSha256": "b9f6e3a9944638acd17dd940a57d18ed52215bbe8803179a1dfa771176e18587",
+  "campaignCoverageSha256": "54cbaebf9a0f763be2cc4a695beabc0edd7231ca8695f1057d345c20f20347ce",
   "reportStart": "2026-12-05T03:35:32.419Z",
   "cases": [
     {
@@ -1363,6 +1364,11 @@
               "file": "phase-combat-hit.spec.ts",
               "title": "atacar: seleccionar en el campo y confirmar en Phase",
               "scope": "Una criatura y un destino, táctil a 320 px; revisión avanza."
+            },
+            {
+              "file": "docs/evidence/phase-experience/campaigns/coverage.json",
+              "title": "Campañas: 18 interacción(es) aceptadas",
+              "scope": "Ejemplos de control confiable, revisión y asiento correlacionados con respuesta aceptada; no demuestra todas las opciones ni equivalencia Phase."
             }
           ]
         },
@@ -1373,6 +1379,11 @@
               "file": "phase-combat-hit.spec.ts",
               "title": "atacar: seleccionar en el campo y confirmar en Phase",
               "scope": "Una criatura y un destino, táctil a 320 px; revisión avanza."
+            },
+            {
+              "file": "docs/evidence/phase-experience/campaigns/coverage.json",
+              "title": "Campañas: 18 interacción(es) aceptadas",
+              "scope": "Ejemplos de control confiable, revisión y asiento correlacionados con respuesta aceptada; no demuestra todas las opciones ni equivalencia Phase."
             }
           ]
         },
@@ -1383,6 +1394,11 @@
               "file": "phase-combat-hit.spec.ts",
               "title": "atacar: seleccionar en el campo y confirmar en Phase",
               "scope": "Una criatura y un destino, táctil a 320 px; revisión avanza."
+            },
+            {
+              "file": "docs/evidence/phase-experience/campaigns/coverage.json",
+              "title": "Campañas: 18 interacción(es) aceptadas",
+              "scope": "Ejemplos de control confiable, revisión y asiento correlacionados con respuesta aceptada; no demuestra todas las opciones ni equivalencia Phase."
             }
           ]
         },
@@ -1413,6 +1429,11 @@
               "file": "ui-deck-10e.spec.ts",
               "title": "bloqueo real: asignar bloqueadora a un atacante y ver que Phase lo acepta",
               "scope": "Partida natural de 10E con semilla 42; comprueba evento y rol de bloqueo para una pareja."
+            },
+            {
+              "file": "docs/evidence/phase-experience/campaigns/coverage.json",
+              "title": "Campañas: 13 interacción(es) aceptadas",
+              "scope": "Ejemplos de control confiable, revisión y asiento correlacionados con respuesta aceptada; no demuestra todas las opciones ni equivalencia Phase."
             }
           ]
         },
@@ -1428,6 +1449,11 @@
               "file": "ui-deck-10e.spec.ts",
               "title": "bloqueo real: asignar bloqueadora a un atacante y ver que Phase lo acepta",
               "scope": "Partida natural de 10E con semilla 42; comprueba evento y rol de bloqueo para una pareja."
+            },
+            {
+              "file": "docs/evidence/phase-experience/campaigns/coverage.json",
+              "title": "Campañas: 13 interacción(es) aceptadas",
+              "scope": "Ejemplos de control confiable, revisión y asiento correlacionados con respuesta aceptada; no demuestra todas las opciones ni equivalencia Phase."
             }
           ]
         },
@@ -1443,6 +1469,11 @@
               "file": "ui-deck-10e.spec.ts",
               "title": "bloqueo real: asignar bloqueadora a un atacante y ver que Phase lo acepta",
               "scope": "Partida natural de 10E con semilla 42; comprueba evento y rol de bloqueo para una pareja."
+            },
+            {
+              "file": "docs/evidence/phase-experience/campaigns/coverage.json",
+              "title": "Campañas: 13 interacción(es) aceptadas",
+              "scope": "Ejemplos de control confiable, revisión y asiento correlacionados con respuesta aceptada; no demuestra todas las opciones ni equivalencia Phase."
             }
           ]
         },
@@ -2467,16 +2498,34 @@
       "surface": "modal",
       "stages": {
         "rendered": {
-          "status": "unverified",
-          "evidence": []
+          "status": "observed-example",
+          "evidence": [
+            {
+              "file": "docs/evidence/phase-experience/campaigns/coverage.json",
+              "title": "Campañas: 6 interacción(es) aceptadas",
+              "scope": "Ejemplos de control confiable, revisión y asiento correlacionados con respuesta aceptada; no demuestra todas las opciones ni equivalencia Phase."
+            }
+          ]
         },
         "legalOptions": {
-          "status": "unverified",
-          "evidence": []
+          "status": "observed-example",
+          "evidence": [
+            {
+              "file": "docs/evidence/phase-experience/campaigns/coverage.json",
+              "title": "Campañas: 6 interacción(es) aceptadas",
+              "scope": "Ejemplos de control confiable, revisión y asiento correlacionados con respuesta aceptada; no demuestra todas las opciones ni equivalencia Phase."
+            }
+          ]
         },
         "interaction": {
-          "status": "unverified",
-          "evidence": []
+          "status": "observed-example",
+          "evidence": [
+            {
+              "file": "docs/evidence/phase-experience/campaigns/coverage.json",
+              "title": "Campañas: 6 interacción(es) aceptadas",
+              "scope": "Ejemplos de control confiable, revisión y asiento correlacionados con respuesta aceptada; no demuestra todas las opciones ni equivalencia Phase."
+            }
+          ]
         },
         "engineResult": {
           "status": "unverified",
@@ -3013,6 +3062,11 @@
               "file": "ux-decision.spec.ts",
               "title": "prioridad con pila vacía: contexto, una acción principal y cesión real",
               "scope": "Una cesión de prioridad con pila vacía; revisión avanza, no certifica todas las opciones."
+            },
+            {
+              "file": "docs/evidence/phase-experience/campaigns/coverage.json",
+              "title": "Campañas: 78 interacción(es) aceptadas",
+              "scope": "Ejemplos de control confiable, revisión y asiento correlacionados con respuesta aceptada; no demuestra todas las opciones ni equivalencia Phase."
             }
           ]
         },
@@ -3023,6 +3077,11 @@
               "file": "ux-decision.spec.ts",
               "title": "prioridad con pila vacía: contexto, una acción principal y cesión real",
               "scope": "Una cesión de prioridad con pila vacía; revisión avanza, no certifica todas las opciones."
+            },
+            {
+              "file": "docs/evidence/phase-experience/campaigns/coverage.json",
+              "title": "Campañas: 78 interacción(es) aceptadas",
+              "scope": "Ejemplos de control confiable, revisión y asiento correlacionados con respuesta aceptada; no demuestra todas las opciones ni equivalencia Phase."
             }
           ]
         },
@@ -3033,6 +3092,11 @@
               "file": "ux-decision.spec.ts",
               "title": "prioridad con pila vacía: contexto, una acción principal y cesión real",
               "scope": "Una cesión de prioridad con pila vacía; revisión avanza, no certifica todas las opciones."
+            },
+            {
+              "file": "docs/evidence/phase-experience/campaigns/coverage.json",
+              "title": "Campañas: 78 interacción(es) aceptadas",
+              "scope": "Ejemplos de control confiable, revisión y asiento correlacionados con respuesta aceptada; no demuestra todas las opciones ni equivalencia Phase."
             }
           ]
         },
@@ -3889,16 +3953,34 @@
       "surface": "board-banner",
       "stages": {
         "rendered": {
-          "status": "unverified",
-          "evidence": []
+          "status": "observed-example",
+          "evidence": [
+            {
+              "file": "docs/evidence/phase-experience/campaigns/coverage.json",
+              "title": "Campañas: 7 interacción(es) aceptadas",
+              "scope": "Ejemplos de control confiable, revisión y asiento correlacionados con respuesta aceptada; no demuestra todas las opciones ni equivalencia Phase."
+            }
+          ]
         },
         "legalOptions": {
-          "status": "unverified",
-          "evidence": []
+          "status": "observed-example",
+          "evidence": [
+            {
+              "file": "docs/evidence/phase-experience/campaigns/coverage.json",
+              "title": "Campañas: 7 interacción(es) aceptadas",
+              "scope": "Ejemplos de control confiable, revisión y asiento correlacionados con respuesta aceptada; no demuestra todas las opciones ni equivalencia Phase."
+            }
+          ]
         },
         "interaction": {
-          "status": "unverified",
-          "evidence": []
+          "status": "observed-example",
+          "evidence": [
+            {
+              "file": "docs/evidence/phase-experience/campaigns/coverage.json",
+              "title": "Campañas: 7 interacción(es) aceptadas",
+              "scope": "Ejemplos de control confiable, revisión y asiento correlacionados con respuesta aceptada; no demuestra todas las opciones ni equivalencia Phase."
+            }
+          ]
         },
         "engineResult": {
           "status": "unverified",

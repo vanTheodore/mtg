@@ -656,7 +656,7 @@
   }
   .peek-btn {
     padding: 0.2rem 0.6rem;
-    min-height: 26px;
+    min-height: 44px;
     border-radius: 999px;
     border: 1px solid var(--line);
     background: var(--surface-2);

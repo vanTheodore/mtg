@@ -79,6 +79,9 @@
   const needsHandoff = $derived(session.needsHandoff);
   const waitingKind = $derived(snapshot?.state.waiting_for.type);
   const decisionMode = $derived(surfaceModeForWaiting(waitingKind));
+  // The terminal result already has its own persistent banner and rematch
+  // control. Do not present GameOver as another pending player decision.
+  const showDecision = $derived(!needsHandoff && !(waitingKind === 'GameOver' && snapshot?.outcome));
   const arenaColor = $derived(mode === 'sparks' ? 'red' : mode === 'practice' ? 'white' : 'blue');
   const cardWidth = $derived(Math.round(148 * session.cardScale));
 
@@ -595,12 +598,12 @@
       <!-- Floating Right Stack + Decision Layers -->
       <div class="right-floating-dock" inert={needsHandoff} aria-hidden={needsHandoff}>
         <StackPanel />
-        {#if !needsHandoff && decisionMode === 'floating-rail'}
+        {#if showDecision && decisionMode === 'floating-rail'}
           <DecisionPanel />
         {/if}
       </div>
 
-      {#if !needsHandoff && decisionMode !== 'floating-rail'}
+      {#if showDecision && decisionMode !== 'floating-rail'}
         <div
           class="contextual-decision-host"
           class:host-banner={decisionMode === 'board-banner'}
