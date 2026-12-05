@@ -330,7 +330,7 @@
   .entry.new dd { color: var(--ink); }
   .muted { color: var(--ink-muted); }
 
-  .board { display: grid; gap: .6rem; min-width: 0; }
+  .board { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; min-width: 0; }
   .turn { margin: 0; font-size: .8rem; color: var(--ink-muted); text-align: center; }
   .waiting-board { background: var(--surface); border: 1px dashed var(--line); border-radius: 14px; padding: 1.2rem; font-size: .85rem; color: var(--ink-muted); text-align: center; margin: 0; }
 

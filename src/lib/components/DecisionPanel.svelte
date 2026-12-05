@@ -91,6 +91,7 @@
   import DecisionContext from './DecisionContext.svelte';
   import PrimaryAction from './PrimaryAction.svelte';
   import DecisionTiers from './DecisionTiers.svelte';
+  import { surfaceModeForWaiting } from '#lib/game/waiting-for-registry.ts';
 
   const s = $derived(session.snapshot);
 
@@ -119,6 +120,13 @@
   });
   const waiting = $derived(s?.state.waiting_for);
   const kind = $derived(waiting?.type);
+  const surfaceMode = $derived(surfaceModeForWaiting(kind));
+  let peeking = $state(false);
+  $effect(() => {
+    void s?.revision;
+    void kind;
+    peeking = false;
+  });
 
   /**
    * UX-DECISION: el orquestador sigue siendo este panel, pero la *decisión* de
@@ -322,7 +330,36 @@
   }
 </script>
 
-<section class="decision" id="decision-pendiente" tabindex="-1" aria-label="Decisión pendiente" data-waiting={kind ?? 'none'} bind:this={root}>
+<section
+  class="decision phase-glass-plate"
+  class:mode-rail={surfaceMode === 'floating-rail' && session.selected === null}
+  class:mode-mana={surfaceMode === 'mana-bar'}
+  class:mode-banner={surfaceMode === 'board-banner'}
+  class:mode-modal={surfaceMode === 'modal' || (surfaceMode === 'floating-rail' && session.selected !== null)}
+  class:is-peeking={peeking}
+  id="decision-pendiente"
+  tabindex="-1"
+  aria-label="Decisión pendiente"
+  data-waiting={kind ?? 'none'}
+  data-surface-mode={surfaceMode}
+  data-peeking={peeking}
+  bind:this={root}
+>
+  {#if surfaceMode !== 'floating-rail'}
+    <div class="peek-bar">
+      <button
+        type="button"
+        class="peek-btn"
+        data-peek-toggle
+        aria-pressed={peeking}
+        onclick={() => { peeking = !peeking; }}
+      >
+        {peeking ? '↩ Volver a la decisión' : '👁 Ver mesa'}
+      </button>
+    </div>
+  {/if}
+
+  <div class="decision-inner" hidden={peeking}>
   <!-- UX-DECISION: la cabecera es información contextual pura (turno, fase,
        prioridad, datos necesarios y consecuencia). Conserva los aria-label que
        el HUD y las pruebas de accesibilidad ya conocen. -->
@@ -568,42 +605,78 @@
     {/if}
     {#if s.outcome}<p class="finished">{s.outcome.draw ? 'La partida terminó en empate.' : `Jugador ${s.outcome.winner! + 1} gana la partida.`}</p>{/if}
   {:else}<p class="muted">Inicia una partida para jugar.</p>{/if}
+  </div>
 </section>
 
 <style>
-  /* El rail de Arena tiene `max-height` y scroll propio: la decisión nunca
-     debe exceder la ventana, o su último botón queda fuera del hit-test. */
   .decision {
-    background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
-    padding: .8rem; min-width: 0;
-    max-height: calc(100dvh - 1.2rem); overflow-y: auto;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 0.65rem 0.75rem;
+    min-width: 0;
+    max-height: calc(100dvh - 1rem);
+    overflow-y: auto;
+    color: var(--ink);
+    box-shadow: var(--phase-shadow-float, 0 12px 32px rgb(0 0 0 / 55%));
   }
-  h2 { margin: 0 0 .4rem; font-size: .95rem; }
-  .prompt { display: grid; gap: .45rem; border: 1px solid var(--line); border-radius: 10px; padding: .65rem; background: var(--surface-2); }
-  .prompt strong { font-size: .9rem; }
-  .prompt span, .prompt p { font-size: .82rem; margin: 0; }
-  .actions { display: flex; flex-direction: column; gap: .4rem; }
-  .actions button { text-align: left; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 9px; padding: .55rem .65rem; font-size: .84rem; min-height: 44px; }
-  .actions button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 650; }
-  /* Compatibilidad: `.confirmations` es el nombre que el gate de Playwright y
-     los drivers de partida completa ya conocen. La nueva superficie se reparte
-     en dos columnas para no sumar una fila entera de alto. */
+  .decision.mode-rail {
+    padding: 0.55rem 0.65rem;
+    border-radius: 16px;
+  }
+  .decision.mode-rail [data-decision-guidance] {
+    display: none;
+  }
+  .decision.is-peeking {
+    padding: 0.3rem 0.5rem;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .decision-inner[hidden] {
+    display: none;
+  }
+  .peek-bar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 0.25rem;
+  }
+  .decision.is-peeking .peek-bar {
+    margin-bottom: 0;
+    justify-content: center;
+  }
+  .peek-btn {
+    padding: 0.2rem 0.6rem;
+    min-height: 26px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink);
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+  h2 { margin: 0 0 .35rem; font-size: .9rem; }
+  .prompt { display: grid; gap: .4rem; border: 1px solid var(--line); border-radius: 10px; padding: .55rem .65rem; background: var(--surface-2); margin-top: .3rem; }
+  .prompt strong { font-size: .88rem; }
+  .prompt span, .prompt p { font-size: .8rem; margin: 0; }
+  .actions { display: flex; flex-direction: column; gap: .35rem; }
+  .actions button { text-align: left; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 9px; padding: .5rem .65rem; font-size: .82rem; min-height: 42px; }
+  .actions button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
   .decision-surface {
-    margin-top: .4rem; display: flex; flex-wrap: wrap;
-    align-items: flex-start; gap: .35rem;
+    margin-top: .35rem; display: flex; flex-wrap: wrap;
+    align-items: center; gap: .35rem;
   }
-  .primary-slot { flex: 1 1 190px; min-width: 0; }
-  .tiers-slot { flex: 1 1 160px; min-width: 0; }
+  .primary-slot { flex: 1 1 170px; min-width: 0; }
+  .tiers-slot { flex: 1 1 140px; min-width: 0; }
   .inert-controls { flex: 1 1 100%; }
   .inert-controls > summary {
-    cursor: pointer; font-size: .82rem; color: var(--ink-muted);
-    min-height: 44px; display: flex; align-items: center;
+    cursor: pointer; font-size: .8rem; color: var(--ink-muted);
+    min-height: 38px; display: flex; align-items: center;
   }
-  .discard-count { margin: .35rem 0 0; }
-  .link { background: none; border: none; color: var(--focus); font-size: .78rem; padding: .2rem; text-align: left; }
-  .actions button.manual { font-size: .76rem; color: var(--ink-muted); min-height: 44px; }
+  .discard-count { margin: .3rem 0 0; }
+  .link { background: none; border: none; color: var(--focus); font-size: .76rem; padding: .2rem; text-align: left; }
+  .actions button.manual { font-size: .75rem; color: var(--ink-muted); min-height: 40px; }
   .board-hint { color: var(--ink-muted); }
-  .muted { color: var(--ink-muted); font-size: .82rem; }
+  .muted { color: var(--ink-muted); font-size: .8rem; }
   .finished { font-weight: 700; color: var(--ok); }
   button:disabled { opacity: .55; cursor: wait; }
 </style>

@@ -37,7 +37,7 @@
    * Phase snapshot update can close a panel the player deliberately opened.
    * DecisionPanel is removed behind a privacy handoff, so the next seat gets a
    * fresh instance and its own initial default. */
-  let tiersOpen = $state(openByDefault);
+  let tiersOpen = $state((() => !projection.specialistActive && projection.primary === null)());
   const deferredCount = $derived(tiers.strategic.length + tiers.secondary.length + tiers.advanced.length);
   const modeActions = $derived(tiers.advanced.filter((a) => a.action.type === 'SetPriorityPassingMode'));
   const otherAdvanced = $derived(tiers.advanced.filter((a) => a.action.type !== 'SetPriorityPassingMode' && a.panel !== 'phase-stops'));

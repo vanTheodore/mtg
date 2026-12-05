@@ -13,11 +13,10 @@
   import Hand from '#lib/components/Hand.svelte';
   import PlayerPanel from '#lib/components/PlayerPanel.svelte';
   import StackPanel from '#lib/components/StackPanel.svelte';
-  import StatusDock from '#lib/components/StatusDock.svelte';
   import PhaseStopBar from '#lib/components/PhaseStopBar.svelte';
   import MobilePhaseChip from '#lib/components/MobilePhaseChip.svelte';
-  import CoachTip from '#lib/components/CoachTip.svelte';
   import HistoryPanel from '#lib/components/HistoryPanel.svelte';
+  import HoverPreview from '#lib/components/phase/HoverPreview.svelte';
   import BoardOverlay from '#lib/components/BoardOverlay.svelte';
   import Settings from '#lib/components/Settings.svelte';
   import CardActionMenu from '#lib/components/CardActionMenu.svelte';
@@ -3628,15 +3627,11 @@
     </div>
 
     <Battlefield objects={viewerField} metas={{}} owner={0} side="player" label="Tu campo de batalla · Jugador 1" />
-    <PlayerPanel player={seats[0]} />
-
-    <!-- Mismo cromo que la mesa real, para que el laboratorio enseñe lo que se
-         juega: estado de prioridad, mano y control total. -->
-    <CoachTip />
-    <StatusDock />
+    <PlayerPanel player={seats[0]} isViewer />
   </main>
 
   <BoardOverlay />
+  <HoverPreview />
   {#if session.cardMenu !== null}
     <CardActionMenu objectId={session.cardMenu} anchor={menuAnchor} onclose={() => session.closeCardMenu()} />
   {/if}

@@ -43,13 +43,16 @@
   const unrecognizedModes = $derived(modes.filter((entry) => !MODE_OPTIONS.includes(String(entry.action.data?.mode ?? '') as PriorityMode | 'FullControl')));
 
   function openStops() {
-    // The phone sheet has a touch-sized step list and may be present even while
-    // the desktop row is hidden. On desktop, leave `details` expanded so the
-    // visible PhaseStopBar is the destination (do not click its display:none
-    // mobile chip).
     const chip = document.querySelector<HTMLButtonElement>('.phase-chip .chip');
     if (chip && chip.getClientRects().length > 0) {
       chip.click();
+      return;
+    }
+    const directCurrent = document.querySelector<HTMLButtonElement>('.stop-bar button[data-step][aria-current="step"]');
+    const directFirst = document.querySelector<HTMLButtonElement>('.stop-bar button[data-step]');
+    const directTarget = directCurrent ?? directFirst;
+    if (directTarget && directTarget.getClientRects().length > 0) {
+      directTarget.focus();
       return;
     }
     const details = document.querySelector<HTMLDetailsElement>('details[data-advanced-controls]');

@@ -1147,7 +1147,7 @@ test("G · axe, tema claro/oscuro y movimiento reducido · 390x844", async ({
       panelRatio: surface.panelRatio,
       overflow: surface.overflow,
     });
-    expect(serious, `violaciones axe en tema ${scheme}`).toEqual([]);
+    expect(serious, `violaciones axe en tema ${scheme}: ${JSON.stringify(axe.violations.flatMap((violation) => violation.nodes.map((node) => ({ target: node.target, summary: node.failureSummary }))))}`).toEqual([]);
   }
   ROWS.push({
     group: "a11y",

@@ -393,19 +393,15 @@ test.describe('táctil', () => {
   test('un toque en el asiento elige el objetivo y no hace falta abrir la lista', async ({ page }) => {
     test.setTimeout(180_000);
     await openScenario(page, 'target-cast');
-    // At 375×812 the hand lives behind its own sheet: the thumb opens it and
-    // presses the card's own play control, which is the path the hand sheet
-    // exposes. Nothing here reaches into the session directly.
-    checkpoint('targeting: abrir la hoja de mano');
-    const trigger = page.locator('.hand-trigger');
-    await expect(trigger).toBeVisible({ timeout: 30_000 });
-    if (!(await page.locator('.hand-sheet').count())) await trigger.tap();
-    await expect(page.locator('.hand-sheet')).toBeVisible();
-    const cell = page.locator('.hand-sheet .sheet-cell').filter({ hasText: 'Lightning Bolt' }).first();
-    const play = cell.locator('.sheet-play');
-    await expect(play, 'Phase no publicó el lanzamiento').toHaveCount(1);
+    // La mano Phase se usa directamente: tocar la carta y su acción publicada.
+    checkpoint('targeting: elegir la carta en el abanico');
+    const card = page.locator('section[aria-label^="Tu mano"] [data-card-id]').filter({ hasText: 'Lightning Bolt' }).first();
+    await expect(card).toBeVisible();
+    await card.tap();
+    const play = page.getByRole('group', { name: 'Acciones rápidas de Lightning Bolt' }).getByRole('button', { name: 'Lanzar', exact: true });
+    await expect(play, 'Phase no publicó el lanzamiento').toBeVisible();
     const beforeCast = await appliedNumber(page);
-    checkpoint('targeting: lanzar desde la hoja');
+    checkpoint('targeting: lanzar desde el abanico');
     await play.tap();
     await expect.poll(() => appliedNumber(page), { timeout: 20_000 }).toBeGreaterThan(beforeCast);
     await expect(prompt(page)).toBeVisible({ timeout: 30_000 });

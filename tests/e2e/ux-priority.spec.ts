@@ -248,8 +248,8 @@ async function putCounterspellOnStack(page: Page) {
   const stackPanel = page.locator('section[aria-label="Pila"]');
   const stack = stackPanel.locator('ol li');
   await expect(stack).toHaveCount(2);
-  await expect(stack.nth(0).getByRole('button')).toHaveAttribute('aria-label', /Se resolverá primero: Counterspell/);
-  await expect(stack.nth(1).getByRole('button')).toHaveAttribute('aria-label', /Posición 2: Lightning Bolt/);
+  await expect(stack.nth(0).getByRole('button')).toHaveAccessibleName(/Se resolverá primero: Counterspell/);
+  await expect(stack.nth(1).getByRole('button')).toHaveAccessibleName(/Posición 2: Lightning Bolt/);
   await expect(stackPanel).toHaveAttribute('data-empty', 'false');
   return stackPanel;
 }
@@ -557,7 +557,7 @@ for (let repetition = 1; repetition <= 20; repetition += 1) {
     await expect(page.locator('.app')).toHaveAttribute('data-viewer', '1');
     await expect(stackPanel.locator('ol li')).toHaveCount(2);
     await expect(stackPanel.locator('ol li').first().getByRole('button'))
-      .toHaveAttribute('aria-label', /Se resolverá primero: Counterspell/);
+      .toHaveAccessibleName(/Se resolverá primero: Counterspell/);
     await inspectStackResponse(page, stackPanel, 'mouse');
     await resolveCounterspellAndContinue(page);
   });

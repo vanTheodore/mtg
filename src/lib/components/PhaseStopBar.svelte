@@ -1,13 +1,9 @@
 <script lang="ts">
   /**
-   * The step bar with Phase's three-cycle stop scopes: all turns, my turn, or
-   * opponents' turns. A stop is a preference, not a rule: it can retain a Phase
-   * window but cannot create one or force a pass.
+   * Phase-Svelte 1.0 Phase Stop Bar (`PhaseStopBar.tsx`).
    *
-   * Twelve steps do not fit in a 290 px rail as twelve labelled buttons, so the
-   * row shares the width it has — abbreviated labels, then two lines — instead
-   * of scrolling sideways. See `layout` below, which is the measurement that
-   * decides it.
+   * Compact dark-glass phase pill strip cycling Phase's 3 stop scopes:
+   * off -> AllTurns (amber) -> OwnTurn (emerald) -> OpponentsTurns (rose) -> off.
    */
   import { session } from '#lib/game/session.svelte.ts';
   import { PHASE_STEPS, stepRowFit } from '#lib/ui/phases.ts';
@@ -25,35 +21,13 @@
     return scope ? SCOPE_LABELS[scope] : 'sin parada';
   }
 
-  /**
-   * The row fits, or it says what it had to give up.
-   *
-   * Measured before this change (docs/PHASE-UX-PORT.md, difference 3): the
-   * `<ol>` held 868 px of chips in a 362 px rail and the four first steps
-   * covered the rest, so eight of the twelve steps vanished with no signal at
-   * 1440 and 1280 — the two widths that get used the most. Phase's own client
-   * solves it the other way round: its phase row is a chip line that fits.
-   *
-   * So the row no longer scrolls sideways. What it does depends only on the
-   * width the table *gives* it — never on its own content, because a measurement
-   * that changes the labels that are measured oscillates (measured: 366 ↔ 362
-   * on every ResizeObserver tick). The bar now sits on the table, full width,
-   * and the numbers are the ones measured there (746 px for the twelve short
-   * labels, 656 px with the four long ones abbreviated):
-   *
-   *   ≥ 746 px  one line, full short labels;
-   *   656–745   one line, the four long steps abbreviated (`tiny`);
-   *   < 656     two lines, abbreviated, and the caption names the current step
-   *             because `aria-current` alone is invisible when the eye scans
-   *             twelve chips.
-   */
   let row = $state<HTMLOListElement | null>(null);
-  let width = $state(0);
+  let width = $state(760);
 
   $effect(() => {
     if (!row) return;
     const measure = () => {
-      if (row) width = row.clientWidth;
+      if (row && row.clientWidth > 0) width = row.clientWidth;
     };
     measure();
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
@@ -65,50 +39,43 @@
     };
   });
 
-  /* Los umbrales viven en `phases.ts`, con pruebas: aquí sólo se pinta lo que
-     esa función decide para el ancho que el rail dé a la fila. */
   const fit = $derived(stepRowFit(width));
   const layout = $derived(fit.layout);
   const abbreviated = $derived(fit.abbreviated);
-  /** Under 415 px the caption keeps only what the chips cannot say; the turn
-   *  number is repeated by the seat plate. */
   const compact = $derived(fit.compact);
-
-  /** The step whose chip carries `aria-current`; its label is what the caption
-   *  prints when the row had to wrap. */
   const current = $derived(PHASE_STEPS.find((step) => step.value === phase));
 </script>
 
-<section class="stop-bar" aria-label="Fases y paradas" data-current-phase={phase} data-compact={compact}>
-  <p class="caption">
+<section class="stop-bar phase-glass-plate" aria-label="Fases y paradas" data-current-phase={phase} data-compact={compact}>
+  <p class="caption sr-only">
     <span class="turn">Turno {turn} · Jugador {activePlayer + 1}</span>
-    {#if compact}
-      <span class="current">Ahora: {current?.short ?? phase}</span>
-    {/if}
     <span class="state" data-active={session.stopActive}>
       {session.stopActive
         ? `Parada activa · ${current?.label ?? phase}`
         : stopped.length === 0
           ? 'Sin paradas configuradas'
-          : `${stopped.length} parada${stopped.length === 1 ? '' : 's'} configurada${stopped.length === 1 ? '' : 's'}`}
+          : `${stopped.length} paradas`}
     </span>
   </p>
+  <span class="turn-pill" title={`Turno ${turn} · Jugador ${activePlayer + 1}`}>T{turn}</span>
   <ol class="steps" bind:this={row} data-fit={layout}>
     {#each PHASE_STEPS as step (step.value)}
       {@const label = abbreviated && step.tiny ? step.tiny : step.short}
+      {@const scope = session.stopScope(step.value) ?? 'off'}
       <li>
         <button
           type="button"
           class="step"
           data-step={step.value}
-          data-stop-scope={session.stopScope(step.value) ?? 'off'}
+          data-stop-scope={scope}
           aria-pressed={session.isStop(step.value)}
           aria-current={phase === step.value ? 'step' : undefined}
-          aria-label={`Cambiar parada en ${step.short}. Estado: ${scopeLabel(session.stopScope(step.value))}`}
+          aria-label={`Cambiar parada en ${label} (${step.label}). Estado: ${scopeLabel(session.stopScope(step.value))}`}
           title={`Parada en ${step.label} · ${scopeLabel(session.stopScope(step.value))}`}
           onclick={() => session.cycleStop(step.value)}
         >
           {label}
+          {#if scope !== 'off'}<span class="stop-dot" data-scope={scope} aria-hidden="true"></span>{/if}
         </button>
       </li>
     {/each}
@@ -117,91 +84,84 @@
 
 <style>
   .stop-bar {
-    display: grid;
-    gap: .3rem;
-    min-width: 0;
-    /* Inside `.middle` the board lays out two columns; the bar belongs to the
-       whole row, like the turn track it replaces (it would otherwise be
-       squeezed into the rail's first column). */
-    grid-column: 1 / -1;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.22rem 0.45rem;
+    border-radius: 999px;
+    background: var(--phase-glass, rgb(10 15 24 / 86%));
+    border: 1px solid var(--phase-rim, rgb(255 255 255 / 14%));
+    max-width: 100%;
   }
-  .caption {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .5rem;
-    align-items: baseline;
-    margin: 0;
-    font-size: .72rem;
-    color: var(--ink-muted);
+
+  .turn-pill {
+    padding: 0.1rem 0.4rem;
+    border-radius: 999px;
+    background: rgb(251 191 36 / 16%);
+    border: 1px solid rgb(251 191 36 / 42%);
+    color: #fde68a;
+    font-size: 0.64rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
   }
-  .caption .state {
-    text-transform: uppercase;
-    letter-spacing: .09em;
-    font-size: .64rem;
-    font-weight: 700;
-  }
-  .caption .state[data-active='true'] { color: var(--accent); }
-  /* The chips share the row they have instead of overflowing it. The floor is
-     the shortest label that still reads ("Daño", "Final"); below that the row
-     wraps to two lines rather than clipping, which is what `data-fit` reports. */
+
   .steps {
     display: flex;
     flex-wrap: wrap;
-    gap: .2rem;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
     list-style: none;
     margin: 0;
-    padding: .15rem;
-    min-width: 0;
-    overflow: visible;
+    padding: 0;
   }
-  .steps[data-fit='row'] { flex-wrap: nowrap; }
-  .steps li { flex: 0 1 auto; min-width: 0; display: flex; }
+
   .step {
-    min-height: 26px;
-    min-width: 2.15rem;
-    padding: .2rem .34rem;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: color-mix(in srgb, var(--surface) 86%, transparent);
-    color: var(--ink-muted);
-    font: inherit;
-    font-size: .68rem;
-    line-height: 1.15;
+    position: relative;
+    padding: 0.16rem 0.42rem;
+    min-height: 22px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 0.65rem;
+    font-weight: 650;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    cursor: pointer;
-    flex: 1 1 auto;
+    transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
   }
-  .caption .turn { display: inline; }
-  .caption .current {
-    text-transform: uppercase;
-    letter-spacing: .07em;
-    font-size: .62rem;
-    font-weight: 700;
-    color: var(--ink);
+  .step:hover {
+    color: #f8fafc;
+    background: rgb(255 255 255 / 8%);
   }
-  .stop-bar[data-compact='true'] .caption .turn { display: none; }
-  .step:hover { color: var(--ink); border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
-  .step:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .step[aria-current='step'] {
-    color: var(--ink);
-    border-color: color-mix(in srgb, var(--accent) 70%, var(--line));
-    background: color-mix(in srgb, var(--accent) 20%, var(--surface));
-    font-weight: 700;
+    background: linear-gradient(180deg, rgb(14 116 144 / 85%), rgb(21 94 117 / 90%));
+    border-color: #22d3ee;
+    color: #ecfeff;
+    font-weight: 800;
+    box-shadow: 0 0 10px rgb(34 211 238 / 38%);
   }
-  /* A stop reads as a filled mark, so it is visible without hovering. */
-  .step[aria-pressed='true'] {
-    color: var(--accent-ink);
-    background: var(--accent);
-    border-color: var(--accent);
-    font-weight: 750;
+  .step[data-stop-scope='AllTurns'] {
+    border-color: rgb(251 191 36 / 65%);
+    color: #fef3c7;
   }
-  /* Both scoped modes stay filled, while their border treatment makes the
-     distinction visible even when the abbreviated step label is the same. */
-  .step[aria-pressed='true'][data-stop-scope='OwnTurn'] { border-style: dashed; }
-  .step[aria-pressed='true'][data-stop-scope='OpponentsTurns'] { border-style: dotted; }
-  .step[aria-pressed='true'][aria-current='step'] {
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+  .step[data-stop-scope='OwnTurn'] {
+    border-color: rgb(52 211 153 / 65%);
+    color: #d1fae5;
   }
+  .step[data-stop-scope='OpponentsTurns'] {
+    border-color: rgb(251 113 133 / 65%);
+    color: #ffe4e6;
+  }
+
+  .stop-dot {
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    margin-left: 3px;
+    border-radius: 999px;
+    vertical-align: middle;
+  }
+  .stop-dot[data-scope='AllTurns'] { background: #fbbf24; }
+  .stop-dot[data-scope='OwnTurn'] { background: #34d399; }
+  .stop-dot[data-scope='OpponentsTurns'] { background: #fb7185; }
 </style>

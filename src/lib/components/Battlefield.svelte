@@ -1,8 +1,26 @@
 <script lang="ts">
+  /**
+   * Phase-Svelte 1.0 Battlefield (`PlayerArea.tsx` + `BattlefieldRow.tsx`).
+   *
+   * Symmetric two-row arena layout per player:
+   * - Opponent (`side="opponent"`): Back row (`lands` + `support`) on top,
+   *   Front row (`creatures`) facing the center combat horizon.
+   * - Player (`side="player"`): Front row (`creatures`) facing the center
+   *   combat horizon, Back row (`lands` + `support`) above the HUD/hand.
+   *
+   * Uses `ResizeObserver` + `computeBattlefieldRowSizing` so permanents scale
+   * continuously as Phase `4:3` `ArtCropCard` tiles with zero horizontal scroll
+   * and zero overlap, nesting Auras/Equipment into their host's `AttachmentFan`.
+   */
+  import { onMount } from 'svelte';
   import BoardCard from './BoardCard.svelte';
   import { session } from '#lib/game/session.svelte.ts';
-  import { groupTokens, isToken } from '#lib/game/cards.ts';
-  import { combatRole, permanentStates } from '#lib/game/interaction.ts';
+  import { canSelectObject, combatRole } from '#lib/game/interaction.ts';
+  import {
+    computeBattlefieldRowSizing,
+    groupBattlefieldItems,
+    type PermanentGroupItem
+  } from '#lib/ui/board-sizing.ts';
   import type { CardMeta, GameObject } from '#lib/engine/types.ts';
 
   let {
@@ -18,136 +36,326 @@
     metas: Record<string, CardMeta>;
     owner: number;
     label: string;
-    /** Visual seat position, not a game rule; the caller knows which seat is opposite. */
     side?: 'player' | 'opponent';
-    /** The tutorial points at this card. */
     focusId?: number | null;
-    /** Overrides the default selection (the tutorial performs the step). */
     onselect?: (id: number) => void;
   } = $props();
-  let expanded = $state<Record<string, boolean>>({});
-  const mine = $derived(objects.filter((o) => o.controller === owner));
-  const lands = $derived(mine.filter((o) => !isToken(o) && o.card_types?.core_types?.includes('Land')));
-  const creatures = $derived(mine.filter((o) => !isToken(o) && o.card_types?.core_types?.includes('Creature') && !o.card_types?.core_types?.includes('Land')));
-  const other = $derived(mine.filter((o) => !isToken(o) && !o.card_types?.core_types?.includes('Land') && !o.card_types?.core_types?.includes('Creature')));
-  const tokenGroups = $derived(groupTokens(mine.filter(isToken), {
-    combatRole: (id) => combatRole(session.snapshot, id),
-    keywordBadges: (session.snapshot?.derived.battlefield_keyword_badges ?? {}) as Record<string, unknown[]>,
-    copyStatus: Object.fromEntries(((session.snapshot?.derived.copied_permanents ?? []) as number[]).map((id) => [String(id), true]))
-  }));
-  const creatureTokens = $derived(tokenGroups.filter((group) => group.items[0]?.card_types?.core_types?.includes('Creature')));
-  const supportTokens = $derived(tokenGroups.filter((group) => !group.items[0]?.card_types?.core_types?.includes('Creature')));
-  // Do not reserve half of the lane for absent permanents: a six-land board
-  // should remain one row when nothing else occupies the back of the table.
-  const hasLands = $derived(lands.length > 0);
-  const hasSupport = $derived(other.length > 0 || supportTokens.length > 0);
-  function metaFor(obj: GameObject): CardMeta | undefined { return metas[obj.printed_ref?.oracle_id ?? ''] ?? metas[obj.name.toLowerCase()]; }
-  function toggle(key: string) { expanded[key] = !expanded[key]; }
+
+  let sectionEl = $state<HTMLElement | undefined>();
+  let boxW = $state(960);
+  let boxH = $state(210);
+  let expandedKeys = $state<Record<string, boolean>>({});
+
+  onMount(() => {
+    const sync = () => {
+      if (!sectionEl) return;
+      const r = sectionEl.getBoundingClientRect();
+      if (r.width > 0) boxW = r.width;
+      if (r.height > 0) boxH = r.height;
+    };
+    sync();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sync) : null;
+    if (sectionEl) ro?.observe(sectionEl);
+    window.addEventListener('resize', sync);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', sync);
+    };
+  });
+
+  const allById = $derived.by(() => {
+    const map = new Map<number, GameObject>();
+    for (const o of objects) map.set(o.id, o);
+    const snapObjs = session.snapshot?.state.objects;
+    if (snapObjs) {
+      for (const o of Object.values(snapObjs)) {
+        if (!map.has(o.id)) map.set(o.id, o);
+      }
+    }
+    return map;
+  });
+
+  const attachmentsByHost = $derived.by(() => {
+    const map = new Map<number, GameObject[]>();
+    for (const o of allById.values()) {
+      if (o.zone === 'Battlefield' && typeof o.attached_to === 'number' && allById.has(o.attached_to)) {
+        const list = map.get(o.attached_to) ?? [];
+        list.push(o);
+        map.set(o.attached_to, list);
+      }
+    }
+    return map;
+  });
+
+  // Top-level battlefield permanents controlled by `owner` (excluding attached Auras/Equipment).
+  const mine = $derived(
+    objects.filter(
+      (o) =>
+        o.controller === owner &&
+        !(typeof o.attached_to === 'number' && allById.has(o.attached_to))
+    )
+  );
+
+  const uncollapsibleIds = $derived.by(() => {
+    const ids = new Set<number>();
+    const s = session.snapshot;
+    if (focusId !== null) ids.add(focusId);
+    if (session.selected !== null) ids.add(session.selected);
+    for (const id of session.choosing) ids.add(id);
+    for (const k of Object.keys(session.attacks)) ids.add(Number(k));
+    for (const [blk, targets] of Object.entries(session.blocks)) {
+      ids.add(Number(blk));
+      for (const t of targets) ids.add(t);
+    }
+    if (s) {
+      for (const o of mine) {
+        if (canSelectObject(s, o.id) || combatRole(s, o.id)) ids.add(o.id);
+      }
+    }
+    return ids;
+  });
+
+  const expandedSet = $derived(
+    new Set(Object.entries(expandedKeys).filter(([, v]) => v).map(([k]) => k))
+  );
+
+  const rawCreatures = $derived(
+    mine.filter((o) => o.card_types?.core_types?.includes('Creature'))
+  );
+  const rawLands = $derived(
+    mine.filter(
+      (o) =>
+        o.card_types?.core_types?.includes('Land') &&
+        !o.card_types?.core_types?.includes('Creature')
+    )
+  );
+  const rawSupport = $derived(
+    mine.filter(
+      (o) =>
+        !o.card_types?.core_types?.includes('Creature') &&
+        !o.card_types?.core_types?.includes('Land')
+    )
+  );
+
+  const creatureGroups = $derived(
+    groupBattlefieldItems(rawCreatures, { expandedKeys: expandedSet, uncollapsibleIds })
+  );
+  const landGroups = $derived(
+    groupBattlefieldItems(rawLands, { expandedKeys: expandedSet, uncollapsibleIds })
+  );
+  const supportGroups = $derived(
+    groupBattlefieldItems(rawSupport, { expandedKeys: expandedSet, uncollapsibleIds })
+  );
+
+  const compactViewport = $derived(boxW <= 680 || boxH <= 155);
+  const activeLaneCount = $derived(
+    (creatureGroups.length > 0 ? 1 : 0) + (landGroups.length > 0 || supportGroups.length > 0 ? 1 : 0)
+  );
+  const rowBudgetH = $derived(
+    activeLaneCount >= 2 ? Math.floor((boxH - 8) * 0.52) : Math.max(54, boxH - 8)
+  );
+  const backBudgetH = $derived(
+    activeLaneCount >= 2 ? Math.floor((boxH - 8) * 0.46) : Math.max(50, boxH - 8)
+  );
+
+  const creatureAttachmentTotal = $derived(
+    creatureGroups.reduce((acc, g) => acc + (attachmentsByHost.get(g.primary.id)?.length ?? 0), 0)
+  );
+  const backItemCount = $derived(landGroups.length + supportGroups.length);
+  const backAttachmentTotal = $derived(
+    [...landGroups, ...supportGroups].reduce(
+      (acc, g) => acc + (attachmentsByHost.get(g.primary.id)?.length ?? 0),
+      0
+    )
+  );
+
+  const frontSizing = $derived(
+    computeBattlefieldRowSizing({
+      containerWidth: boxW,
+      containerHeight: rowBudgetH,
+      itemCount: creatureGroups.length,
+      attachmentCount: creatureAttachmentTotal,
+      zoneScale: 1,
+      userScale: session.cardScale,
+      compactViewport
+    })
+  );
+
+  const backSizing = $derived(
+    computeBattlefieldRowSizing({
+      containerWidth: boxW,
+      containerHeight: backBudgetH,
+      itemCount: backItemCount,
+      attachmentCount: backAttachmentTotal,
+      zoneScale: 0.88,
+      userScale: session.cardScale,
+      compactViewport
+    })
+  );
+
+  function metaFor(obj: GameObject): CardMeta | undefined {
+    return metas[obj.printed_ref?.oracle_id ?? ''] ?? metas[obj.name.toLowerCase()];
+  }
+
+  function toggleGroup(key: string) {
+    expandedKeys[key] = !expandedKeys[key];
+  }
 </script>
 
-<section class="battlefield" aria-label={label} data-side={side}>
-  <h2>{label} <span class="count">{mine.length}</span></h2>
+<section
+  bind:this={sectionEl}
+  class="battlefield"
+  class:opponent-side={side === 'opponent'}
+  class:player-side={side === 'player'}
+  aria-label={label}
+  data-side={side}
+>
+  <h2 class="sr-only">{label} ({mine.length})</h2>
 
-  {#snippet renderLands()}
-    {#if lands.length}
-      <div class="row" aria-label="Tierras" data-zone="lands">
-        {#each lands as obj (obj.id)}
-          <BoardCard object={obj} meta={metaFor(obj)} compact={session.density === 'compact'} highlight={focusId === obj.id} {onselect} />
-        {/each}
+  {#snippet renderGroupList(groups: PermanentGroupItem[], peekPx: number)}
+    {#each groups as group (group.key)}
+      <div class="group-cell">
+        <BoardCard
+          object={group.primary}
+          meta={metaFor(group.primary)}
+          attachments={attachmentsByHost.get(group.primary.id) ?? []}
+          {metas}
+          variant="tile"
+          stackCount={group.collapsed ? group.members.length : 1}
+          attachmentPeekPx={peekPx}
+          highlight={focusId === group.primary.id}
+          {onselect}
+        />
+        {#if group.collapsed || group.expandedGroupKey}
+          <button
+            type="button"
+            class="group-toggle"
+            aria-expanded={!group.collapsed}
+            onclick={() => toggleGroup(group.expandedGroupKey ?? group.key)}
+          >
+            {#if group.collapsed}
+              <span class="sr-only">Expandir grupo {group.primary.name} </span>× {group.members.length} <span aria-hidden="true">▸</span>
+            {:else}
+              <span class="sr-only">Agrupar {group.primary.name}</span><span aria-hidden="true">◂</span>
+            {/if}
+          </button>
+        {/if}
       </div>
-    {/if}
-  {/snippet}
-
-  {#snippet renderTokenGroup(group: { key: string; name: string; items: GameObject[] })}
-    <div class="token-group" data-zone={group.items[0].card_types?.core_types?.includes('Creature') ? 'creatures' : 'support'}>
-      {#if group.items.length > 3}
-        <button type="button" class="group-toggle" aria-expanded={!!expanded[group.key]} onclick={() => toggle(group.key)}>
-          {group.name} × {group.items.length} · {[group.items[0].power != null ? `${group.items[0].power}/${group.items[0].toughness}` : '', ...permanentStates(group.items[0], combatRole(session.snapshot, group.items[0].id))].filter(Boolean).join(' · ')} {expanded[group.key] ? '▾' : '▸'}
-        </button>
-      {/if}
-      {#if expanded[group.key] || group.items.length <= 3}
-        <div class="row">
-          {#each group.items as obj (obj.id)}
-            <BoardCard object={obj} meta={metaFor(obj)} compact />
-          {/each}
-        </div>
-      {:else}
-        <p class="group-hint">Mismas características y estado. Expande para elegir una ficha concreta.</p>
-      {/if}
-    </div>
-  {/snippet}
-
-  {#snippet renderCreatures()}
-    {#if creatures.length}
-      <div class="row" aria-label="Criaturas" data-zone="creatures">
-        {#each creatures as obj (obj.id)}
-          <BoardCard object={obj} meta={metaFor(obj)} compact={session.density === 'compact'} highlight={focusId === obj.id} {onselect} />
-        {/each}
-      </div>
-    {/if}
-    {#each creatureTokens as group (group.key)}
-      {@render renderTokenGroup(group)}
     {/each}
   {/snippet}
 
-  {#snippet renderSupport()}
-    {#if other.length}
-      <div class="row" aria-label="Otros permanentes" data-zone="support">
-        {#each other as obj (obj.id)}
-          <BoardCard object={obj} meta={metaFor(obj)} compact={session.density === 'compact'} highlight={focusId === obj.id} {onselect} />
-        {/each}
+  {#snippet frontRow()}
+    {#if creatureGroups.length > 0}
+      <div
+        class="row front-row"
+        aria-label="Criaturas"
+        data-zone="creatures"
+        style:--tile-w={`${frontSizing.tileWidth}px`}
+        style:--tile-h={`${frontSizing.tileHeight}px`}
+        style:--row-gap={`${frontSizing.gap}px`}
+      >
+        {@render renderGroupList(creatureGroups, frontSizing.attachmentPeekPx)}
       </div>
-    {/if}
-    {#each supportTokens as group (group.key)}
-      {@render renderTokenGroup(group)}
-    {/each}
-  {/snippet}
-
-  {#snippet renderMiddle()}
-    {#if hasLands || hasSupport}
-      <div class="middle-permanents" class:single-lane={!(hasLands && hasSupport)} data-zone="middle">
-        {#if hasLands}
-          <div class="middle-lane" role="group" aria-label="Zona de tierras">{@render renderLands()}</div>
-        {/if}
-        {#if hasSupport}
-          <div class="middle-lane" role="group" aria-label="Zona de apoyo">{@render renderSupport()}</div>
-        {/if}
-      </div>
-    {/if}
-  {/snippet}
-
-  {#if mine.length === 0}
-    <p class="empty">Campo de batalla vacío.</p>
-  {:else if session.boardStyle === 'arena'}
-    {#if side === 'opponent'}
-      {@render renderMiddle()}
-      {@render renderCreatures()}
     {:else}
-      {@render renderCreatures()}
-      {@render renderMiddle()}
+      <div class="row front-row is-empty" data-zone="creatures" aria-hidden="true"></div>
     {/if}
+  {/snippet}
+
+  {#snippet backRow()}
+    {#if landGroups.length > 0 || supportGroups.length > 0}
+      <div
+        class="back-lanes"
+        data-zone="middle"
+        style:--tile-w={`${backSizing.tileWidth}px`}
+        style:--tile-h={`${backSizing.tileHeight}px`}
+        style:--row-gap={`${backSizing.gap}px`}
+      >
+        {#if landGroups.length > 0}
+          <div class="row back-cluster" aria-label="Tierras" data-zone="lands">
+            {@render renderGroupList(landGroups, backSizing.attachmentPeekPx)}
+          </div>
+        {/if}
+        {#if supportGroups.length > 0}
+          <div class="row back-cluster" aria-label="Otros permanentes" data-zone="support">
+            {@render renderGroupList(supportGroups, backSizing.attachmentPeekPx)}
+          </div>
+        {/if}
+      </div>
+    {:else}
+      <div class="back-lanes is-empty" data-zone="middle" aria-hidden="true"></div>
+    {/if}
+  {/snippet}
+
+  {#if side === 'opponent'}
+    {@render backRow()}
+    {@render frontRow()}
   {:else}
-    {@render renderLands()}
-    {@render renderCreatures()}
-    {@render renderSupport()}
+    {@render frontRow()}
+    {@render backRow()}
   {/if}
 </section>
 
 <style>
-  .battlefield { min-width: 0; max-width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: .7rem .8rem; }
-  h2 { margin: 0 0 .5rem; font-size: .9rem; font-weight: 650; }
-  .count { color: var(--ink-muted); font-weight: 500; }
-  .row { display: flex; flex-wrap: wrap; gap: .8rem; padding: .5rem .2rem; overflow: visible; }
-  /* Phase: creatures nearest combat, lands and support share the back row. */
-  .middle-permanents { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .55rem; align-items: start; }
-  .middle-permanents.single-lane { grid-template-columns: minmax(0, 1fr); }
-  .middle-lane { min-width: 0; }
-  .middle-lane .row { justify-content: flex-start; }
-  @media (max-width: 620px) {
-    .middle-permanents { grid-template-columns: 1fr; gap: .2rem; }
+  .battlefield {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: 112px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+    gap: 4px;
+    padding: 2px 8px;
+    overflow: hidden;
   }
-  .empty { color: var(--ink-muted); font-size: .85rem; margin: .4rem 0; }
-  .token-group { margin-top: .4rem; }
-  .group-toggle { border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); border-radius: 8px; padding: .4rem .6rem; font-size: .8rem; text-align: left; max-width: 100%; overflow-wrap: anywhere; }
-  .group-hint { margin: .3rem 0; font-size: .75rem; color: var(--ink-muted); }
+
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--row-gap, 8px);
+    min-height: 0;
+  }
+
+  .row.is-empty,
+  .back-lanes.is-empty {
+    min-height: 8px;
+  }
+
+  .back-lanes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--row-gap, 8px) * 2.2);
+    min-height: 0;
+  }
+
+  .back-cluster {
+    justify-content: center;
+  }
+
+  .group-cell {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .group-toggle {
+    position: absolute;
+    bottom: -4px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    padding: 0 5px;
+    min-height: 16px;
+    border-radius: 999px;
+    border: 1px solid rgb(255 255 255 / 32%);
+    background: rgb(9 13 22 / 92%);
+    color: #fef3c7;
+    font-size: 0.56rem;
+    font-weight: 800;
+    line-height: 1.2;
+  }
 </style>

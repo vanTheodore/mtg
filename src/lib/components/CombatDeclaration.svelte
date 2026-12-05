@@ -468,7 +468,7 @@
   }
   .head .count {
     font-variant-numeric: tabular-nums;
-    color: var(--muted, #9aa4b2);
+    color: var(--ink-muted, #5d6672);
     font-size: 0.85rem;
   }
   .rows,
@@ -522,7 +522,7 @@
   }
   .where,
   .meta {
-    color: var(--muted, #9aa4b2);
+    color: var(--ink-muted, #5d6672);
     font-size: 0.8rem;
     line-height: 1.25;
   }
@@ -554,7 +554,7 @@
   .assign {
     background: var(--accent, #4f9cf9);
     border-color: var(--accent, #4f9cf9);
-    color: #06121f;
+    color: var(--accent-ink, #fff8ef);
     font-weight: 600;
   }
   .footer {
@@ -566,7 +566,7 @@
   .notes {
     margin: 0;
     padding-left: 1rem;
-    color: var(--muted, #9aa4b2);
+    color: var(--ink-muted, #5d6672);
     font-size: 0.8rem;
   }
   .notes.errors {
@@ -581,7 +581,7 @@
     font-size: 0.85rem;
   }
   .muted {
-    color: var(--muted, #9aa4b2);
+    color: var(--ink-muted, #5d6672);
   }
   .small {
     font-size: 0.8rem;

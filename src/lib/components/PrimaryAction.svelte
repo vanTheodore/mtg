@@ -1,24 +1,23 @@
 <script lang="ts">
   /**
-   * UX-DECISION · la acción principal contextual.
-   *
-   * Un único botón dominante cuando la ventana lo permite. La consecuencia se
-   * asocia con `aria-describedby` mediante un texto sólo para lectores de
-   * pantalla: NO forma parte del nombre accesible del botón, así «No atacar»
-   * sigue siendo exactamente «No atacar». La explicación visible ya la publica
-   * `DecisionContext`; duplicarla aquí costaba el alto que el rail de escritorio
-   * y la hoja fija del teléfono necesitan para que el último botón responda.
+   * Phase-Svelte 1.0 Floating Primary Action Button (`ActionButton.tsx`).
    */
   import type { GameAction } from '#lib/engine/types.ts';
   import type { ProjectedAction } from '#lib/game/decisionProjection.ts';
 
   let {
-    action, disabled = false, onplay
+    action,
+    disabled = false,
+    onplay
   }: {
     action: ProjectedAction | null;
     disabled?: boolean;
     onplay: (action: GameAction) => void;
   } = $props();
+
+  const isCombat = $derived(
+    action?.action.type === 'DeclareAttackers' || action?.action.type === 'DeclareBlockers'
+  );
 </script>
 
 {#if action}
@@ -26,11 +25,12 @@
     <button
       type="button"
       class="primary"
+      class:combat-btn={isCombat}
       data-tier="primary"
       data-decision-primary={action.key}
       data-origin={action.origin}
       aria-describedby={action.hint ? 'decision-primary-hint' : undefined}
-      disabled={disabled}
+      {disabled}
       onclick={() => onplay(action.action)}
     >{action.label}</button>
     {#if action.hint}<span id="decision-primary-hint" class="sr-only">{action.hint}</span>{/if}
@@ -38,25 +38,42 @@
 {/if}
 
 <style>
-  .primary-block { display: grid; min-width: 0; }
-  button {
+  .primary-block {
+    display: grid;
+    min-width: 0;
+  }
+  button.primary {
     width: 100%;
-    text-align: left;
+    text-align: center;
     min-height: 44px;
-    padding: .5rem .65rem;
-    border: 1px solid var(--accent);
-    border-radius: 10px;
-    background: var(--accent);
-    color: var(--accent-ink);
+    padding: 0.5rem 0.85rem;
+    border: 1.5px solid #38bdf8;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+    color: #f8fafc;
     font: inherit;
-    font-size: .88rem;
-    font-weight: 700;
+    font-size: 0.86rem;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    box-shadow: 0 4px 16px rgb(2 132 199 / 42%), inset 0 1px 0 rgb(255 255 255 / 26%);
     cursor: pointer;
+    transition: transform 110ms ease, filter 110ms ease, box-shadow 110ms ease;
   }
-  .sr-only {
-    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
-    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  button.primary.combat-btn {
+    border-color: #fbbf24;
+    background: linear-gradient(180deg, #d97706 0%, #b45309 100%);
+    box-shadow: 0 4px 16px rgb(217 119 6 / 45%), inset 0 1px 0 rgb(255 255 255 / 24%);
   }
-  button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-  button:disabled { opacity: .55; cursor: wait; }
+  button.primary:hover:not(:disabled) {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+  }
+  button.primary:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  button.primary:disabled {
+    opacity: 0.55;
+    cursor: wait;
+  }
 </style>
