@@ -13,7 +13,7 @@ export interface CardImageLookup {
   tokenArt?: TokenArtDescriptor;
 }
 
-type ImageObject = Pick<GameObject, 'name' | 'transformed' | 'modal_back_face' | 'back_face' | 'printed_ref' | 'face_down' | 'display_visible_to_viewer' | 'display_source' | 'card_types' | 'token_image_ref' | 'token_art' | 'is_emblem' | 'emblem_source'>;
+type ImageObject = Pick<GameObject, 'zone' | 'name' | 'transformed' | 'modal_back_face' | 'back_face' | 'printed_ref' | 'face_down' | 'display_visible_to_viewer' | 'display_source' | 'card_types' | 'token_image_ref' | 'token_art' | 'is_emblem' | 'emblem_source'>;
 
 /** Presentation identity only. Game characteristics and visibility stay in Phase. */
 export function cardImageLookup(obj: ImageObject): CardImageLookup {
@@ -44,12 +44,14 @@ export function cardImageLookup(obj: ImageObject): CardImageLookup {
   return { name: obj.name, faceName: obj.name, faceIndex, kind: 'card' };
 }
 
-export function isHidden(obj: Pick<GameObject, 'face_down' | 'display_visible_to_viewer'>): boolean {
+export function isHidden(obj: Pick<GameObject, 'face_down' | 'display_visible_to_viewer'> & { zone?: string }): boolean {
   // Phase's viewer-scoped visibility is authoritative for face-down cards:
   // their owner may see a foretold card or other permitted face. Missing
-  // visibility remains fail-closed for face-down objects.
+  // visibility remains fail-closed for face-down objects. Phase's battlefield
+  // tile is always a card back even for its controller; its separate peek is
+  // not represented by this generic card-face helper.
   return obj.display_visible_to_viewer === false
-    || (obj.face_down === true && obj.display_visible_to_viewer !== true);
+    || (obj.face_down === true && (obj.zone === 'Battlefield' || obj.display_visible_to_viewer !== true));
 }
 
 /**

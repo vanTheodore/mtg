@@ -67,7 +67,8 @@ test('permanent states include counters and hidden objects expose no name', () =
   expect(permanentStates({ ...object, tapped: true, counters: { PlusOnePlusOne: 2 } })).toEqual(['Girada', '2 +1/+1']);
   expect(isHiddenObject({ ...object, face_down: true })).toBe(true);
   expect(permanentStates({ ...object, face_down: true })).toEqual([]);
-  expect(isHiddenObject({ ...object, face_down: true, display_visible_to_viewer: true })).toBe(false);
+  expect(isHiddenObject({ ...object, face_down: true, display_visible_to_viewer: true })).toBe(true);
+  expect(isHiddenObject({ ...object, zone: 'Exile', face_down: true, display_visible_to_viewer: true })).toBe(false);
   expect(isHiddenObject({ ...object, face_down: true, display_visible_to_viewer: false })).toBe(true);
 });
 test('mana actions are filtered from engine buckets only', () => {
@@ -112,4 +113,15 @@ test('a blocking creature is labelled from the map Phase actually sends', () => 
   // The field that never existed must not be treated as truth either.
   const legacy = { ...withBlock, state: { ...withBlock.state, combat: { attackers: [], blockers: { '10': [20] } } } } as unknown as EngineSnapshot;
   expect(combatRole(legacy, 20)).toBeUndefined();
+});
+
+
+test('a face-down battlefield permanent remains selectable only when Phase offers it', () => {
+  const slot = { current_slot: 0, current_legal_targets: [{ Object: 10 }] };
+  const hidden = { ...object, face_down: true, display_visible_to_viewer: false };
+  const target = { ...snapshot, state: { ...snapshot.state, objects: { '10': hidden }, waiting_for: { type: 'TargetSelection', data: { player: 0, selection: slot } } }, legal: { ...snapshot.legal, actions: [{ type: 'ChooseTarget', data: { target: { Object: 10 } } }] } } as unknown as EngineSnapshot;
+  expect(canSelectObject(target, 10)).toBe(true);
+  expect(isHiddenObject(hidden)).toBe(true);
+  const notOffered = { ...target, legal: { ...target.legal, actions: [] }, state: { ...target.state, waiting_for: { type: 'TargetSelection', data: { player: 0, selection: { current_slot: 0, current_legal_targets: [] } } } } } as EngineSnapshot;
+  expect(canSelectObject(notOffered, 10)).toBe(false);
 });

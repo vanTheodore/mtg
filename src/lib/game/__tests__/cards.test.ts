@@ -22,6 +22,7 @@ describe('cardImageLookup', () => {
   test('hidden is distinct from missing image', () => {
     expect(isHidden({ ...base, display_visible_to_viewer: false })).toBe(true);
     expect(isHidden({ ...base, face_down: true })).toBe(false);
+    expect(isHidden({ ...base, zone: 'Battlefield', face_down: true })).toBe(true);
     expect(isHidden({ ...base, face_down: true, display_visible_to_viewer: false })).toBe(true);
     expect(isHidden({ ...base, face_down: true, display_visible_to_viewer: undefined })).toBe(true);
     expect(cardImageLookup({ ...base, face_down: true }).name).toBe(base.name);

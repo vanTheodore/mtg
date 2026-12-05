@@ -145,7 +145,11 @@ export function nextBlockAssignment(
   return { selected: selected === clicked ? null : clicked };
 }
 export function canSelectObject(s: EngineSnapshot | null, id: ObjectId): boolean {
-  if (!s || isHiddenObject(s.state.objects[String(id)])) return false;
+  if (!s) return false;
+  const object = s.state.objects[String(id)];
+  // Face-down battlefield permanents still exist publicly and Phase can offer
+  // them as targets, attackers or blockers without revealing their identities.
+  if (!object || (isHiddenObject(object) && object.zone !== 'Battlefield')) return false;
   return !!targetAction(s, objectTarget(id)) || manaActions(s, id).length > 0 || attackTargets(s, id).length > 0 || blockTargets(s, id).length > 0;
 }
 export function isHiddenObject(o?: GameObject) { return !!o && isHidden(o); }

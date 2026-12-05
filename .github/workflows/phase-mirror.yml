@@ -13,8 +13,8 @@ on:
       - crates/phase-ast/**
       - crates/phase-parser/**
       - crates/mtg-engine-wasm/**
-      - src/lib/components/Hand.svelte
-      - src/lib/game/hand-wings.ts
+      - src/lib/**
+      - src/routes/**
   workflow_dispatch:
 
 permissions:
