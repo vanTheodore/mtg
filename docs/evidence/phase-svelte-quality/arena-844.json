@@ -1,0 +1,76 @@
+{
+  "profile": {
+    "width": 844,
+    "height": 390,
+    "label": "teléfono horizontal 844×390",
+    "touch": true
+  },
+  "overflow": 0,
+  "hit": {
+    "tag": "SPAN",
+    "inside": true
+  },
+  "axe": {
+    "serious": 0,
+    "violations": 2
+  },
+  "evidence": {
+    "viewport": {
+      "width": 844,
+      "height": 390
+    },
+    "scroll": {
+      "x": 0,
+      "y": 154
+    },
+    "document": {
+      "width": 844,
+      "height": 544
+    },
+    "horizontalOverflow": 0,
+    "verticalOverflow": 154,
+    "elements": {
+      "fixture": {
+        "x": 0,
+        "y": -154,
+        "top": -154,
+        "bottom": 386,
+        "left": 0,
+        "right": 844,
+        "width": 844,
+        "height": 540
+      },
+      "opponentField": {
+        "x": 13,
+        "y": -1,
+        "top": -1,
+        "bottom": 111,
+        "left": 13,
+        "right": 831,
+        "width": 818,
+        "height": 112
+      },
+      "battlefield": {
+        "x": 13,
+        "y": 124,
+        "top": 124,
+        "bottom": 236,
+        "left": 13,
+        "right": 831,
+        "width": 818,
+        "height": 112
+      },
+      "hand": {
+        "x": 13,
+        "y": 249,
+        "top": 249,
+        "bottom": 373,
+        "left": 13,
+        "right": 831,
+        "width": 818,
+        "height": 124
+      },
+      "trigger": null
+    }
+  }
+}

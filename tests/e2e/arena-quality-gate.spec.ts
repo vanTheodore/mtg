@@ -132,12 +132,9 @@ for (const profile of PROFILES) {
         .map((violation) => `${violation.id} (${violation.nodes.length})`);
       expect(serious, `violaciones axe a ${profile.width}px`).toEqual([]);
 
-      // Close the phone drawer again before measuring: a closed drawer is the
-      // resting state of the hand and must not reserve card height.
-      if (profile.touch && profile.width <= 640) {
-        await page.locator('.hand-sheet .sheet-close').click();
-        await expect(page.locator('.hand-trigger')).toHaveAttribute('aria-expanded', 'false');
-      }
+      // The Phase hand is inline on every viewport; no separate drawer or
+      // duplicate copy of its cards needs to be closed before measuring.
+      await expect(page.locator('.hand-zone [data-card-id]')).toHaveCount(7);
 
       // 7) Evidence, with the same marker the rest of the suite uses.
       const evidence = await captureViewportEvidence(
@@ -153,8 +150,9 @@ for (const profile of PROFILES) {
       );
       expect(evidence.horizontalOverflow).toBeLessThanOrEqual(1);
       if (profile.touch && profile.width <= 640) {
-        // The phone hand is a drawer: closed, it must not reserve card height.
-        expect(evidence.elements.hand!.height).toBeLessThan(110);
+        // The inline fan must remain bounded instead of pushing the rest of the
+        // table away; unlike the former closed drawer it displays the cards.
+        expect(evidence.elements.hand!.height).toBeLessThan(profile.height * 0.25);
       }
       await page.screenshot({ path: join(testInfo.project.outputDir, 'quality-gate', `arena-${profile.width}.png`), fullPage: false });
       await persist(testInfo, `arena-${profile.width}`, {

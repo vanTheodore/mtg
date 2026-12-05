@@ -351,14 +351,15 @@ export function createBoardDriver(page: Page): BoardDriver {
    */
   const playPlayableCard = async (): Promise<boolean> => {
     if (await settleSeat() === 'game-over') return false;
-    const card = hand
-      .locator('.hand-card')
-      .filter({ hasText: 'Disponible para jugar' })
-      .locator('[data-card-id]')
-      .first();
+    // CardView now marks the engine-published playable state on the card,
+    // rather than rendering the retired text “Disponible para jugar”.
+    const card = hand.locator('.hand-card [data-card-id].playable').first();
     if (!(await card.count())) return false;
     await clickCard(card);
-    const action = decision.locator('.prompt .actions button').first();
+    // In the Phase hand the action is next to the selected card. Do not
+    // manufacture an engine action or assume the old decision-panel menu.
+    const action = card.locator('xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " hand-card ")]')
+      .locator('.quick-cast-tray button:visible:not([disabled])').first();
     if (!(await action.count())) return false;
     return press(action);
   };

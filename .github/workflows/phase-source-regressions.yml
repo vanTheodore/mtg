@@ -807,6 +807,62 @@ jobs:
             bun scripts/rust-annotations.ts /tmp/up142-exec.log || true
             exit 1
           fi
+      - name: Execute the UP-143 regression selection
+        run: |
+          set -euo pipefail
+          # UP-143: the thirty-five commits between 37c8625b and 48da1400.
+          if ! cargo test --locked -p phase-engine --test mesa_phase_up143 -- --list \
+              2>&1 | tee /tmp/up143-list.log > /tmp/up143-list.txt; then
+            bun scripts/rust-annotations.ts /tmp/up143-list.log || true
+            echo "::error title=UP-143::la lista del objetivo no compiló"
+            exit 1
+          fi
+          for name in \
+            koll_buffs_only_enchanted_or_equipped_creature_tokens_once \
+            unfinished_business_attaches_aura_and_equipment_to_the_returned_creature \
+            spell_fizzle_reports_all_targets_illegal \
+            giant_growth_and_unchanged_pass_publish_once \
+            individual_shared_archenemy_and_custom_deals_publish_their_actual_baselines \
+            required_opponents_pick_only_from_their_own_graves_and_publish_a_fresh_set \
+            dredge_the_mire_returns_public_choices_together_in_turn_order \
+            sail_into_the_west_embark_asks_each_player_and_applies_each_answer \
+            e1_the_oracle_enters_and_triggers_its_own_win \
+            junk_winder_counts_treasure_food_and_soldiers; do
+            if ! grep -Fq "$name: test" /tmp/up143-list.txt; then
+              echo "::error title=UP-143::falta la prueba obligatoria $name"
+              exit 1
+            fi
+          done
+          modules=(
+            attachment_relative_clause unfinished_business_attach_host attached_creature_end_step
+            fizzle_resolution_outcome pump_glow_boundary cast_announcement_target_projection
+            starting_life_publication linked_play_provenance linked_play_trigger
+            thundermane_dragon_cast_this_way_haste brainstealer_dragon_entrant_owner
+            typed_per_player_zone_choice multiplayer_object_choices departure_refreshes_open_zone_choice
+            vote_outcome_prompt_suspension optional_single_player_life_loss
+            spell_entry_triggers dies_journal_threshold battlefield_departure_mana_value
+            finality_optional_counters mid_ability_conditions affinity_payload_grammar
+            artifact_type_replacement disturbing_conversion drown_in_the_loch
+            mirkwood_nurturer noble_heritage noncreature_or_subtype_spell
+            pucas_covenant sporogenesis
+          )
+          for module in "${modules[@]}"; do
+            if ! grep -qE "^ *$module::" /tmp/up143-list.txt; then
+              echo "::error title=UP-143::el módulo $module no registró pruebas"
+              exit 1
+            fi
+          done
+          registered=$(grep -c ': test' /tmp/up143-list.txt || true)
+          echo "registered: $registered tests"
+          if [ "$registered" -lt 240 ]; then
+            echo "::error title=UP-143::registró $registered pruebas, se esperaban al menos 240"
+            exit 1
+          fi
+          if ! bun scripts/phase-source-run.ts mesa_phase_up143 "${modules[@]/%/::}" \
+              2>&1 | tee /tmp/up143-exec.log; then
+            bun scripts/rust-annotations.ts /tmp/up143-exec.log || true
+            exit 1
+          fi
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -819,7 +875,7 @@ jobs:
         run: |
           # Newest first: the runner caps annotations at ~10 per step, and the
           # step that just failed is the one whose log matters.
-          for log in /tmp/{up142-exec,up142-list,up141-exec,up141-list,up140-exec,up140-list,up139-exec,up139-list,up138-exec,up138-list,up137-exec,up137-list,up136-exec,up134-list,up133-list,pin-mechanics,phase-tests}.log; do
+          for log in /tmp/{up143-exec,up143-list,up142-exec,up142-list,up141-exec,up141-list,up140-exec,up140-list,up139-exec,up139-list,up138-exec,up138-list,up137-exec,up137-list,up136-exec,up134-list,up133-list,pin-mechanics,phase-tests}.log; do
             # No `grep` gate: a failed assertion or an assertion-only failure has
             # no `error[...]` line, and the script's tail fallback is what makes
             # those visible. A non-empty log always yields one annotation.

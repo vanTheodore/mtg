@@ -219,10 +219,10 @@ describe('Content-addressed engine artifacts & mandatory invalidation/corruption
       // would have served a stale cached artifact under a green build.
       //
       // UP-142: fifth pin change, 3a8a5db3 → 37c8625b with the version moving
-      // 0.139.0 → 0.140.0. Both fields now move together, which is the ordinary
-      // case; the commit stays the load-bearing one because a version bump on
-      // the far side is not a promise that the tree changed, nor that it did not.
-      expect(id.phasePinCommit).toBe('37c8625b6ef54413a9643d3a291708ad13b49fd8');
+      // 0.139.0 → 0.140.0.
+      // UP-143: sixth pin change, 37c8625b → 48da1400 with the declared
+      // workspace version remaining 0.140.0 across thirty-five upstream commits.
+      expect(id.phasePinCommit).toBe('48da1400ea8227b9412c7802c510a741d216e0f7');
       expect(id.phasePinVersion).toBe('0.140.0');
     }
     expect(readFileSync('docs/PHASE-UPSTREAM-PIN.json', 'utf8')).toBe(pinBefore);

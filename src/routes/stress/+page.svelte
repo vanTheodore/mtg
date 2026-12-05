@@ -216,7 +216,7 @@
 
 <svelte:head><title>Mesa · pruebas de visibilidad</title></svelte:head>
 
-<div class="stress app" data-board-style={session.boardStyle} style="--stress-card-w: {cardWidth}px; --arena-base-card-w: {Math.round(cardWidth * 0.84)}px" data-testid="stress-page" data-actions-applied={scriptedApplied}>
+<div class="stress app" style="--stress-card-w: {cardWidth}px; --arena-base-card-w: {Math.round(cardWidth * 0.84)}px" data-testid="stress-page" data-actions-applied={scriptedApplied}>
   <header>
     <h1>Pruebas de visibilidad</h1>
     <p>Fixture de interfaz determinista. No ejecuta reglas; la partida real está en <a href="/">/</a>.</p>
@@ -245,11 +245,16 @@
   /* Match Board.svelte's Arena short-viewport card cap: /stress is a
    * presentation-only comparison fixture, never the rules authority. */
   @media (min-width: 1100px) and (max-height: 1000px) {
-    .stress[data-board-style="arena"] {
+    .stress {
       --card-w: min(var(--arena-base-card-w), 15dvh, calc((100vw - 6rem) / 2));
     }
   }
   .stress > * { min-width: 0; }
+  /* Unlike the game board's viewport grid, this lab is an auto-sized grid.
+   * Give each field an independent height budget: sizing a field from its own
+   * intrinsic content otherwise feeds its shrinking tiles back into itself and
+   * settles at the 112px minimum, regardless of available desktop space. */
+  .stress :global(> .battlefield) { height: clamp(160px, 22dvh, 230px); min-height: clamp(160px, 22dvh, 230px); }
   header { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; }
   h1 { font-size: 1.2rem; margin: 0; }
   /* `flex: 1` (basis 0) lets the paragraph shrink under the heading and its

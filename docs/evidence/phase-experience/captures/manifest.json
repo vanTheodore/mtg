@@ -1,0 +1,424 @@
+{
+  "fixture": "declare-blockers",
+  "seed": 42,
+  "wasmSha256": "cc4ed328600f050692cbde78355b0164ea5483771ac9ea106fa4ca6f6459e3c3",
+  "fixtureSha256": "4fe355243113962430883c4656e6945d3d6b132c2fdcf5215069c569d1baf846",
+  "clients": {
+    "before": "http://127.0.0.1:5174",
+    "after": "http://127.0.0.1:5173"
+  },
+  "browser": "153.0.8010.0",
+  "rows": [
+    {
+      "client": "before",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "theme": "light",
+      "checkpoint": "initial",
+      "status": "captured",
+      "snapshotSha256": "6d8c8e17fda48a2d322e136708d73880f0fd4b0d3701447020387dd6b04f4f42",
+      "viewer": 1,
+      "waiting": "DeclareBlockers",
+      "revision": "2",
+      "file": "before-1920x1080-light-initial.jpg",
+      "interaction": {
+        "status": "engine-assignment-confirmed",
+        "steps": [
+          "selected blocker 2",
+          "selected attacker 1",
+          "confirmed; engine revision advanced"
+        ],
+        "modality": "mouse",
+        "draftFile": "before-1920x1080-light-draft.jpg",
+        "blockerTarget": [
+          1
+        ],
+        "finalWaiting": "Priority",
+        "finalFile": "before-1920x1080-light-after-confirm.jpg"
+      }
+    },
+    {
+      "client": "after",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "theme": "light",
+      "checkpoint": "initial",
+      "status": "captured",
+      "snapshotSha256": "6d8c8e17fda48a2d322e136708d73880f0fd4b0d3701447020387dd6b04f4f42",
+      "viewer": 1,
+      "waiting": "DeclareBlockers",
+      "revision": "2",
+      "file": "after-1920x1080-light-initial.jpg",
+      "interaction": {
+        "status": "engine-assignment-confirmed",
+        "steps": [
+          "selected blocker 2",
+          "selected attacker 1",
+          "confirmed; engine revision advanced"
+        ],
+        "modality": "mouse",
+        "draftFile": "after-1920x1080-light-draft.jpg",
+        "blockerTarget": [
+          1
+        ],
+        "finalWaiting": "Priority",
+        "finalFile": "after-1920x1080-light-after-confirm.jpg"
+      }
+    },
+    {
+      "client": "before",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "theme": "dark",
+      "checkpoint": "initial",
+      "status": "captured",
+      "snapshotSha256": "6d8c8e17fda48a2d322e136708d73880f0fd4b0d3701447020387dd6b04f4f42",
+      "viewer": 1,
+      "waiting": "DeclareBlockers",
+      "revision": "2",
+      "file": "before-1920x1080-dark-initial.jpg",
+      "interaction": {
+        "status": "engine-assignment-confirmed",
+        "steps": [
+          "selected blocker 2",
+          "selected attacker 1",
+          "confirmed; engine revision advanced"
+        ],
+        "modality": "mouse",
+        "draftFile": "before-1920x1080-dark-draft.jpg",
+        "blockerTarget": [
+          1
+        ],
+        "finalWaiting": "Priority",
+        "finalFile": "before-1920x1080-dark-after-confirm.jpg"
+      }
+    },
+    {
+      "client": "after",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "theme": "dark",
+      "checkpoint": "initial",
+      "status": "captured",
+      "snapshotSha256": "6d8c8e17fda48a2d322e136708d73880f0fd4b0d3701447020387dd6b04f4f42",
+      "viewer": 1,
+      "waiting": "DeclareBlockers",
+      "revision": "2",
+      "file": "after-1920x1080-dark-initial.jpg",
+      "interaction": {
+        "status": "engine-assignment-confirmed",
+        "steps": [
+          "selected blocker 2",
+          "selected attacker 1",
+          "confirmed; engine revision advanced"
+        ],
+        "modality": "mouse",
+        "draftFile": "after-1920x1080-dark-draft.jpg",
+        "blockerTarget": [
+          1
+        ],
+        "finalWaiting": "Priority",
+        "finalFile": "after-1920x1080-dark-after-confirm.jpg"
+      }
+    },
+    {
+      "client": "before",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "theme": "light",
+      "checkpoint": "initial",
+      "status": "captured",
+      "snapshotSha256": "6d8c8e17fda48a2d322e136708d73880f0fd4b0d3701447020387dd6b04f4f42",
+      "viewer": 1,
+      "waiting": "DeclareBlockers",
+      "revision": "2",
+      "file": "before-1024x768-light-initial.jpg",
+      "interaction": {
+        "status": "engine-assignment-confirmed",
+        "steps": [
+          "selected blocker 2",
+          "selected attacker 1",
+          "confirmed; engine revision advanced"
+        ],
+        "modality": "mouse",
+        "draftFile": "before-1024x768-light-draft.jpg",
+        "blockerTarget": [
+          1
+        ],
+        "finalWaiting": "Priority",
+        "finalFile": "before-1024x768-light-after-confirm.jpg"
+      }
+    },
+    {
+      "client": "after",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "theme": "light",
+      "checkpoint": "initial",
+      "status": "captured",
+      "snapshotSha256": "6d8c8e17fda48a2d322e136708d73880f0fd4b0d3701447020387dd6b04f4f42",
+      "viewer": 1,
+      "waiting": "DeclareBlockers",
+      "revision": "2",
+      "file": "after-1024x768-light-initial.jpg",
+      "interaction": {
+        "status": "engine-assignment-confirmed",
+        "steps": [
+          "selected blocker 2",
+          "selected attacker 1",
+          "confirmed; engine revision advanced"
+        ],
+        "modality": "mouse",
+        "draftFile": "after-1024x768-light-draft.jpg",
+        "blockerTarget": [
+          1
+        ],
+        "finalWaiting": "Priority",
+        "finalFile": "after-1024x768-light-after-confirm.jpg"
+      }
+    },
+    {
+      "client": "before",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "theme": "dark",
+      "checkpoint": "initial",
+      "status": "captured",
+      "snapshotSha256": "6d8c8e17fda48a2d322e136708d73880f0fd4b0d3701447020387dd6b04f4f42",
+      "viewer": 1,
+      "waiting": "DeclareBlockers",
+      "revision": "2",
+      "file": "before-1024x768-dark-initial.jpg",
+      "interaction": {
+        "status": "engine-assignment-confirmed",
+        "steps": [
+          "selected blocker 2",
+          "selected attacker 1",
+          "confirmed; engine revision advanced"
+        ],
+        "modality": "mouse",
+        "draftFile": "before-1024x768-dark-draft.jpg",
+        "blockerTarget": [
+          1
+        ],
+        "finalWaiting": "Priority",
+        "finalFile": "before-1024x768-dark-after-confirm.jpg"
+      }
+    },
+    {
+      "client": "after",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "theme": "dark",
+      "checkpoint": "initial",
+      "status": "captured",
+      "snapshotSha256": "6d8c8e17fda48a2d322e136708d73880f0fd4b0d3701447020387dd6b04f4f42",
+      "viewer": 1,
+      "waiting": "DeclareBlockers",
+      "revision": "2",
+      "file": "after-1024x768-dark-initial.jpg",
+      "interaction": {
+        "status": "engine-assignment-confirmed",
+        "steps": [
+          "selected blocker 2",
+          "selected attacker 1",
+          "confirmed; engine revision advanced"
+        ],
+        "modality": "mouse",
+        "draftFile": "after-1024x768-dark-draft.jpg",
+        "blockerTarget": [
+          1
+        ],
+        "finalWaiting": "Priority",
+        "finalFile": "after-1024x768-dark-after-confirm.jpg"
+      }
+    },
+    {
+      "client": "before",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "checkpoint": "initial",
+      "status": "captured",
+      "snapshotSha256": "6d8c8e17fda48a2d322e136708d73880f0fd4b0d3701447020387dd6b04f4f42",
+      "viewer": 1,
+      "waiting": "DeclareBlockers",
+      "revision": "2",
+      "file": "before-390x844-light-initial.jpg",
+      "interaction": {
+        "status": "engine-assignment-confirmed",
+        "steps": [
+          "selected blocker 2",
+          "selected attacker 1",
+          "confirmed; engine revision advanced"
+        ],
+        "modality": "touch",
+        "draftFile": "before-390x844-light-draft.jpg",
+        "blockerTarget": [
+          1
+        ],
+        "finalWaiting": "Priority",
+        "finalFile": "before-390x844-light-after-confirm.jpg"
+      }
+    },
+    {
+      "client": "after",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "checkpoint": "initial",
+      "status": "captured",
+      "snapshotSha256": "6d8c8e17fda48a2d322e136708d73880f0fd4b0d3701447020387dd6b04f4f42",
+      "viewer": 1,
+      "waiting": "DeclareBlockers",
+      "revision": "2",
+      "file": "after-390x844-light-initial.jpg",
+      "interaction": {
+        "status": "engine-assignment-confirmed",
+        "steps": [
+          "selected blocker 2",
+          "selected attacker 1",
+          "confirmed; engine revision advanced"
+        ],
+        "modality": "touch",
+        "draftFile": "after-390x844-light-draft.jpg",
+        "blockerTarget": [
+          1
+        ],
+        "finalWaiting": "Priority",
+        "finalFile": "after-390x844-light-after-confirm.jpg"
+      }
+    },
+    {
+      "client": "before",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "checkpoint": "initial",
+      "status": "captured",
+      "snapshotSha256": "6d8c8e17fda48a2d322e136708d73880f0fd4b0d3701447020387dd6b04f4f42",
+      "viewer": 1,
+      "waiting": "DeclareBlockers",
+      "revision": "2",
+      "file": "before-390x844-dark-initial.jpg",
+      "interaction": {
+        "status": "engine-assignment-confirmed",
+        "steps": [
+          "selected blocker 2",
+          "selected attacker 1",
+          "confirmed; engine revision advanced"
+        ],
+        "modality": "touch",
+        "draftFile": "before-390x844-dark-draft.jpg",
+        "blockerTarget": [
+          1
+        ],
+        "finalWaiting": "Priority",
+        "finalFile": "before-390x844-dark-after-confirm.jpg"
+      }
+    },
+    {
+      "client": "after",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "checkpoint": "initial",
+      "status": "captured",
+      "snapshotSha256": "6d8c8e17fda48a2d322e136708d73880f0fd4b0d3701447020387dd6b04f4f42",
+      "viewer": 1,
+      "waiting": "DeclareBlockers",
+      "revision": "2",
+      "file": "after-390x844-dark-initial.jpg",
+      "interaction": {
+        "status": "engine-assignment-confirmed",
+        "steps": [
+          "selected blocker 2",
+          "selected attacker 1",
+          "confirmed; engine revision advanced"
+        ],
+        "modality": "touch",
+        "draftFile": "after-390x844-dark-draft.jpg",
+        "blockerTarget": [
+          1
+        ],
+        "finalWaiting": "Priority",
+        "finalFile": "after-390x844-dark-after-confirm.jpg"
+      }
+    }
+  ],
+  "scope": "Same E2E WASM and fixture intercepted for both Mesa clients; Phase original not measured. Hashes compare full engine state, legal actions, derived views and viewer; different hashes are NOT equivalent.",
+  "comparisons": [
+    {
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "theme": "light",
+      "comparable": true
+    },
+    {
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "theme": "dark",
+      "comparable": true
+    },
+    {
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "theme": "light",
+      "comparable": true
+    },
+    {
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "theme": "dark",
+      "comparable": true
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "comparable": true
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "comparable": true
+    }
+  ]
+}

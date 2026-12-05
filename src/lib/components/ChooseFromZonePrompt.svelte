@@ -76,6 +76,11 @@
           ? 'El motor publicó un papel recíproco que esta mesa no nombra.'
           : ''
   );
+  const priorChoices = $derived.by(() => {
+    const w = session.snapshot?.state.waiting_for as { type?: string; prior_choices?: Array<{ player: number; cards: number[] }> } | undefined;
+    if (w?.type !== 'ChooseFromZoneChoice' || !Array.isArray(w.prior_choices)) return [];
+    return w.prior_choices;
+  });
 </script>
 
 {#if prompt}
@@ -92,6 +97,16 @@
     <strong>{source ? `Elegir cartas · ${source}` : 'Elegir cartas'}</strong>
     <p class="hint" data-zone-choice-rule>{rule}</p>
     {#if role}<p class="hint" data-zone-choice-reciprocal>{role}</p>{/if}
+    {#if priorChoices.length > 0}
+      <div class="prior-choices" data-zone-prior-choices>
+        <span class="hint">Elecciones anteriores en esta ronda:</span>
+        {#each priorChoices as entry, pi (`${entry.player}-${pi}`)}
+          <span class="prior-pill">
+            J{entry.player + 1}: {entry.cards.length ? entry.cards.map((cid) => (cid === 0 ? 'Carta oculta' : nameOf(cid))).join(', ') : 'ninguna'}
+          </span>
+        {/each}
+      </div>
+    {/if}
     <ul class="cards">
       {#each prompt.cards as id, index (`${id}-${index}`)}
         {#if id === 0 || objects[String(id)] == null}
@@ -147,7 +162,9 @@
     background: var(--surface-2);
   }
   strong { font-size: .9rem; }
-  .hint { margin: 0; font-size: .78rem; color: var(--ink-2); }
+  .hint { margin: 0; font-size: .78rem; color: var(--ink-muted); }
+  .prior-choices { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+  .prior-pill { font-size: .74rem; padding: .1rem .45rem; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
   .cards { margin: 0; padding: 0; list-style: none; display: grid; gap: .3rem; max-height: 16rem; overflow: auto; }
   .card {
     display: flex;

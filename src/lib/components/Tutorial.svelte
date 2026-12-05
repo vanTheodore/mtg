@@ -85,7 +85,6 @@
 
 <div
   class="app"
-  data-board-style={session.boardStyle}
   data-tutorial-step={view.stepIndex}
   data-actions-applied={snapshot?.actions_applied ?? 0}
   data-viewer={snapshot?.viewer ?? 0}
@@ -95,9 +94,7 @@
   data-active={snapshot?.state.active_player ?? ''}
   data-session-auto-passes={session.autoPasses}
 >
-  {#if session.boardStyle === 'arena'}
-    <ArenaSurface color="white" />
-  {/if}
+  <ArenaSurface color="white" />
   <header class="topbar">
     <div class="brand">
       <span class="mark" aria-hidden="true">M</span>
@@ -330,7 +327,7 @@
   .entry.new dd { color: var(--ink); }
   .muted { color: var(--ink-muted); }
 
-  .board { display: grid; gap: .6rem; min-width: 0; }
+  .board { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; min-width: 0; }
   .turn { margin: 0; font-size: .8rem; color: var(--ink-muted); text-align: center; }
   .waiting-board { background: var(--surface); border: 1px dashed var(--line); border-radius: 14px; padding: 1.2rem; font-size: .85rem; color: var(--ink-muted); text-align: center; margin: 0; }
 

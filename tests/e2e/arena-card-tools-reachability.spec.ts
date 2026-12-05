@@ -55,8 +55,12 @@ test('cada carta de la mano expone su herramienta a un clic real, dentro del scr
         cardIndex,
         port: { top: Math.round(portRect.top), bottom: Math.round(portRect.bottom) },
         button: { top: Math.round(buttonRect.top), bottom: Math.round(buttonRect.bottom) },
-        insideScrollport: buttonRect.top >= portRect.top && buttonRect.bottom <= portRect.bottom
-          && x >= portRect.left && x <= portRect.right,
+        // The fan deliberately overflows vertically; only the packed hand is
+        // a clipping scrollport. In both modes the actual hit test below is
+        // authoritative, including clipping by any ancestor.
+        insideScrollport: !port.classList.contains('scrollable') || (
+          buttonRect.top >= portRect.top && buttonRect.bottom <= portRect.bottom
+          && x >= portRect.left && x <= portRect.right),
         hitsButton: !!hit && (hit === button || button.contains(hit)),
         hitTag: hit?.tagName ?? null,
         // Inspecting a card must never require stealing its own center.
@@ -92,27 +96,17 @@ test.describe('móvil con puntero táctil', () => {
     await page.route('**/api.scryfall.com/**', (route) => route.abort());
     await page.goto('/stress?hand=7&tokens=0&mirror=1');
 
-    // The phone hand is a drawer: its cards are on screen (and touchable)
-    // once the sheet is open, never behind a collapsed scrollport.
-    const trigger = page.locator('.hand-trigger');
-    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    await trigger.tap();
-    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-
-    // UX-HAND: the phone hand is HandSheet; its cards and their "Ampliar"
-    // controls live in the sheet, not in the collapsed inline strip.
-    const first = page.locator('.hand-sheet .sheet-cell').first();
-    await first.scrollIntoViewIfNeeded();
+    // The current hand is inline. A real touch selects the card and reveals
+    // its own tools; no drawer or synthetic click is involved.
+    const first = page.locator('.hand-zone .hand-card').first();
+    const face = first.locator('[data-card-id]').first();
+    await face.scrollIntoViewIfNeeded();
+    await face.tap();
     const inspect = first.getByRole('button', { name: /^Ampliar / });
-    // No hover exists on touch: the control is laid out in flow and always visible.
-    await expect(inspect).toHaveCSS('position', 'static');
-    await expect(inspect).toHaveCSS('opacity', '1');
     await expect(inspect).toBeVisible();
     const box = await inspect.boundingBox();
-    // WCAG 2.2 target size (minimum) is 24×24; Mesa aims at a comfortable
-    // 32px touch target, which the previous 24.8px button did not reach.
-    expect(box!.width).toBeGreaterThanOrEqual(32);
-    expect(box!.height).toBeGreaterThanOrEqual(32);
+    expect(box).not.toBeNull();
+    expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
     const hit = await page.evaluate((rect) => {
       const target = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
       return target?.closest('button')?.getAttribute('aria-label') ?? null;

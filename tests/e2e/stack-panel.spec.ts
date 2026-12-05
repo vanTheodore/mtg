@@ -22,11 +22,11 @@ test('pila vacía compacta conserva a mano decisión, campo y acceso a mano en l
     await open(page, 'priority-empty', width, height);
     const stack = page.locator('section[aria-label="Pila"]');
     await expect(stack).toHaveAttribute('data-empty', 'true');
-    await expect(stack).toBeVisible();
+    await expect(stack).toBeHidden(); // La pila vacía no ocupa espacio en el riel flotante.
     await expect(page.locator('section[aria-label="Decisión pendiente"]')).toBeVisible();
     await expect(page.locator('[data-board-region] section[aria-label^="Tu campo de batalla"]')).toBeVisible();
-    if (width <= 390) await expect(page.getByRole('button', { name: /Mano.*Toca para abrir la mano/ })).toBeVisible();
-    const layout = await page.locator('.layout').evaluate((node) => ({
+    await expect(page.locator('section[aria-label^="Tu mano"]')).toBeVisible();
+    const layout = await page.locator('.app').evaluate((node) => ({
       clientWidth: node.clientWidth,
       scrollWidth: node.scrollWidth,
       stackHeight: node.querySelector('.stack')?.getBoundingClientRect().height ?? 0,

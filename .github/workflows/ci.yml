@@ -469,13 +469,13 @@ jobs:
         run: |
           set -o pipefail
           failed=0
-          # `mesa_phase_up140` and `mesa_phase_up142` are the selections the
+          # `mesa_phase_up140`, `mesa_phase_up142` and `mesa_phase_up143` are the selections the
           # historical-regressions workflow runs against the previous and the
           # current pin. Their modules are not declared by any upstream root, so
           # without these targets a pin bump could leave them uncompiled until
           # the (slower) source workflow reached them; compiling here keeps the
           # mandatory gate honest and the feedback loop short.
-          for target in integration integration_2 integration_3 integration_4 integration_5 mesa_phase_up140 mesa_phase_up142; do
+          for target in integration integration_2 integration_3 integration_4 integration_5 mesa_phase_up140 mesa_phase_up142 mesa_phase_up143; do
             echo "::group::cargo test -p phase-engine --test $target --no-run"
             if ! cargo test --locked -p phase-engine --test "$target" --no-run 2>&1 | tee "/tmp/$target-build.log"; then
               # Keep going: a broken module can be shared by several roots, and
@@ -708,6 +708,19 @@ jobs:
           bun scripts/engine-cache.ts verify --kind wasm-prod --dir static/wasm --require-ci
           bun scripts/engine-cache.ts verify --kind wasm-e2e --dir static/wasm-e2e --require-ci
           bun scripts/engine-cache.ts verify --kind game-scenario-fixtures --dir static/e2e-scenarios --require-ci
+      - name: Smoke test actual production bundle with real engine and UI
+        run: |
+          set -euo pipefail
+          bun run build
+          bun run preview --port 4176 --strictPort > /tmp/mesa-production-preview.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:4176/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4176/ >/dev/null
+          MESA_PRODUCTION_EVIDENCE="$GITHUB_WORKSPACE/evidence/production-smoke" node scripts/production-game-smoke.mjs
       - name: Prepare the fixed baseline worktree
         run: |
           set -euo pipefail

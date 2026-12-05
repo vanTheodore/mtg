@@ -47,7 +47,9 @@ export function selectCardImage(card: ScryfallCard, lookup: CardImageLookup): { 
     if (!face) return null;
     uris = face.image_uris ?? uris;
   }
-  const url = uris?.normal ?? uris?.large ?? uris?.small;
+  const url = lookup.crop === 'art_crop'
+    ? (uris?.art_crop ?? uris?.normal ?? uris?.large ?? uris?.small)
+    : (uris?.normal ?? uris?.large ?? uris?.small);
   return isScryfallImageUrl(url) ? { url, faceName: face?.name ?? card.name } : null;
 }
 
@@ -115,7 +117,9 @@ export class CardImageResolver {
 
   static key(lookup: CardImageLookup): string {
     const identity = lookup.tokenRef?.scryfall_id ?? lookup.oracleId ?? normalize(lookup.name);
-    return JSON.stringify([lookup.kind, identity, normalize(lookup.faceName ?? ''), lookup.faceIndex, lookup.tokenArt ?? null, lookup.language ?? 'en']);
+    const base: unknown[] = [lookup.kind, identity, normalize(lookup.faceName ?? ''), lookup.faceIndex, lookup.tokenArt ?? null, lookup.language ?? 'en'];
+    if (lookup.crop === 'art_crop') base.push('art_crop');
+    return JSON.stringify(base);
   }
 
   resolve(lookup: CardImageLookup, fresh = false): Promise<ImageResult> {

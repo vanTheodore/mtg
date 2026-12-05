@@ -1,0 +1,1088 @@
+{
+  "browser": "153.0.8010.0",
+  "timestamp": "2026-12-05T04:08:46.115Z",
+  "environment": "Vite production preview, synthetic /stress, Scryfall disabled, no engine",
+  "method": "20 trusted Playwright pointer clicks per configuration; event timestamp to second animation frame; renderer-wide CDP deltas; retained pre-existing card nodes; V8 heap without GC, not total memory. No input-delay attribution and not end-to-end game performance.",
+  "results": [
+    {
+      "client": "before",
+      "url": "http://127.0.0.1:4175",
+      "viewport": {
+        "width": 320,
+        "height": 800
+      },
+      "collapsed": {
+        "total": 821,
+        "cards": 50
+      },
+      "expanded": {
+        "total": 1661,
+        "cards": 110
+      },
+      "heapCollapsed": {
+        "usedSize": 5638772,
+        "totalSize": 8982528,
+        "embedderHeapUsedSize": 6416376,
+        "backingStorageSize": 346792
+      },
+      "heapExpanded": {
+        "usedSize": 8286120,
+        "totalSize": 11411456,
+        "embedderHeapUsedSize": 11019400,
+        "backingStorageSize": 347306
+      },
+      "samples": [
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 43.69999999925494,
+          "added": 19,
+          "removed": 19,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 100.08365400000002,
+          "layoutSeconds": 0.006710999999999998,
+          "styleSeconds": 0.010682,
+          "scriptSeconds": 0.021478999999999998
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 33.20000000111759,
+          "added": 1,
+          "removed": 1,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 73.38489800000002,
+          "layoutSeconds": 0.005534999999999998,
+          "styleSeconds": 0.008663999999999998,
+          "scriptSeconds": 0.010730000000000003
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 32.30000000074506,
+          "added": 1,
+          "removed": 1,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 71.36949800000002,
+          "layoutSeconds": 0.0056840000000000016,
+          "styleSeconds": 0.008716999999999996,
+          "scriptSeconds": 0.010036000000000003
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 31,
+          "added": 1,
+          "removed": 1,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 66.16493799999989,
+          "layoutSeconds": 0.005922000000000004,
+          "styleSeconds": 0.008045000000000004,
+          "scriptSeconds": 0.009191000000000005
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 33.79999999888241,
+          "added": 1,
+          "removed": 1,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 65.12642800000003,
+          "layoutSeconds": 0.005060000000000002,
+          "styleSeconds": 0.009236999999999995,
+          "scriptSeconds": 0.007740999999999998
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 31,
+          "added": 1,
+          "removed": 1,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 66.17583599999989,
+          "layoutSeconds": 0.006897,
+          "styleSeconds": 0.009843000000000005,
+          "scriptSeconds": 0.00716
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 35.90000000037253,
+          "added": 3,
+          "removed": 3,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 63.100512999999864,
+          "layoutSeconds": 0.0061270000000000074,
+          "styleSeconds": 0.009156999999999998,
+          "scriptSeconds": 0.007469000000000003
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 34.90000000037253,
+          "added": 1,
+          "removed": 1,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 71.31812300000001,
+          "layoutSeconds": 0.005913000000000002,
+          "styleSeconds": 0.008480000000000001,
+          "scriptSeconds": 0.01206199999999999
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 37,
+          "added": 3,
+          "removed": 3,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 69.82380899999998,
+          "layoutSeconds": 0.0049939999999999984,
+          "styleSeconds": 0.007765999999999995,
+          "scriptSeconds": 0.006699999999999998
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 33.5,
+          "added": 3,
+          "removed": 3,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 67.524629,
+          "layoutSeconds": 0.005806000000000006,
+          "styleSeconds": 0.008465,
+          "scriptSeconds": 0.005162
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 34.90000000037253,
+          "added": 1,
+          "removed": 1,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 66.79820100000029,
+          "layoutSeconds": 0.005348999999999993,
+          "styleSeconds": 0.007620999999999989,
+          "scriptSeconds": 0.0048860000000000015
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 31.09999999962747,
+          "added": 3,
+          "removed": 3,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 66.91544199999998,
+          "layoutSeconds": 0.005400000000000002,
+          "styleSeconds": 0.007565999999999989,
+          "scriptSeconds": 0.004910999999999999
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 30.699999999254942,
+          "added": 3,
+          "removed": 3,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 59.610135999999784,
+          "layoutSeconds": 0.004706000000000002,
+          "styleSeconds": 0.007478000000000012,
+          "scriptSeconds": 0.0047860000000000125
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 31.399999998509884,
+          "added": 3,
+          "removed": 3,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 60.05507299999999,
+          "layoutSeconds": 0.005033999999999997,
+          "styleSeconds": 0.007949999999999985,
+          "scriptSeconds": 0.005551
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 31.59999999962747,
+          "added": 3,
+          "removed": 3,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 65.18307199999981,
+          "layoutSeconds": 0.005509,
+          "styleSeconds": 0.007280999999999982,
+          "scriptSeconds": 0.00578999999999999
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 30.800000000745058,
+          "added": 3,
+          "removed": 3,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 61.09516699999995,
+          "layoutSeconds": 0.004700999999999997,
+          "styleSeconds": 0.007574999999999998,
+          "scriptSeconds": 0.005509999999999987
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 30.09999999962747,
+          "added": 1,
+          "removed": 1,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 75.313623,
+          "layoutSeconds": 0.005861000000000005,
+          "styleSeconds": 0.007978999999999986,
+          "scriptSeconds": 0.007352999999999998
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 30.800000000745058,
+          "added": 3,
+          "removed": 3,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 63.282874999999876,
+          "layoutSeconds": 0.005316999999999988,
+          "styleSeconds": 0.00792699999999999,
+          "scriptSeconds": 0.005147999999999986
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 26.59999999962747,
+          "added": 3,
+          "removed": 3,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 64.37287199999992,
+          "layoutSeconds": 0.003804000000000002,
+          "styleSeconds": 0.005137000000000003,
+          "scriptSeconds": 0.005251000000000006
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 28.5,
+          "added": 3,
+          "removed": 3,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 61.244361000000026,
+          "layoutSeconds": 0.004142000000000007,
+          "styleSeconds": 0.006502000000000008,
+          "scriptSeconds": 0.005360999999999977
+        }
+      ]
+    },
+    {
+      "client": "before",
+      "url": "http://127.0.0.1:4175",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "collapsed": {
+        "total": 825,
+        "cards": 50
+      },
+      "expanded": {
+        "total": 1665,
+        "cards": 110
+      },
+      "heapCollapsed": {
+        "usedSize": 5601632,
+        "totalSize": 9768960,
+        "embedderHeapUsedSize": 6841832,
+        "backingStorageSize": 347524
+      },
+      "heapExpanded": {
+        "usedSize": 8319352,
+        "totalSize": 11673600,
+        "embedderHeapUsedSize": 10889888,
+        "backingStorageSize": 348088
+      },
+      "samples": [
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 42.5,
+          "added": 1,
+          "removed": 1,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 71.64781099999982,
+          "layoutSeconds": 0.0052879999999999976,
+          "styleSeconds": 0.010312,
+          "scriptSeconds": 0.019707
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 35.40000000037253,
+          "added": 1,
+          "removed": 1,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 64.85473400000001,
+          "layoutSeconds": 0.0049479999999999975,
+          "styleSeconds": 0.007731999999999999,
+          "scriptSeconds": 0.011138000000000002
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 36.30000000074506,
+          "added": 1,
+          "removed": 1,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 65.36919500000022,
+          "layoutSeconds": 0.004408999999999996,
+          "styleSeconds": 0.008959999999999996,
+          "scriptSeconds": 0.012597999999999998
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 34.19999999925494,
+          "added": 1,
+          "removed": 1,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 64.57840600000009,
+          "layoutSeconds": 0.005290999999999997,
+          "styleSeconds": 0.008229999999999994,
+          "scriptSeconds": 0.008714
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 31.300000000745058,
+          "added": 1,
+          "removed": 1,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 64.64273100000037,
+          "layoutSeconds": 0.005081999999999996,
+          "styleSeconds": 0.008358000000000004,
+          "scriptSeconds": 0.006518999999999997
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 35.59999999962747,
+          "added": 1,
+          "removed": 1,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 71.62386999999944,
+          "layoutSeconds": 0.005713999999999997,
+          "styleSeconds": 0.009537000000000004,
+          "scriptSeconds": 0.008575
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 33.09999999962747,
+          "added": 1,
+          "removed": 1,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 61.863610000000335,
+          "layoutSeconds": 0.004814000000000006,
+          "styleSeconds": 0.007181999999999994,
+          "scriptSeconds": 0.010478000000000001
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 38.59999999962747,
+          "added": 1,
+          "removed": 1,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 80.57552000000032,
+          "layoutSeconds": 0.004919000000000007,
+          "styleSeconds": 0.008221000000000006,
+          "scriptSeconds": 0.012874999999999998
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 32.399999998509884,
+          "added": 1,
+          "removed": 1,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 66.31955999999991,
+          "layoutSeconds": 0.0046640000000000015,
+          "styleSeconds": 0.007822999999999997,
+          "scriptSeconds": 0.007315999999999989
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 38.899999998509884,
+          "added": 3,
+          "removed": 3,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 67.58443400000033,
+          "layoutSeconds": 0.004792000000000005,
+          "styleSeconds": 0.006939000000000001,
+          "scriptSeconds": 0.005225000000000007
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 43.5,
+          "added": 3,
+          "removed": 3,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 73.54892299999938,
+          "layoutSeconds": 0.004802000000000001,
+          "styleSeconds": 0.0066859999999999975,
+          "scriptSeconds": 0.005154999999999993
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 40.30000000074506,
+          "added": 3,
+          "removed": 3,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 71.03807999999935,
+          "layoutSeconds": 0.004850999999999994,
+          "styleSeconds": 0.007046999999999998,
+          "scriptSeconds": 0.004959000000000019
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 40.40000000037253,
+          "added": 3,
+          "removed": 3,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 75.43030400000043,
+          "layoutSeconds": 0.004764000000000004,
+          "styleSeconds": 0.006824999999999998,
+          "scriptSeconds": 0.005231000000000013
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 42.30000000074506,
+          "added": 3,
+          "removed": 3,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 82.8597979999995,
+          "layoutSeconds": 0.004974000000000006,
+          "styleSeconds": 0.010491,
+          "scriptSeconds": 0.005729000000000012
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 32,
+          "added": 1,
+          "removed": 1,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 66.49981200000002,
+          "layoutSeconds": 0.004533999999999996,
+          "styleSeconds": 0.006841000000000014,
+          "scriptSeconds": 0.005635000000000001
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 31.700000001117587,
+          "added": 1,
+          "removed": 1,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 66.92164599999978,
+          "layoutSeconds": 0.005255999999999997,
+          "styleSeconds": 0.007868000000000014,
+          "scriptSeconds": 0.005889000000000005
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 33.5,
+          "added": 1,
+          "removed": 1,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 70.85231600000043,
+          "layoutSeconds": 0.005530000000000007,
+          "styleSeconds": 0.007581000000000004,
+          "scriptSeconds": 0.006375999999999993
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 38.09999999962747,
+          "added": 1,
+          "removed": 1,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 78.71400300000005,
+          "layoutSeconds": 0.005020999999999998,
+          "styleSeconds": 0.00731699999999999,
+          "scriptSeconds": 0.004926000000000014
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 37,
+          "added": 3,
+          "removed": 3,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 64.87963600000057,
+          "layoutSeconds": 0.0035639999999999977,
+          "styleSeconds": 0.005338999999999983,
+          "scriptSeconds": 0.005083000000000004
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 39.40000000037253,
+          "added": 3,
+          "removed": 3,
+          "retainedCardElements": 50,
+          "previousCardElements": 50,
+          "driverElapsedMs": 69.89218600000004,
+          "layoutSeconds": 0.00428400000000001,
+          "styleSeconds": 0.009022000000000002,
+          "scriptSeconds": 0.005074999999999996
+        }
+      ]
+    },
+    {
+      "client": "after",
+      "url": "http://127.0.0.1:4176",
+      "viewport": {
+        "width": 320,
+        "height": 800
+      },
+      "collapsed": {
+        "total": 1000,
+        "cards": 52
+      },
+      "expanded": {
+        "total": 1839,
+        "cards": 111
+      },
+      "heapCollapsed": {
+        "usedSize": 6696924,
+        "totalSize": 10817536,
+        "embedderHeapUsedSize": 9892008,
+        "backingStorageSize": 357572
+      },
+      "heapExpanded": {
+        "usedSize": 9754840,
+        "totalSize": 17965056,
+        "embedderHeapUsedSize": 15684768,
+        "backingStorageSize": 358140
+      },
+      "samples": [
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 52.80000000074506,
+          "added": 73,
+          "removed": 19,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 83.56471800000054,
+          "layoutSeconds": 0.007443999999999999,
+          "styleSeconds": 0.007781000000000003,
+          "scriptSeconds": 0.030323
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 43.70000000111759,
+          "added": 203,
+          "removed": 27,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 92.01935599999979,
+          "layoutSeconds": 0.010803999999999994,
+          "styleSeconds": 0.0064680000000000015,
+          "scriptSeconds": 0.017257999999999996
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 42.80000000074506,
+          "added": 199,
+          "removed": 27,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 77.21454699999958,
+          "layoutSeconds": 0.010882000000000003,
+          "styleSeconds": 0.006516000000000001,
+          "scriptSeconds": 0.014537999999999995
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 54.5,
+          "added": 199,
+          "removed": 27,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 100.29987700000038,
+          "layoutSeconds": 0.010329000000000005,
+          "styleSeconds": 0.007271,
+          "scriptSeconds": 0.0266
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 42.90000000037253,
+          "added": 201,
+          "removed": 28,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 107.05817200000001,
+          "layoutSeconds": 0.010515999999999998,
+          "styleSeconds": 0.006220000000000003,
+          "scriptSeconds": 0.017943000000000014
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 65.59999999962747,
+          "added": 199,
+          "removed": 27,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 94.04976199999965,
+          "layoutSeconds": 0.01719799999999999,
+          "styleSeconds": 0.010470000000000007,
+          "scriptSeconds": 0.019836999999999994
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 47.40000000037253,
+          "added": 199,
+          "removed": 27,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 90.2349090000007,
+          "layoutSeconds": 0.008737000000000009,
+          "styleSeconds": 0.006048999999999999,
+          "scriptSeconds": 0.021605000000000013
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 36.40000000037253,
+          "added": 201,
+          "removed": 28,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 101.03676499999983,
+          "layoutSeconds": 0.008372000000000004,
+          "styleSeconds": 0.005849999999999994,
+          "scriptSeconds": 0.013349
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 44.100000001490116,
+          "added": 201,
+          "removed": 28,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 94.67407300000013,
+          "layoutSeconds": 0.009233000000000005,
+          "styleSeconds": 0.006332000000000004,
+          "scriptSeconds": 0.014356000000000008
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 36.5,
+          "added": 199,
+          "removed": 27,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 67.2608710000004,
+          "layoutSeconds": 0.009403999999999996,
+          "styleSeconds": 0.005651000000000003,
+          "scriptSeconds": 0.011895000000000017
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 39.40000000037253,
+          "added": 201,
+          "removed": 28,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 108.36087199999929,
+          "layoutSeconds": 0.010293999999999998,
+          "styleSeconds": 0.006766999999999995,
+          "scriptSeconds": 0.01527400000000001
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 36.600000001490116,
+          "added": 199,
+          "removed": 27,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 77.77798099999927,
+          "layoutSeconds": 0.010664000000000007,
+          "styleSeconds": 0.0061420000000000086,
+          "scriptSeconds": 0.009367000000000014
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 38.40000000037253,
+          "added": 199,
+          "removed": 27,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 87.2302380000001,
+          "layoutSeconds": 0.01102499999999998,
+          "styleSeconds": 0.007011000000000017,
+          "scriptSeconds": 0.010359000000000007
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 36.5,
+          "added": 201,
+          "removed": 28,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 106.55225900000005,
+          "layoutSeconds": 0.011400999999999994,
+          "styleSeconds": 0.006598999999999994,
+          "scriptSeconds": 0.011172000000000015
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 49.40000000037253,
+          "added": 199,
+          "removed": 27,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 110.0178450000003,
+          "layoutSeconds": 0.015875,
+          "styleSeconds": 0.009888999999999981,
+          "scriptSeconds": 0.011671000000000042
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 39.100000001490116,
+          "added": 199,
+          "removed": 27,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 81.06460800000059,
+          "layoutSeconds": 0.011004000000000014,
+          "styleSeconds": 0.007708999999999994,
+          "scriptSeconds": 0.009965999999999975
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 33.20000000111759,
+          "added": 199,
+          "removed": 27,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 71.33761400000003,
+          "layoutSeconds": 0.007941000000000004,
+          "styleSeconds": 0.005612000000000006,
+          "scriptSeconds": 0.009960999999999998
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 33.20000000111759,
+          "added": 201,
+          "removed": 28,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 97.8063140000013,
+          "layoutSeconds": 0.00845399999999999,
+          "styleSeconds": 0.005841000000000013,
+          "scriptSeconds": 0.010463999999999973
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 35.5,
+          "added": 201,
+          "removed": 28,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 83.5818960000015,
+          "layoutSeconds": 0.010473999999999983,
+          "styleSeconds": 0.006311000000000011,
+          "scriptSeconds": 0.009664000000000006
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 35.5,
+          "added": 199,
+          "removed": 27,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 81.7935010000001,
+          "layoutSeconds": 0.009045000000000025,
+          "styleSeconds": 0.0062379999999999936,
+          "scriptSeconds": 0.009884000000000004
+        }
+      ]
+    },
+    {
+      "client": "after",
+      "url": "http://127.0.0.1:4176",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "collapsed": {
+        "total": 1000,
+        "cards": 52
+      },
+      "expanded": {
+        "total": 1961,
+        "cards": 111
+      },
+      "heapCollapsed": {
+        "usedSize": 6750208,
+        "totalSize": 10555392,
+        "embedderHeapUsedSize": 11680448,
+        "backingStorageSize": 357598
+      },
+      "heapExpanded": {
+        "usedSize": 9985856,
+        "totalSize": 18227200,
+        "embedderHeapUsedSize": 19857280,
+        "backingStorageSize": 358158
+      },
+      "samples": [
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 54.59999999962747,
+          "added": 95,
+          "removed": 25,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 170.95611800000006,
+          "layoutSeconds": 0.013928999999999997,
+          "styleSeconds": 0.010082,
+          "scriptSeconds": 0.034806
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 69.5,
+          "added": 201,
+          "removed": 28,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 119.41092500000013,
+          "layoutSeconds": 0.018374,
+          "styleSeconds": 0.010076000000000002,
+          "scriptSeconds": 0.027690000000000006
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 40.5,
+          "added": 199,
+          "removed": 27,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 70.77633900000001,
+          "layoutSeconds": 0.009839,
+          "styleSeconds": 0.0053389999999999965,
+          "scriptSeconds": 0.01464299999999999
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 48.80000000074506,
+          "added": 201,
+          "removed": 28,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 86.79604300000028,
+          "layoutSeconds": 0.012278999999999998,
+          "styleSeconds": 0.007094000000000003,
+          "scriptSeconds": 0.019043000000000004
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 75.40000000037253,
+          "added": 199,
+          "removed": 27,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 112.38623600000028,
+          "layoutSeconds": 0.014740000000000003,
+          "styleSeconds": 0.010924000000000003,
+          "scriptSeconds": 0.037616999999999984
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 42.40000000037253,
+          "added": 201,
+          "removed": 28,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 127.72285499999998,
+          "layoutSeconds": 0.013755000000000003,
+          "styleSeconds": 0.006483000000000003,
+          "scriptSeconds": 0.013302000000000008
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 52.5,
+          "added": 199,
+          "removed": 27,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 105.79780000000028,
+          "layoutSeconds": 0.011310000000000014,
+          "styleSeconds": 0.006919999999999996,
+          "scriptSeconds": 0.02391199999999999
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 39.100000001490116,
+          "added": 199,
+          "removed": 27,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 62.90041799999926,
+          "layoutSeconds": 0.008153000000000021,
+          "styleSeconds": 0.005438999999999999,
+          "scriptSeconds": 0.01383899999999999
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 38.5,
+          "added": 199,
+          "removed": 27,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 68.0921470000012,
+          "layoutSeconds": 0.010265999999999997,
+          "styleSeconds": 0.005270999999999998,
+          "scriptSeconds": 0.012678000000000023
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 36.20000000111759,
+          "added": 201,
+          "removed": 28,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 83.10218499999974,
+          "layoutSeconds": 0.009013999999999994,
+          "styleSeconds": 0.005142999999999981,
+          "scriptSeconds": 0.011978999999999962
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 34.90000000037253,
+          "added": 199,
+          "removed": 27,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 86.39359499999955,
+          "layoutSeconds": 0.009468000000000004,
+          "styleSeconds": 0.005103000000000024,
+          "scriptSeconds": 0.011439000000000032
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 41.90000000037253,
+          "added": 199,
+          "removed": 27,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 75.20608700000048,
+          "layoutSeconds": 0.008650000000000019,
+          "styleSeconds": 0.005719999999999975,
+          "scriptSeconds": 0.015959
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 47.79999999888241,
+          "added": 201,
+          "removed": 28,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 104.46370399999978,
+          "layoutSeconds": 0.01669699999999999,
+          "styleSeconds": 0.007508000000000015,
+          "scriptSeconds": 0.010426999999999964
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 36.09999999962747,
+          "added": 199,
+          "removed": 27,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 76.44421300000067,
+          "layoutSeconds": 0.009303000000000006,
+          "styleSeconds": 0.005438999999999999,
+          "scriptSeconds": 0.011346999999999996
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 37.69999999925494,
+          "added": 199,
+          "removed": 27,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 89.69461199999932,
+          "layoutSeconds": 0.010893000000000014,
+          "styleSeconds": 0.005972000000000005,
+          "scriptSeconds": 0.010504000000000013
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 35.20000000111759,
+          "added": 201,
+          "removed": 28,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 87.47806400000081,
+          "layoutSeconds": 0.009060999999999986,
+          "styleSeconds": 0.005230000000000012,
+          "scriptSeconds": 0.011864999999999959
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 33.20000000111759,
+          "added": 199,
+          "removed": 27,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 77.02232700000059,
+          "layoutSeconds": 0.008778999999999981,
+          "styleSeconds": 0.004633999999999999,
+          "scriptSeconds": 0.010548000000000002
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 32.100000001490116,
+          "added": 199,
+          "removed": 27,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 71.03323700000146,
+          "layoutSeconds": 0.00904499999999997,
+          "styleSeconds": 0.004941000000000001,
+          "scriptSeconds": 0.008942000000000005
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 34.09999999962747,
+          "added": 199,
+          "removed": 27,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 78.93957699999919,
+          "layoutSeconds": 0.009353,
+          "styleSeconds": 0.005017999999999995,
+          "scriptSeconds": 0.00939000000000001
+        },
+        {
+          "trusted": true,
+          "clickToSecondFrameMs": 35.30000000074506,
+          "added": 199,
+          "removed": 27,
+          "retainedCardElements": 52,
+          "previousCardElements": 52,
+          "driverElapsedMs": 76.26958000000013,
+          "layoutSeconds": 0.00895600000000002,
+          "styleSeconds": 0.005183999999999994,
+          "scriptSeconds": 0.01133500000000004
+        }
+      ]
+    }
+  ]
+}

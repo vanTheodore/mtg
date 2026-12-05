@@ -1,0 +1,38 @@
+name: Recover Phase reference captures
+on:
+  push:
+    branches: [arena/287b719b-mtg]
+    paths: [.github/workflows/phase-capture-recovery.yml]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: arena/287b719b-mtg
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-original-observations
+          run-id: 47475179876
+          github-token: ${{ github.token }}
+          path: /tmp/phase-capture-recovery
+      - name: Publish unmodified reference images and provenance on this PR branch
+        run: |
+          set -euo pipefail
+          dest=docs/evidence/phase-experience/original-reference
+          mkdir -p "$dest"
+          for name in phase-1920x1080.png phase-1024x768.png phase-390x844.png manifest.json phase-commit.txt wasm-sha256.txt; do
+            file=$(find /tmp/phase-capture-recovery -type f -name "$name" -print -quit)
+            test -n "$file"
+            cp "$file" "$dest/$name"
+          done
+          git add "$dest"
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Publish unmodified Phase reference observations'
+            git push origin HEAD:arena/287b719b-mtg
+          fi

@@ -9,12 +9,19 @@ export class EngineClient {
 
   private ensure(): Worker {
     if (this.worker) return this.worker;
-    const workerUrl = new URL('./engine.worker.ts', import.meta.url);
-    const scenario = import.meta.env.DEV
-      ? new URLSearchParams(location.search).get('e2e-scenario')
-      : null;
-    if (scenario) workerUrl.searchParams.set('e2e-scenario', scenario);
-    this.worker = new Worker(workerUrl, { type: 'module' });
+    if (import.meta.env.DEV) {
+      // Development scenarios select a separate WASM and pass the fixture ID
+      // to the worker. This branch is removed from the production bundle.
+      const workerUrl = new URL('./engine.worker.ts', import.meta.url);
+      const scenario = new URLSearchParams(location.search).get('e2e-scenario');
+      if (scenario) workerUrl.searchParams.set('e2e-scenario', scenario);
+      this.worker = new Worker(workerUrl, { type: 'module' });
+    } else {
+      // Vite recognizes only this direct Worker(new URL(...)) form as a worker
+      // entry point. A URL constructed separately copies raw TS as an asset and
+      // makes the production game fail before the first decision.
+      this.worker = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' });
+    }
     this.worker.addEventListener('message', (event: MessageEvent<WorkerResponse>) => {
       const { id, reply, error, metrics } = event.data;
       const entry = this.pending.get(id);

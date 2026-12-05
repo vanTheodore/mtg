@@ -5,12 +5,24 @@
   import { combatRole as roleLabel, keywordLabel, permanentStates } from '#lib/game/interaction.ts';
   import { impressions } from '#lib/game/impressions.svelte.ts';
   import { session } from '#lib/game/session.svelte.ts';
+  import ManaCost from './ManaCost.svelte';
+  import {
+    extractCounterBadges,
+    extractKeywordBadges,
+    formatGameMagnitude,
+    resolveFramePalette
+  } from '#lib/ui/card-frame.ts';
+  import { hoverPreview } from '#lib/ui/hover-preview.svelte.ts';
 
   let {
     object,
     meta,
     selected = false,
     compact = false,
+    variant = 'full',
+    playable = false,
+    chosenTarget = false,
+    disablePreview = false,
     onselect,
     oninspect,
     combat,
@@ -26,6 +38,11 @@
     meta?: CardMeta;
     selected?: boolean;
     compact?: boolean;
+    /** `'tile'` renders Phase's compact 4:3 battlefield ArtCropCard; `'full'` renders 5:7 full card. */
+    variant?: 'tile' | 'full';
+    playable?: boolean;
+    chosenTarget?: boolean;
+    disablePreview?: boolean;
     onselect?: (id: number) => void;
     oninspect?: (id: number) => void;
     combat?: string;
@@ -35,12 +52,26 @@
     selectLabel?: string;
     attackOptions?: number;
     blockOptions?: number;
-    /** The tutorial points at this card: it gets a ring and a written cue. */
     highlight?: boolean;
   } = $props();
+
   const hidden = $derived(isHidden(object));
-  // Published Spanish rules text when one exists for this exact card name; the
-  // engine's English text (or none) is always the fallback.
+  const palette = $derived(resolveFramePalette(object, meta));
+  const counterBadges = $derived(extractCounterBadges(object));
+  const keywordBadges = $derived(extractKeywordBadges(object));
+  const isCreature = $derived(Boolean(object.card_types?.core_types?.includes('Creature') || meta?.card_type?.core_types?.includes('Creature')));
+  const hasStats = $derived(object.power != null && object.toughness != null);
+  const damageMarked = $derived(typeof object.damage_marked === 'number' ? object.damage_marked : 0);
+  const ptTone = $derived.by((): 'buff' | 'damaged' | 'normal' => {
+    if (!hasStats) return 'normal';
+    if (damageMarked > 0) return 'damaged';
+    const baseP = object.base_power ?? meta?.power;
+    const baseT = object.base_toughness ?? meta?.toughness;
+    if (typeof baseP === 'number' && typeof object.power === 'number' && object.power > baseP) return 'buff';
+    if (typeof baseT === 'number' && typeof object.toughness === 'number' && object.toughness > baseT) return 'buff';
+    return 'normal';
+  });
+
   const rulesText = $derived(
     impressions.lookup.text(object.name)
       ?? object.oracle_text ?? object.token_rules_text ?? meta?.oracle_text ?? ''
@@ -48,32 +79,33 @@
   const rulesLang = $derived(impressions.lookup.text(object.name) ? 'es' : 'en');
   const rulesDescriptionId = $props.id();
   const states = $derived([...permanentStates(object, combat), ...(copy ? ['Copia'] : []), ...keywords.map(keywordLabel)]);
-  /**
-   * UX-TARGETING 1.0 · a card that answers something right now says WHAT it
-   * answers — inside its own content, never as an `aria-label`.
-   *
-   * The face is the label (name, cost, type, P/T, badges). An `aria-label` that
-   * only repeated the name plus the action would not contain that visible text
-   * and would trip axe `label-content-name-mismatch`, so the action is appended
-   * as hidden text and becomes part of the name the content already builds.
-   */
   const actionHint = $derived(!hidden && selectLabel ? selectLabel : null);
-  // The printed face itself supplies the accessible name. It stays in sync
-  // as illustrations and statuses change; hidden cards retain their own safe
-  // explicit label without exposing unknown faces.
+
   const lookup = $derived.by(() => {
     const base = cardImageLookup(object);
-    if (hidden || base.kind === 'token') return base;
-    return { ...base, oracleId: base.oracleId ?? meta?.oracle_id ?? undefined, faceName: base.faceName ?? meta?.name, language: session.cardImageLanguage };
+    if (hidden) return base;
+    const crop = variant === 'tile' ? ('art_crop' as const) : ('normal' as const);
+    if (base.kind === 'token') return { ...base, crop };
+    return {
+      ...base,
+      crop,
+      oracleId: base.oracleId ?? meta?.oracle_id ?? undefined,
+      faceName: base.faceName ?? meta?.name,
+      language: session.cardImageLanguage
+    };
   });
+
   let imageUrl = $state<string | null>(null);
   let imageState = $state<'resolving' | 'loading-art' | 'ready' | 'error' | 'hidden'>('resolving');
   let failureReason = $state<ImageFailureReason | null>(null);
   let retryToken = $state(0);
   const failureLabels: Record<ImageFailureReason, string> = {
-    'no-identity': 'Sin identificador de imagen', 'not-found': 'Imagen no disponible',
-    network: 'Sin conexión con el servicio de imágenes', 'rate-limit': 'Límite de imágenes; reintenta más tarde',
-    server: 'Servicio de imágenes no disponible', 'invalid-response': 'Respuesta de imagen no válida',
+    'no-identity': 'Sin identificador de imagen',
+    'not-found': 'Imagen no disponible',
+    network: 'Sin conexión con el servicio de imágenes',
+    'rate-limit': 'Límite de imágenes; reintenta más tarde',
+    server: 'Servicio de imágenes no disponible',
+    'invalid-response': 'Respuesta de imagen no válida',
     'image-download': 'No se pudo cargar la ilustración'
   };
 
@@ -104,14 +136,36 @@
     }
   }
 
+  function handlePointerEnter(e: PointerEvent) {
+    if (disablePreview || hidden || e.pointerType === 'touch') return;
+    hoverPreview.show(object, meta, e.clientX);
+  }
+
+  function handlePointerLeave() {
+    if (disablePreview) return;
+    hoverPreview.hide(object.id);
+  }
 </script>
 
-<div class="card-shell" class:compact>
+<div
+  class="card-shell"
+  class:compact
+  class:tile-shell={variant === 'tile'}
+  class:has-error={imageState === 'error'}
+  style:--frame-border={palette.border}
+  style:--frame-head={palette.headerBg}
+  style:--frame-body={palette.bodyBg}
+  style:--frame-accent={palette.accent}
+>
   <div
     class="card"
+    class:tile={variant === 'tile'}
     class:selected
+    class:playable
+    class:chosen-target={chosenTarget}
     class:tapped={object.tapped}
     class:targetable
+    class:sick={Boolean(object.has_summoning_sickness && isCreature && object.zone === 'Battlefield')}
     data-combat-role={combat ?? 'none'}
     data-targetable={String(targetable)}
     data-attack-options={attackOptions}
@@ -130,278 +184,611 @@
     onclick={() => onselect?.(object.id)}
     ondblclick={() => oninspect?.(object.id)}
     onkeydown={handleKey}
+    onpointerenter={handlePointerEnter}
+    onpointerleave={handlePointerLeave}
   >
     {#if hidden}
       <div class="back" aria-hidden="true">
-        <span class="back-mark">M</span>
-        <span class="back-text">Carta oculta</span>
+        <span class="back-crest">✦</span>
+      </div>
+    {:else if variant === 'tile'}
+      <div class="tile-frame fallback">
+        <div class="tile-art fallback-art">
+          {#if imageUrl}
+            <img
+              src={imageUrl}
+              alt={object.name}
+              loading="lazy"
+              decoding="async"
+              class:loaded={imageState === 'ready'}
+              onload={() => { imageState = 'ready'; }}
+              onerror={() => { imageState = 'error'; failureReason = 'image-download'; imageUrl = null; }}
+            />
+          {/if}
+          <div class="tile-fallback" class:covered={imageState === 'ready'} aria-hidden={imageState === 'ready'}>
+            <span class="tile-type">{typeLine(object, meta)}</span>
+            {#if imageState === 'error' && failureReason}
+              <span class="tile-art-note">{failureLabels[failureReason]}</span>
+            {/if}
+          </div>
+          <div class="tile-title-bar">
+            <span class="fallback-name tile-name">{object.name || meta?.name || 'Carta'}</span>
+          </div>
+        </div>
+
+        {#if counterBadges.length > 0 || copy}
+          <div class="counter-stack" aria-hidden="true">
+            {#if copy}<span class="counter-pill neutral">Copia</span>{/if}
+            {#each counterBadges as c (c.key)}
+              <span class={`counter-pill ${c.tone}`}>{c.label}</span>
+            {/each}
+          </div>
+        {/if}
+
+        {#if keywordBadges.length > 0}
+          <div class="keyword-strip" aria-hidden="true">
+            {#each keywordBadges as kw (kw.key)}
+              <span class="kw-chip" title={kw.label}>{kw.glyph}</span>
+            {/each}
+          </div>
+        {/if}
+
+        {#if damageMarked > 0}
+          <span class="damage-badge" title={`Daño marcado: ${damageMarked}`}>−{damageMarked}</span>
+        {/if}
+
+        {#if typeof object.loyalty === 'number' || typeof object.loyalty === 'string'}
+          <span class="loyalty-box" title={`Lealtad ${object.loyalty}`}>✦ {formatGameMagnitude(object.loyalty)}</span>
+        {/if}
+
+        {#if hasStats}
+          <span class={`pt-box ${ptTone}`}>
+            {formatGameMagnitude(object.power)}/{formatGameMagnitude(object.toughness)}
+          </span>
+        {/if}
+
+        {#if states.length}
+          <span class="sr-only">{states.join(', ')}</span>
+        {/if}
       </div>
     {:else}
       {#if imageUrl}
         <img
+          class="full-scan"
           src={imageUrl}
           alt={object.name}
           loading="lazy"
           decoding="async"
           class:loaded={imageState === 'ready'}
-          class:tapped-img={object.tapped}
           onload={() => { imageState = 'ready'; }}
           onerror={() => { imageState = 'error'; failureReason = 'image-download'; imageUrl = null; }}
         />
       {/if}
-      <div class="fallback" aria-hidden={imageState === 'ready'}>
+      <div class="fallback" class:covered={imageState === 'ready'} aria-hidden={imageState === 'ready'}>
         <div class="fallback-head">
           <span class="fallback-name">{object.name || meta?.name || 'Carta'}</span>
-          <span class="fallback-cost">{manaText(object.mana_cost ?? meta?.mana_cost)}</span>
+          <span class="fallback-cost">
+            {#if object.mana_cost ?? meta?.mana_cost}
+              <ManaCost cost={object.mana_cost ?? meta?.mana_cost} size="small" />
+            {:else}
+              {manaText(object.mana_cost ?? meta?.mana_cost)}
+            {/if}
+          </span>
         </div>
         <div class="fallback-type">{typeLine(object, meta)}</div>
         <div class="fallback-art">
+          <span class="art-emblem" aria-hidden="true">✦</span>
           {#if imageState === 'error' && failureReason}
-            <!-- The note lives in the empty art box: on the card face it was one
-                 more cramped line pushing the rules text out (see
-                 docs/screenshots/cartas-1440.png in 0.5.1). -->
             <span class="art-status">{failureLabels[failureReason]}</span>
           {:else if imageState === 'resolving' || imageState === 'loading-art'}
-            <span class="spinner"></span><span class="art-status">Buscando ilustración…</span>
+            <span class="art-status">Cargando arte…</span>
           {/if}
         </div>
-        <p class="fallback-text" lang={rulesLang}>{rulesText}</p>
-        {#if object.power != null && object.toughness != null}
-          <span class="fallback-pt">{object.power}/{object.toughness}</span>
+        <p class="fallback-text" lang={rulesLang} aria-hidden="true">{rulesText}</p>
+        {#if hasStats}
+          <span class={`fallback-pt ${ptTone}`}>
+            {formatGameMagnitude(object.power)}/{formatGameMagnitude(object.toughness)}
+          </span>
+        {:else if typeof object.loyalty === 'number' || typeof object.loyalty === 'string'}
+          <span class="fallback-pt normal">✦ {formatGameMagnitude(object.loyalty)}</span>
         {/if}
       </div>
+
+      {#if imageState === 'ready' && (counterBadges.length > 0 || (hasStats && ptTone !== 'normal'))}
+        <div class="scan-overlays" aria-hidden="true">
+          {#if counterBadges.length > 0}
+            <div class="counter-stack">
+              {#each counterBadges as c (c.key)}
+                <span class={`counter-pill ${c.tone}`}>{c.label}</span>
+              {/each}
+            </div>
+          {/if}
+          {#if hasStats && ptTone !== 'normal'}
+            <span class={`pt-box ${ptTone}`}>
+              {formatGameMagnitude(object.power)}/{formatGameMagnitude(object.toughness)}
+            </span>
+          {/if}
+        </div>
+      {/if}
+
+      {#if states.length}
+        <span class="sr-only">{states.join(', ')}</span>
+      {/if}
     {/if}
-    {#if !hidden && states.length}
-      <div class="status-strip">
-        {#each states as state (state)}<span class="badge" class:combat-badge={state === 'Atacando' || state === 'Bloqueando'}>{state}</span>{/each}
-      </div>
-    {/if}
+
     {#if actionHint}<span class="action-hint">{actionHint}</span>{/if}
   </div>
+
   {#if !hidden && rulesText}
-    <!-- Outside the button: the name follows visible compact fields while
-         the complete rules stay available as an accessible description. -->
     <span id={rulesDescriptionId} class="rules-description">{rulesText}</span>
   {/if}
-  {#if !hidden}
-    <!--
-      The contextual tools live INSIDE the card box, anchored to its top-right
-      corner. Two measured reasons (Chromium 1440×900, docs/ARENA-HAND-OVERFLOW-DIAGNOSTIC.md):
-      a toolbar placed under the card added a full row of height to every
-      permanent, and inside the hand's horizontal scrollport that row fell
-      below the viewport (`hitTag: null` at y≈916 of 900). Anchoring it to the
-      face keeps it inside the scrollport and out of the layout flow, while a
-      click on the card's center still reaches the card itself.
-    -->
+
+  {#if !hidden && (oninspect || imageState === 'error')}
     <div class="card-tools">
-      <button class="inspect" type="button" aria-label={`Ampliar ${object.name}`} onclick={() => oninspect?.(object.id)}>Ampliar</button>
-      {#if imageState === 'error'}<button class="retry" type="button" aria-label="Reintentar imagen" onclick={() => retryToken++}>Reintentar imagen</button>{/if}
+      {#if oninspect}
+        <button class="inspect" type="button" aria-label={`Ampliar ${object.name}`} onclick={(e) => { e.stopPropagation(); oninspect?.(object.id); }}>🔍</button>
+      {/if}
+      {#if imageState === 'error'}
+        <button class="retry" type="button" aria-label="Reintentar imagen" onclick={(e) => { e.stopPropagation(); retryToken++; }}>↻</button>
+      {/if}
     </div>
   {/if}
 </div>
 
 <style>
-  .card-shell { position: relative; width: var(--card-w); flex: 0 0 auto; }
-  .action-hint { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .rules-description { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .card-shell.compact { width: calc(var(--card-w) * .78); }
-  .card {
+  .card-shell {
     position: relative;
-    /* The face adapts to its own width, not to the window: the same card is
-       148 px on a desktop board, 216 px in the inspect dialog and 112 px in a
-       two-column 320 px board. */
-    container-type: inline-size;
-    width: 100%;
-    aspect-ratio: 488 / 680;
+    width: var(--card-w, 118px);
+    flex: 0 0 auto;
+  }
+  .card-shell.compact {
+    width: calc(var(--card-w, 118px) * 0.82);
+  }
+  .card-shell.tile-shell {
+    width: var(--tile-w, 108px);
+    height: var(--tile-h, 96px);
+  }
+  .action-hint,
+  .rules-description {
+    position: absolute;
+    width: 1px;
+    height: 1px;
     padding: 0;
-    border: 2px solid transparent;
-    border-radius: var(--card-radius);
-    background: var(--surface-2);
-    color: var(--ink);
-    overflow: visible;
-    box-shadow: var(--shadow);
-    transition: border-color .12s ease, transform .12s ease;
-    cursor: pointer;
-  }
-  .card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-dim); }
-  /* The tutorial's pointer: a ring plus a written cue, never colour alone. */
-  .card[data-tutorial-focus="true"] {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 6px var(--accent);
-    animation: tutorial-pulse 1.6s ease-in-out infinite;
-  }
-  @keyframes tutorial-pulse {
-    0%, 100% { box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 6px var(--accent); }
-    50% { box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 9px color-mix(in srgb, var(--accent) 45%, transparent); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .card[data-tutorial-focus="true"] { animation: none; }
-  }
-  .card.targetable { border-color: var(--ok); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 25%, transparent); }
-  .card.targetable::after { content: "◎"; position: absolute; right: .25rem; top: .25rem; z-index: 3; background: var(--surface); color: var(--ok); border-radius: 50%; padding: .1rem .25rem; font-weight: 800; }
-  .card img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; border-radius: calc(var(--card-radius) - 2px); display: block; opacity: 0; }
-  .card img.loaded { opacity: 1; }
-  .card img.tapped-img { transform: rotate(90deg) scale(.78); }
-  .back { width: 100%; height: 100%; border-radius: calc(var(--card-radius) - 2px); background: repeating-linear-gradient(45deg, var(--surface-3), var(--surface-3) 8px, var(--surface-2) 8px, var(--surface-2) 16px); display: grid; place-content: center; gap: .4rem; text-align: center; }
-  .back-mark { font-size: 2rem; font-weight: 700; color: var(--accent); }
-  .back-text { font-size: .72rem; color: var(--ink-muted); }
-  /* The card's height comes from `aspect-ratio`; the fallback is out of flow so
-     its content can never make one card taller than its neighbour (measured:
-     lands came out ~80 px shorter than creatures on the same battlefield). */
-  .fallback { position: absolute; inset: 0; height: 100%; border-radius: calc(var(--card-radius) - 2px); background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; padding: .45rem; gap: .25rem; text-align: left; overflow: hidden; }
-  .fallback-head { display: flex; justify-content: space-between; gap: .25rem; align-items: baseline; }
-  /* The mana cost must stay whole; a long name wraps, it does not push the
-     cost past the card edge ("Hechizo 5 {2}{U}" lost its cost at 148 px). */
-  .fallback-name { font-weight: 650; font-size: .78rem; line-height: 1.15; min-width: 0; overflow-wrap: anywhere; }
-  .fallback-cost { font-size: .68rem; color: var(--ink-muted); white-space: nowrap; flex: 0 0 auto; }
-  .fallback-type { font-size: .66rem; color: var(--ink-muted); }
-  .fallback-art { flex: 1 1 0; min-height: 0; display: grid; place-items: center; align-content: center; gap: .15rem; background: var(--surface-2); border-radius: 6px; color: var(--accent); font-size: 1.4rem; padding: .1rem; text-align: center; }
-  .fallback-art::after { content: '◇'; }
-  .fallback-art:has(.art-status)::after { display: none; }
-  .fallback-text { margin: 0; font-size: .62rem; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; line-clamp: 4; -webkit-box-orient: vertical; }
-  .fallback-pt { align-self: flex-end; font-size: .72rem; font-weight: 700; }
-  /* The failure note is a full sentence; on a narrow card it must stay on one
-     line instead of pushing into the badges below. */
-  /* Below ~132 px of face there is no room for name + cost + type + art +
-     rules + P/T at 1.25 card ratio (measured: content 150 px inside a 150 px
-     box, art squeezed to 3 px). The rules text is what gets dropped, and it is
-     still readable in "Ampliar" and the button's accessible description. */
-  @container (max-width: 132px) {
-    .fallback { padding: .3rem; gap: .15rem; }
-    .fallback-name { font-size: .7rem; }
-    .fallback-cost, .fallback-type { font-size: .58rem; }
-    .fallback-text { display: none; }
-    .fallback-pt { font-size: .66rem; }
-    .fallback-art { min-height: 1.4rem; }
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
-  .art-status { font-size: .55rem; color: var(--ink-muted); line-height: 1.15; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
-  /*
-   * Contextual card tools.
-   *
-   * Measured (Chromium 1440×900, PR #41 diagnostic): a toolbar in normal flow
-   * under the card costs one row per permanent on the battlefield AND, inside
-   * the hand's horizontal scrollport, landed at y≈916 in a 900px viewport with
-   * `elementFromPoint` returning null. It was "visible" to Playwright and
-   * impossible to click for a person.
-   *
-   * So the toolbar is anchored to the card's own box (top-right corner), out
-   * of the layout flow, with no permanent footprint. Two buttons per card is
-   * still a wall of chrome on a 40-permanent board (counted: 80 buttons for 40
-   * permanents), so it only appears on hover or keyboard focus; touch keeps it
-   * visible because there is no hover there. The card center is never covered:
-   * the buttons occupy a 1.55rem strip along the top edge only.
-   */
+  .card {
+    position: relative;
+    container-type: inline-size;
+    width: 100%;
+    aspect-ratio: 5 / 7;
+    padding: 2px;
+    border-radius: 9px;
+    background: var(--frame-border);
+    color: #f8fafc;
+    box-shadow: 0 6px 16px rgb(0 0 0 / 54%), inset 0 1px 0 rgb(255 255 255 / 28%);
+    cursor: pointer;
+    user-select: none;
+    transition: transform 130ms ease, box-shadow 130ms ease;
+  }
+
+  .card.tile {
+    aspect-ratio: auto;
+    height: 100%;
+    border-radius: 8px;
+    padding: 2px;
+  }
+
+  .card.playable {
+    box-shadow: 0 0 0 2px #22d3ee, 0 0 14px rgb(34 211 238 / 52%), 0 6px 16px rgb(0 0 0 / 54%);
+  }
+  .card.selected {
+    box-shadow: 0 0 0 2.5px #fbbf24, 0 0 16px rgb(251 191 36 / 58%), 0 8px 20px rgb(0 0 0 / 60%);
+  }
+  .card.targetable {
+    box-shadow: 0 0 0 2.5px #38bdf8, 0 0 16px rgb(56 189 248 / 60%), 0 6px 16px rgb(0 0 0 / 54%);
+  }
+  .card.chosen-target {
+    box-shadow: 0 0 0 2.5px #f59e0b, 0 0 18px rgb(245 158 11 / 65%);
+  }
+  .card[data-combat-role='attacker'] {
+    box-shadow: 0 0 0 2.5px #ef4444, 0 0 16px rgb(239 68 68 / 62%);
+  }
+  .card[data-combat-role='blocker'] {
+    box-shadow: 0 0 0 2.5px #22d3ee, 0 0 14px rgb(34 211 238 / 55%);
+  }
+  .card[data-tutorial-focus='true'] {
+    box-shadow: 0 0 0 3px #fef08a, 0 0 0 6px #f59e0b, 0 8px 22px rgb(0 0 0 / 65%);
+  }
+
+  /* Hidden card back (Phase obsidian sleeve) */
+  .back {
+    width: 100%;
+    height: 100%;
+    border-radius: 7px;
+    background:
+      radial-gradient(circle at 50% 45%, rgb(56 76 112 / 42%), transparent 62%),
+      repeating-linear-gradient(135deg, #141c2b 0 6px, #101724 6px 12px);
+    border: 1px solid rgb(255 255 255 / 14%);
+    display: grid;
+    place-items: center;
+  }
+  .back-crest {
+    width: 28px;
+    height: 36px;
+    border-radius: 999px;
+    border: 1.5px solid rgb(216 180 106 / 58%);
+    background: radial-gradient(circle, rgb(216 180 106 / 26%), rgb(15 23 36 / 90%));
+    color: #e6c67c;
+    display: grid;
+    place-items: center;
+    font-size: 0.9rem;
+  }
+
+  /* Phase 4:3 Battlefield ArtCropCard */
+  .tile-frame {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--frame-body);
+  }
+  .tile-art {
+    position: absolute;
+    inset: 0;
+  }
+  .tile-art img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 22%;
+    opacity: 0;
+    transition: opacity 140ms ease;
+  }
+  .tile-art img.loaded {
+    opacity: 1;
+  }
+  .card.tapped .tile-art img {
+    transform: rotate(12deg) scale(1.1);
+  }
+  .card.sick .tile-art img,
+  .card.sick .tile-fallback {
+    filter: saturate(0.75) brightness(0.9);
+  }
+  .tile-fallback {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    padding: 12px 3px 9px;
+    text-align: center;
+    background: var(--frame-body);
+    overflow: hidden;
+  }
+  .tile-art-note {
+    font-size: 0.5rem;
+    line-height: 1.1;
+    color: #e2e8f0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .tile-fallback.covered {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .tile-type {
+    font-size: 0.62rem;
+    line-height: 1.15;
+    color: rgb(226 232 240 / 82%);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .tile-title-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: 2px 5px 3px;
+    background: linear-gradient(180deg, rgb(6 10 18 / 90%) 0%, rgb(6 10 18 / 72%) 72%, transparent 100%);
+    display: flex;
+    align-items: center;
+  }
+  .tile-name {
+    font-size: 0.66rem;
+    font-weight: 700;
+    line-height: 1.15;
+    color: #f8fafc;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 95%);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .counter-stack {
+    position: absolute;
+    top: 20px;
+    right: 3px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    z-index: 3;
+    pointer-events: none;
+  }
+  .counter-pill {
+    padding: 1px 5px;
+    border-radius: 999px;
+    font-size: 0.58rem;
+    font-weight: 800;
+    line-height: 1.2;
+    background: rgb(15 23 42 / 92%);
+    border: 1px solid rgb(255 255 255 / 26%);
+    color: #f8fafc;
+    box-shadow: 0 2px 4px rgb(0 0 0 / 60%);
+  }
+  .counter-pill.plus { border-color: #34d399; color: #a7f3d0; }
+  .counter-pill.minus { border-color: #f87171; color: #fecaca; }
+  .counter-pill.loyalty { border-color: #c084fc; color: #f3e8ff; }
+
+  .keyword-strip {
+    position: absolute;
+    left: 3px;
+    bottom: 3px;
+    display: inline-flex;
+    gap: 2px;
+    z-index: 3;
+    pointer-events: none;
+  }
+  .kw-chip {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    background: rgb(9 13 22 / 88%);
+    border: 1px solid rgb(255 255 255 / 20%);
+    display: grid;
+    place-items: center;
+    font-size: 0.6rem;
+    line-height: 1;
+  }
+
+  .damage-badge {
+    position: absolute;
+    right: 4px;
+    bottom: 22px;
+    padding: 0 4px;
+    border-radius: 4px;
+    background: rgb(153 27 27 / 94%);
+    border: 1px solid #fca5a5;
+    color: #fff;
+    font-size: 0.6rem;
+    font-weight: 800;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  .loyalty-box {
+    position: absolute;
+    left: 3px;
+    bottom: 3px;
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: rgb(24 20 38 / 94%);
+    border: 1px solid #c084fc;
+    color: #f5d0fe;
+    font-size: 0.64rem;
+    font-weight: 800;
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  .pt-box {
+    position: absolute;
+    right: 3px;
+    bottom: 3px;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: rgb(11 16 26 / 94%);
+    border: 1px solid rgb(255 255 255 / 30%);
+    color: #f8fafc;
+    font-size: 0.68rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    box-shadow: 0 2px 5px rgb(0 0 0 / 65%);
+    z-index: 4;
+    pointer-events: none;
+  }
+  .pt-box.buff {
+    border-color: #34d399;
+    color: #6ee7b7;
+  }
+  .pt-box.damaged {
+    border-color: #f87171;
+    color: #fca5a5;
+  }
+
+  /* Full 5:7 Card (Hand, HoverPreview, Inspect, Modals) */
+  .full-scan {
+    position: absolute;
+    inset: 2px;
+    width: calc(100% - 4px);
+    height: calc(100% - 4px);
+    border-radius: 7px;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity 140ms ease;
+    z-index: 2;
+  }
+  .full-scan.loaded {
+    opacity: 1;
+  }
+  .fallback {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 7px;
+    background: var(--frame-body);
+    display: grid;
+    grid-template-rows: auto minmax(26%, 1fr) auto minmax(22%, auto);
+    grid-template-areas:
+      'head'
+      'art'
+      'type'
+      'text';
+    overflow: hidden;
+    text-align: left;
+  }
+  .fallback.covered {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .fallback-head {
+    grid-area: head;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 3px;
+    padding: 4px 6px;
+    background: var(--frame-head);
+    border-bottom: 1px solid rgb(255 255 255 / 14%);
+  }
+  .fallback-name {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #f8fafc;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .fallback-cost {
+    font-size: 0.6rem;
+    color: #cbd5e1;
+    flex-shrink: 0;
+  }
+  .fallback-art {
+    grid-area: art;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 4px;
+    background:
+      radial-gradient(circle at 50% 42%, rgb(255 255 255 / 9%), transparent 68%),
+      rgb(0 0 0 / 24%);
+  }
+  .art-emblem {
+    font-size: 1rem;
+    color: var(--frame-accent);
+    opacity: 0.55;
+  }
+  .art-status {
+    font-size: 0.56rem;
+    line-height: 1.15;
+    color: #cbd5e1;
+    text-align: center;
+  }
+  .fallback-type {
+    grid-area: type;
+    padding: 2px 6px;
+    font-size: 0.58rem;
+    font-weight: 600;
+    color: #e2e8f0;
+    background: var(--frame-head);
+    border-top: 1px solid rgb(255 255 255 / 12%);
+    border-bottom: 1px solid rgb(255 255 255 / 12%);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .fallback-text {
+    grid-area: text;
+    margin: 0;
+    padding: 4px 6px 14px;
+    font-size: 0.58rem;
+    line-height: 1.24;
+    color: #e2e8f0;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    -webkit-box-orient: vertical;
+  }
+  .fallback-pt {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: rgb(11 16 26 / 94%);
+    border: 1px solid rgb(255 255 255 / 28%);
+    color: #f8fafc;
+    font-size: 0.66rem;
+    font-weight: 800;
+  }
+  .fallback-pt.buff { border-color: #34d399; color: #6ee7b7; }
+  .fallback-pt.damaged { border-color: #f87171; color: #fca5a5; }
+
+  .scan-overlays {
+    position: absolute;
+    inset: 2px;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  @container (max-width: 118px) {
+    .fallback-text { display: none; }
+    .fallback { grid-template-rows: auto 1fr auto; }
+  }
+
+  /* Contextual tools: zero permanent visual clutter; reachable via focus or error hover */
   .card-tools {
     position: absolute;
-    z-index: 11;
-    inset-block-start: .18rem;
-    inset-inline-end: .18rem;
-    display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    gap: .15rem;
-    width: max-content;
-    max-width: calc(100% - .36rem);
-    padding: 0;
-    margin: 0;
+    bottom: calc(100% + 2px);
+    right: 0;
+    z-index: 6;
+    display: inline-flex;
+    gap: 3px;
+    opacity: 0;
     pointer-events: none;
-    transition: opacity .12s ease;
+    transition: opacity 120ms ease;
   }
-  .card-shell .card-tools { opacity: 1; }
-  @media (hover: hover) and (pointer: fine) {
-    .card-shell .card-tools { opacity: 0; }
-    .card-shell:hover .card-tools,
-    .card-shell:focus-within .card-tools { opacity: 1; }
-    /* Only a hovered/focused card lets its buttons take the pointer. */
-    .card-shell:hover .card-tools button,
-    .card-shell:focus-within .card-tools button { pointer-events: auto; }
+  .card-shell:focus-within .card-tools,
+  .card-shell:hover .card-tools {
+    opacity: 1;
+    pointer-events: auto;
   }
   .card-tools button {
-    box-sizing: border-box;
-    width: 1.55rem;
-    height: 1.55rem;
-    min-width: 1.55rem;
-    min-height: 1.55rem;
+    width: 22px;
+    height: 22px;
     padding: 0;
-    font-size: 0;
-    line-height: 1;
-    flex: 0 0 auto;
-    border: 1px solid var(--line);
     border-radius: 6px;
-    color: var(--ink);
-    background: var(--surface);
-    box-shadow: var(--shadow);
-    pointer-events: none;
+    border: 1px solid rgb(255 255 255 / 28%);
+    background: rgb(9 13 22 / 92%);
+    color: #f8fafc;
+    font-size: 0.68rem;
+    display: grid;
+    place-items: center;
   }
-  /* The written label stays for assistive technology; the face shows a glyph. */
-  .card-tools .inspect::before { content: "⤢"; font-size: 1rem; line-height: 1; }
-  .card-tools .retry::before { content: "↻"; font-size: 1.15rem; line-height: 1; }
-  /* Tablet and phone keep the wider toolbar in flow: no hover, bigger target. */
-  @media (hover: none), (pointer: coarse) {
-    .card-tools {
-      position: static;
-      width: auto;
-      max-width: none;
-      margin-top: .25rem;
-      pointer-events: auto;
-    }
-    .card-tools button {
-      pointer-events: auto;
-      width: auto;
-      height: auto;
-      min-width: 2.25rem;
-      min-height: 32px;
-      padding: .2rem .4rem;
-      font-size: .65rem;
-    }
-    .card-tools .inspect::before,
-    .card-tools .retry::before { content: none; }
-  }
-  /*
-   * Touch without hover: the labelled in-flow strip costs ~40px on *every*
-   * card row. Measured on /stress (6 lands + 4 creatures) at 1024×768 with a
-   * touch pointer: fields 430 → 715px, i.e. +285px of document for two seats.
-   * On a touch screen the tools stay always visible and hit-testable (no hover
-   * is required — the buttons take the pointer unconditionally), but they sit
-   * on the card's top edge as 32×32 glyphs, exactly like the desktop toolbar,
-   * so a row is only as tall as its card. The hand is deliberately excluded:
-   * its cards live in the drawer's horizontal strip, where vertical space is
-   * free and the wider labelled target is kept.
-   */
-  @media (hover: none) and (max-width: 1099px) {
-    :global(.battlefield) .card-tools {
-      position: absolute;
-      inset-block-start: .1rem;
-      inset-inline-end: .1rem;
-      width: max-content;
-      max-width: calc(100% - .2rem);
-      margin-top: 0;
-      pointer-events: none;
-    }
-    :global(.battlefield) .card-tools button {
-      width: 2rem;
-      height: 2rem;
-      min-width: 2rem;
-      min-height: 2rem;
-      padding: 0;
-      font-size: 0;
-      pointer-events: auto;
-    }
-    :global(.battlefield) .card-tools .inspect::before { content: "⤢"; font-size: .95rem; }
-    :global(.battlefield) .card-tools .retry::before { content: "↻"; font-size: 1.05rem; }
-  }
-  .status-strip { position: absolute; z-index: 2; left: .2rem; bottom: .2rem; right: .2rem; display: flex; flex-wrap: wrap; gap: .2rem; align-content: flex-end; pointer-events: none; }
-  /* The strip floats over the card, so the fallback has to leave that band
-     empty: without this, "Girada" is painted on top of the rules text and the
-     failure note (measured in docs/screenshots/cartas-1440.png before the fix). */
-  .card:has(.status-strip) .fallback { padding-bottom: 2.1rem; }
-  .badge { font-size: .6rem; padding: .1rem .3rem; border-radius: 5px; background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--line); color: var(--ink); font-weight: 650; }
-  .combat-badge { background: var(--accent); color: var(--accent-ink); }
-  .spinner { width: 1rem; height: 1rem; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) {
-    .card { transition: none; }
-    .spinner { animation-duration: 1.6s; }
+  /* The tools appear when a card receives focus on touch. They must be usable
+     with a finger, not merely scaled-up versions of desktop hover icons. */
+  @media (pointer: coarse) {
+    .card-tools button { width: 44px; height: 44px; font-size: .9rem; }
   }
 </style>

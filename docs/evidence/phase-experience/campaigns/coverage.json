@@ -1,0 +1,4852 @@
+{
+  "definition": "An example requires a settled UI step, a trusted click and an accepted action with the same actor and revision as a preceding observed engine reply. This establishes a single accessible interaction, not all options, semantic equivalence, or a complete rules outcome. Grouping is by exact WaitingFor and observed action type, never by similar labels.",
+  "files": [
+    "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+    "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+    "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json"
+  ],
+  "groups": [
+    {
+      "kind": "MulliganDecision",
+      "allowed": [
+        "MulliganDecision"
+      ],
+      "count": 6,
+      "actions": [
+        "MulliganDecision"
+      ],
+      "examples": [
+        {
+          "kind": "MulliganDecision",
+          "action": "MulliganDecision",
+          "actionData": {
+            "choice": {
+              "type": "Keep"
+            }
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 0,
+          "viewer": 0,
+          "revision": 2,
+          "clicks": [
+            {
+              "text": "Conservar mano",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "MulliganDecision",
+              "revision": "2"
+            }
+          ],
+          "resultRevision": 3,
+          "resultWaiting": "MulliganDecision",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "MulliganDecision",
+          "action": "MulliganDecision",
+          "actionData": {
+            "choice": {
+              "type": "Keep"
+            }
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 1,
+          "viewer": 1,
+          "revision": 5,
+          "clicks": [
+            {
+              "text": "Conservar mano",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "MulliganDecision",
+              "revision": "5"
+            }
+          ],
+          "resultRevision": 6,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "MulliganDecision",
+          "action": "MulliganDecision",
+          "actionData": {
+            "choice": {
+              "type": "Keep"
+            }
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 0,
+          "viewer": 0,
+          "revision": 2,
+          "clicks": [
+            {
+              "text": "Conservar mano",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "MulliganDecision",
+              "revision": "2"
+            }
+          ],
+          "resultRevision": 3,
+          "resultWaiting": "MulliganDecision",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "MulliganDecision",
+          "action": "MulliganDecision",
+          "actionData": {
+            "choice": {
+              "type": "Keep"
+            }
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 1,
+          "viewer": 1,
+          "revision": 5,
+          "clicks": [
+            {
+              "text": "Conservar mano",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "MulliganDecision",
+              "revision": "5"
+            }
+          ],
+          "resultRevision": 6,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "MulliganDecision",
+          "action": "MulliganDecision",
+          "actionData": {
+            "choice": {
+              "type": "Keep"
+            }
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 0,
+          "viewer": 0,
+          "revision": 2,
+          "clicks": [
+            {
+              "text": "Conservar mano",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "MulliganDecision",
+              "revision": "2"
+            }
+          ],
+          "resultRevision": 3,
+          "resultWaiting": "MulliganDecision",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "MulliganDecision",
+          "action": "MulliganDecision",
+          "actionData": {
+            "choice": {
+              "type": "Keep"
+            }
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 1,
+          "viewer": 1,
+          "revision": 5,
+          "clicks": [
+            {
+              "text": "Conservar mano",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "MulliganDecision",
+              "revision": "5"
+            }
+          ],
+          "resultRevision": 6,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        }
+      ]
+    },
+    {
+      "kind": "Priority",
+      "allowed": [
+        "PlayLand",
+        "CastSpell",
+        "PassPriority"
+      ],
+      "count": 78,
+      "actions": [
+        "PlayLand",
+        "CastSpell"
+      ],
+      "examples": [
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 35,
+            "object_id": 35
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 2,
+          "viewer": 0,
+          "revision": 8,
+          "clicks": [
+            {
+              "text": "Plains Coste de maná: sin coste de maná.  Tierra básica — Llanura ✦ Sin conexión con el servicio de imágenes ({T}: Add {",
+              "aria": null,
+              "card": "35",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "8"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "8"
+            }
+          ],
+          "resultRevision": 9,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 7,
+            "object_id": 7,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 3,
+          "viewer": 0,
+          "revision": 9,
+          "clicks": [
+            {
+              "text": "Savannah Lions Coste de maná: blanco. W Criatura — Gato ✦ Sin conexión con el servicio de imágenes  2/1",
+              "aria": null,
+              "card": "7",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "9"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "9"
+            }
+          ],
+          "resultRevision": 10,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 74,
+            "object_id": 74
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 4,
+          "viewer": 1,
+          "revision": 26,
+          "clicks": [
+            {
+              "text": "Plains Coste de maná: sin coste de maná.  Tierra básica — Llanura ✦ Sin conexión con el servicio de imágenes ({T}: Add {",
+              "aria": null,
+              "card": "74",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "26"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "26"
+            }
+          ],
+          "resultRevision": 27,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 68,
+            "object_id": 68,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 5,
+          "viewer": 1,
+          "revision": 27,
+          "clicks": [
+            {
+              "text": "Savannah Lions Coste de maná: blanco. W Criatura — Gato ✦ Sin conexión con el servicio de imágenes  2/1",
+              "aria": null,
+              "card": "68",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "27"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "27"
+            }
+          ],
+          "resultRevision": 28,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 12,
+            "object_id": 12
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 6,
+          "viewer": 0,
+          "revision": 44,
+          "clicks": [
+            {
+              "text": "Plains Coste de maná: sin coste de maná.  Tierra básica — Llanura ✦ Sin conexión con el servicio de imágenes ({T}: Add {",
+              "aria": null,
+              "card": "12",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "44"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "44"
+            }
+          ],
+          "resultRevision": 45,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 2,
+            "object_id": 2,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 7,
+          "viewer": 0,
+          "revision": 45,
+          "clicks": [
+            {
+              "text": "Savannah Lions Coste de maná: blanco. W Criatura — Gato ✦ Sin conexión con el servicio de imágenes  2/1",
+              "aria": null,
+              "card": "2",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "45"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "45"
+            }
+          ],
+          "resultRevision": 46,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 63,
+            "object_id": 63
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 10,
+          "viewer": 1,
+          "revision": 70,
+          "clicks": [
+            {
+              "text": "Plains Coste de maná: sin coste de maná.  Tierra básica — Llanura ✦ Sin conexión con el servicio de imágenes ({T}: Add {",
+              "aria": null,
+              "card": "63",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "70"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "70"
+            }
+          ],
+          "resultRevision": 71,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 62,
+            "object_id": 62,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 11,
+          "viewer": 1,
+          "revision": 71,
+          "clicks": [
+            {
+              "text": "Savannah Lions Coste de maná: blanco. W Criatura — Gato ✦ Sin conexión con el servicio de imágenes  2/1",
+              "aria": null,
+              "card": "62",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "71"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "71"
+            }
+          ],
+          "resultRevision": 72,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 78,
+            "object_id": 78,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 12,
+          "viewer": 1,
+          "revision": 74,
+          "clicks": [
+            {
+              "text": "Savannah Lions Coste de maná: blanco. W Criatura — Gato ✦ Sin conexión con el servicio de imágenes  2/1",
+              "aria": null,
+              "card": "78",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "74"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "74"
+            }
+          ],
+          "resultRevision": 75,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 36,
+            "object_id": 36
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 15,
+          "viewer": 0,
+          "revision": 99,
+          "clicks": [
+            {
+              "text": "Plains Coste de maná: sin coste de maná.  Tierra básica — Llanura ✦ Sin conexión con el servicio de imágenes ({T}: Add {",
+              "aria": null,
+              "card": "36",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "99"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "99"
+            }
+          ],
+          "resultRevision": 100,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 3,
+            "object_id": 3,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 16,
+          "viewer": 0,
+          "revision": 100,
+          "clicks": [
+            {
+              "text": "Savannah Lions Coste de maná: blanco. W Criatura — Gato ✦ Sin conexión con el servicio de imágenes  2/1",
+              "aria": null,
+              "card": "3",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "100"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "100"
+            }
+          ],
+          "resultRevision": 101,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 60,
+            "object_id": 60
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 19,
+          "viewer": 1,
+          "revision": 125,
+          "clicks": [
+            {
+              "text": "Plains Coste de maná: sin coste de maná.  Tierra básica — Llanura ✦ Sin conexión con el servicio de imágenes ({T}: Add {",
+              "aria": null,
+              "card": "60",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "125"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "125"
+            }
+          ],
+          "resultRevision": 126,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 43,
+            "object_id": 43,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 20,
+          "viewer": 1,
+          "revision": 126,
+          "clicks": [
+            {
+              "text": "Savannah Lions Coste de maná: blanco. W Criatura — Gato ✦ Sin conexión con el servicio de imágenes  2/1",
+              "aria": null,
+              "card": "43",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "126"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "126"
+            }
+          ],
+          "resultRevision": 127,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 54,
+            "object_id": 54,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 21,
+          "viewer": 1,
+          "revision": 129,
+          "clicks": [
+            {
+              "text": "Savannah Lions Coste de maná: blanco. W Criatura — Gato ✦ Sin conexión con el servicio de imágenes  2/1",
+              "aria": null,
+              "card": "54",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "129"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "129"
+            }
+          ],
+          "resultRevision": 130,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 16,
+            "object_id": 16
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 24,
+          "viewer": 0,
+          "revision": 154,
+          "clicks": [
+            {
+              "text": "Plains Coste de maná: sin coste de maná.  Tierra básica — Llanura ✦ Sin conexión con el servicio de imágenes ({T}: Add {",
+              "aria": null,
+              "card": "16",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "154"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "154"
+            }
+          ],
+          "resultRevision": 155,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 13,
+            "object_id": 13,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 25,
+          "viewer": 0,
+          "revision": 155,
+          "clicks": [
+            {
+              "text": "Savannah Lions Coste de maná: blanco. W Criatura — Gato ✦ Sin conexión con el servicio de imágenes  2/1",
+              "aria": null,
+              "card": "13",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "155"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "155"
+            }
+          ],
+          "resultRevision": 156,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 76,
+            "object_id": 76
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 28,
+          "viewer": 1,
+          "revision": 180,
+          "clicks": [
+            {
+              "text": "Plains Coste de maná: sin coste de maná.  Tierra básica — Llanura ✦ Sin conexión con el servicio de imágenes ({T}: Add {",
+              "aria": null,
+              "card": "76",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "180"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "180"
+            }
+          ],
+          "resultRevision": 181,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 39,
+            "object_id": 39
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 31,
+          "viewer": 0,
+          "revision": 203,
+          "clicks": [
+            {
+              "text": "Plains Coste de maná: sin coste de maná.  Tierra básica — Llanura ✦ Sin conexión con el servicio de imágenes ({T}: Add {",
+              "aria": null,
+              "card": "39",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "203"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "203"
+            }
+          ],
+          "resultRevision": 204,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 8,
+            "object_id": 8
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 2,
+          "viewer": 0,
+          "revision": 8,
+          "clicks": [
+            {
+              "text": "Plains Coste de maná: sin coste de maná.  Tierra básica — Llanura ✦ Sin conexión con el servicio de imágenes ({T}: Add {",
+              "aria": null,
+              "card": "8",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "8"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "8"
+            }
+          ],
+          "resultRevision": 9,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 29,
+            "object_id": 29,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 3,
+          "viewer": 0,
+          "revision": 9,
+          "clicks": [
+            {
+              "text": "Savannah Lions Coste de maná: blanco. W Criatura — Gato ✦ Sin conexión con el servicio de imágenes  2/1",
+              "aria": null,
+              "card": "29",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "9"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "9"
+            }
+          ],
+          "resultRevision": 10,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 64,
+            "object_id": 64
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 4,
+          "viewer": 1,
+          "revision": 26,
+          "clicks": [
+            {
+              "text": "Plains Coste de maná: sin coste de maná.  Tierra básica — Llanura ✦ Sin conexión con el servicio de imágenes ({T}: Add {",
+              "aria": null,
+              "card": "64",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "26"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "26"
+            }
+          ],
+          "resultRevision": 27,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 51,
+            "object_id": 51,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 5,
+          "viewer": 1,
+          "revision": 27,
+          "clicks": [
+            {
+              "text": "Savannah Lions Coste de maná: blanco. W Criatura — Gato ✦ Sin conexión con el servicio de imágenes  2/1",
+              "aria": null,
+              "card": "51",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "27"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "27"
+            }
+          ],
+          "resultRevision": 28,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 38,
+            "object_id": 38,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 6,
+          "viewer": 0,
+          "revision": 44,
+          "clicks": [
+            {
+              "text": "Savannah Lions Coste de maná: blanco. W Criatura — Gato ✦ Sin conexión con el servicio de imágenes  2/1",
+              "aria": null,
+              "card": "38",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "44"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "44"
+            }
+          ],
+          "resultRevision": 45,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 39,
+            "object_id": 39
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 7,
+          "viewer": 0,
+          "revision": 47,
+          "clicks": [
+            {
+              "text": "Plains Coste de maná: sin coste de maná.  Tierra básica — Llanura ✦ Sin conexión con el servicio de imágenes ({T}: Add {",
+              "aria": null,
+              "card": "39",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "47"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "47"
+            }
+          ],
+          "resultRevision": 48,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 24,
+            "object_id": 24,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 8,
+          "viewer": 0,
+          "revision": 48,
+          "clicks": [
+            {
+              "text": "Savannah Lions Coste de maná: blanco. W Criatura — Gato ✦ Sin conexión con el servicio de imágenes  2/1",
+              "aria": null,
+              "card": "24",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "48"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "48"
+            }
+          ],
+          "resultRevision": 49,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 54,
+            "object_id": 54,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 11,
+          "viewer": 1,
+          "revision": 73,
+          "clicks": [
+            {
+              "text": "Savannah Lions Coste de maná: blanco. W Criatura — Gato ✦ Sin conexión con el servicio de imágenes  2/1",
+              "aria": null,
+              "card": "54",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "73"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "73"
+            }
+          ],
+          "resultRevision": 74,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 46,
+            "object_id": 46
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 12,
+          "viewer": 1,
+          "revision": 76,
+          "clicks": [
+            {
+              "text": "Plains Coste de maná: sin coste de maná.  Tierra básica — Llanura ✦ Sin conexión con el servicio de imágenes ({T}: Add {",
+              "aria": null,
+              "card": "46",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "76"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "76"
+            }
+          ],
+          "resultRevision": 77,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 74,
+            "object_id": 74,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 13,
+          "viewer": 1,
+          "revision": 77,
+          "clicks": [
+            {
+              "text": "Savannah Lions Coste de maná: blanco. W Criatura — Gato ✦ Sin conexión con el servicio de imágenes  2/1",
+              "aria": null,
+              "card": "74",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "77"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "77"
+            }
+          ],
+          "resultRevision": 78,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 26,
+            "object_id": 26
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 14,
+          "viewer": 0,
+          "revision": 94,
+          "clicks": [
+            {
+              "text": "Plains Coste de maná: sin coste de maná.  Tierra básica — Llanura ✦ Sin conexión con el servicio de imágenes ({T}: Add {",
+              "aria": null,
+              "card": "26",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "94"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "94"
+            }
+          ],
+          "resultRevision": 95,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 12,
+            "object_id": 12,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 15,
+          "viewer": 0,
+          "revision": 95,
+          "clicks": [
+            {
+              "text": "Savannah Lions Coste de maná: blanco. W Criatura — Gato ✦ Sin conexión con el servicio de imágenes  2/1",
+              "aria": null,
+              "card": "12",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "95"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "95"
+            }
+          ],
+          "resultRevision": 96,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 80,
+            "object_id": 80,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 18,
+          "viewer": 1,
+          "revision": 120,
+          "clicks": [
+            {
+              "text": "Savannah Lions Coste de maná: blanco. W Criatura — Gato ✦ Sin conexión con el servicio de imágenes  2/1",
+              "aria": null,
+              "card": "80",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "120"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "120"
+            }
+          ],
+          "resultRevision": 121,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 47,
+            "object_id": 47,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 19,
+          "viewer": 1,
+          "revision": 123,
+          "clicks": [
+            {
+              "text": "Savannah Lions Coste de maná: blanco. W Criatura — Gato ✦ Sin conexión con el servicio de imágenes  2/1",
+              "aria": null,
+              "card": "47",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "123"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "123"
+            }
+          ],
+          "resultRevision": 124,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 71,
+            "object_id": 71
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 20,
+          "viewer": 1,
+          "revision": 126,
+          "clicks": [
+            {
+              "text": "Plains Coste de maná: sin coste de maná.  Tierra básica — Llanura ✦ Sin conexión con el servicio de imágenes ({T}: Add {",
+              "aria": null,
+              "card": "71",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "126"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "126"
+            }
+          ],
+          "resultRevision": 127,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 52,
+            "object_id": 52,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 21,
+          "viewer": 1,
+          "revision": 127,
+          "clicks": [
+            {
+              "text": "Savannah Lions Coste de maná: blanco. W Criatura — Gato ✦ Sin conexión con el servicio de imágenes  2/1",
+              "aria": null,
+              "card": "52",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "127"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "127"
+            }
+          ],
+          "resultRevision": 128,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 17,
+            "object_id": 17
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 24,
+          "viewer": 0,
+          "revision": 152,
+          "clicks": [
+            {
+              "text": "Plains Coste de maná: sin coste de maná.  Tierra básica — Llanura ✦ Sin conexión con el servicio de imágenes ({T}: Add {",
+              "aria": null,
+              "card": "17",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "152"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "152"
+            }
+          ],
+          "resultRevision": 153,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 68,
+            "object_id": 68
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 27,
+          "viewer": 1,
+          "revision": 175,
+          "clicks": [
+            {
+              "text": "Plains Coste de maná: sin coste de maná.  Tierra básica — Llanura ✦ Sin conexión con el servicio de imágenes ({T}: Add {",
+              "aria": null,
+              "card": "68",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "175"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "175"
+            }
+          ],
+          "resultRevision": 176,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 11,
+            "object_id": 11
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 29,
+          "viewer": 0,
+          "revision": 197,
+          "clicks": [
+            {
+              "text": "Plains Coste de maná: sin coste de maná.  Tierra básica — Llanura ✦ Sin conexión con el servicio de imágenes ({T}: Add {",
+              "aria": null,
+              "card": "11",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "197"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "197"
+            }
+          ],
+          "resultRevision": 198,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 36,
+            "object_id": 36,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 30,
+          "viewer": 0,
+          "revision": 198,
+          "clicks": [
+            {
+              "text": "Savannah Lions Coste de maná: blanco. W Criatura — Gato ✦ Sin conexión con el servicio de imágenes  2/1",
+              "aria": null,
+              "card": "36",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "198"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "198"
+            }
+          ],
+          "resultRevision": 199,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 57,
+            "object_id": 57
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 31,
+          "viewer": 1,
+          "revision": 215,
+          "clicks": [
+            {
+              "text": "Plains Coste de maná: sin coste de maná.  Tierra básica — Llanura ✦ Sin conexión con el servicio de imágenes ({T}: Add {",
+              "aria": null,
+              "card": "57",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "215"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "215"
+            }
+          ],
+          "resultRevision": 216,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 77,
+            "object_id": 77,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 32,
+          "viewer": 1,
+          "revision": 216,
+          "clicks": [
+            {
+              "text": "Savannah Lions Coste de maná: blanco. W Criatura — Gato ✦ Sin conexión con el servicio de imágenes  2/1",
+              "aria": null,
+              "card": "77",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "216"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "216"
+            }
+          ],
+          "resultRevision": 217,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 35,
+            "object_id": 35
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 35,
+          "viewer": 0,
+          "revision": 241,
+          "clicks": [
+            {
+              "text": "Plains Coste de maná: sin coste de maná.  Tierra básica — Llanura ✦ Sin conexión con el servicio de imágenes ({T}: Add {",
+              "aria": null,
+              "card": "35",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "241"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "241"
+            }
+          ],
+          "resultRevision": 242,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 41,
+            "object_id": 41
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 36,
+          "viewer": 1,
+          "revision": 256,
+          "clicks": [
+            {
+              "text": "Plains Coste de maná: sin coste de maná.  Tierra básica — Llanura ✦ Sin conexión con el servicio de imágenes ({T}: Add {",
+              "aria": null,
+              "card": "41",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "256"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "256"
+            }
+          ],
+          "resultRevision": 257,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 37,
+            "object_id": 37
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 38,
+          "viewer": 0,
+          "revision": 278,
+          "clicks": [
+            {
+              "text": "Plains Coste de maná: sin coste de maná.  Tierra básica — Llanura ✦ Sin conexión con el servicio de imágenes ({T}: Add {",
+              "aria": null,
+              "card": "37",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "278"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "278"
+            }
+          ],
+          "resultRevision": 279,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 30,
+            "object_id": 30,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 39,
+          "viewer": 0,
+          "revision": 279,
+          "clicks": [
+            {
+              "text": "Savannah Lions Coste de maná: blanco. W Criatura — Gato ✦ Sin conexión con el servicio de imágenes  2/1",
+              "aria": null,
+              "card": "30",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "279"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "279"
+            }
+          ],
+          "resultRevision": 280,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 61,
+            "object_id": 61,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 40,
+          "viewer": 1,
+          "revision": 296,
+          "clicks": [
+            {
+              "text": "Savannah Lions Coste de maná: blanco. W Criatura — Gato ✦ Sin conexión con el servicio de imágenes  2/1",
+              "aria": null,
+              "card": "61",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "296"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "296"
+            }
+          ],
+          "resultRevision": 297,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 25,
+            "object_id": 25,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 43,
+          "viewer": 0,
+          "revision": 321,
+          "clicks": [
+            {
+              "text": "Savannah Lions Coste de maná: blanco. W Criatura — Gato ✦ Sin conexión con el servicio de imágenes  2/1",
+              "aria": null,
+              "card": "25",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "321"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "321"
+            }
+          ],
+          "resultRevision": 322,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 59,
+            "object_id": 59
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 44,
+          "viewer": 1,
+          "revision": 338,
+          "clicks": [
+            {
+              "text": "Plains Coste de maná: sin coste de maná.  Tierra básica — Llanura ✦ Sin conexión con el servicio de imágenes ({T}: Add {",
+              "aria": null,
+              "card": "59",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "338"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "338"
+            }
+          ],
+          "resultRevision": 339,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 22,
+            "object_id": 22
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 47,
+          "viewer": 0,
+          "revision": 361,
+          "clicks": [
+            {
+              "text": "Plains Coste de maná: sin coste de maná.  Tierra básica — Llanura ✦ Sin conexión con el servicio de imágenes ({T}: Add {",
+              "aria": null,
+              "card": "22",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "361"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "361"
+            }
+          ],
+          "resultRevision": 362,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 58,
+            "object_id": 58,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 48,
+          "viewer": 1,
+          "revision": 376,
+          "clicks": [
+            {
+              "text": "Savannah Lions Coste de maná: blanco. W Criatura — Gato ✦ Sin conexión con el servicio de imágenes  2/1",
+              "aria": null,
+              "card": "58",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "376"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "376"
+            }
+          ],
+          "resultRevision": 377,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 7,
+            "object_id": 7
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 50,
+          "viewer": 0,
+          "revision": 400,
+          "clicks": [
+            {
+              "text": "Plains Coste de maná: sin coste de maná.  Tierra básica — Llanura ✦ Sin conexión con el servicio de imágenes ({T}: Add {",
+              "aria": null,
+              "card": "7",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "400"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "400"
+            }
+          ],
+          "resultRevision": 401,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 75,
+            "object_id": 75,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 51,
+          "viewer": 1,
+          "revision": 415,
+          "clicks": [
+            {
+              "text": "Savannah Lions Coste de maná: blanco. W Criatura — Gato ✦ Sin conexión con el servicio de imágenes  2/1",
+              "aria": null,
+              "card": "75",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "415"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "415"
+            }
+          ],
+          "resultRevision": 416,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 4,
+            "object_id": 4
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 2,
+          "viewer": 0,
+          "revision": 8,
+          "clicks": [
+            {
+              "text": "Mountain Coste de maná: sin coste de maná.  Tierra básica — Montaña ✦ Sin conexión con el servicio de imágenes ({T}: Add",
+              "aria": null,
+              "card": "4",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "8"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "8"
+            }
+          ],
+          "resultRevision": 9,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 27,
+            "object_id": 27,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 3,
+          "viewer": 0,
+          "revision": 9,
+          "clicks": [
+            {
+              "text": "Lightning Bolt Coste de maná: rojo. R Instantáneo ✦ Sin conexión con el servicio de imágenes Lightning Bolt deals 3 dama",
+              "aria": null,
+              "card": "27",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "9"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "9"
+            }
+          ],
+          "resultRevision": 10,
+          "resultWaiting": "TargetSelection",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 62,
+            "object_id": 62
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 5,
+          "viewer": 1,
+          "revision": 27,
+          "clicks": [
+            {
+              "text": "Island Coste de maná: sin coste de maná.  Tierra básica — Isla ✦ Sin conexión con el servicio de imágenes ({T}: Add {U}.",
+              "aria": null,
+              "card": "62",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "27"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "27"
+            }
+          ],
+          "resultRevision": 28,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 30,
+            "object_id": 30
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 6,
+          "viewer": 0,
+          "revision": 42,
+          "clicks": [
+            {
+              "text": "Mountain Coste de maná: sin coste de maná.  Tierra básica — Montaña ✦ Sin conexión con el servicio de imágenes ({T}: Add",
+              "aria": null,
+              "card": "30",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "42"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "42"
+            }
+          ],
+          "resultRevision": 43,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 21,
+            "object_id": 21,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 7,
+          "viewer": 0,
+          "revision": 43,
+          "clicks": [
+            {
+              "text": "Lightning Bolt Coste de maná: rojo. R Instantáneo ✦ Sin conexión con el servicio de imágenes Lightning Bolt deals 3 dama",
+              "aria": null,
+              "card": "21",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "43"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "43"
+            }
+          ],
+          "resultRevision": 44,
+          "resultWaiting": "TargetSelection",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 76,
+            "object_id": 76
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 9,
+          "viewer": 1,
+          "revision": 61,
+          "clicks": [
+            {
+              "text": "Island Coste de maná: sin coste de maná.  Tierra básica — Isla ✦ Sin conexión con el servicio de imágenes ({T}: Add {U}.",
+              "aria": null,
+              "card": "76",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "61"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "61"
+            }
+          ],
+          "resultRevision": 62,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 15,
+            "object_id": 15
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 10,
+          "viewer": 0,
+          "revision": 76,
+          "clicks": [
+            {
+              "text": "Mountain Coste de maná: sin coste de maná.  Tierra básica — Montaña ✦ Sin conexión con el servicio de imágenes ({T}: Add",
+              "aria": null,
+              "card": "15",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "76"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "76"
+            }
+          ],
+          "resultRevision": 77,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 17,
+            "object_id": 17,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 11,
+          "viewer": 0,
+          "revision": 77,
+          "clicks": [
+            {
+              "text": "Lightning Bolt Coste de maná: rojo. R Instantáneo ✦ Sin conexión con el servicio de imágenes Lightning Bolt deals 3 dama",
+              "aria": null,
+              "card": "17",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "77"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "77"
+            }
+          ],
+          "resultRevision": 78,
+          "resultWaiting": "TargetSelection",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 56,
+            "object_id": 56
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 13,
+          "viewer": 1,
+          "revision": 95,
+          "clicks": [
+            {
+              "text": "Island Coste de maná: sin coste de maná.  Tierra básica — Isla ✦ Sin conexión con el servicio de imágenes ({T}: Add {U}.",
+              "aria": null,
+              "card": "56",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "95"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "95"
+            }
+          ],
+          "resultRevision": 96,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 40,
+            "object_id": 40
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 14,
+          "viewer": 0,
+          "revision": 110,
+          "clicks": [
+            {
+              "text": "Mountain Coste de maná: sin coste de maná.  Tierra básica — Montaña ✦ Sin conexión con el servicio de imágenes ({T}: Add",
+              "aria": null,
+              "card": "40",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "110"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "110"
+            }
+          ],
+          "resultRevision": 111,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 68,
+            "object_id": 68
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 15,
+          "viewer": 1,
+          "revision": 125,
+          "clicks": [
+            {
+              "text": "Island Coste de maná: sin coste de maná.  Tierra básica — Isla ✦ Sin conexión con el servicio de imágenes ({T}: Add {U}.",
+              "aria": null,
+              "card": "68",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "125"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "125"
+            }
+          ],
+          "resultRevision": 126,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 9,
+            "object_id": 9
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 16,
+          "viewer": 0,
+          "revision": 140,
+          "clicks": [
+            {
+              "text": "Mountain Coste de maná: sin coste de maná.  Tierra básica — Montaña ✦ Sin conexión con el servicio de imágenes ({T}: Add",
+              "aria": null,
+              "card": "9",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "140"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "140"
+            }
+          ],
+          "resultRevision": 141,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 35,
+            "object_id": 35,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 17,
+          "viewer": 0,
+          "revision": 141,
+          "clicks": [
+            {
+              "text": "Lightning Bolt Coste de maná: rojo. R Instantáneo ✦ Sin conexión con el servicio de imágenes Lightning Bolt deals 3 dama",
+              "aria": null,
+              "card": "35",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "141"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "141"
+            }
+          ],
+          "resultRevision": 142,
+          "resultWaiting": "TargetSelection",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 67,
+            "object_id": 67
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 19,
+          "viewer": 1,
+          "revision": 159,
+          "clicks": [
+            {
+              "text": "Island Coste de maná: sin coste de maná.  Tierra básica — Isla ✦ Sin conexión con el servicio de imágenes ({T}: Add {U}.",
+              "aria": null,
+              "card": "67",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "159"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "159"
+            }
+          ],
+          "resultRevision": 160,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 18,
+            "object_id": 18
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 20,
+          "viewer": 0,
+          "revision": 174,
+          "clicks": [
+            {
+              "text": "Mountain Coste de maná: sin coste de maná.  Tierra básica — Montaña ✦ Sin conexión con el servicio de imágenes ({T}: Add",
+              "aria": null,
+              "card": "18",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "174"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "174"
+            }
+          ],
+          "resultRevision": 175,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 23,
+            "object_id": 23,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 21,
+          "viewer": 0,
+          "revision": 175,
+          "clicks": [
+            {
+              "text": "Lightning Bolt Coste de maná: rojo. R Instantáneo ✦ Sin conexión con el servicio de imágenes Lightning Bolt deals 3 dama",
+              "aria": null,
+              "card": "23",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "175"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "175"
+            }
+          ],
+          "resultRevision": 176,
+          "resultWaiting": "TargetSelection",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 69,
+            "object_id": 69
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 23,
+          "viewer": 1,
+          "revision": 193,
+          "clicks": [
+            {
+              "text": "Island Coste de maná: sin coste de maná.  Tierra básica — Isla ✦ Sin conexión con el servicio de imágenes ({T}: Add {U}.",
+              "aria": null,
+              "card": "69",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "193"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "193"
+            }
+          ],
+          "resultRevision": 194,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 12,
+            "object_id": 12
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 24,
+          "viewer": 0,
+          "revision": 208,
+          "clicks": [
+            {
+              "text": "Mountain Coste de maná: sin coste de maná.  Tierra básica — Montaña ✦ Sin conexión con el servicio de imágenes ({T}: Add",
+              "aria": null,
+              "card": "12",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "208"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "208"
+            }
+          ],
+          "resultRevision": 209,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 53,
+            "object_id": 53
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 25,
+          "viewer": 1,
+          "revision": 223,
+          "clicks": [
+            {
+              "text": "Island Coste de maná: sin coste de maná.  Tierra básica — Isla ✦ Sin conexión con el servicio de imágenes ({T}: Add {U}.",
+              "aria": null,
+              "card": "53",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "223"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "223"
+            }
+          ],
+          "resultRevision": 224,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 16,
+            "object_id": 16
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 26,
+          "viewer": 0,
+          "revision": 238,
+          "clicks": [
+            {
+              "text": "Mountain Coste de maná: sin coste de maná.  Tierra básica — Montaña ✦ Sin conexión con el servicio de imágenes ({T}: Add",
+              "aria": null,
+              "card": "16",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "238"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "238"
+            }
+          ],
+          "resultRevision": 239,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 64,
+            "object_id": 64
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 27,
+          "viewer": 1,
+          "revision": 253,
+          "clicks": [
+            {
+              "text": "Island Coste de maná: sin coste de maná.  Tierra básica — Isla ✦ Sin conexión con el servicio de imágenes ({T}: Add {U}.",
+              "aria": null,
+              "card": "64",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "253"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "253"
+            }
+          ],
+          "resultRevision": 254,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 29,
+            "object_id": 29
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 28,
+          "viewer": 0,
+          "revision": 268,
+          "clicks": [
+            {
+              "text": "Mountain Coste de maná: sin coste de maná.  Tierra básica — Montaña ✦ Sin conexión con el servicio de imágenes ({T}: Add",
+              "aria": null,
+              "card": "29",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "268"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "268"
+            }
+          ],
+          "resultRevision": 269,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 41,
+            "object_id": 41
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 29,
+          "viewer": 1,
+          "revision": 283,
+          "clicks": [
+            {
+              "text": "Island Coste de maná: sin coste de maná.  Tierra básica — Isla ✦ Sin conexión con el servicio de imágenes ({T}: Add {U}.",
+              "aria": null,
+              "card": "41",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "283"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "283"
+            }
+          ],
+          "resultRevision": 284,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 26,
+            "object_id": 26
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 30,
+          "viewer": 0,
+          "revision": 298,
+          "clicks": [
+            {
+              "text": "Mountain Coste de maná: sin coste de maná.  Tierra básica — Montaña ✦ Sin conexión con el servicio de imágenes ({T}: Add",
+              "aria": null,
+              "card": "26",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "298"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "298"
+            }
+          ],
+          "resultRevision": 299,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 33,
+            "object_id": 33,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 31,
+          "viewer": 0,
+          "revision": 299,
+          "clicks": [
+            {
+              "text": "Lightning Bolt Coste de maná: rojo. R Instantáneo ✦ Sin conexión con el servicio de imágenes Lightning Bolt deals 3 dama",
+              "aria": null,
+              "card": "33",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "299"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "299"
+            }
+          ],
+          "resultRevision": 300,
+          "resultWaiting": "TargetSelection",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "PlayLand",
+          "actionData": {
+            "card_id": 48,
+            "object_id": 48
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 33,
+          "viewer": 1,
+          "revision": 317,
+          "clicks": [
+            {
+              "text": "Island Coste de maná: sin coste de maná.  Tierra básica — Isla ✦ Sin conexión con el servicio de imágenes ({T}: Add {U}.",
+              "aria": null,
+              "card": "48",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "317"
+            },
+            {
+              "text": "Jugar tierra",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "317"
+            }
+          ],
+          "resultRevision": 318,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "Priority",
+          "action": "CastSpell",
+          "actionData": {
+            "card_id": 28,
+            "object_id": 28,
+            "payment_mode": {
+              "type": "Auto"
+            },
+            "targets": []
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 34,
+          "viewer": 0,
+          "revision": 332,
+          "clicks": [
+            {
+              "text": "Lightning Bolt Coste de maná: rojo. R Instantáneo ✦ Sin conexión con el servicio de imágenes Lightning Bolt deals 3 dama",
+              "aria": null,
+              "card": "28",
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "332"
+            },
+            {
+              "text": "Lanzar",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "Priority",
+              "revision": "332"
+            }
+          ],
+          "resultRevision": 333,
+          "resultWaiting": "TargetSelection",
+          "terminalDirectlyObserved": false
+        }
+      ]
+    },
+    {
+      "kind": "DeclareAttackers",
+      "allowed": [
+        "DeclareAttackers"
+      ],
+      "count": 18,
+      "actions": [
+        "DeclareAttackers"
+      ],
+      "examples": [
+        {
+          "kind": "DeclareAttackers",
+          "action": "DeclareAttackers",
+          "actionData": {
+            "attacks": [
+              [
+                7,
+                {
+                  "data": 1,
+                  "type": "Player"
+                }
+              ]
+            ],
+            "bands": []
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 8,
+          "viewer": 0,
+          "revision": 52,
+          "clicks": [
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "7",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "52"
+            },
+            {
+              "text": "Confirmar ataque (1)",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "52"
+            }
+          ],
+          "resultRevision": 53,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareAttackers",
+          "action": "DeclareAttackers",
+          "actionData": {
+            "attacks": [
+              [
+                68,
+                {
+                  "data": 0,
+                  "type": "Player"
+                }
+              ]
+            ],
+            "bands": []
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 13,
+          "viewer": 1,
+          "revision": 81,
+          "clicks": [
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "68",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "81"
+            },
+            {
+              "text": "Confirmar ataque (1)",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "81"
+            }
+          ],
+          "resultRevision": 82,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareAttackers",
+          "action": "DeclareAttackers",
+          "actionData": {
+            "attacks": [
+              [
+                2,
+                {
+                  "data": 1,
+                  "type": "Player"
+                }
+              ],
+              [
+                7,
+                {
+                  "data": 1,
+                  "type": "Player"
+                }
+              ]
+            ],
+            "bands": []
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 17,
+          "viewer": 0,
+          "revision": 107,
+          "clicks": [
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "7",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "107"
+            },
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "2",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "107"
+            },
+            {
+              "text": "Confirmar ataque (2)",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "107"
+            }
+          ],
+          "resultRevision": 108,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareAttackers",
+          "action": "DeclareAttackers",
+          "actionData": {
+            "attacks": [
+              [
+                62,
+                {
+                  "data": 0,
+                  "type": "Player"
+                }
+              ],
+              [
+                68,
+                {
+                  "data": 0,
+                  "type": "Player"
+                }
+              ],
+              [
+                78,
+                {
+                  "data": 0,
+                  "type": "Player"
+                }
+              ]
+            ],
+            "bands": []
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 22,
+          "viewer": 1,
+          "revision": 136,
+          "clicks": [
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "68",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "136"
+            },
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "62",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "136"
+            },
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "78",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "136"
+            },
+            {
+              "text": "Confirmar ataque (3)",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "136"
+            }
+          ],
+          "resultRevision": 137,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareAttackers",
+          "action": "DeclareAttackers",
+          "actionData": {
+            "attacks": [
+              [
+                2,
+                {
+                  "data": 1,
+                  "type": "Player"
+                }
+              ],
+              [
+                3,
+                {
+                  "data": 1,
+                  "type": "Player"
+                }
+              ],
+              [
+                7,
+                {
+                  "data": 1,
+                  "type": "Player"
+                }
+              ]
+            ],
+            "bands": []
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 26,
+          "viewer": 0,
+          "revision": 162,
+          "clicks": [
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "7",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "162"
+            },
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "2",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "162"
+            },
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "3",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "162"
+            },
+            {
+              "text": "Confirmar ataque (3)",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "162"
+            }
+          ],
+          "resultRevision": 163,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareAttackers",
+          "action": "DeclareAttackers",
+          "actionData": {
+            "attacks": [
+              [
+                43,
+                {
+                  "data": 0,
+                  "type": "Player"
+                }
+              ],
+              [
+                54,
+                {
+                  "data": 0,
+                  "type": "Player"
+                }
+              ],
+              [
+                62,
+                {
+                  "data": 0,
+                  "type": "Player"
+                }
+              ],
+              [
+                68,
+                {
+                  "data": 0,
+                  "type": "Player"
+                }
+              ],
+              [
+                78,
+                {
+                  "data": 0,
+                  "type": "Player"
+                }
+              ]
+            ],
+            "bands": []
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 29,
+          "viewer": 1,
+          "revision": 185,
+          "clicks": [
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "68",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "185"
+            },
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "62",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "185"
+            },
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "78",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "185"
+            },
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "43",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "185"
+            },
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "54",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "185"
+            },
+            {
+              "text": "Confirmar ataque (5)",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "185"
+            }
+          ],
+          "resultRevision": 186,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareAttackers",
+          "action": "DeclareAttackers",
+          "actionData": {
+            "attacks": [
+              [
+                2,
+                {
+                  "data": 1,
+                  "type": "Player"
+                }
+              ],
+              [
+                3,
+                {
+                  "data": 1,
+                  "type": "Player"
+                }
+              ],
+              [
+                7,
+                {
+                  "data": 1,
+                  "type": "Player"
+                }
+              ],
+              [
+                13,
+                {
+                  "data": 1,
+                  "type": "Player"
+                }
+              ]
+            ],
+            "bands": []
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 32,
+          "viewer": 0,
+          "revision": 208,
+          "clicks": [
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "7",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "208"
+            },
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "2",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "208"
+            },
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "3",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "208"
+            },
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "13",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "208"
+            },
+            {
+              "text": "Confirmar ataque (4)",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "208"
+            }
+          ],
+          "resultRevision": 209,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareAttackers",
+          "action": "DeclareAttackers",
+          "actionData": {
+            "attacks": [
+              [
+                29,
+                {
+                  "data": 1,
+                  "type": "Player"
+                }
+              ]
+            ],
+            "bands": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 9,
+          "viewer": 0,
+          "revision": 55,
+          "clicks": [
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "29",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "55"
+            },
+            {
+              "text": "Confirmar ataque (1)",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "55"
+            }
+          ],
+          "resultRevision": 56,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareAttackers",
+          "action": "DeclareAttackers",
+          "actionData": {
+            "attacks": [
+              [
+                24,
+                {
+                  "data": 1,
+                  "type": "Player"
+                }
+              ],
+              [
+                38,
+                {
+                  "data": 1,
+                  "type": "Player"
+                }
+              ]
+            ],
+            "bands": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 16,
+          "viewer": 0,
+          "revision": 102,
+          "clicks": [
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "38",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "102"
+            },
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "24",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "102"
+            },
+            {
+              "text": "Confirmar ataque (2)",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "102"
+            }
+          ],
+          "resultRevision": 103,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareAttackers",
+          "action": "DeclareAttackers",
+          "actionData": {
+            "attacks": [
+              [
+                74,
+                {
+                  "data": 0,
+                  "type": "Player"
+                }
+              ]
+            ],
+            "bands": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 22,
+          "viewer": 1,
+          "revision": 134,
+          "clicks": [
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "74",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "134"
+            },
+            {
+              "text": "Confirmar ataque (1)",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "134"
+            }
+          ],
+          "resultRevision": 135,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareAttackers",
+          "action": "DeclareAttackers",
+          "actionData": {
+            "attacks": [
+              [
+                24,
+                {
+                  "data": 1,
+                  "type": "Player"
+                }
+              ]
+            ],
+            "bands": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 25,
+          "viewer": 0,
+          "revision": 157,
+          "clicks": [
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "24",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "157"
+            },
+            {
+              "text": "Confirmar ataque (1)",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "157"
+            }
+          ],
+          "resultRevision": 158,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareAttackers",
+          "action": "DeclareAttackers",
+          "actionData": {
+            "attacks": [
+              [
+                47,
+                {
+                  "data": 0,
+                  "type": "Player"
+                }
+              ],
+              [
+                52,
+                {
+                  "data": 0,
+                  "type": "Player"
+                }
+              ]
+            ],
+            "bands": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 28,
+          "viewer": 1,
+          "revision": 180,
+          "clicks": [
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "47",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "180"
+            },
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "52",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "180"
+            },
+            {
+              "text": "Confirmar ataque (2)",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "180"
+            }
+          ],
+          "resultRevision": 181,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareAttackers",
+          "action": "DeclareAttackers",
+          "actionData": {
+            "attacks": [
+              [
+                47,
+                {
+                  "data": 0,
+                  "type": "Player"
+                }
+              ],
+              [
+                52,
+                {
+                  "data": 0,
+                  "type": "Player"
+                }
+              ]
+            ],
+            "bands": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 33,
+          "viewer": 1,
+          "revision": 223,
+          "clicks": [
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "47",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "223"
+            },
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "52",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "223"
+            },
+            {
+              "text": "Confirmar ataque (2)",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "223"
+            }
+          ],
+          "resultRevision": 224,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareAttackers",
+          "action": "DeclareAttackers",
+          "actionData": {
+            "attacks": [
+              [
+                52,
+                {
+                  "data": 0,
+                  "type": "Player"
+                }
+              ],
+              [
+                77,
+                {
+                  "data": 0,
+                  "type": "Player"
+                }
+              ]
+            ],
+            "bands": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 37,
+          "viewer": 1,
+          "revision": 261,
+          "clicks": [
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "52",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "261"
+            },
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "77",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "261"
+            },
+            {
+              "text": "Confirmar ataque (2)",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "261"
+            }
+          ],
+          "resultRevision": 262,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareAttackers",
+          "action": "DeclareAttackers",
+          "actionData": {
+            "attacks": [
+              [
+                52,
+                {
+                  "data": 0,
+                  "type": "Player"
+                }
+              ],
+              [
+                77,
+                {
+                  "data": 0,
+                  "type": "Player"
+                }
+              ]
+            ],
+            "bands": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 41,
+          "viewer": 1,
+          "revision": 303,
+          "clicks": [
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "52",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "303"
+            },
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "77",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "303"
+            },
+            {
+              "text": "Confirmar ataque (2)",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "303"
+            }
+          ],
+          "resultRevision": 304,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareAttackers",
+          "action": "DeclareAttackers",
+          "actionData": {
+            "attacks": [
+              [
+                61,
+                {
+                  "data": 0,
+                  "type": "Player"
+                }
+              ],
+              [
+                77,
+                {
+                  "data": 0,
+                  "type": "Player"
+                }
+              ]
+            ],
+            "bands": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 45,
+          "viewer": 1,
+          "revision": 343,
+          "clicks": [
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "77",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "343"
+            },
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "61",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "343"
+            },
+            {
+              "text": "Confirmar ataque (2)",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "343"
+            }
+          ],
+          "resultRevision": 344,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareAttackers",
+          "action": "DeclareAttackers",
+          "actionData": {
+            "attacks": [
+              [
+                61,
+                {
+                  "data": 0,
+                  "type": "Player"
+                }
+              ]
+            ],
+            "bands": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 49,
+          "viewer": 1,
+          "revision": 383,
+          "clicks": [
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "61",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "383"
+            },
+            {
+              "text": "Confirmar ataque (1)",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "383"
+            }
+          ],
+          "resultRevision": 384,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareAttackers",
+          "action": "DeclareAttackers",
+          "actionData": {
+            "attacks": [
+              [
+                58,
+                {
+                  "data": 0,
+                  "type": "Player"
+                }
+              ],
+              [
+                61,
+                {
+                  "data": 0,
+                  "type": "Player"
+                }
+              ]
+            ],
+            "bands": []
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 52,
+          "viewer": 1,
+          "revision": 422,
+          "clicks": [
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "61",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "422"
+            },
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar atacante",
+              "aria": null,
+              "card": "58",
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "422"
+            },
+            {
+              "text": "Confirmar ataque (2)",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareAttackers",
+              "revision": "422"
+            }
+          ],
+          "resultRevision": 423,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        }
+      ]
+    },
+    {
+      "kind": "DeclareBlockers",
+      "allowed": [
+        "DeclareBlockers"
+      ],
+      "count": 13,
+      "actions": [
+        "DeclareBlockers"
+      ],
+      "examples": [
+        {
+          "kind": "DeclareBlockers",
+          "action": "DeclareBlockers",
+          "actionData": {
+            "assignments": []
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 9,
+          "viewer": 1,
+          "revision": 55,
+          "clicks": [
+            {
+              "text": "No bloquear",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "55"
+            }
+          ],
+          "resultRevision": 56,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareBlockers",
+          "action": "DeclareBlockers",
+          "actionData": {
+            "assignments": []
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 14,
+          "viewer": 0,
+          "revision": 84,
+          "clicks": [
+            {
+              "text": "No bloquear",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "84"
+            }
+          ],
+          "resultRevision": 85,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareBlockers",
+          "action": "DeclareBlockers",
+          "actionData": {
+            "assignments": []
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 18,
+          "viewer": 1,
+          "revision": 110,
+          "clicks": [
+            {
+              "text": "No bloquear",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "110"
+            }
+          ],
+          "resultRevision": 111,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareBlockers",
+          "action": "DeclareBlockers",
+          "actionData": {
+            "assignments": []
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 23,
+          "viewer": 0,
+          "revision": 139,
+          "clicks": [
+            {
+              "text": "No bloquear",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "139"
+            }
+          ],
+          "resultRevision": 140,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareBlockers",
+          "action": "DeclareBlockers",
+          "actionData": {
+            "assignments": []
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 27,
+          "viewer": 1,
+          "revision": 165,
+          "clicks": [
+            {
+              "text": "No bloquear",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "165"
+            }
+          ],
+          "resultRevision": 166,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareBlockers",
+          "action": "DeclareBlockers",
+          "actionData": {
+            "assignments": []
+          },
+          "scenario": "practice-42",
+          "file": "docs/evidence/phase-experience/campaigns/practice-42/campaign.json",
+          "sha256": "c0313094aa6b27c2360d2812fb47208959667dbe8766873ca81e2a85d3beb202",
+          "step": 30,
+          "viewer": 0,
+          "revision": 188,
+          "clicks": [
+            {
+              "text": "No bloquear",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "188"
+            }
+          ],
+          "resultRevision": 189,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareBlockers",
+          "action": "DeclareBlockers",
+          "actionData": {
+            "assignments": [
+              [
+                51,
+                29
+              ]
+            ]
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 10,
+          "viewer": 1,
+          "revision": 58,
+          "clicks": [
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar bloqueadora",
+              "aria": null,
+              "card": "51",
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "58"
+            },
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1 Atacando, Girada Elegir atacante para bl",
+              "aria": null,
+              "card": "29",
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "58"
+            },
+            {
+              "text": "Confirmar bloqueos (1)",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "58"
+            }
+          ],
+          "resultRevision": 59,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareBlockers",
+          "action": "DeclareBlockers",
+          "actionData": {
+            "assignments": [
+              [
+                54,
+                38
+              ]
+            ]
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 17,
+          "viewer": 1,
+          "revision": 105,
+          "clicks": [
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar bloqueadora",
+              "aria": null,
+              "card": "54",
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "105"
+            },
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1 Atacando, Girada Elegir atacante para bl",
+              "aria": null,
+              "card": "38",
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "105"
+            },
+            {
+              "text": "Confirmar bloqueos (1)",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "105"
+            }
+          ],
+          "resultRevision": 106,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareBlockers",
+          "action": "DeclareBlockers",
+          "actionData": {
+            "assignments": [
+              [
+                12,
+                74
+              ]
+            ]
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 23,
+          "viewer": 0,
+          "revision": 137,
+          "clicks": [
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar bloqueadora",
+              "aria": null,
+              "card": "12",
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "137"
+            },
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1 Atacando, Girada Elegir atacante para bl",
+              "aria": null,
+              "card": "74",
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "137"
+            },
+            {
+              "text": "Confirmar bloqueos (1)",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "137"
+            }
+          ],
+          "resultRevision": 138,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareBlockers",
+          "action": "DeclareBlockers",
+          "actionData": {
+            "assignments": [
+              [
+                80,
+                24
+              ]
+            ]
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 26,
+          "viewer": 1,
+          "revision": 160,
+          "clicks": [
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar bloqueadora",
+              "aria": null,
+              "card": "80",
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "160"
+            },
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1 Atacando, Girada Elegir atacante para bl",
+              "aria": null,
+              "card": "24",
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "160"
+            },
+            {
+              "text": "Confirmar bloqueos (1)",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "160"
+            }
+          ],
+          "resultRevision": 161,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareBlockers",
+          "action": "DeclareBlockers",
+          "actionData": {
+            "assignments": [
+              [
+                36,
+                47
+              ]
+            ]
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 34,
+          "viewer": 0,
+          "revision": 226,
+          "clicks": [
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar bloqueadora",
+              "aria": null,
+              "card": "36",
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "226"
+            },
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1 Atacando, Girada Elegir atacante para bl",
+              "aria": null,
+              "card": "47",
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "226"
+            },
+            {
+              "text": "Confirmar bloqueos (1)",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "226"
+            }
+          ],
+          "resultRevision": 227,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareBlockers",
+          "action": "DeclareBlockers",
+          "actionData": {
+            "assignments": [
+              [
+                30,
+                52
+              ]
+            ]
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 42,
+          "viewer": 0,
+          "revision": 306,
+          "clicks": [
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar bloqueadora",
+              "aria": null,
+              "card": "30",
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "306"
+            },
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1 Atacando, Girada Elegir atacante para bl",
+              "aria": null,
+              "card": "52",
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "306"
+            },
+            {
+              "text": "Confirmar bloqueos (1)",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "306"
+            }
+          ],
+          "resultRevision": 307,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "DeclareBlockers",
+          "action": "DeclareBlockers",
+          "actionData": {
+            "assignments": [
+              [
+                25,
+                77
+              ]
+            ]
+          },
+          "scenario": "practice-19",
+          "file": "docs/evidence/phase-experience/campaigns/practice-19/campaign.json",
+          "sha256": "4c17341c2f3d1c8ec823d4728bfb770034257e162039cca9d8f9bbcfc08c8edc",
+          "step": 46,
+          "viewer": 0,
+          "revision": 346,
+          "clicks": [
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1  Seleccionar bloqueadora",
+              "aria": null,
+              "card": "25",
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "346"
+            },
+            {
+              "text": "Criatura — Gato Sin conexión con el servicio de imágenes Savannah Lions     2/1 Atacando, Girada Elegir atacante para bl",
+              "aria": null,
+              "card": "77",
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "346"
+            },
+            {
+              "text": "Confirmar bloqueos (1)",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "DeclareBlockers",
+              "revision": "346"
+            }
+          ],
+          "resultRevision": 347,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        }
+      ]
+    },
+    {
+      "kind": "TargetSelection",
+      "allowed": [
+        "ChooseTarget"
+      ],
+      "count": 7,
+      "actions": [
+        "ChooseTarget"
+      ],
+      "examples": [
+        {
+          "kind": "TargetSelection",
+          "action": "ChooseTarget",
+          "actionData": {
+            "target": {
+              "Player": 1
+            }
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 4,
+          "viewer": 0,
+          "revision": 10,
+          "clicks": [
+            {
+              "text": "Elegir Jugador 2 como objetivo 20 vidas ◎",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "TargetSelection",
+              "revision": "10"
+            }
+          ],
+          "resultRevision": 11,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "TargetSelection",
+          "action": "ChooseTarget",
+          "actionData": {
+            "target": {
+              "Player": 1
+            }
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 8,
+          "viewer": 0,
+          "revision": 44,
+          "clicks": [
+            {
+              "text": "Elegir Jugador 2 como objetivo 17 vidas ◎",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "TargetSelection",
+              "revision": "44"
+            }
+          ],
+          "resultRevision": 45,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "TargetSelection",
+          "action": "ChooseTarget",
+          "actionData": {
+            "target": {
+              "Player": 1
+            }
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 12,
+          "viewer": 0,
+          "revision": 78,
+          "clicks": [
+            {
+              "text": "Elegir Jugador 2 como objetivo 14 vidas ◎",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "TargetSelection",
+              "revision": "78"
+            }
+          ],
+          "resultRevision": 79,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "TargetSelection",
+          "action": "ChooseTarget",
+          "actionData": {
+            "target": {
+              "Player": 1
+            }
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 18,
+          "viewer": 0,
+          "revision": 142,
+          "clicks": [
+            {
+              "text": "Elegir Jugador 2 como objetivo 11 vidas ◎",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "TargetSelection",
+              "revision": "142"
+            }
+          ],
+          "resultRevision": 143,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "TargetSelection",
+          "action": "ChooseTarget",
+          "actionData": {
+            "target": {
+              "Player": 1
+            }
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 22,
+          "viewer": 0,
+          "revision": 176,
+          "clicks": [
+            {
+              "text": "Elegir Jugador 2 como objetivo 8 vidas ◎",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "TargetSelection",
+              "revision": "176"
+            }
+          ],
+          "resultRevision": 177,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "TargetSelection",
+          "action": "ChooseTarget",
+          "actionData": {
+            "target": {
+              "Player": 1
+            }
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 32,
+          "viewer": 0,
+          "revision": 300,
+          "clicks": [
+            {
+              "text": "Elegir Jugador 2 como objetivo 5 vidas ◎",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "TargetSelection",
+              "revision": "300"
+            }
+          ],
+          "resultRevision": 301,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        },
+        {
+          "kind": "TargetSelection",
+          "action": "ChooseTarget",
+          "actionData": {
+            "target": {
+              "Player": 1
+            }
+          },
+          "scenario": "sparks-7",
+          "file": "docs/evidence/phase-experience/campaigns/sparks-7/campaign.json",
+          "sha256": "71b3526c9a8e2e786e738d5194ff348d7c0b1e145dde452878eb729cf353d39b",
+          "step": 35,
+          "viewer": 0,
+          "revision": 333,
+          "clicks": [
+            {
+              "text": "Elegir Jugador 2 como objetivo 2 vidas ◎",
+              "aria": null,
+              "card": null,
+              "trusted": true,
+              "waiting": "TargetSelection",
+              "revision": "333"
+            }
+          ],
+          "resultRevision": 334,
+          "resultWaiting": "Priority",
+          "terminalDirectlyObserved": false
+        }
+      ]
+    },
+    {
+      "kind": "TriggerTargetSelection",
+      "allowed": [
+        "ChooseTarget"
+      ],
+      "count": 0,
+      "actions": [],
+      "examples": []
+    }
+  ]
+}

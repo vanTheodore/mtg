@@ -45,6 +45,8 @@ for (const width of widths) {
     await expect(toggle).toBeVisible();
     await toggle.click();
     await expect(page.locator('.battlefield [data-card-id]')).toHaveCount(30); // 6 lands + 4 bears + 20 tokens
+    await page.getByRole('button', { name: /Agrupar Soldier Token/ }).click();
+    await expect(toggle).toBeVisible();
   });
 }
 
@@ -108,20 +110,20 @@ test('la cara de la carta no se desborda ni tapa texto, a 320 y 1440', async ({ 
     await expect(battlefield.first()).toBeVisible();
 
     const faces = await battlefield.evaluateAll((cards) => cards.map((card) => {
-      const face = card.querySelector('.fallback') as HTMLElement;
-      const art = card.querySelector('.fallback-art') as HTMLElement;
+      // Battlefield cards are compact Phase art-crop tiles, not full hand faces.
+      const face = card.querySelector('.tile-frame') as HTMLElement;
+      const art = card.querySelector('.tile-art') as HTMLElement;
       const name = card.querySelector('.fallback-name') as HTMLElement;
-      const cost = card.querySelector('.fallback-cost') as HTMLElement;
       const box = card.getBoundingClientRect();
       const artBox = art.getBoundingClientRect();
-      const costBox = cost.getBoundingClientRect();
+      const nameBox = name.getBoundingClientRect();
       return {
         zone: (card.closest('[data-zone="lands"], [data-zone="creatures"], [data-zone="support"]') as HTMLElement | null)?.dataset.zone ?? 'other',
         height: Math.round(box.height),
         overflows: face.scrollHeight - face.clientHeight,
         artHeight: Math.round(artBox.height),
         artText: art.textContent?.trim() ?? '',
-        costClipped: costBox.right > box.right + 1,
+        nameClipped: nameBox.right > box.right + 1,
         nameVisible: name.offsetParent !== null
       };
     }));
@@ -139,7 +141,7 @@ test('la cara de la carta no se desborda ni tapa texto, a 320 y 1440', async ({ 
 
     for (const face of faces) {
       expect(face.overflows, `contenido fuera de la cara a ${width}px`).toBeLessThanOrEqual(1);
-      expect(face.costClipped, `coste recortado a ${width}px`).toBe(false);
+      expect(face.nameClipped, `nombre fuera de la carta a ${width}px`).toBe(false);
       expect(face.nameVisible).toBe(true);
       // The art box keeps room for its note; it must never collapse to a sliver.
       if (face.artText) expect(face.artHeight, `caja de arte aplastada a ${width}px`).toBeGreaterThan(12);

@@ -7,6 +7,8 @@ export interface CardImageLookup {
   faceIndex: number;
   kind: 'card' | 'token' | 'emblem';
   language?: 'en' | 'es'; // Image language only; Phase rules stay canonical.
+  /** Optional Scryfall image crop: `'art_crop'` for 4:3 battlefield permanent tiles, `'normal'` (default) for full 5:7 cards. */
+  crop?: 'normal' | 'art_crop';
   tokenRef?: TokenImageRef;
   tokenArt?: TokenArtDescriptor;
 }
