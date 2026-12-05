@@ -232,6 +232,11 @@
     list-style: none;
     margin: 0;
     padding: 0;
+    /* Expanded stacks stay inside the viewport while every entry remains
+       reachable by pointer, touch and keyboard. */
+    max-height: min(35dvh, 300px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
   .stack-list li {
     display: flex;

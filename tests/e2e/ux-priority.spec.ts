@@ -267,6 +267,7 @@ async function expectPointerSurface(page: Page, locator: import('@playwright/tes
       belongsToTarget: !!actual && (actual === element || element.contains(actual)),
       actual: actual ? `${actual.tagName.toLowerCase()}.${typeof actual.className === 'string' ? actual.className : ''}` : null,
       center: centerRect ? { x: centerRect.x, y: centerRect.y, width: centerRect.width, height: centerRect.height, scrollHeight: center!.scrollHeight } : null,
+      rail: (() => { const n = element.closest('.right-floating-dock') as HTMLElement | null; const r = n?.getBoundingClientRect(); return n && r ? { top: r.top, bottom: r.bottom, height: r.height, scrollHeight: n.scrollHeight, scrollTop: n.scrollTop, overflow: getComputedStyle(n).overflowY } : null; })(),
       target: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
     };
   });
@@ -577,6 +578,9 @@ test.describe('inspección táctil de la respuesta', () => {
 });
 
 test('pila activa e hit-testing en la matriz responsive 320–1920 px', async ({ page }, testInfo) => {
+  // Eight full inspections, resolution, and an eleven-entry stack share this
+  // journey; retain the per-interaction limits but allow the sharded runner time.
+  test.setTimeout(240_000);
   const stackPanel = await putCounterspellOnStack(page);
   const viewports = [
     { width: 320, height: 844 }, { width: 375, height: 812 },
@@ -586,7 +590,7 @@ test('pila activa e hit-testing en la matriz responsive 320–1920 px', async ({
   ];
   for (const [index, { width, height }] of viewports.entries()) {
     const theme = index % 2 === 0 ? 'light' : 'dark';
-    await page.getByRole('button', { name: 'Ajustes' }).click();
+    await page.getByRole('button', { name: 'Ajustes' }).click({ timeout: 5_000 });
     await page.getByRole('combobox', { name: 'Tema' }).selectOption(theme);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await page.getByRole('button', { name: 'Cerrar' }).click();
@@ -613,7 +617,7 @@ test('pila activa e hit-testing en la matriz responsive 320–1920 px', async ({
   await expect(longRows).toHaveCount(11);
   const lastRow = longRows.last().getByRole('button');
   await expectPointerSurface(page, lastRow, 'última fila de la pila extensa');
-  const rail = await page.locator('.middle').evaluate((node) => ({ client: node.clientHeight, scroll: node.scrollHeight, top: node.scrollTop }));
+  const rail = await longStack.locator('.stack-list').evaluate((node) => ({ client: node.clientHeight, scroll: node.scrollHeight, top: node.scrollTop }));
   expect(rail.scroll).toBeGreaterThan(rail.client);
   expect(rail.top).toBeGreaterThan(0);
   const longName = longRows.filter({ hasText: 'Swords to Plowshares' }).getByRole('button').first();

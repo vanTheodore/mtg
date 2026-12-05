@@ -904,12 +904,19 @@
   }
 
   /* ==================== IN-GAME FLOATING TABLETOP ==================== */
+  /* The settings popup must remain clickable over a targeting banner. Raise
+     only the open toolbar, leaving modal/privacy layers above it. */
+  .floating-topbar:has(:global(button[aria-controls='settings-panel'][aria-expanded='true'])) {
+    z-index: 90;
+  }
   .floating-topbar {
     position: fixed;
     top: 6px;
     left: 8px;
     right: 8px;
-    z-index: var(--z-hud, 28);
+    /* The stack can grow upward on short viewports; it must not cover the
+       settings and priority controls in the toolbar. Modal dialogs stay above. */
+    z-index: calc(var(--z-banner, 62) + 1);
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
@@ -1153,8 +1160,15 @@
     align-items: flex-end;
     gap: 8px;
     width: min(272px, calc(100vw - 24px));
-    max-height: calc(100dvh - 58px);
+    max-height: calc(100dvh - 72px);
     pointer-events: none;
+  }
+  .right-floating-dock:has(:global(.stack[data-empty='false'])) {
+    /* A stack and decision can exceed the available height on a phone. Keep
+       both within a scrollable rail rather than under the fixed toolbar. */
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    pointer-events: auto;
   }
   .right-floating-dock > :global(*) {
     pointer-events: auto;
@@ -1340,6 +1354,7 @@
       right: 6px;
       bottom: 84px;
       width: min(228px, calc(100vw - 12px));
+      max-height: calc(100dvh - 142px);
     }
     .metrics { display: none; }
   }
@@ -1349,6 +1364,7 @@
        Lower the action rail so it does not cover their touch targets. */
     .app:is([data-waiting='DeclareAttackers'], [data-waiting='DeclareBlockers']) .right-floating-dock {
       bottom: 6px;
+      max-height: calc(100dvh - 64px);
     }
     /* Keep the opponent HUD clear for direct targeting; long option lists
      * scroll within the banner rather than covering the entire table. */

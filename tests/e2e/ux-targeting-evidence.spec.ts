@@ -312,6 +312,17 @@ async function measure(page: Page, spec: ScenarioSpec, viewport: string): Promis
         return hit === button || button.contains(hit);
       });
 
+  // The target banner must not cover the settings popup: the player can
+  // change appearance and close it without losing the pending target window.
+  if (spec.id === 'target-arc-trail' && viewport === '1440x900') {
+    await page.getByRole('button', { name: 'Ajustes', exact: true }).first().click();
+    const settings = page.getByRole('group', { name: 'Ajustes de apariencia' });
+    await expect(settings).toBeVisible();
+    await settings.getByRole('button', { name: 'Cerrar' }).click({ timeout: 5_000 });
+    await expect(settings).toBeHidden();
+    await expect(prompt(page)).toBeVisible();
+  }
+
   // The audit runs HERE, while the announcement is on screen: answering first
   // would remove the surface the evidence claims to audit.
   let axeSerious: number | null = null;
