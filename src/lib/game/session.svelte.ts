@@ -1155,10 +1155,15 @@ class GameSession {
     if (w.type === 'DeclareAttackers' && attackTargets(s, id).length) {
       const destinations = attackTargets(s, id);
       const declared = Object.prototype.hasOwnProperty.call(this.attacks, String(id));
+      // Phase alterna la declaración con cada toque. No consumir el segundo
+      // toque sólo para cerrar la selección: eso deja el ataque activo.
+      if (declared && destinations.length === 1) {
+        this.removeAttack(id);
+        if (this.selected === id) this.selected = null;
+        return;
+      }
       if (this.selected === id) { this.selected = null; return; }
-      // Un atacante ya declarado con un único destino se deselecciona con el
-      // mismo gesto; con varios destinos el gesto reabre la elección de destino.
-      if (declared && destinations.length === 1) { this.removeAttack(id); return; }
+      // Con varios destinos el gesto reabre la elección de destino.
       this.selected = id;
       if (destinations.length === 1 && !declared) {
         this.attacks = { ...this.attacks, [id]: destinations[0] };

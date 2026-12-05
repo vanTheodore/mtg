@@ -155,7 +155,7 @@ try {
       await context.route('**/api.scryfall.com/**', r => r.abort());
       await context.route('**/cards.scryfall.io/**', r => r.abort());
       await installCombatTrace(phase); await installCombatTrace(mesa);
-      await phase.addInitScript(() => localStorage.setItem('phase-preferences', JSON.stringify({ version: 42, state: { language: 'en', animationSpeedMultiplier: 0, nativeEngineEnabled: false, priorityPassingMode: 'FullControl' } })));
+      await phase.addInitScript(() => localStorage.setItem('phase-preferences', JSON.stringify({ version: 42, state: { language: 'en', boardBackground: 'air_angelic_sky', animationSpeedMultiplier: 0, nativeEngineEnabled: false, priorityPassingMode: 'FullControl' } })));
       await mesa.addInitScript(() => { localStorage.setItem('mesa:autoPass', 'off'); localStorage.setItem('mesa:theme', 'dark'); });
       await phase.goto(phaseUrl, { waitUntil: 'domcontentloaded' });
       await phase.getByRole('button', { name: 'Load Game State', exact: true }).click({ timeout: 60000 });
@@ -204,7 +204,7 @@ try {
         if (!Number.isInteger(id)) throw new Error('no attacker published');
         if ((await phaseSelection(phase)).length || (await mesaSelection(mesa)).length) throw new Error('unexpected existing attack selection');
         await phase.locator(`[data-permanent-card="${id}"]`).click();
-        await mesa.locator(`[data-card-id="${id}"]`).click();
+        await mesa.locator(`section.battlefield[data-side="player"] [data-card-id="${id}"]`).click();
         await phase.waitForFunction(async id => (await import('/src/stores/uiStore.ts')).useUiStore.getState().selectedAttackers.includes(id), id);
         await mesa.waitForFunction(async id => Object.hasOwn((await import('/src/lib/game/session.svelte.ts')).session.attacks, String(id)), id);
         await phase.mouse.move(0, 0); await mesa.mouse.move(0, 0);
@@ -221,7 +221,7 @@ try {
         if (selectedDiff.length) throw new Error('attack selections differ');
         if (feedback.phaseChanged && !feedback.mesaChanged) throw new Error('missing visual selection feedback');
         await phase.locator(`[data-permanent-card="${id}"]`).click();
-        await mesa.locator(`[data-card-id="${id}"]`).click();
+        await mesa.locator(`section.battlefield[data-side="player"] [data-card-id="${id}"]`).click();
         await phase.waitForFunction(async id => !(await import('/src/stores/uiStore.ts')).useUiStore.getState().selectedAttackers.includes(id), id);
         await mesa.waitForFunction(async id => !Object.hasOwn((await import('/src/lib/game/session.svelte.ts')).session.attacks, String(id)), id);
         row.interaction.cancelled = (await phaseSelection(phase)).length === 0 && (await mesaSelection(mesa)).length === 0;
@@ -229,8 +229,10 @@ try {
         // A complete declaration after cancellation. Capture the single worker
         // receipt before the AI can advance its own turn; compare only public
         // resulting facts because Mesa may hand the device to seat 1 afterwards.
+        // Do not accidentally trigger either client's double-click inspection.
+        await new Promise(resolve => setTimeout(resolve, 600));
         await phase.locator(`[data-permanent-card="${id}"]`).click();
-        await mesa.locator(`[data-card-id="${id}"]`).click();
+        await mesa.locator(`section.battlefield[data-side="player"] [data-card-id="${id}"]`).click();
         await phase.waitForFunction(async id => (await import('/src/stores/uiStore.ts')).useUiStore.getState().selectedAttackers.includes(id), id);
         await mesa.waitForFunction(async id => Object.hasOwn((await import('/src/lib/game/session.svelte.ts')).session.attacks, String(id)), id);
         await phase.getByRole('button', { name: /Confirm Attackers/ }).click();
@@ -244,10 +246,12 @@ try {
         if (phaseTrace.length !== 1 || mesaTrace.length !== 1 || phaseRequests !== 1 || mesaRequests !== 1) throw new Error('declaration was not dispatched exactly once');
         const targets = fixture.state.waiting_for.data.valid_attack_targets_by_attacker?.[String(id)];
         if (!Array.isArray(targets) || targets.length !== 1) throw new Error('fixture does not have exactly one published attack target');
-        const expected = { type: 'DeclareAttackers', data: { attacks: [[id, targets[0]]] } };
-        if (differences(expected, phaseTrace[0].request.action).length || differences(expected, mesaTrace[0].request.action).length || phaseTrace[0].request.actor !== 0 || mesaTrace[0].request.actor !== 0) throw new Error('declaration does not match the selected attacker and published target');
+        const expected = { type: 'DeclareAttackers', data: { attacks: [[id, targets[0]]], bands: [] } };
+        // Serde treats an omitted bands field and an explicit empty list alike.
+        const normalizeDeclaration = action => ({ ...action, data: { ...action.data, bands: action.data?.bands ?? [] } });
+        if (differences(expected, normalizeDeclaration(phaseTrace[0].request.action)).length || differences(expected, normalizeDeclaration(mesaTrace[0].request.action)).length || phaseTrace[0].request.actor !== 0 || mesaTrace[0].request.actor !== 0) throw new Error('declaration does not match the selected attacker and published target');
         if (!phaseTrace[0].accepted || !mesaTrace[0].accepted || !phaseTrace[0].result || !mesaTrace[0].result) throw new Error('declaration was not accepted or has no resulting state');
-        const actionDiff = differences(phaseTrace[0].request.action, mesaTrace[0].request.action);
+        const actionDiff = differences(normalizeDeclaration(phaseTrace[0].request.action), normalizeDeclaration(mesaTrace[0].request.action));
         const resultDiff = differences(phaseTrace[0].result, mesaTrace[0].result);
         if (!phaseTrace[0].result.attackers.some(a => a.id === id) || !mesaTrace[0].result.attackers.some(a => a.id === id)) throw new Error('accepted declaration did not record the selected attacker');
         row.interaction.declaration.differences = [...actionDiff, ...resultDiff];
@@ -260,7 +264,7 @@ try {
   }
 } finally {
   await browser.close();
-  const report = { pin, mesaCommit, mesaDirty, ciRunId: process.env.GITHUB_RUN_ID ?? null, originalProvenance, hashes, browser: browser.version(), conditions: { theme: 'dark', locale: 'en-US', remoteArt: false, phaseMode: 'ai', viewer: 0 },
+  const report = { pin, mesaCommit, mesaDirty, ciRunId: process.env.GITHUB_RUN_ID ?? null, originalProvenance, hashes, browser: browser.version(), conditions: { theme: 'dark', locale: 'en-US', remoteArt: false, phaseBackground: 'air_angelic_sky', mesaBackground: 'practice/white', phaseMode: 'ai', viewer: 0 },
     limitations: 'Only the projected initial state and published actions are compared. Mesa WASM and fixture manifests pass content-addressed CI provenance checks; the original binary hash records identity, while its compilation provenance requires the workflow run. For matching attacker projections the harness attempts selection, cancellation and one declaration, comparing the immediate public engine receipt; no later AI continuation, random consequence, meaningful animation or visual equality is certified. Original loads the state without the scenario seed; do not treat subsequent random actions as equivalent.', results: rows };
   await writeFile(join(output, 'manifest.json'), JSON.stringify(report, null, 2));
   const escape = s => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');

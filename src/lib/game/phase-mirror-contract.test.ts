@@ -15,6 +15,15 @@ describe('Phase Mirror observable contract', () => {
     expect(JSON.stringify(value)).not.toContain('99');
     expect(value.opponentHandCount).toBe(1);
   });
+  test('conceals face-down characteristics in exported observations', () => {
+    const x = input();
+    x.state.objects['7'] = { ...x.state.objects['7'], face_down: true, power: 99, toughness: 98, oracle_text: 'SECRET' } as any;
+    const visible = observe(x).visible[0];
+    expect(visible.name).toBe('<hidden>');
+    expect(visible.power).toBeNull();
+    expect(visible.toughness).toBeNull();
+    expect(JSON.stringify(visible)).not.toContain('SECRET');
+  });
   test('identifies missing or additional actions, state and perspective', () => {
     const a = observe(input());
     const b = input(); b.legalActions.push({ type: 'Undo' });

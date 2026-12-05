@@ -44,7 +44,7 @@ export function observe({ state, viewer, legalActions, byObject }) {
     const hidden = obj.display_visible_to_viewer === false || (obj.face_down === true && obj.display_visible_to_viewer !== true);
     return { id, name: hidden ? '<hidden>' : required(obj.name, `name ${id}`), zone: required(obj.zone, `zone ${id}`),
       controller: obj.controller, tapped: Boolean(obj.tapped), faceDown: Boolean(obj.face_down),
-      power: obj.power ?? null, toughness: obj.toughness ?? null, damage: obj.damage_marked ?? 0, counters: obj.counters ?? null,
+      power: hidden ? null : obj.power ?? null, toughness: hidden ? null : obj.toughness ?? null, damage: obj.damage_marked ?? 0, counters: obj.counters ?? null,
       cardTypes: hidden ? null : obj.card_types ?? null, keywords: hidden ? null : obj.keywords ?? null,
       abilities: hidden ? null : obj.abilities ?? null, oracleText: hidden ? null : obj.oracle_text ?? null };
   }).sort((a, b) => Number(a.id) - Number(b.id));

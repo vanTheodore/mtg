@@ -328,6 +328,7 @@
     const warning = penalty && penalty !== 'None' ? ' · tiene un coste adicional' : '';
     return `Producir ${output}${warning}`;
   }
+  const combatRail = $derived(kind === 'DeclareAttackers' || kind === 'DeclareBlockers');
   let compactCombat = $state(typeof window !== 'undefined' && window.innerWidth <= 640);
 </script>
 
@@ -335,10 +336,10 @@
 
 <section
   class="decision phase-glass-plate"
-  class:mode-rail={surfaceMode === 'floating-rail' && session.selected === null}
+  class:mode-rail={surfaceMode === 'floating-rail' && (session.selected === null || combatRail)}
   class:mode-mana={surfaceMode === 'mana-bar'}
   class:mode-banner={surfaceMode === 'board-banner'}
-  class:mode-modal={surfaceMode === 'modal' || (surfaceMode === 'floating-rail' && session.selected !== null)}
+  class:mode-modal={surfaceMode === 'modal' || (surfaceMode === 'floating-rail' && session.selected !== null && !combatRail)}
   class:is-peeking={peeking}
   id="decision-pendiente"
   tabindex="-1"
