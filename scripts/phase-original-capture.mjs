@@ -50,7 +50,7 @@ try {
   }
 } finally {
   await browser.close();
-  await writeFile(resolve(output, 'manifest.json'), JSON.stringify({ fixtureSha256: createHash('sha256').update(raw).digest('hex'), browser: browser.version(), source: 'Phase pin 48da1400ea8227b9412c7802c510a741d216e0f7', limitation: 'Imported synthetic native state via the original client UI, with a minimal database and no remote art; restored equivalence and interaction are not yet verified.', results }, null, 2));
+  await writeFile(resolve(output, 'manifest.json'), JSON.stringify({ fixtureSha256: createHash('sha256').update(raw).digest('hex'), browser: browser.version(), source: `Phase checkout ${process.env.PHASE_ORIGINAL_COMMIT ?? 'unverified'}`, limitation: 'Imported an older synthetic native state via the original client UI, with a minimal database and no remote art; restored equivalence and interaction are not yet verified.', results }, null, 2));
 }
 console.log(JSON.stringify(results, null, 2));
 if (results.some(r => r.status !== 'board-rendered')) process.exitCode = 1;

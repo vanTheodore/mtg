@@ -5247,9 +5247,12 @@ export function secondActivation(
 ): { action: GameAction; kind: 'play-land' | 'cast' } | { action: null; reason: 'no-action' | 'ambiguous' | 'not-a-priority' } {
   if (!s) return { action: null, reason: 'no-action' };
   if (s.state.waiting_for.type !== 'Priority') return { action: null, reason: 'not-a-priority' };
-  const committing = (s.legal.by_object[String(id)] ?? []).filter((a) => a.type === 'PlayLand' || a.type === 'CastSpell');
+  const offered = s.legal.by_object[String(id)] ?? [];
+  const committing = offered.filter((a) => a.type === 'PlayLand' || a.type === 'CastSpell');
   if (!committing.length) return { action: null, reason: 'no-action' };
-  if (committing.length > 1) return { action: null, reason: 'ambiguous' };
+  // An activation is a choice too: filtering it out here would silently cast
+  // instead of letting the player choose (e.g. a card with cycling).
+  if (offered.length !== 1) return { action: null, reason: 'ambiguous' };
   const action = committing[0]!;
   return { action, kind: action.type === 'PlayLand' ? 'play-land' : 'cast' };
 }

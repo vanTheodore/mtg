@@ -875,6 +875,54 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  campaign-evidence:
+    name: Phase gameplay campaign (${{ matrix.scenario }})
+    needs: [scope, static, wasm]
+    if: needs.scope.outputs.heavy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [practice-42, practice-19, sparks-7]
+    env:
+      MESA_HEAD_REPO_FULL_NAME: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+      MESA_CAMPAIGN: ${{ matrix.scenario }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: mtg-engine-wasm
+          path: static/wasm
+      - name: Verify production engine identity
+        run: bun scripts/engine-cache.ts verify --kind wasm-prod --dir static/wasm --require-ci
+      - name: Cache Playwright browsers
+        id: pw_cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      - name: Install Playwright Chromium
+        env:
+          PLAYWRIGHT_CACHE_HIT: ${{ steps.pw_cache.outputs.cache-hit }}
+        run: bun scripts/install-playwright-ci.ts
+      - name: Play a complete game through the UI
+        run: bun --bun playwright test --config tests/campaign/playwright.config.ts --workers=1
+      - name: Save observed campaign and failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: campaign-${{ matrix.scenario }}
+          path: |
+            test-results/campaign-evidence/
+            test-results/campaign/
+          if-no-files-found: warn
+          retention-days: 14
+
   required-ci:
     name: Required CI gate
     needs:

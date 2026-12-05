@@ -2,6 +2,10 @@
 
 Este índice está preparado para abrir las imágenes directamente en GitHub. **No son comparaciones de estados equivalentes**: permiten juzgar la dirección visual, no certificar reglas ni paridad funcional. Phase upstream permanece intacto.
 
+## UP-144.1: comparación pendiente
+
+El pin provisional actual es `4aafdda3b33db2d34685cfcd9cb644b54f57f8d2` (Phase 0.140.0). El flujo de captura original compila ahora ese checkout intacto y verifica su identidad frente al pin de Mesa; los resultados aún no sustituyen al oráculo diferencial solicitado. El fixture importado procede de un motor anterior y necesita revalidación: sin cotejo de estados, ofertas, acciones y transiciones no debe tratarse como equivalente. Las campañas CI de tres partidas se ejecutan por separado contra el WASM de producción verificado del pin real. Sus resultados y los gates deben consultarse en sus ejecuciones, no deducirse de este índice.
+
 ## Phase original recuperado
 
 Cliente Phase auténtico en el commit `48da1400ea8227b9412c7802c510a741d216e0f7`, capturado en Chromium tras importar un estado sintético mediante su propia interfaz. La base de cartas era mínima y no había ilustraciones remotas. No se ha demostrado que la partida restaurada corresponda a las escenas de Mesa. [Manifiesto y procedencia](original-reference/manifest.json).

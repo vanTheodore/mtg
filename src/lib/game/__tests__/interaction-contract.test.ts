@@ -49,6 +49,12 @@ describe('a second activation commits only when the choice is unambiguous', () =
     expect(secondActivation(s, 31)).toEqual({ action: null, reason: 'ambiguous' });
   });
 
+  test('a cast plus an activated ability is ambiguous too', () => {
+    const cast = { type: 'CastSpell', data: { object_id: 31, card_id: 31 } };
+    const cycle = { type: 'ActivateAbility', data: { source_id: 31, ability_index: 0 } };
+    expect(secondActivation(priority({ '31': [cast, cycle] }), 31)).toEqual({ action: null, reason: 'ambiguous' });
+  });
+
   test('during a prompt a card click still means "choose", never "commit"', () => {
     const s = { ...priority({ '30': [playLand] }), state: { ...priority({}).state, waiting_for: { type: 'ManaPayment', data: {} } } } as unknown as EngineSnapshot;
     expect(secondActivation(s, 30)).toEqual({ action: null, reason: 'not-a-priority' });

@@ -21,7 +21,7 @@ const REQUIRED_SUITES = [
   {
     file: 'arena-hand-sheet.spec.ts',
     specs: [
-      'contrato de despacho (motor real, mazo determinista) › lanzar desde la hoja ejecuta una acción legal del motor',
+      'contrato de despacho (motor real, mazo determinista) › jugar desde la mano ejecuta una acción legal del motor',
       'contrato de despacho (motor real, mazo determinista) › doble pulsación produce exactamente un despacho aceptado',
       'escenarios deterministas (Phase GameScenario, motor real) › 1 · lanzamiento con objetivo',
       'escenarios deterministas (Phase GameScenario, motor real) › 2 · pago manual',
@@ -31,7 +31,7 @@ const REQUIRED_SUITES = [
       'escenarios deterministas (Phase GameScenario, motor real) › 5 · cambio de asiento',
       'legalidad explícita (fixture con acciones) › una carta con lanzamiento y activación no se ejecuta de un toque',
       'legalidad explícita (fixture con acciones) › las alternativas del mismo lanzamiento se identifican',
-      'navegación por teclado de la hoja › Tab y Shift+Tab'
+      'navegación por teclado de la mano en línea › Tab y Shift+Tab'
     ]
   },
   {

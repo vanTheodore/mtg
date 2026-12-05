@@ -41,7 +41,7 @@ interface Row {
 }
 
 const REQUIRED: { file: string; title: string; why: string }[] = [
-  { file: 'arena-hand-sheet.spec.ts', title: 'contrato de despacho (motor real, mazo determinista) › lanzar desde la hoja ejecuta una acción legal del motor', why: 'una acción legal del motor se despacha de verdad' },
+  { file: 'arena-hand-sheet.spec.ts', title: 'contrato de despacho (motor real, mazo determinista) › jugar desde la mano ejecuta una acción legal del motor', why: 'una acción legal del motor se despacha de verdad' },
   { file: 'arena-hand-sheet.spec.ts', title: 'contrato de despacho (motor real, mazo determinista) › doble pulsación produce exactamente un despacho aceptado', why: 'un solo despacho por doble pulsación' },
   { file: 'arena-hand-sheet.spec.ts', title: 'escenarios deterministas (Phase GameScenario, motor real) › 1 · lanzamiento con objetivo', why: 'objetivo elegido y daño verificado' },
   { file: 'arena-hand-sheet.spec.ts', title: 'escenarios deterministas (Phase GameScenario, motor real) › 2 · pago manual', why: 'pago manual completado' },
@@ -51,7 +51,7 @@ const REQUIRED: { file: string; title: string; why: string }[] = [
   { file: 'arena-hand-sheet.spec.ts', title: 'escenarios deterministas (Phase GameScenario, motor real) › 5 · cambio de asiento', why: 'cambio de asiento por identidad, no por cantidad' },
   { file: 'arena-hand-sheet.spec.ts', title: 'legalidad explícita (fixture con acciones) › una carta con lanzamiento y activación no se ejecuta de un toque', why: 'ambigüedad: no se adivina' },
   { file: 'arena-hand-sheet.spec.ts', title: 'legalidad explícita (fixture con acciones) › las alternativas del mismo lanzamiento se identifican', why: 'alternativas distinguibles' },
-  { file: 'arena-hand-sheet.spec.ts', title: 'navegación por teclado de la hoja › Tab y Shift+Tab', why: 'sin árbol accesible duplicado' },
+  { file: 'arena-hand-sheet.spec.ts', title: 'navegación por teclado de la mano en línea › Tab y Shift+Tab', why: 'sin árbol accesible duplicado' },
   { file: 'ux-decision.spec.ts', title: 'prioridad con pila vacía: contexto, una acción principal y cesión real', why: 'cesión de prioridad despachada por el motor real' },
   { file: 'ux-decision.spec.ts', title: 'prioridad con hechizo pendiente: pila real, cesión contextual y resolución por prioridades reales', why: 'la pila y la resolución pasan por prioridades reales' },
   { file: 'ux-decision.spec.ts', title: 'respuesta durante el turno rival: intención y consecuencia del motor', why: 'la consecuencia distingue el turno del rival' },

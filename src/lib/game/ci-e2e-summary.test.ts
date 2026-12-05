@@ -21,17 +21,17 @@ const tmp = mkdtempSync(join(tmpdir(), 'mesa-e2e-summary-'));
 type ReportSpec = { suite: string; title: string; status: string; results?: string[] };
 
 const UX_HAND_TITLES: [string, string][] = [
-  ['contrato de despacho (motor real, mazo determinista)', 'lanzar desde la hoja ejecuta una acción legal del motor'],
+  ['contrato de despacho (motor real, mazo determinista)', 'jugar desde la mano ejecuta una acción legal del motor'],
   ['contrato de despacho (motor real, mazo determinista)', 'doble pulsación produce exactamente un despacho aceptado'],
   ['escenarios deterministas (Phase GameScenario, motor real)', '1 · lanzamiento con objetivo: elegirlo y ver el daño'],
   ['escenarios deterministas (Phase GameScenario, motor real)', '2 · pago manual: pagar el maná y completar el lanzamiento'],
   ['escenarios deterministas (Phase GameScenario, motor real)', '3 · cancelación real: la carta vuelve a la mano y el estado se restaura'],
-  ['rechazo explícito (fixture, cliente guionizado)', '4 · rechazo explícito: mensaje, hoja abierta y reintento'],
-  ['escenarios deterministas (Phase GameScenario, motor real)', '5 · cambio de asiento con hoja y detalle abiertos: identificadores, no cantidades'],
+  ['rechazo explícito (fixture, cliente guionizado)', '4 · rechazo explícito: mensaje, selección y reintento'],
+  ['escenarios deterministas (Phase GameScenario, motor real)', '5 · cambio de asiento durante la inspección: comparar identificadores'],
   ['legalidad explícita (fixture con acciones)', 'una carta con lanzamiento y activación no se ejecuta de un toque'],
   ['legalidad explícita (fixture con acciones)', 'las alternativas del mismo lanzamiento se identifican'],
   ['legalidad explícita (fixture con acciones)', 'una habilidad activada sigue visible y accionable'],
-  ['navegación por teclado de la hoja', 'Tab y Shift+Tab recorren sólo controles visibles de la hoja, sin duplicar la mano']
+  ['navegación por teclado de la mano en línea', 'Tab y Shift+Tab alcanzan la carta y sus controles, sin duplicar la mano']
 ];
 
 const UX_DECISION_TITLES = [
@@ -140,7 +140,7 @@ function run(json: unknown, args: string[] = []) {
 
 test('publica aprobadas, fallidas, omitidas y reintentos', () => {
   const { status, summary } = run(report([
-    { suite: 'contrato de despacho (motor real, mazo determinista)', title: 'lanzar desde la hoja ejecuta una acción legal del motor', status: 'expected' },
+    { suite: 'contrato de despacho (motor real, mazo determinista)', title: 'jugar desde la mano ejecuta una acción legal del motor', status: 'expected' },
     { suite: 'fixture', title: 'otra prueba', status: 'expected', results: ['failed', 'passed'] },
     { suite: 'fixture', title: 'una omitida', status: 'skipped' }
   ]));
@@ -156,7 +156,7 @@ test('publica aprobadas, fallidas, omitidas y reintentos', () => {
 
 test('falla si una prueba funcional obligatoria se omite', () => {
   const { status, summary } = run(report([
-    { suite: 'contrato de despacho (motor real, mazo determinista)', title: 'lanzar desde la hoja ejecuta una acción legal del motor', status: 'skipped' }
+    { suite: 'contrato de despacho (motor real, mazo determinista)', title: 'jugar desde la mano ejecuta una acción legal del motor', status: 'skipped' }
   ]));
   expect(status).toBe(1);
   expect(summary).toContain('Pruebas funcionales obligatorias que no pasaron');
@@ -195,7 +195,7 @@ test('pasa cuando todas las obligatorias pasan, y lo dice', () => {
 
 test('un reintento que acaba en verde no cuenta como aprobada a la primera', () => {
   const { status, summary } = run(report([
-    { suite: 'contrato de despacho (motor real, mazo determinista)', title: 'lanzar desde la hoja ejecuta una acción legal del motor', status: 'expected', results: ['failed', 'passed'] }
+    { suite: 'contrato de despacho (motor real, mazo determinista)', title: 'jugar desde la mano ejecuta una acción legal del motor', status: 'expected', results: ['failed', 'passed'] }
   ]));
   expect(summary).toContain('inestables');
   expect(status).toBe(1);
@@ -203,7 +203,7 @@ test('un reintento que acaba en verde no cuenta como aprobada a la primera', () 
 
 test('un tiempo agotado no se cuenta como aprobado', () => {
   const { status, summary } = run(report([
-    { suite: 'contrato de despacho (motor real, mazo determinista)', title: 'lanzar desde la hoja ejecuta una acción legal del motor', status: 'unexpected', results: ['timedOut'] }
+    { suite: 'contrato de despacho (motor real, mazo determinista)', title: 'jugar desde la mano ejecuta una acción legal del motor', status: 'unexpected', results: ['timedOut'] }
   ]));
   expect(status).toBe(1);
   expect(summary).toContain('timedout');

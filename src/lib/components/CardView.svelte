@@ -1,5 +1,6 @@
 <script lang="ts">
   import { cardImageLookup, isHidden, manaText, typeLine } from '#lib/game/cards.ts';
+  import { actionsForObject } from '#lib/game/actions.ts';
   import { resolveCardImage, type ImageFailureReason } from '#lib/game/scryfall.ts';
   import type { CardMeta, GameObject } from '#lib/engine/types.ts';
   import { combatRole as roleLabel, keywordLabel, permanentStates } from '#lib/game/interaction.ts';
@@ -55,6 +56,16 @@
     highlight?: boolean;
   } = $props();
 
+  // Phase's ability-choice ring identifies the source while a multi-action
+  // chooser is open. It is derived from the existing selection and the live
+  // engine offers, so cancellation, handoff and stale-source removal clear it
+  // without a second UI store. This is not a combat/target selection ring.
+  const abilityChoice = $derived.by(() => {
+    const snapshot = session.snapshot;
+    if (!snapshot || snapshot.state.waiting_for.type !== 'Priority' || session.selected !== object.id) return false;
+    const actions = actionsForObject(snapshot.legal.by_object ?? {}, object.id);
+    return actions.length > 1 && actions.some((action) => action.type === 'ActivateAbility');
+  });
   const hidden = $derived(isHidden(object));
   const palette = $derived(resolveFramePalette(object, meta));
   const counterBadges = $derived(extractCounterBadges(object));
@@ -187,6 +198,7 @@
     onpointerenter={handlePointerEnter}
     onpointerleave={handlePointerLeave}
   >
+    {#if abilityChoice}<span class="ability-choice-ring" data-ability-choice-ring aria-hidden="true"></span>{/if}
     {#if hidden}
       <div class="back" aria-hidden="true">
         <span class="back-crest">✦</span>
@@ -380,6 +392,15 @@
     height: 100%;
     border-radius: 8px;
     padding: 2px;
+  }
+
+  .ability-choice-ring {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    border-radius: inherit;
+    box-shadow: 0 0 0 2px #67e8f9, 0 0 14px 4px rgb(103 232 249 / 55%);
+    pointer-events: none;
   }
 
   .card.playable {

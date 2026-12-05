@@ -216,12 +216,13 @@
 
 <svelte:head><title>Mesa · pruebas de visibilidad</title></svelte:head>
 
-<div class="stress app" style="--stress-card-w: {cardWidth}px; --arena-base-card-w: {Math.round(cardWidth * 0.84)}px" data-testid="stress-page" data-actions-applied={scriptedApplied}>
+<div class="stress app" style="--stress-card-w: {cardWidth}px; --arena-base-card-w: {Math.round(cardWidth * 0.84)}px" data-testid="stress-page" data-busy={session.busy} data-actions-applied={scriptedApplied}>
   <header>
     <h1>Pruebas de visibilidad</h1>
     <p>Fixture de interfaz determinista. No ejecuta reglas; la partida real está en <a href="/">/</a>.</p>
     <Settings />
   </header>
+  {#if session.error}<div role="alert">{session.error}</div>{/if}
   <div class="controls">
     <label>Mano <input type="number" min="0" max="60" bind:value={handCount} /></label>
     <label>Fichas <input type="number" min="0" max="60" bind:value={tokenCount} /></label>
