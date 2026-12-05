@@ -31,7 +31,7 @@
     attacks: session.attacks,
     blocks: session.blocks,
     selectedStackEntryId: session.selectedStackEntryId
-  }));
+  }).filter(line => line.kind !== 'attack-draft'));
   /**
    * Parallel layers must not hide each other: a stack object's declared target
    * and the legal targets offered for the same spell can share both anchors

@@ -50,18 +50,14 @@
 <style>
   .decision-context { display: grid; gap: .1rem; min-width: 0; }
   .heading { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
-  h2 { margin: 0; font-size: .9rem; }
+  h2, .phase, .consequence {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+  }
   .intent {
     font-size: .62rem; font-weight: 750; text-transform: uppercase; letter-spacing: .08em;
     color: var(--accent-ink); background: var(--accent); border-radius: 999px; padding: .1rem .45rem;
     white-space: nowrap;
-  }
-  .phase { margin: 0; font-size: .72rem; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .priority { font-weight: 650; color: var(--ink); }
-  .consequence {
-    margin: 0; font-size: .7rem; line-height: 1.25; color: var(--ink);
-    border-left: 2px solid var(--accent); padding-left: .4rem;
-    display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   }
   .progress { margin: 0; font-size: .7rem; font-weight: 650; }
   .warning { font-size: .7rem; color: #b45309; }

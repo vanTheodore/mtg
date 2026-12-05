@@ -303,6 +303,7 @@ test('cementerio: una carta del cementerio se elige en su visor y vuelve al moto
 
   // La superficie del cementerio es su visor: dos cartas marcadas como objetivo.
   checkpoint('targeting: abrir el cementerio');
+  await page.locator('.player-bar[data-player-id="0"] .seat-zones summary').click();
   await pile.click();
   const viewer = page.locator('[data-zone-viewer="graveyard"]');
   await expect(viewer).toBeVisible();
@@ -327,6 +328,7 @@ test('exilio: una carta del exilio se elige en su visor y vuelve al motor', asyn
   await expect(prompt(page).locator('[data-target-choice]')).toHaveCount(2);
 
   checkpoint('targeting: abrir el exilio');
+  await page.locator('.player-bar[data-player-id="0"] .seat-zones summary').click();
   await pile.click();
   const viewer = page.locator('[data-zone-viewer="exile"]');
   await expect(viewer).toBeVisible();

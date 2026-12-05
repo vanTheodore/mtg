@@ -50,6 +50,8 @@
       chip.click();
       return;
     }
+    const phaseDisclosure = document.querySelector<HTMLDetailsElement>('details.desktop-phase-track');
+    if (phaseDisclosure && phaseDisclosure.getClientRects().length > 0) phaseDisclosure.open = true;
     const directCurrent = document.querySelector<HTMLButtonElement>('.stop-bar button[data-step][aria-current="step"]');
     const directFirst = document.querySelector<HTMLButtonElement>('.stop-bar button[data-step]');
     const directTarget = directCurrent ?? directFirst;

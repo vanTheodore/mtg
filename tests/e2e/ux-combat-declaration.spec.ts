@@ -114,6 +114,8 @@ const log = (page: Page) =>
  * afirmar sobre él sería afirmar sobre una de doce líneas.
  */
 async function readLog(page: Page): Promise<string> {
+  const menu = page.locator('details.game-menu');
+  if (!await menu.evaluate((node) => (node as HTMLDetailsElement).open)) await menu.locator('summary').first().click();
   const details = log(page).locator("details");
   if (await details.count()) {
     const open = await details
@@ -366,7 +368,7 @@ test("A · ataque completo desde la hoja, sin tocar el campo · 390x844", async 
   await expect
     .poll(() => applied(page), { timeout: 20_000 })
     .toBeGreaterThan(before);
-  const logText = await log(page).innerText();
+  const logText = await readLog(page);
   const surface = await readSurface(page);
   ROWS.push({
     group: "attackers",

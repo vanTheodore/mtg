@@ -37,6 +37,8 @@ test.describe('combate directo en teléfono', () => {
     await coldTap(page, card);
     await expect(card).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('[data-origin="draft"]')).toContainText('No atacar');
+    // Separate a new gesture from the browser's double-click inspection.
+    await page.waitForTimeout(550);
     await coldTap(page, card);
     await expect(page.locator('[data-origin="draft"]')).toContainText('Confirmar ataque');
   });

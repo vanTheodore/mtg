@@ -34,8 +34,17 @@ const hashes = {
 const database = JSON.parse(await readFile('static/data/cards.json', 'utf8'));
 const scenarios = (process.env.PHASE_MIRROR_SCENARIOS ?? 'priority-empty,declare-attackers').split(',');
 if (scenarios.some(s => !/^[a-z0-9-]+$/.test(s))) throw new Error('Invalid scenario name');
-const viewports = [ [320, 720], [375, 812], [390, 844], [768, 1024], [1024, 768], [1440, 900] ];
+const defaultViewports = [ [320, 720], [375, 812], [390, 844], [768, 1024], [1024, 768], [1440, 900] ];
+const viewports = process.env.PHASE_MIRROR_VIEWPORTS
+  ? process.env.PHASE_MIRROR_VIEWPORTS.split(',').map(value => {
+      if (!/^\d{3,4}x\d{3,4}$/.test(value)) throw new Error('Invalid viewport');
+      const [w, h] = value.split('x').map(Number);
+      if (w < 240 || h < 240 || w > 3840 || h > 2160) throw new Error('Viewport out of bounds');
+      return [w, h];
+    })
+  : defaultViewports;
 const rows = [];
+const mutationMode = process.env.PHASE_MIRROR_MUTATIONS === '1';
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH, args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] });
 const phaseObservation = async page => page.evaluate(async () => {
@@ -140,7 +149,7 @@ try {
     const fixture = JSON.parse(raw);
     const row = { scenario, viewport: { width, height }, fixtureSha256: createHash('sha256').update(raw).digest('hex'), status: 'error' };
     rows.push(row);
-    const context = await browser.newContext({ viewport: { width, height }, locale: 'en-US', colorScheme: 'dark', reducedMotion: 'reduce', serviceWorkers: 'block' });
+    const context = await browser.newContext({ viewport: { width, height }, locale: 'es-419', colorScheme: 'dark', reducedMotion: 'reduce', serviceWorkers: 'block' });
     const phase = await context.newPage();
     const mesa = await context.newPage();
     const errors = [];
@@ -155,12 +164,12 @@ try {
       await context.route('**/api.scryfall.com/**', r => r.abort());
       await context.route('**/cards.scryfall.io/**', r => r.abort());
       await installCombatTrace(phase); await installCombatTrace(mesa);
-      await phase.addInitScript(() => localStorage.setItem('phase-preferences', JSON.stringify({ version: 42, state: { language: 'en', boardBackground: 'air_angelic_sky', animationSpeedMultiplier: 0, nativeEngineEnabled: false, priorityPassingMode: 'FullControl' } })));
+      await phase.addInitScript(() => localStorage.setItem('phase-preferences', JSON.stringify({ version: 42, state: { language: 'es', logPanelLastChoice: 'closed', boardBackground: 'air_angelic_sky', animationSpeedMultiplier: 0, nativeEngineEnabled: false, priorityPassingMode: 'FullControl' } })));
       await mesa.addInitScript(() => { localStorage.setItem('mesa:autoPass', 'off'); localStorage.setItem('mesa:theme', 'dark'); });
       await phase.goto(phaseUrl, { waitUntil: 'domcontentloaded' });
-      await phase.getByRole('button', { name: 'Load Game State', exact: true }).click({ timeout: 60000 });
+      await phase.getByRole('button', { name: 'Cargar estado de la partida', exact: true }).click({ timeout: 60000 });
       await phase.getByRole('textbox').fill(JSON.stringify(fixture.state));
-      await phase.getByRole('button', { name: 'Load', exact: true }).click();
+      await phase.getByRole('button', { name: 'Cargar', exact: true }).click();
       await phase.getByTestId('player-area-0').waitFor({ state: 'visible', timeout: 90000 });
       await mesa.goto(`${mesaUrl}/?e2e-scenario=${scenario}`, { waitUntil: 'domcontentloaded' });
       await mesa.waitForFunction(() => {
@@ -196,6 +205,30 @@ try {
       row.status = row.differences.length ? 'unmatched-observation'
         : row.geometry.error ? 'geometry-unavailable'
         : row.geometry.differences.length ? 'unmatched-zone-relations' : 'initial-projection-matches';
+      // Inject faults at the observable boundary on live projections and DOM,
+      // never into the engine or the upstream checkout. Restore each mutation.
+      if (mutationMode && width === 390 && scenario === 'priority-empty' && !row.differences.length) {
+        const legal = mesaProjected.legal;
+        if (!legal.length || !fixtureSecrets(fixture).length || row.geometry.error) throw new Error('mutation fixture lacks action, secret or geometry');
+        const missing = { ...mesaProjected, legal: legal.slice(1) };
+        const duplicate = { ...mesaProjected, legal: [...legal, legal[0]].sort() };
+        const actionMissing = differences(phaseProjected, missing).some(d => d.path === '$.legal');
+        const actionDuplicated = differences(phaseProjected, duplicate).some(d => d.path === '$.legal');
+        const staleCapture = compareInteraction({ selected: [], position: phaseProjected }, { selected: [], position: { ...mesaProjected, turn: mesaProjected.turn + 1 } }).length > 0;
+        const secret = fixtureSecrets(fixture)[0];
+        await mesa.evaluate(secret => { const n = document.createElement('span'); n.dataset.mirrorMutation = 'secret'; n.textContent = secret; document.body.append(n); }, secret);
+        const leaked = detectSecretExposure(await renderedContent(mesa), [secret]) === 1;
+        await mesa.locator('[data-mirror-mutation="secret"]').evaluate(n => n.remove());
+        const own = mesa.locator('section[aria-label^="Tu campo de batalla"]');
+        const oldStyle = await own.getAttribute('style');
+        await own.evaluate(n => { n.style.position = 'fixed'; n.style.top = '0'; n.style.left = '0'; n.style.height = '20px'; });
+        const moved = { ...row.geometry.mesa, own: await bounds(mesa, 'section[aria-label^="Tu campo de batalla"]') };
+        const wrongZone = differences(zoneRelations(row.geometry.phase), zoneRelations(moved)).length > 0;
+        await own.evaluate((n, oldStyle) => oldStyle === null ? n.removeAttribute('style') : n.setAttribute('style', oldStyle), oldStyle);
+        row.mutations = { actionMissing, actionDuplicated, leaked, wrongZone, staleCapture,
+          scope: 'Live projection and DOM probes; capture-position fault injected in projection, not a second screenshot.' };
+        if (Object.values(row.mutations).slice(0, 5).some(v => v !== true)) throw new Error('one or more live-observation mutations escaped');
+      }
       // Only begin an interaction after the engine-published initial projection
       // agrees. These two pointer clicks select and then cancel one attacker;
       // neither is an engine mutation and no randomness is consumed.
@@ -220,6 +253,20 @@ try {
         row.interaction = { kind: 'select-and-cancel-attacker', id, selectedDiff, feedback };
         if (selectedDiff.length) throw new Error('attack selections differ');
         if (feedback.phaseChanged && !feedback.mesaChanged) throw new Error('missing visual selection feedback');
+        if (mutationMode && width === 390) {
+          const otherId = fixture.state.waiting_for.data.valid_attacker_ids.find(value => value !== id);
+          if (!Number.isInteger(otherId)) throw new Error('mutation needs a second attacker');
+          await mesa.locator(`section.battlefield[data-side="player"] [data-card-id="${otherId}"]`).click();
+          const incorrectSelection = compareInteraction({ selected: await phaseSelection(phase), position: pAfter },
+            { selected: await mesaSelection(mesa), position: mAfter }).length > 0;
+          await mesa.locator(`section.battlefield[data-side="player"] [data-card-id="${otherId}"]`).click();
+          const restored = differences(await phaseSelection(phase), await mesaSelection(mesa)).length === 0;
+          const injectedFeedback = compareFeedback(phaseBefore, phaseAfter, mesaBefore, mesaBefore);
+          const missingTransition = injectedFeedback.phaseChanged && !injectedFeedback.mesaChanged;
+          row.mutations = { incorrectSelection, restored, missingTransition,
+            scope: 'Selection is an actual extra pointer action. Transition fault substitutes the observed before frame at the comparison boundary; it is not a disabled CSS animation.' };
+          if (!incorrectSelection || !restored || !missingTransition) throw new Error('selection or transition mutation escaped');
+        }
         await phase.locator(`[data-permanent-card="${id}"]`).click();
         await mesa.locator(`section.battlefield[data-side="player"] [data-card-id="${id}"]`).click();
         await phase.waitForFunction(async id => !(await import('/src/stores/uiStore.ts')).useUiStore.getState().selectedAttackers.includes(id), id);
@@ -235,7 +282,7 @@ try {
         await mesa.locator(`section.battlefield[data-side="player"] [data-card-id="${id}"]`).click();
         await phase.waitForFunction(async id => (await import('/src/stores/uiStore.ts')).useUiStore.getState().selectedAttackers.includes(id), id);
         await mesa.waitForFunction(async id => Object.hasOwn((await import('/src/lib/game/session.svelte.ts')).session.attacks, String(id)), id);
-        await phase.getByRole('button', { name: /Confirm Attackers/ }).click();
+        await phase.getByRole('button', { name: /Confirmar atacantes/i }).click();
         await mesa.locator('[data-origin="draft"]').click();
         await phase.waitForFunction(() => window.__mirrorCombatTrace.length > 0, null, { timeout: 30000 });
         await mesa.waitForFunction(() => window.__mirrorCombatTrace.length > 0, null, { timeout: 30000 });
@@ -264,12 +311,12 @@ try {
   }
 } finally {
   await browser.close();
-  const report = { pin, mesaCommit, mesaDirty, ciRunId: process.env.GITHUB_RUN_ID ?? null, originalProvenance, hashes, browser: browser.version(), conditions: { theme: 'dark', locale: 'en-US', remoteArt: false, phaseBackground: 'air_angelic_sky', mesaBackground: 'practice/white', phaseMode: 'ai', viewer: 0 },
+  const report = { pin, mesaCommit, mesaDirty, ciRunId: process.env.GITHUB_RUN_ID ?? null, originalProvenance, hashes, browser: browser.version(), conditions: { theme: 'dark', locale: 'es-419', phaseLanguage: 'es', log: 'closed', remoteArt: false, phaseBackground: 'air_angelic_sky', mesaBackground: 'practice/white', phaseMode: 'ai', viewer: 0 },
     limitations: 'Only the projected initial state and published actions are compared. Mesa WASM and fixture manifests pass content-addressed CI provenance checks; the original binary hash records identity, while its compilation provenance requires the workflow run. For matching attacker projections the harness attempts selection, cancellation and one declaration, comparing the immediate public engine receipt; no later AI continuation, random consequence, meaningful animation or visual equality is certified. Original loads the state without the scenario seed; do not treat subsequent random actions as equivalent.', results: rows };
   await writeFile(join(output, 'manifest.json'), JSON.stringify(report, null, 2));
   const escape = s => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-  const sections = rows.map(r => `<section><h2>${escape(r.scenario)} · ${r.viewport.width}×${r.viewport.height}</h2><p>${escape(r.status)}</p>${r.error ? `<pre>${escape(r.error)}</pre>` : ''}${r.differences?.length ? `<pre>${escape(JSON.stringify(r.differences, null, 2))}</pre>` : ''}<details><summary>Geometría, privacidad y acciones</summary><pre>${escape(JSON.stringify({ geometry: r.geometry, privacy: r.privacy, interaction: r.interaction }, null, 2))}</pre></details>${r.phase && r.mesa ? `<div class="pair"><figure><figcaption>Phase original · inicial</figcaption><img loading="lazy" src="${escape(r.phase)}"></figure><figure><figcaption>Mesa Svelte · inicial</figcaption><img loading="lazy" src="${escape(r.mesa)}"></figure></div>` : ''}${r.phaseSelected && r.mesaSelected ? `<div class="pair"><figure><figcaption>Phase · selección</figcaption><img loading="lazy" src="${escape(r.phaseSelected)}"></figure><figure><figcaption>Mesa · selección</figcaption><img loading="lazy" src="${escape(r.mesaSelected)}"></figure></div>` : ''}</section>`).join('\n');
+  const sections = rows.map(r => `<section><h2>${escape(r.scenario)} · ${r.viewport.width}×${r.viewport.height}</h2><p>${escape(r.status)}</p>${r.error ? `<pre>${escape(r.error)}</pre>` : ''}${r.differences?.length ? `<pre>${escape(JSON.stringify(r.differences, null, 2))}</pre>` : ''}<details><summary>Geometría, privacidad y acciones</summary><pre>${escape(JSON.stringify({ geometry: r.geometry, privacy: r.privacy, interaction: r.interaction, mutations: r.mutations }, null, 2))}</pre></details>${r.phase && r.mesa ? `<div class="pair"><figure><figcaption>Phase original · inicial</figcaption><img loading="lazy" src="${escape(r.phase)}"></figure><figure><figcaption>Mesa Svelte · inicial</figcaption><img loading="lazy" src="${escape(r.mesa)}"></figure></div>` : ''}${r.phaseSelected && r.mesaSelected ? `<div class="pair"><figure><figcaption>Phase · selección</figcaption><img loading="lazy" src="${escape(r.phaseSelected)}"></figure><figure><figcaption>Mesa · selección</figcaption><img loading="lazy" src="${escape(r.mesaSelected)}"></figure></div>` : ''}</section>`).join('\n');
   await writeFile(join(output, 'index.html'), `<!doctype html><html lang="es"><meta charset="utf-8"><title>Phase Mirror · estado inicial</title><style>body{font:16px system-ui;background:#121923;color:#f1f5f9;margin:2rem}section{border-top:1px solid #64748b;padding:1rem 0}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}figure{margin:0}img{width:100%}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style><h1>Phase Mirror · observación inicial</h1><p>${escape(report.limitations)}</p><p>Pin: ${pin}. Los artefactos sin proyección equivalente no son comparaciones válidas.</p>${sections}</html>`);
 }
 console.log(JSON.stringify(rows, null, 2));
-if (rows.some(r => r.status !== 'initial-projection-matches')) process.exitCode = 1;
+if (rows.some(r => r.status !== 'initial-projection-matches') || (mutationMode && (!rows.some(r => r.scenario === 'priority-empty' && r.mutations) || !rows.some(r => r.scenario === 'declare-attackers' && r.mutations)))) process.exitCode = 1;

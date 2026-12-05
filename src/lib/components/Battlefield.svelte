@@ -18,6 +18,7 @@
   import { canSelectObject, combatRole } from '#lib/game/interaction.ts';
   import {
     computeBattlefieldRowSizing,
+    phaseCreatureSizing,
     groupBattlefieldItems,
     type PermanentGroupItem
   } from '#lib/ui/board-sizing.ts';
@@ -44,10 +45,13 @@
   let sectionEl = $state<HTMLElement | undefined>();
   let boxW = $state(960);
   let boxH = $state(210);
+  let viewportW = $state(1024);
+  let viewportH = $state(768);
   let expandedKeys = $state<Record<string, boolean>>({});
 
   onMount(() => {
     const sync = () => {
+      viewportW = window.innerWidth; viewportH = window.innerHeight;
       if (!sectionEl) return;
       const r = sectionEl.getBoundingClientRect();
       if (r.width > 0) boxW = r.width;
@@ -172,14 +176,10 @@
   );
 
   const frontSizing = $derived(
-    computeBattlefieldRowSizing({
-      containerWidth: boxW,
-      containerHeight: rowBudgetH,
-      itemCount: creatureGroups.length,
-      attachmentCount: creatureAttachmentTotal,
-      zoneScale: 1,
-      userScale: session.cardScale,
-      compactViewport
+    phaseCreatureSizing({
+      width: Math.max(1, boxW - 16), height: rowBudgetH,
+      slots: creatureGroups.length, attachmentWidth: creatureAttachmentTotal * 20,
+      viewportWidth: viewportW, viewportHeight: viewportH, userScale: session.cardScale
     })
   );
 
@@ -209,6 +209,7 @@
   class="battlefield"
   class:opponent-side={side === 'opponent'}
   class:player-side={side === 'player'}
+  class:allow-overflow={frontSizing.rows === 1 && backItemCount <= 2}
   aria-label={label}
   data-side={side}
 >
@@ -312,6 +313,10 @@
     overflow-y: auto;
     overscroll-behavior: contain;
   }
+
+  .battlefield.allow-overflow { overflow: visible; }
+  .battlefield.player-side:has(.back-lanes.is-empty) { justify-content: flex-start; }
+  .battlefield.opponent-side:has(.back-lanes.is-empty) { justify-content: flex-end; }
 
   .row {
     flex-shrink: 0;

@@ -30,7 +30,7 @@
   const hasPriority = $derived(s?.state.priority_player === player.id);
   const isTarget = $derived(!!targetAction(s, playerTarget(player.id)));
   const attackDestination = $derived(
-    session.selected !== null &&
+    session.selected !== null && attackTargets(s, session.selected).length > 1 &&
       attackTargets(s, session.selected).find((t) => t.type === 'Player' && t.data === player.id)
   );
   const selectable = $derived(isTarget || !!attackDestination);
@@ -68,8 +68,8 @@
         data-player-target-button={String(isTarget)}
         onclick={() => session.selectPlayer(player.id)}
       >
-        <span class="life-label">{label}</span>
-        <span class="life-value">{life.value} vidas{life.shared ? ' compartidas' : ''}</span>
+        <span class="sr-only">{label}</span>
+        <span class="life-value">{life.value}</span>
         <span class="target-mark" aria-hidden="true">◎</span>
       </button>
     {:else}
@@ -100,6 +100,8 @@
     {/if}
   </div>
 
+  <details class="seat-zones">
+    <summary aria-label={`Zonas de Jugador ${player.id + 1}`} title="Zonas">☷</summary>
   <div class="zone-counts">
     {#if showHand}
       <span class="hand-chip" title="Cartas en mano">✋ <b>{player.hand.length}</b></span>
@@ -109,6 +111,7 @@
     <ZonePile zone="exile" playerId={player.id} />
     <ManaPool pool={player.mana_pool} />
   </div>
+  </details>
 </section>
 
 <style>
@@ -271,13 +274,31 @@
     color: #64748b;
   }
 
+  /* Phase's seat is a small portrait-and-life plate, not a dashboard row.
+     The complete zone controls remain available from the adjacent disclosure. */
+  .seat-hud { position: relative; flex-wrap: nowrap; padding: 5px 8px; border-radius: 10px;
+    background: #0b1225; border-color: #354155; min-height: 48px; }
+  .seat-hud.active-turn { border-color: #165e59; }
+  .seat-hud.has-priority { box-shadow: 0 0 10px rgb(45 212 191 / 36%); }
+  .identity { gap: 8px; }
+  .avatar, .avatar.turn-glow { width: 34px; height: 38px; border-radius: 6px; font-size: .8rem;
+    color: #ccfbf1; background: #07535a; border: 1px solid #14b8a6; box-shadow: none; }
+  .seat-hud:not(.is-viewer) .avatar { color: #ffe4e6; background: #58152a; border-color: #9f1239; }
+  .life { flex-direction: column; align-items: center; gap: 2px; }
+  .seat-tag { font-size: .55rem; letter-spacing: .12em; text-transform: uppercase; color: #22d3ee; }
+  .seat-hud:not(.is-viewer) .seat-tag { color: #fb7185; }
+  .life-value { color: #00e397; font-size: 1.16rem; font-weight: 900; }
+  button.life.targetable { min-height: 38px; border-radius: 6px; }
+  .seat-zones { position: absolute; left: calc(100% + 5px); top: 50%; transform: translateY(-50%); z-index: 40; }
+  .seat-zones summary { list-style: none; width: 36px; height: 44px; display: grid; place-items: center;
+    color: #cbd5e1; background: rgb(2 6 23 / 90%); border: 1px solid #475569; border-radius: 8px; cursor: pointer; }
+  .seat-zones summary::-webkit-details-marker { display: none; }
+  .seat-zones .zone-counts { position: absolute; left: 0; top: calc(100% + 4px); width: max-content;
+    max-width: min(290px, 70vw); padding: 8px; background: #0b1225; border: 1px solid #475569; border-radius: 8px; }
+
   @media (max-width: 560px) {
-    .seat-hud {
-      padding: 0.2rem 0.45rem;
-      gap: 0.25rem 0.4rem;
-      border-radius: 14px;
-    }
-    .avatar { width: 20px; height: 20px; font-size: 0.6rem; }
-    .life-value { font-size: 0.96rem; }
+    .seat-hud { padding: 4px 6px; }
+    .avatar { width: 30px; height: 34px; }
+    .life-value { font-size: 1rem; }
   }
 </style>

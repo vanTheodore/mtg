@@ -189,3 +189,39 @@ export function groupBattlefieldItems(
   }
   return out;
 }
+
+/**
+ * Phase BattlefieldRow.tsx measured creature fit (pin 4aafdda). The natural
+ * one-row height, not the clamped height, decides when to wrap. The readable
+ * floor may exceed the available height: the caller must expose overflow.
+ */
+export function phaseCreatureSizing(input: {
+  width: number; height: number; slots: number; attachmentWidth?: number;
+  viewportWidth: number; viewportHeight: number; userScale?: number;
+}): RowSizingResult {
+  const { width, height, slots, viewportWidth, viewportHeight } = input;
+  const count = Math.max(1, slots);
+  const gap = 8;
+  const rowGap = 12;
+  const compactHeight = viewportHeight <= 500;
+  const userScale = Math.min(1.6, Math.max(0.7, input.userScale ?? 1));
+  const minH = (compactHeight ? 56 : 80) * userScale;
+  const scale = Math.max(1, Math.min(viewportWidth / 1920, viewportHeight / 1080));
+  const maxH = (compactHeight ? 90 : Math.round(150 * scale)) * userScale;
+  const reserved = Math.max(0, input.attachmentWidth ?? 0);
+  const natural = Math.min(height, (width - Math.max(0, count - 1) * gap - reserved) / count / (4 / 3), maxH);
+  let best = Math.max(minH, natural);
+  let rows = 1;
+  if (natural < minH) {
+    best = minH;
+    rows = Math.min(4, Math.max(2, Math.ceil(count * (minH * 4 / 3 + gap) / Math.max(1, width))));
+    for (let r = 2; r <= 4; r++) {
+      const perRow = Math.ceil(count / r);
+      const byHeight = (height - (r - 1) * rowGap) / r;
+      const byWidth = (width - (perRow - 1) * gap - reserved / r) / perRow / (4 / 3);
+      const candidate = Math.max(minH, Math.min(byHeight, byWidth, maxH));
+      if (candidate > best) { best = candidate; rows = r; }
+    }
+  }
+  return { tileHeight: best, tileWidth: best * 4 / 3, gap, rows, attachmentPeekPx: 20 };
+}

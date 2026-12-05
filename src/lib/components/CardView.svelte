@@ -199,7 +199,7 @@
     aria-pressed={selected}
     aria-current={highlight ? 'step' : undefined}
     onclick={() => onselect?.(object.id)}
-    ondblclick={() => oninspect?.(object.id)}
+    ondblclick={() => { if (!attackOptions && !blockOptions) oninspect?.(object.id); }}
     onkeydown={handleKey}
     onpointerenter={handlePointerEnter}
     onpointerleave={handlePointerLeave}
@@ -224,10 +224,7 @@
             />
           {/if}
           <div class="tile-fallback" class:covered={imageState === 'ready'} aria-hidden={imageState === 'ready'}>
-            <span class="tile-type">{typeLine(object, meta)}</span>
-            {#if imageState === 'error' && failureReason}
-              <span class="tile-art-note">{failureLabels[failureReason]}</span>
-            {/if}
+            <span class="tile-type">{object.name || meta?.name || 'Carta'}</span>
           </div>
           <div class="tile-title-bar">
             <span class="fallback-name tile-name">{object.name || meta?.name || 'Carta'}</span>
@@ -421,8 +418,11 @@
   .card.chosen-target {
     box-shadow: 0 0 0 2.5px #f59e0b, 0 0 18px rgb(245 158 11 / 65%);
   }
+  .card.tile[data-attack-options]:not([data-attack-options='0']):not([aria-pressed='true']) {
+    box-shadow: 0 5px 12px rgb(0 0 0 / 60%);
+  }
   .card[data-combat-role='attacker'] {
-    box-shadow: 0 0 0 2.5px #ef4444, 0 0 16px rgb(239 68 68 / 62%);
+    box-shadow: 0 0 0 2px #5eead4, 0 0 18px 3px rgb(45 212 191 / 60%);
   }
   .card[data-combat-role='blocker'] {
     box-shadow: 0 0 0 2.5px #22d3ee, 0 0 14px rgb(34 211 238 / 55%);
@@ -498,7 +498,7 @@
     gap: 1px;
     padding: 12px 3px 9px;
     text-align: center;
-    background: var(--frame-body);
+    background: #1e293b;
     overflow: hidden;
   }
   .tile-art-note {
@@ -518,7 +518,8 @@
   .tile-type {
     font-size: 0.62rem;
     line-height: 1.15;
-    color: rgb(226 232 240 / 82%);
+    color: #f8fafc;
+    font-weight: 700;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     line-clamp: 2;
@@ -531,16 +532,16 @@
     left: 0;
     right: 0;
     padding: 2px 5px 3px;
-    background: linear-gradient(180deg, rgb(6 10 18 / 90%) 0%, rgb(6 10 18 / 72%) 72%, transparent 100%);
+    background: linear-gradient(#ddd, #999);
     display: flex;
     align-items: center;
   }
-  .tile-name {
+  .tile-title-bar .tile-name {
     font-size: 0.66rem;
     font-weight: 700;
     line-height: 1.15;
-    color: #f8fafc;
-    text-shadow: 0 1px 2px rgb(0 0 0 / 95%);
+    color: #111827;
+    text-shadow: none;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -629,10 +630,10 @@
     bottom: 3px;
     padding: 1px 6px;
     border-radius: 5px;
-    background: rgb(11 16 26 / 94%);
-    border: 1px solid rgb(255 255 255 / 30%);
-    color: #f8fafc;
-    font-size: 0.68rem;
+    background: linear-gradient(#fff, #cbd5e1);
+    border: 1px solid #475569;
+    color: #0f172a;
+    font-size: 0.8rem;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
@@ -796,7 +797,8 @@
     pointer-events: none;
     transition: opacity 120ms ease;
   }
-  .card-shell:focus-within .card-tools,
+  .card-shell:has(.card:focus-visible) .card-tools,
+  .card-tools:focus-within,
   .card-shell:hover .card-tools {
     opacity: 1;
     pointer-events: auto;

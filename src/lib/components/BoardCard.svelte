@@ -91,7 +91,7 @@
     </div>
   {/if}
 
-  <div class="host-wrap" class:tapped-tilt={Boolean(variant === 'tile' && object.tapped)}>
+  <div class="host-wrap" class:attack-selected={isAttackDraft} class:tapped-tilt={Boolean(variant === 'tile' && object.tapped)}>
     <CardView
       {object}
       {meta}
@@ -114,8 +114,8 @@
     {#if variant === 'tile' && object.tapped}
       <span class="tap-badge" title="Girada" aria-hidden="true">↷</span>
     {/if}
-    {#if role === 'attacker' || isAttackDraft}
-      <span class="combat-pill atk" class:draft={isAttackDraft} aria-hidden="true">⚔</span>
+    {#if role === 'attacker' && !isAttackDraft}
+      <span class="combat-pill atk" aria-hidden="true">⚔</span>
     {:else if role === 'blocker' || isBlockDraft}
       <span class="combat-pill blk" class:draft={isBlockDraft} aria-hidden="true">🛡</span>
     {/if}
@@ -144,6 +144,11 @@
     z-index: 2;
     transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
+  .host-wrap.attack-selected {
+    transform: translateY(-20px);
+    z-index: 12;
+  }
+  @media (prefers-reduced-motion: reduce) { .host-wrap { transition: none; } }
   .host-wrap.tapped-tilt {
     filter: brightness(0.82) saturate(0.82);
   }
@@ -255,10 +260,7 @@
     border: 1.5px solid #fecaca;
     color: #fff;
   }
-  .combat-pill.atk.draft {
-    background: #d97706;
-    border-color: #fef3c7;
-  }
+
   .combat-pill.blk {
     background: #0284c7;
     border: 1.5px solid #bae6fd;

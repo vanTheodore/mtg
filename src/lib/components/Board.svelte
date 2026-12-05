@@ -448,6 +448,9 @@
   {:else}
     <!-- Floating Top-Left Chrome: compact identity, deck load badge & collapsible game log -->
     <header class="floating-topbar">
+      <details class="game-menu">
+        <summary aria-label="Menú de partida" title="Menú de partida">☰</summary>
+        <div class="game-menu-body">
       <div class="corner-left">
         <div class="mini-brand phase-glass-plate">
           <span class="mark-sm" aria-hidden="true">M</span>
@@ -492,6 +495,30 @@
         >?</button>
         <Settings />
       </div>
+    <div class="menu-metrics" aria-label="Métricas del motor">
+      <details>
+        <summary>
+          Diagnóstico
+        </summary>
+        <div class="metric-items phase-glass-plate">
+          {#if session.lastMetrics}
+            <span>Reglas {session.lastMetrics.engine_ms?.toFixed(1) ?? '—'} ms</span>
+            <span>Legales {session.lastMetrics.legal_ms?.toFixed(1) ?? '—'} ms</span>
+            <span>Proyección {session.lastMetrics.projection_ms?.toFixed(1) ?? '—'} ms</span>
+            <span>Serialización {session.lastMetrics.serialize_ms?.toFixed(1) ?? '—'} ms</span>
+            <span>Commit Svelte {session.lastMetrics.svelte_commit_ms?.toFixed(1) ?? '—'} ms</span>
+            <span>{session.lastMetrics.objects ?? '—'} objetos</span>
+          {/if}
+        </div>
+      </details>
+      {#if session.lastMetrics}
+        <span class="sr-only">
+          Reglas {session.lastMetrics.engine_ms?.toFixed(1) ?? '0'} ms · Proyección {session.lastMetrics.projection_ms?.toFixed(1) ?? '0'} ms · {session.lastMetrics.objects ?? 0} objetos
+        </span>
+      {/if}
+    </div>
+        </div>
+      </details>
     </header>
 
     {#if loadError}<div class="floating-alert error" role="alert">{loadError}</div>{/if}
@@ -582,13 +609,14 @@
         <!-- Row 5: Player Floating HUD + Phase Track -->
         <div class="player-hud-row">
           <PlayerPanel player={player!} isViewer />
-          <div class="desktop-phase-track">
+          <details class="desktop-phase-track">
+            <summary>Fases</summary>
             <PhaseStopBar
               phase={snapshot.state.phase ?? ''}
               turn={snapshot.state.turn_number ?? 0}
               activePlayer={snapshot.state.active_player ?? 0}
             />
-          </div>
+          </details>
         </div>
 
         <!-- Row 6: Reserve slot for Player Hand Fan -->
@@ -638,30 +666,7 @@
       {/snippet}
     </svelte:boundary>
 
-    <footer class="metrics" aria-label="Métricas del motor">
-      <details>
-        <summary>
-          {session.lastMetrics
-            ? `${session.lastMetrics.engine_ms?.toFixed(1) ?? '0.0'} ms · ${session.lastMetrics.objects ?? 0} obj`
-            : 'Motor Phase'}
-        </summary>
-        <div class="metric-items phase-glass-plate">
-          {#if session.lastMetrics}
-            <span>Reglas {session.lastMetrics.engine_ms?.toFixed(1) ?? '—'} ms</span>
-            <span>Legales {session.lastMetrics.legal_ms?.toFixed(1) ?? '—'} ms</span>
-            <span>Proyección {session.lastMetrics.projection_ms?.toFixed(1) ?? '—'} ms</span>
-            <span>Serialización {session.lastMetrics.serialize_ms?.toFixed(1) ?? '—'} ms</span>
-            <span>Commit Svelte {session.lastMetrics.svelte_commit_ms?.toFixed(1) ?? '—'} ms</span>
-            <span>{session.lastMetrics.objects ?? '—'} objetos</span>
-          {/if}
-        </div>
-      </details>
-      {#if session.lastMetrics}
-        <span class="sr-only">
-          Reglas {session.lastMetrics.engine_ms?.toFixed(1) ?? '0'} ms · Proyección {session.lastMetrics.projection_ms?.toFixed(1) ?? '0'} ms · {session.lastMetrics.objects ?? 0} objetos
-        </span>
-      {/if}
-    </footer>
+
   {/if}
 
   {#if shortcutsOpen}
@@ -923,6 +928,14 @@
     gap: 8px;
     pointer-events: none;
   }
+  .game-menu { pointer-events: auto; position: relative; }
+  .game-menu > summary { list-style: none; display: grid; place-items: center; width: 44px; height: 44px;
+    border-radius: 50%; border: 1px solid #475569; background: #0b1225; color: #e2e8f0; cursor: pointer; }
+  .game-menu > summary::-webkit-details-marker { display: none; }
+  .game-menu-body { position: absolute; top: 50px; left: 0; display: grid; gap: 8px; width: min(320px, calc(100vw - 16px));
+    padding: 10px; background: #0b1225; border: 1px solid #475569; border-radius: 10px; color: #f1f5f9; }
+  .menu-metrics summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+  .menu-metrics .metric-items { display: grid; padding: 8px; font-size: .75rem; }
   .corner-left,
   .corner-right {
     display: inline-flex;
@@ -1057,6 +1070,7 @@
     gap: 2px;
     z-index: var(--z-hud, 24);
   }
+  .opponent-top-zone > :global(.seat-hud) { transform: translateY(100px); }
   .rival-hand {
     display: inline-flex;
     align-items: center;
@@ -1106,17 +1120,8 @@
     overflow: hidden;
   }
 
-  .combat-horizon {
-    width: min(86vw, 1120px);
-    justify-self: center;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 22%) 24%, rgb(56 189 248 / 36%) 50%, rgb(255 255 255 / 22%) 76%, transparent);
-  }
-  .combat-horizon.combat-active {
-    height: 2px;
-    background: linear-gradient(90deg, transparent, rgb(251 191 36 / 55%) 24%, rgb(239 68 68 / 80%) 50%, rgb(251 191 36 / 55%) 76%, transparent);
-    box-shadow: 0 0 12px rgb(239 68 68 / 45%);
-  }
+  .lane:has(:global(.battlefield.allow-overflow)) { overflow: visible; }
+  .combat-horizon { visibility: hidden; }
 
   .player-hud-row {
     display: flex;
@@ -1125,7 +1130,12 @@
     flex-wrap: wrap;
     gap: 6px;
     z-index: var(--z-hud, 24);
+    transform: translateY(calc(-1 * min(12vh, 110px)));
+    pointer-events: none;
   }
+  .player-hud-row > :global(*) { pointer-events: auto; }
+  .desktop-phase-track { position: fixed; bottom: 8px; left: 8px; }
+  .desktop-phase-track summary { cursor: pointer; color: #e2e8f0; background: #0b1225; border-radius: 8px; padding: 8px; }
   .mobile-phase-track { display: none; }
 
   .hand-reserve {
@@ -1163,6 +1173,7 @@
     max-height: calc(100dvh - 72px);
     pointer-events: none;
   }
+  .right-floating-dock:has(:global(.combat-rail)) { width: min(384px, calc(100vw - 24px)); }
   .right-floating-dock:has(:global(.stack[data-empty='false'])) {
     /* A stack and decision can exceed the available height on a phone. Keep
        both within a scrollable rail rather than under the fixed toolbar. */
@@ -1209,25 +1220,6 @@
     width: auto;
   }
 
-  /* Discreet bottom-left engine metrics pill */
-  .metrics {
-    position: fixed;
-    left: 10px;
-    bottom: 6px;
-    z-index: 34;
-    font-family: var(--mono);
-    font-size: 0.64rem;
-    color: #94a3b8;
-  }
-  .metrics summary {
-    cursor: pointer;
-    padding: 2px 7px;
-    border-radius: 999px;
-    background: rgb(9 13 22 / 72%);
-    border: 1px solid rgb(255 255 255 / 12%);
-    list-style: none;
-  }
-  .metrics summary::-webkit-details-marker { display: none; }
   .metric-items {
     margin-top: 4px;
     padding: 6px 10px;
@@ -1334,6 +1326,8 @@
     /* Reserve a separate row for the controls. Previously the fixed topbar
      * painted over the rival's life and zones on narrow phones. */
     .floating-topbar { gap: 4px; }
+    .opponent-top-zone > :global(.seat-hud) { transform: translateY(34px); }
+    .player-hud-row { transform: translateY(-20vh); }
     .seat.mode { display: none; }
     .corner-right { flex-wrap: nowrap; gap: 2px; }
     .auto-pass.chip { min-height: 44px; padding-inline: 4px; }
@@ -1341,11 +1335,10 @@
     .corner-right :global(.settings > button) { min-height: 44px; }
     .rival-hand { margin-top: 0; }
     .desktop-phase-track { display: none; }
-    .mobile-phase-track { display: block; }
+    .mobile-phase-track { display: block; position: fixed; left: 8px; bottom: 8px; z-index: 55; }
     /* The legacy fixed chip covered the seat's zone controls. In this HUD it
        belongs in the flex row, so both priority stops and zones remain tappable. */
     .mobile-phase-track :global(.phase-chip) { position: static; }
-    .log-pill { display: none; }
     .phase-tabletop {
       grid-template-rows: auto minmax(0, 0.92fr) 1px minmax(0, 1.02fr) auto 78px;
       padding: 72px 4px 0;
@@ -1353,10 +1346,11 @@
     .right-floating-dock {
       right: 6px;
       bottom: 84px;
-      width: min(228px, calc(100vw - 12px));
+      width: min(160px, calc(100vw - 12px));
       max-height: calc(100dvh - 142px);
     }
-    .metrics { display: none; }
+    .right-floating-dock:has(:global(.combat-rail)) { width: min(160px, calc(100vw - 12px)); }
+    .right-floating-dock:has(:global(.combat-options[open])) { width: min(320px, calc(100vw - 12px)); }
   }
 
   @media (max-width: 640px) {

@@ -97,8 +97,8 @@
 {/if}
 
 <details class="tiers" data-decision-tiers bind:open={tiersOpen} data-open-by-default={openByDefault}>
-  <summary aria-controls="decision-tier-body" aria-label={`Más opciones: ${deferredCount} acciones legales bajo demanda`}>
-    Más opciones <span class="count">{deferredCount}</span>
+  <summary aria-controls="decision-tier-body" aria-label={`Acciones: ${deferredCount} disponibles`}>
+    Acciones <span class="count">{deferredCount}</span>
   </summary>
   <div class="body" id="decision-tier-body">
     {#each ORDER as tier (tier)}

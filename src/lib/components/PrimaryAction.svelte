@@ -48,7 +48,7 @@
     min-height: 44px;
     padding: 0.5rem 0.85rem;
     border: 1.5px solid #38bdf8;
-    border-radius: 999px;
+    border-radius: 8px;
     background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
     color: #f8fafc;
     font: inherit;
@@ -60,9 +60,9 @@
     transition: transform 110ms ease, filter 110ms ease, box-shadow 110ms ease;
   }
   button.primary.combat-btn {
-    border-color: #fbbf24;
-    background: linear-gradient(180deg, #d97706 0%, #b45309 100%);
-    box-shadow: 0 4px 16px rgb(217 119 6 / 45%), inset 0 1px 0 rgb(255 255 255 / 24%);
+    border-color: #0f766e;
+    background: #064e46;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 12%);
   }
   button.primary:hover:not(:disabled) {
     filter: brightness(1.08);

@@ -83,7 +83,7 @@
   import PlayDrawPrompt from './PlayDrawPrompt.svelte';
   import BottomOrderPrompt from './BottomOrderPrompt.svelte';
   import { manaText } from '#lib/game/cards.ts';
-  import { actionObjectId, isManaActionInWindow, isManaPrompt, isTargetPrompt, manaActions, manualCast, targetLabel } from '#lib/game/interaction.ts';
+  import { actionObjectId, attackTargets, isManaActionInWindow, isManaPrompt, isTargetPrompt, manaActions, manualCast, targetLabel } from '#lib/game/interaction.ts';
   import CombatDeclaration from './CombatDeclaration.svelte';
   import { projectDecision } from '#lib/game/decisionProjection.ts';
   import { combatAuthority } from '#lib/game/combat.ts';
@@ -329,6 +329,13 @@
     return `Producir ${output}${warning}`;
   }
   const combatRail = $derived(kind === 'DeclareAttackers' || kind === 'DeclareBlockers');
+  const attackIds = $derived(kind === 'DeclareAttackers' ? (waiting?.data?.valid_attacker_ids ?? []) as number[] : []);
+  const attackCount = $derived(Object.keys(session.attacks).length);
+  const canAttackAll = $derived(attackIds.length > 0 && attackIds.every(id => attackTargets(s, id).length === 1));
+  function selectAllAttackers() {
+    if (!canAttackAll || !combatAuthority(s ?? null).canAct) return;
+    for (const id of attackIds) session.chooseAttackDestination(id, attackTargets(s, id)[0]!);
+  }
   let compactCombat = $state(typeof window !== 'undefined' && window.innerWidth <= 640);
 </script>
 
@@ -340,6 +347,8 @@
   class:mode-mana={surfaceMode === 'mana-bar'}
   class:mode-banner={surfaceMode === 'board-banner'}
   class:mode-modal={surfaceMode === 'modal' || (surfaceMode === 'floating-rail' && session.selected !== null && !combatRail)}
+  class:combat-rail={combatRail}
+  class:priority-rail={kind === 'Priority' && session.selected === null}
   class:is-peeking={peeking}
   id="decision-pendiente"
   tabindex="-1"
@@ -367,10 +376,10 @@
   <!-- UX-DECISION: la cabecera es información contextual pura (turno, fase,
        prioridad, datos necesarios y consecuencia). Conserva los aria-label que
        el HUD y las pruebas de accesibilidad ya conocen. -->
-  {#if projection}
+  {#if projection && (!combatRail || inertCombat)}
     <DecisionContext {projection} guide={decisionGuide(kind, s?.state.phase, s?.state.priority_player)} />
-  {:else}
-    <div class="decision-head"><h2>Tu siguiente decisión</h2></div>
+  {:else if !projection}
+    <div class="decision-head"><h2>Decisión</h2></div>
   {/if}
   {#if s}
 
@@ -550,10 +559,11 @@
     {:else if kind === 'DeclareAttackers' || kind === 'DeclareBlockers'}
       <!-- UX-COMBAT-DECLARATION 1.0: una sola superficie para las dos ventanas,
            sobre el mismo borrador que el campo de batalla. -->
-      {#if compactCombat && !inertCombat}
+      {#if !inertCombat}
         <details class="combat-options">
-          <summary>Opciones de combate</summary>
+          <summary>Asignaciones y destinos</summary>
           <CombatDeclaration />
+          {#if projection}<DecisionTiers {projection} disabled={session.busy} onplay={play} />{/if}
         </details>
       {:else}
         <CombatDeclaration />
@@ -609,8 +619,16 @@
         </div>
       {:else}
         <div class="decision-surface confirmations" data-decision-surface data-visible-controls={projection.counters.visible}>
+          {#if kind === 'DeclareAttackers'}
+            <button type="button" class="combat-secondary" disabled={session.busy || (!attackCount && !canAttackAll)}
+              onclick={() => attackCount ? session.clearCombatDraft() : selectAllAttackers()}>
+              {attackCount ? 'Cancelar atacantes' : 'Atacar con todas'}
+            </button>
+          {:else if kind === 'DeclareBlockers' && Object.keys(session.blocks).length}
+            <button type="button" class="combat-secondary" disabled={session.busy} onclick={() => session.clearCombatDraft()}>Retirar bloqueos</button>
+          {/if}
           <div class="primary-slot"><PrimaryAction action={projection.primary} disabled={session.busy} onplay={play} /></div>
-          <div class="tiers-slot"><DecisionTiers {projection} disabled={session.busy} onplay={play} /></div>
+          {#if !combatRail}<div class="tiers-slot"><DecisionTiers {projection} disabled={session.busy} onplay={play} /></div>{/if}
         </div>
       {/if}
     {/if}
@@ -634,6 +652,26 @@
   .decision.mode-rail {
     padding: 0.55rem 0.65rem;
     border-radius: 16px;
+  }
+  .decision.combat-rail.mode-rail {
+    padding: 6px;
+    border-radius: 10px;
+    background: rgb(2 6 23 / 92%);
+  }
+  .priority-rail :global(.decision-context) {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .combat-rail .decision-inner { display: flex; flex-direction: column; }
+  .combat-rail .decision-surface { order: -1; display: flex; flex-direction: column; margin: 0; gap: 4px; }
+  .combat-rail .primary-slot { flex: none; width: 100%; }
+  .combat-secondary { width: 100%; min-height: 44px; border-radius: 8px; border: 1px solid #a96016;
+    background: #783b0d; color: white; font: inherit; font-size: .76rem; font-weight: 700; }
+  .combat-secondary:disabled { opacity: .5; }
+  .combat-rail .combat-options > summary { min-height: 30px; justify-content: center; font-size: .68rem; color: #cbd5e1; }
+  @media (min-width: 821px) {
+    .combat-rail .decision-surface { flex-direction: row; }
+    .combat-rail .primary-slot, .combat-rail .combat-secondary { flex: 1 1 0; width: auto; }
   }
   .decision.mode-rail [data-decision-guidance] {
     display: none;

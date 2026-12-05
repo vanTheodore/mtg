@@ -38,6 +38,6 @@ describe('Spanish (Latin America) interface', () => {
     expect(page).toContain('Mesa · Cliente MTG');
     const decision = readFileSync(`${root}src/lib/components/DecisionPanel.svelte`, 'utf8');
     expect(decision).not.toMatch(/>\s*DeclareAttackers\s*</);
-    expect(decision).toContain('Tu siguiente decisión');
+    expect(decision).toContain('Asignaciones y destinos');
   });
 });
