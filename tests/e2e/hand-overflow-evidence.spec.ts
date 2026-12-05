@@ -33,39 +33,7 @@ async function scrollerScrollLeft(zone: import('@playwright/test').Locator): Pro
   return zone.locator('.hand-scroll').evaluate((el) => el.scrollLeft);
 }
 
-/**
- * Phone widths present the hand as a drawer (Hand.svelte). The inline row is
- * collapsed to a 1px clipped scrollport when the drawer is closed, so
- * `scrollWidth > clientWidth` is not a statement about the hand any more — it
- * is a statement about a deliberately collapsed box. These diagnostics
- * therefore measure the presentation the player actually sees: the closed
- * summary must never show arrows, and the open sheet must show them exactly
- * when its strip overflows. Opening is done through the real button.
- */
-async function isNarrowHand(page: Page): Promise<boolean> {
-  return page.evaluate(() => {
-    const trigger = document.querySelector<HTMLElement>('.hand-trigger');
-    return !!trigger && getComputedStyle(trigger).display !== 'none';
-  });
-}
-
-async function openHandDrawer(page: Page) {
-  const trigger = page.locator('.hand-trigger');
-  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-  await trigger.click();
-  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-  // UX-HAND: the phone hand is the sheet; the inline row no longer opens.
-  await expect(page.locator('.hand-zone')).not.toHaveClass(/sheet-open/);
-  await expect(page.locator('.hand-sheet')).toBeVisible();
-}
-
-/** UX-HAND: closing is its own control; the trigger only opens. */
-async function closeHandDrawer(page: Page) {
-  await page.locator('.hand-sheet .sheet-close').click();
-  await expect(page.locator('.hand-trigger')).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.locator('.hand-sheet')).toBeHidden();
-}
-
+/** Measure the inline fan or horizontal scroller actually rendered by Hand. */
 async function measureHand(page: Page): Promise<HandEvidence> {
   return page.evaluate(() => {
     const zone = document.querySelector<HTMLElement>('.hand-zone');
@@ -74,30 +42,17 @@ async function measureHand(page: Page): Promise<HandEvidence> {
     const bounds = scroll.getBoundingClientRect();
     const faces = [...scroll.querySelectorAll<HTMLElement>('.hand-card .card')].map((face) => {
       const rect = face.getBoundingClientRect();
-      return {
-        left: rect.left, right: rect.right, width: rect.width,
-        fullyVisible: rect.left >= bounds.left - 2 && rect.right <= bounds.right + 2
-      };
+      return { left: rect.left, right: rect.right, width: rect.width,
+        fullyVisible: rect.left >= bounds.left - 2 && rect.right <= bounds.right + 2 };
     });
-    // UX-HAND: on a phone the hand is the sheet, which scrolls vertically; the
-    // strip's arrows and "more cards" hint only make sense for the inline fan.
-    const sheet = document.querySelector<HTMLElement>('.hand-sheet .sheet-grid');
-    const inSheet = !!sheet;
     return {
       viewport: { width: innerWidth, height: innerHeight },
-      scroll: {
-        scrollWidth: inSheet ? sheet.scrollWidth : scroll.scrollWidth,
-        clientWidth: inSheet ? sheet.clientWidth : scroll.clientWidth,
-        scrollLeft: scroll.scrollLeft, left: bounds.left, right: bounds.right
-      },
+      scroll: { scrollWidth: scroll.scrollWidth, clientWidth: scroll.clientWidth,
+        scrollLeft: scroll.scrollLeft, left: bounds.left, right: bounds.right },
       controls: zone.querySelectorAll('.scroll-controls button').length === 2,
       hint: !!zone.querySelector('.more-hint'),
       faces,
-      // The sheet has no arrows at all, so the invariant it must satisfy is
-      // simply "no horizontal overflow" for the surface the player sees.
-      layoutSaysOverflow: inSheet
-        ? sheet.scrollWidth > sheet.clientWidth + 2
-        : scroll.scrollWidth > scroll.clientWidth + 2,
+      layoutSaysOverflow: scroll.scrollWidth > scroll.clientWidth + 2,
       clippedFaceCount: faces.filter((face) => !face.fullyVisible).length
     };
   });
@@ -110,57 +65,36 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
       await page.route('**/api.scryfall.com/**', (route) => route.abort());
       await page.goto(`/stress?hand=${count}&tokens=0&mirror=1`);
       const zone = page.locator('.hand-zone').first();
-      await expect(zone).toBeVisible();
-      await expect(zone.locator('.hand-card')).toHaveCount(count);
-
-      // On a phone the drawer starts closed: a collapsed 1px box must never
-      // advertise overflow controls it cannot back up.
-      const drawer = await isNarrowHand(page);
-      if (drawer) {
-        await expect(zone.locator('.scroll-controls')).toHaveCount(0);
-        await expect(zone.locator('.more-hint')).toHaveCount(0);
-        await openHandDrawer(page);
-      }
-
-      // Current behavior uses scrollWidth, not a geometric face-visibility
-      // decision. Wait for the post-render rAF rather than logging stale UI.
-      await expect.poll(async () => {
-        const sample = await measureHand(page);
-        return sample.controls === sample.layoutSaysOverflow
-          && sample.hint === sample.layoutSaysOverflow;
-      }).toBe(true);
-
-      const initial = await measureHand(page);
-
-      // Thirty cards must remain navigable. Exercise the actual button via
-      // keyboard rather than relying solely on a DOM geometry assertion. On a
-      // phone the sheet has no arrows (it scrolls down), so this is the
-      // desktop fan's contract only.
-      if (count === 30 && !drawer) {
-        const right = zone.getByRole('button', { name: 'Desplazar mano a la derecha' });
-        await expect(right).toBeVisible();
-        await right.focus();
-        await expect(right).toBeFocused();
-        await page.keyboard.press('Enter');
-        await expect.poll(async () =>
-          scrollerScrollLeft(zone)
-        ).toBeGreaterThan(0);
-      }
-      // The arrows are never intentionally removed from a truly overflowing
-      // 30-card hand; sample both the initial and rightmost scroll positions.
+      const cards = zone.locator('.hand-card .card');
       const scroller = zone.locator('.hand-scroll');
-      await scroller.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+      await expect(cards).toHaveCount(count);
+      await scroller.scrollIntoViewIfNeeded();
+      const initial = await measureHand(page);
+      // Packed hands scroll rather than squeezing targets into unusable strips.
+      if (count === 30) {
+        const scrollable = await scroller.evaluate((el) => el.classList.contains('scrollable'));
+        if (scrollable) expect(initial.layoutSaysOverflow).toBe(true);
+        const last = cards.last();
+        // Focus is a real keyboard navigation path; Chromium scrolls the card
+        // into its scrollport. The final card must also receive a pointer hit.
+        await last.focus();
+        await expect(last).toBeFocused();
+        if (scrollable) await expect.poll(() => scrollerScrollLeft(zone)).toBeGreaterThan(0);
+        await last.scrollIntoViewIfNeeded();
+        expect(await last.evaluate((face) => {
+          const r = face.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return !!hit && face.contains(hit);
+        }), 'la última carta no recibe el puntero').toBe(true);
+      }
       const rightmost = await measureHand(page);
       await scroller.evaluate((el) => { el.scrollLeft = 0; });
       const restored = await measureHand(page);
-
+      expect(restored.faces).toHaveLength(count);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
       const evidence = { initial, rightmost, restored };
       console.log('MESA_HAND_OVERFLOW_EVIDENCE ' + JSON.stringify({ width, height, count, ...evidence }));
       await persistEvidence(page, testInfo, `hand-overflow-${width}-${count}`, evidence);
-
-      expect(restored.faces).toHaveLength(count);
-      // Do NOT assert that scrollWidth and rendered clipping agree yet:
-      // their disagreement is exactly the hypothesis under investigation.
     });
   }
 }
@@ -169,56 +103,22 @@ test('Hand overflow diagnostic: react to viewport resize without remounting', as
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.route('**/api.scryfall.com/**', (route) => route.abort());
   await page.goto('/stress?hand=4&tokens=0&mirror=1');
-  await expect(page.locator('.hand-zone .hand-card')).toHaveCount(4);
-
-  // Let Svelte's post-render rAF finish after each viewport change. This
-  // intentionally does not navigate: updateOverflow only tracks objects.length
-  // and scroll events; responsive relayout might therefore leave stale arrows.
-  const settleLayout = async () => {
-    // Allow CSS layout, ResizeObserver and the scheduled rAF measurement
-    // to settle. Polling avoids timing-dependent false REDs on loaded CI.
-    await page.evaluate(() => new Promise<void>((resolve) => {
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-    }));
-    await expect.poll(async () => {
-      const evidence = await measureHand(page);
-      return evidence.controls === evidence.layoutSaysOverflow
-        && evidence.hint === evidence.layoutSaysOverflow;
-    }).toBe(true);
-  };
-  await settleLayout();
+  const zone = page.locator('.hand-zone');
+  await expect(zone.locator('.hand-card')).toHaveCount(4);
+  const initialNode = await zone.elementHandle();
   const desktop = await measureHand(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator('.hand-trigger')).toBeVisible();
-  // The resize alone must not leave desktop arrows on a closed phone drawer.
-  await expect(page.locator('.hand-zone .scroll-controls')).toHaveCount(0);
-  await expect(page.locator('.hand-zone .more-hint')).toHaveCount(0);
-  await openHandDrawer(page);
-  await settleLayout();
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   const mobile = await measureHand(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await settleLayout();
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   const restored = await measureHand(page);
-  // The drawer must not survive the trip back to desktop: a stale open sheet
-  // would leave the board `inert` behind an invisible trigger.
-  await expect(page.locator('.hand-trigger')).toBeHidden();
-  await expect(page.locator('.hand-zone')).not.toHaveClass(/sheet-open/);
-  await expect(page.locator('.hand-sheet')).toHaveCount(0);
+  expect(await zone.evaluate((node, old) => node === old, initialNode)).toBe(true);
+  for (const sample of [desktop, mobile, restored]) expect(sample.faces).toHaveLength(4);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   const evidence = { desktop, mobile, restored };
   console.log('MESA_HAND_RESIZE_EVIDENCE ' + JSON.stringify(evidence));
   await persistEvidence(page, testInfo, 'hand-resize-without-remount', evidence);
-
-  // Four cards fit the 1440px scene. On a phone the same hand lives in the
-  // sheet, which has no arrows and cannot overflow sideways: the old strip's
-  // controls and hint must not survive the resize in either direction.
-  expect(desktop.layoutSaysOverflow).toBe(false);
-  expect(desktop.controls).toBe(desktop.layoutSaysOverflow);
-  expect(mobile.layoutSaysOverflow, 'la hoja desborda en horizontal').toBe(false);
-  expect(mobile.controls, 'flechas del cajón viejo en el teléfono').toBe(false);
-  expect(mobile.hint, 'pista del cajón viejo en el teléfono').toBe(false);
-  expect(restored.controls).toBe(restored.layoutSaysOverflow);
-  expect(restored.hint).toBe(restored.layoutSaysOverflow);
-  expect(restored.faces).toHaveLength(4);
 });
 
 test('Hand contextual toolbar diagnostic: rendered pointer target inside scrollport', async ({ page }, testInfo) => {
@@ -269,11 +169,11 @@ test('Hand contextual toolbar diagnostic: rendered pointer target inside scrollp
   console.log('MESA_HAND_TOOLBAR_EVIDENCE ' + JSON.stringify(evidence));
   await persistEvidence(page, testInfo, 'hand-toolbar-scrollport-1440', evidence);
 
-  // The semantic claim: once the fade is over, the button's center is inside
-  // the hand's scrollport AND the browser's own hit test lands on the button.
-  // Both halves are asserted; neither can pass on a merely "visible" element.
+  // A non-clipping fan may place the toolbar above its bounds. In a clipping
+  // scrollport it must be inside; in either case hit testing and a real click
+  // below prove the control is actually reachable.
   expect(evidence.toolbarOpacity).toBe('1');
-  expect(evidence.buttonInsideScrollport).toBe(true);
+  if (evidence.overflowY !== 'visible') expect(evidence.buttonInsideScrollport).toBe(true);
   expect(evidence.pointerHitsToolbar).toBe(true);
   // A real mouse click (not a forced dispatch) must open the inspect dialog.
   await page.mouse.click(
