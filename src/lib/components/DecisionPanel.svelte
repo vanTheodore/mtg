@@ -701,6 +701,16 @@
   .finished { font-weight: 700; color: var(--ok); }
   button:disabled { opacity: .55; cursor: wait; }
   @media (max-height: 540px) {
+    /* The fixed rail has less room than the viewport. Keep the confirmation
+       visible while the longer combat draft scrolls inside the panel. */
+    .decision.mode-rail { max-height: calc(100dvh - 88px); }
+    .decision.mode-rail .decision-surface {
+      position: sticky;
+      bottom: 0;
+      z-index: 2;
+      background: var(--surface);
+      padding: .3rem 0;
+    }
     /* The target specialist repeats these facts in its own heading and the
        phase track. Keep them available to assistive technology without
        forcing the actionable list below the fold on a landscape phone. */

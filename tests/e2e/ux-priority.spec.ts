@@ -1,7 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { createBoardDriver } from './support/board-driver';
 import { checkpoint } from './support/e2e-checkpoint';
-import { ENGINE_ACTION_OP, installEngineWorkerTrace, readEngineWorkerTrace, type WorkerTraceRequest } from './support/engine-worker-trace';
+import { ENGINE_ACTION_OP, installEngineWorkerTrace, readEngineWorkerTrace, type WorkerTraceRequest, type WorkerTraceResponse } from './support/engine-worker-trace';
 
 /**
  * UX-PRIORITY 1.0 · Phase-owned priority controls, seat-scoped preferences,
@@ -67,7 +67,10 @@ test('UP-144: el pase usa la oferta ligada de Phase y recibe su respuesta', asyn
   const pass = page.locator('[data-decision-primary]');
   await expect(pass).toBeEnabled();
   const before = await applied(page);
-  const start = (await readEngineWorkerTrace(page)).length;
+  const previous = await readEngineWorkerTrace(page);
+  const offered = [...previous].reverse().find((entry) => entry.kind === 'response' && entry.reply?.waiting === 'Priority') as WorkerTraceResponse | undefined;
+  expect(offered?.reply?.pass_submission, 'Phase debe emitir una oferta ligada en esta ventana').toBeTruthy();
+  const start = previous.length;
   await pass.click();
   await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(before);
   const trace = (await readEngineWorkerTrace(page)).slice(start);
@@ -80,6 +83,7 @@ test('UP-144: el pase usa la oferta ligada de Phase y recibe su respuesta', asyn
   expect(payload.expected_revision).toEqual(expect.any(Number));
   expect(payload.pass_submission?.interactionId).toBeTruthy();
   expect(payload.pass_submission?.response).toBeTruthy();
+  expect(payload.pass_submission).toEqual(offered?.reply?.pass_submission);
   const replies = trace.filter((entry) => entry.kind === 'response' && entry.id === request.id && entry.workerId === request.workerId);
   expect(replies).toHaveLength(1);
   expect(replies[0]?.kind === 'response' && replies[0].reply?.ok).toBe(true);

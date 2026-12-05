@@ -5,8 +5,8 @@ use engine::database::combo_table::ComboTable;
 use engine::game::deck_loading::{resolve_deck_list, DeckList};
 use engine::game::derived_views::derive_filtered_views;
 use engine::game::engine::{apply_with_rejection, start_game_with_starting_player};
-use engine::game::interaction::submit_interaction_with_rejection;
-use engine::types::interaction::InteractionSubmission;
+use engine::game::interaction::{bind_interaction_authority, submit_interaction_with_rejection};
+use engine::types::interaction::{InteractionSessionId, InteractionSubmission};
 use engine::game::visibility::filter_state_for_viewer;
 use engine::game::{load_and_hydrate_decks, turn_control};
 use engine::types::format::FormatConfig;
@@ -122,9 +122,20 @@ struct ScenarioInitRequest {
     viewer: Option<u8>,
 }
 
+// Match the original Phase WASM: every fresh install, including a restored
+// test scenario, receives a new opaque interaction namespace. Reusing a saved
+// namespace could resurrect an offer from an abandoned game or timeline.
+fn bind_fresh_interaction_session(state: &mut GameState) -> Result<(), String> {
+    let mut random = [0u8; 16];
+    getrandom::fill(&mut random).map_err(|error| format!("interaction entropy: {error}"))?;
+    let id = random.iter().map(|byte| format!("{byte:02x}")).collect::<String>();
+    bind_interaction_authority(state, InteractionSessionId(format!("mesa-{id}")))
+        .map_err(|error| format!("interaction authority: {error:?}"))
+}
+
 #[cfg(feature = "e2e-scenarios")]
 fn initialize_scenario(input: &[u8]) -> Vec<u8> {
-    let req: ScenarioInitRequest = match serde_json::from_slice(input) {
+    let mut req: ScenarioInitRequest = match serde_json::from_slice(input) {
         Ok(value) => value,
         Err(error) => return err(format!("scenario payload: {error}")),
     };
@@ -142,6 +153,7 @@ fn initialize_scenario(input: &[u8]) -> Vec<u8> {
         }
         None => None,
     };
+    if let Err(error) = bind_fresh_interaction_session(&mut req.state) { return err(error); }
     let waiting = req.state.waiting_for.clone();
     SESSION.with(|session| {
         *session.borrow_mut() = Some(Session {
@@ -183,6 +195,7 @@ fn initialize(input: &[u8]) -> Vec<u8> {
     load_and_hydrate_decks(&mut state, &payload, Some(&db));
     let first = PlayerId(req.first_player.unwrap_or(0));
     let result = start_game_with_starting_player(&mut state, first);
+    if let Err(error) = bind_fresh_interaction_session(&mut state) { return err(error); }
     let session = Session { state, seed: req.seed, actions: 0, viewer_override: None };
     SESSION.with(|s| *s.borrow_mut() = Some(session));
     snapshot_reply(result, 0.0, 0.0)
