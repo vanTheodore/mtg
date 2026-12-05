@@ -1,6 +1,6 @@
 # UP-144 · Auditoría inicial del intervalo Phase 0.141.0
 
-**Estado: importación inicial del pin 0.141.0 en curso; compilación, adaptación del cliente y certificación pendientes.** Los WASM, fixtures y capturas publicados anteriormente corresponden a `48da1400ea8227b9412c7802c510a741d216e0f7`, no constituyen evidencia del destino UP-144.
+**Estado: pin provisional `4aafdda3b33db2d34685cfcd9cb644b54f57f8d2` (versión upstream 0.140.0), compilación y certificación pendientes. El release 0.141.0 sigue pendiente de corrección upstream.** Los WASM, fixtures y capturas publicados anteriormente corresponden a `48da1400ea8227b9412c7802c510a741d216e0f7`, no constituyen evidencia del destino UP-144.
 
 ## Procedencia y alcance
 
@@ -70,3 +70,7 @@ La aplicación contiene una **adaptación parcial no certificada**: reconoce y p
 3. Migrar y ejecutar las pruebas históricas, los gates de CI y las tres campañas contra el nuevo pin, sin desactivar garantías. El CI del HEAD `dbba822` estaba en curso cuando se hizo esta auditoría.
 4. Ejecutar el cliente original actualizado y obtener capturas con procedencia, tema y estado verificados; actualizar el índice existente. Las capturas actuales originales corresponden a `48da1400`, sin ilustraciones remotas y sin demostrar equivalencia de estado.
 5. Terminar la revisión de interacción y visual, inventario y justificación de diferencias. Este documento no afirma que el intervalo o la UX estén auditados exhaustivamente.
+
+## UP-144.1 · predecesor provisional
+
+El diff exacto `4aafdda3..064a5208` consta de un único commit y siete archivos, todos cambios de versión `0.140.0` → `0.141.0` en Cargo workspace/locks, cliente y Tauri; no altera fuentes del motor ni del cliente. Los 19 commits funcionales anteriores permanecen presentes en el predecesor. El árbol Git del predecesor es `57741fb4794f5f6da189f866ef32c4cd6f784ddf`, y su tarball codeload SHA-256 es `2b431b38e944a76d02bd2b959aa417d5813aeab0863df467f22b1cec36b4d975`. Se conservaron las fuentes íntegras y sus tripwires y se declara su versión real `0.140.0`; no es la release 0.141.0. La identidad de caché incluye el commit. La compilación y las campañas deben referirse a este pin, no al release fallido.

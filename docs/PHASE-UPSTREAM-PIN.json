@@ -1,7 +1,7 @@
 {
   "origin": "https://github.com/phase-rs/phase",
-  "commit": "064a52081793ded906278ee51ffecb4c02e35818",
-  "version": "0.141.0",
+  "commit": "4aafdda3b33db2d34685cfcd9cb644b54f57f8d2",
+  "version": "0.140.0",
   "sourceSha256": "e62ae636352fe6b8817c847851299fc9833c24486b49f18f9143a41d475c8e0f",
   "crates": [
     "phase-engine",
@@ -40,7 +40,7 @@
       "sha256": "86b8a76846990d24538ebbfd51cac4a9cb65953feb882b9307415d4812703bd8"
     }
   ],
-  "tarballSha256": "628786bead8cb13ca0193f6f7c7a56429d5dbe8e389b9908f94596ff3df78366",
-  "commitDate": "2026-12-05T18:01:49Z",
+  "tarballSha256": "2b431b38e944a76d02bd2b959aa417d5813aeab0863df467f22b1cec36b4d975",
+  "commitDate": "2026-12-05T16:03:35Z",
   "importedAt": "2026-12-04"
 }
