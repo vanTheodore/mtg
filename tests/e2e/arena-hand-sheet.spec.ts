@@ -159,6 +159,7 @@ test.describe('legalidad explícita (fixture con acciones)', () => {
     const activation = page.getByRole('group', { name: 'Acciones rápidas de Insectile Aberration' }).getByRole('button', { name: /Activar.*Ciclar/ });
     await expect(activation).toBeVisible();
     await expect(activation).toBeEnabled();
+    await expect(card.locator('[data-ability-choice-ring]')).toHaveCount(1);
   });
 
   test('las alternativas del mismo lanzamiento se identifican', async ({ page }) => {
@@ -167,6 +168,7 @@ test.describe('legalidad explícita (fixture con acciones)', () => {
     await card.scrollIntoViewIfNeeded();
     await card.tap();
     const casts = (await page.getByRole('group', { name: 'Acciones rápidas de Lightning Bolt' }).locator('button[data-action-kind="cast"]').allInnerTexts()).map(t => t.trim());
+    await expect(card.locator('[data-ability-choice-ring]')).toHaveCount(1);
     expect(casts).toHaveLength(2);
     expect(new Set(casts).size).toBe(2);
     expect(casts.join(' | ')).toContain('Adventure');

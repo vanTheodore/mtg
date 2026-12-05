@@ -56,15 +56,21 @@
     highlight?: boolean;
   } = $props();
 
-  // Phase's ability-choice ring identifies the source while a multi-action
-  // chooser is open. It is derived from the existing selection and the live
+  // Phase's ability-choice ring identifies the source while an action
+  // chooser is open (multiple offers, or a source-consuming ability). It is derived from the existing selection and the live
   // engine offers, so cancellation, handoff and stale-source removal clear it
   // without a second UI store. This is not a combat/target selection ring.
   const abilityChoice = $derived.by(() => {
     const snapshot = session.snapshot;
     if (!snapshot || snapshot.state.waiting_for.type !== 'Priority' || session.selected !== object.id) return false;
     const actions = actionsForObject(snapshot.legal.by_object ?? {}, object.id);
-    return actions.length > 1 && actions.some((action) => action.type === 'ActivateAbility');
+    if (actions.length > 1) return true;
+    const action = actions[0];
+    if (action?.type === 'CastPreparedCopy') return true;
+    if (action?.type !== 'ActivateAbility') return false;
+    const index = action.data?.ability_index;
+    const ability = typeof index === 'number' ? object.abilities?.[index] : undefined;
+    return !!ability && typeof ability === 'object' && (ability as { consumes_source?: unknown }).consumes_source === true;
   });
   const hidden = $derived(isHidden(object));
   const palette = $derived(resolveFramePalette(object, meta));

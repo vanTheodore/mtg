@@ -71,7 +71,7 @@
    * here to label each activation, so the fixture publishes them: two different
    * activations must never render as two identical "Activar" buttons.
    */
-  const CYCLING = { kind: 'Activated', ability_tag: { type: 'Cycling' }, cost: { type: 'Composite', costs: [{ type: 'Mana', cost: { type: 'Cost', shards: [], generic: 2 } }, { type: 'Discard', count: { type: 'Fixed', value: 1 }, filter: null, random: false, self_ref: true }] } };
+  const CYCLING = { kind: 'Activated', consumes_source: true, ability_tag: { type: 'Cycling' }, cost: { type: 'Composite', costs: [{ type: 'Mana', cost: { type: 'Cost', shards: [], generic: 2 } }, { type: 'Discard', count: { type: 'Fixed', value: 1 }, filter: null, random: false, self_ref: true }] } };
   const TAP_ABILITY = { kind: 'Activated', ability_tag: null, cost: { type: 'Tap' } };
 
   const hand = $derived(Array.from({ length: handCount }, (_, i) => {
