@@ -3472,22 +3472,11 @@
   }}
 />
 
-<!--
-  The same two switches as `Board.svelte`: the board style and — only while the
-  arena chrome is on — `data-chrome="arena"`, which `arena.css` uses to keep the
-  chrome dark over the art on purpose. Without this the laboratory could not
-  show the classic chrome, and the classic chrome is the one that follows the
-  global theme, so a light/dark review had nothing to review.
--->
 <div
   id="mesa-ux"
   class="app ux"
-  data-board-style={session.boardStyle}
-  data-chrome={session.boardStyle === 'arena' ? 'arena' : undefined}
   style="--card-w: min(148px, calc((100vw - 6rem) / 2)); --arena-base-card-w: 124px">
-  {#if session.boardStyle === 'arena'}
-    <ArenaSurface color="green" />
-  {/if}
+  <ArenaSurface color="green" />
 
   <header class="topbar">
     <div class="brand">
@@ -3652,20 +3641,7 @@
 </div>
 
 <style>
-  /* The fixture needs the same card budget the real board sets inline; without
-     it arena.css' short-viewport rule computes an invalid --card-w and every
-     face collapses to its shrink-to-fit width (measured: 4 px). */
-  /* The real board's `.app` rules are scoped to Board.svelte; the fixture needs
-     the same column flow so the hand sits under the table instead of being
-     clipped by arena.css' `overflow: clip`. */
-  /*
-   * The real table is a 100dvh surface that shrinks its own layout and clips
-   * overflow (arena.css `.app.app[data-board-style="arena"]:has(> .layout)`).
-   * The lab is a document: it carries the same Arena styling but must grow so a
-   * fixture taller than one screen scrolls instead of painting the viewer's
-   * seat over the hand. An id outranks those class-based rules without
-   * `!important`.
-   */
+  /* The lab is a scrollable document; the actual game owns its viewport. */
   #mesa-ux { height: auto; overflow: visible; }
   #mesa-ux > .layout { flex: 0 0 auto; }
   .ux {

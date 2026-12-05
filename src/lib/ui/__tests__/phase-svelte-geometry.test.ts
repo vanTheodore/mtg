@@ -55,6 +55,23 @@ describe('Phase-Svelte 1.0 battlefield sizing & grouping', () => {
     }
   });
 
+  test('never hides different visible characteristics behind a representative', () => {
+    const token = mockPermanent({ id: 1, name: 'Soldier', is_token: true, power: 1, toughness: 1 });
+    const options = { expandedKeys: new Set<string>(), uncollapsibleIds: new Set<number>() };
+    for (const difference of [
+      { keywords: ['Flying'] }, { color: ['Red'] }, { loyalty: 3 },
+      { transformed: true }, { token_rules_text: 'Flying' }, { is_commander: true },
+      { counters: { Charge: 1 } }, { controller: 1 }
+    ]) {
+      const groups = groupBattlefieldItems([token, { ...token, ...difference, id: 2 }], options);
+      expect(groups).toHaveLength(2);
+      expect(groups.every(group => !group.collapsed)).toBe(true);
+    }
+    const identical = groupBattlefieldItems([token, { ...token, id: 2 }], options);
+    expect(identical).toHaveLength(1);
+    expect(identical[0]?.members).toHaveLength(2);
+  });
+
   test('collapses identical tokens (2+) and 4+ swarms while keeping attached permanents distinct', () => {
     const plains = [1, 2, 3, 4].map((id) =>
       mockPermanent({

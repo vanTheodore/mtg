@@ -90,6 +90,14 @@
       userScale: session.cardScale
     })
   );
+  // In a packed fan the exposed strip can be only a few pixels wide. Keep
+  // each card independently targetable rather than forcing precision taps.
+  const scrollHand = $derived(objects.length > 1 && (layout.stepPx < 44 || layout.cardWidth < 44));
+  const scrollCardWidth = $derived(Math.round((compactViewport ? 72 : 96) * Math.min(1.2, Math.max(0.8, session.cardScale))));
+  const selectedChoices = $derived(s && session.selected !== null ? sheetActions(s, session.selected).choices.length : 0);
+  // Reserve space inside the horizontal scroller for the selected card's
+  // actions; overflow-x establishes vertical clipping too in browsers.
+  const scrollTrayReserve = $derived(Math.max(48, Math.min(200, selectedChoices * 47 + 12)));
 
   function metaFor(obj: GameObject): CardMeta | undefined {
     return metas[obj.printed_ref?.oracle_id ?? ''] ?? metas[obj.name.toLowerCase()];
@@ -114,10 +122,12 @@
       <p class="empty-hand">Mano vacía</p>
     {:else}
       <div
-        class="hand-scroll fan"
-        style:width={`${layout.totalWidth}px`}
-        style:height={`${layout.cardHeight + (compactViewport ? 10 : 18)}px`}
-        style:--card-w={`${layout.cardWidth}px`}
+        class="hand-scroll"
+        class:fan={!scrollHand}
+        class:scrollable={scrollHand}
+        style:width={scrollHand ? '100%' : `${layout.totalWidth}px`}
+        style:height={`${scrollHand ? Math.round(scrollCardWidth * 7 / 5) + scrollTrayReserve : layout.cardHeight + (compactViewport ? 10 : 18)}px`}
+        style:--card-w={`${scrollHand ? scrollCardWidth : layout.cardWidth}px`}
       >
         {#each objects as obj, i (obj.id)}
           {@const pose = layout.poses[i]}
@@ -128,7 +138,7 @@
             class="hand-card"
             class:lifted={isLifted}
             role="presentation"
-            style:left={`${(layout.totalWidth - layout.cardWidth) / 2 + (pose?.xPx ?? 0)}px`}
+            style:left={scrollHand ? undefined : `${(layout.totalWidth - layout.cardWidth) / 2 + (pose?.xPx ?? 0)}px`}
             style:--fan-y={`${pose?.yArcPx ?? 0}px`}
             style:--fan-rot={`${pose?.angleDeg ?? 0}deg`}
             style:z-index={isLifted ? 60 : i + 1}
@@ -205,6 +215,7 @@
 
   .hand-stage {
     display: flex;
+    width: 100%;
     align-items: flex-end;
     justify-content: center;
     gap: 12px;
@@ -227,6 +238,20 @@
     position: relative;
     flex: 0 0 auto;
     pointer-events: none;
+  }
+
+  .hand-scroll.scrollable {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: flex-end;
+    gap: 6px;
+    min-width: 0;
+    padding: 0 4px 2px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x pan-y;
+    pointer-events: auto;
   }
 
   .hand-card {
@@ -255,6 +280,16 @@
     transform: translateY(-16px) rotate(0deg) scale(1.16);
   }
 
+  .scrollable .hand-card,
+  .scrollable .hand-card:hover,
+  .scrollable .hand-card:focus-within,
+  .scrollable .hand-card.lifted {
+    position: relative;
+    flex: 0 0 var(--card-w);
+    bottom: 0;
+    transform: none;
+  }
+
   .quick-cast-tray {
     position: absolute;
     bottom: calc(100% + 6px);
@@ -278,6 +313,12 @@
     box-shadow: 0 6px 16px rgb(0 0 0 / 65%);
     white-space: nowrap;
   }
+  .scrollable .quick-cast-tray {
+    max-height: 194px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .scrollable .quick-cast-pill { min-height: 44px; }
   .quick-cast-pill:hover:not(:disabled) {
     background: linear-gradient(180deg, #0891b2, #0e7490);
   }

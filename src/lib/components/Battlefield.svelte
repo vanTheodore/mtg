@@ -107,10 +107,12 @@
       ids.add(Number(blk));
       for (const t of targets) ids.add(t);
     }
-    if (s) {
-      for (const o of mine) {
-        if (canSelectObject(s, o.id) || combatRole(s, o.id)) ids.add(o.id);
-      }
+    const badgeMap = s?.derived.battlefield_keyword_badges as Record<string, unknown[]> | undefined;
+    for (const o of mine) {
+      // Attachment links and rendered engine badges can differ even when the
+      // base objects look alike. Never conceal them in a representative.
+      if (attachmentsByHost.has(o.id) || (badgeMap?.[String(o.id)]?.length ?? 0) > 0) ids.add(o.id);
+      if (s && (canSelectObject(s, o.id) || combatRole(s, o.id))) ids.add(o.id);
     }
     return ids;
   });
@@ -213,7 +215,7 @@
   <h2 class="sr-only">{label} ({mine.length})</h2>
 
   {#snippet renderGroupList(groups: PermanentGroupItem[], peekPx: number)}
-    {#each groups as group (group.key)}
+    {#each groups as group (group.primary.id)}
       <div class="group-cell">
         <BoardCard
           object={group.primary}
@@ -349,7 +351,8 @@
     transform: translateX(-50%);
     z-index: 10;
     padding: 0 5px;
-    min-height: 16px;
+    min-width: 44px;
+    min-height: 44px;
     border-radius: 999px;
     border: 1px solid rgb(255 255 255 / 32%);
     background: rgb(9 13 22 / 92%);

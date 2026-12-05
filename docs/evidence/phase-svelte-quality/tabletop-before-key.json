@@ -1,0 +1,165 @@
+{
+  "timestamp": "2026-12-05T02:36:31.500Z",
+  "browser": "153.0.8010.0",
+  "baseURL": "http://127.0.0.1:5173",
+  "environment": "Vite development server; /stress synthetic fixture; no engine or Scryfall",
+  "method": "Programmatic expand click to second animation frame, 12 iterations, includes frame scheduling; not input latency. DOM totals include both seats and hand.",
+  "results": [
+    {
+      "viewport": {
+        "width": 320,
+        "height": 800
+      },
+      "collapsed": {
+        "total": 1017,
+        "cards": 52
+      },
+      "expanded": {
+        "total": 1958,
+        "cards": 111
+      },
+      "samples": [
+        62.5,
+        42.09999999962747,
+        50.29999999888241,
+        48.30000000074506,
+        42.600000001490116,
+        51.79999999888241,
+        39.59999999962747,
+        51.600000001490116,
+        42.90000000037253,
+        34.399999998509884,
+        51.80000000074506,
+        51
+      ],
+      "mutationCounts": [
+        {
+          "added": 198,
+          "removed": 19
+        },
+        {
+          "added": 198,
+          "removed": 19
+        },
+        {
+          "added": 198,
+          "removed": 19
+        },
+        {
+          "added": 198,
+          "removed": 19
+        },
+        {
+          "added": 198,
+          "removed": 19
+        },
+        {
+          "added": 198,
+          "removed": 19
+        },
+        {
+          "added": 198,
+          "removed": 19
+        },
+        {
+          "added": 198,
+          "removed": 19
+        },
+        {
+          "added": 198,
+          "removed": 19
+        },
+        {
+          "added": 198,
+          "removed": 19
+        },
+        {
+          "added": 198,
+          "removed": 19
+        },
+        {
+          "added": 198,
+          "removed": 19
+        }
+      ]
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "collapsed": {
+        "total": 1017,
+        "cards": 52
+      },
+      "expanded": {
+        "total": 1958,
+        "cards": 111
+      },
+      "samples": [
+        69.29999999888241,
+        74.79999999888241,
+        59.69999999925494,
+        75.79999999888241,
+        49.70000000111759,
+        52.90000000037253,
+        61.30000000074506,
+        61.59999999962747,
+        65.59999999962747,
+        91.30000000074506,
+        59.5,
+        93.70000000111759
+      ],
+      "mutationCounts": [
+        {
+          "added": 198,
+          "removed": 19
+        },
+        {
+          "added": 198,
+          "removed": 19
+        },
+        {
+          "added": 198,
+          "removed": 19
+        },
+        {
+          "added": 200,
+          "removed": 20
+        },
+        {
+          "added": 198,
+          "removed": 19
+        },
+        {
+          "added": 200,
+          "removed": 20
+        },
+        {
+          "added": 198,
+          "removed": 19
+        },
+        {
+          "added": 198,
+          "removed": 19
+        },
+        {
+          "added": 200,
+          "removed": 20
+        },
+        {
+          "added": 198,
+          "removed": 19
+        },
+        {
+          "added": 198,
+          "removed": 19
+        },
+        {
+          "added": 198,
+          "removed": 19
+        }
+      ]
+    }
+  ]
+}

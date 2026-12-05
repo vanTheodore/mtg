@@ -85,7 +85,6 @@
 
 <div
   class="app"
-  data-board-style={session.boardStyle}
   data-tutorial-step={view.stepIndex}
   data-actions-applied={snapshot?.actions_applied ?? 0}
   data-viewer={snapshot?.viewer ?? 0}
@@ -95,9 +94,7 @@
   data-active={snapshot?.state.active_player ?? ''}
   data-session-auto-passes={session.autoPasses}
 >
-  {#if session.boardStyle === 'arena'}
-    <ArenaSurface color="white" />
-  {/if}
+  <ArenaSurface color="white" />
   <header class="topbar">
     <div class="brand">
       <span class="mark" aria-hidden="true">M</span>

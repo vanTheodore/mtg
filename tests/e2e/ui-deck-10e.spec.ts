@@ -221,7 +221,7 @@ test('bloqueo real: asignar bloqueadora a un atacante y ver que Phase lo acepta'
     stack: 'section[aria-label="Pila"]',
     hand: 'section[aria-label^="Tu mano"]'
   });
-  expect(await driver.app.getAttribute('data-board-style')).toBe('arena');
+  await expect(page.locator('main.phase-tabletop')).toBeVisible();
   expect(viewport.horizontalOverflow).toBeLessThanOrEqual(1);
   // PR #25 measured 1273px of vertical debt during this actual blocking
   // decision. The Arena-only compact lanes must improve real play, not only

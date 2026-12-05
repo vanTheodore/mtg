@@ -315,9 +315,7 @@
   class="app"
   class:in-game={Boolean(snapshot)}
   class:phase-dark={session.theme !== 'light'}
-  data-board-style={session.boardStyle}
   style="--card-w: min({cardWidth}px, calc((100vw - 4rem) / 2))"
-  data-density={session.density}
   data-actions-applied={snapshot?.actions_applied ?? 0}
   data-revision={snapshot?.revision ?? 0}
   data-auto-passes={session.autoPasses}

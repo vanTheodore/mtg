@@ -9,8 +9,6 @@
 import type { GameObject } from '#lib/engine/types.ts';
 import { isHidden } from '#lib/game/cards.ts';
 
-export const PERMANENT_ASPECT = 3 / 4; // width / height? Wait: Phase ArtCropCard is 4:3 landscape or 5:6 compact?
-
 /**
  * Phase's battlefield permanent card (`PermanentCard.tsx` + `boardSizing.ts`)
  * uses width:height ≈ 1.18 (landscape-ish compact art crop) or 0.86 compact tile.
@@ -111,20 +109,20 @@ export interface PermanentGroupItem {
 
 export function permanentGroupSignature(obj: GameObject): string {
   if (isHidden(obj)) return `hidden:${obj.id}`;
-  const isToken = obj.display_source === 'Token' || Boolean(obj.card_types?.core_types?.includes('Token'));
-  const counters = obj.counters
-    ? Object.entries(obj.counters).filter(([, v]) => v).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `${k}=${v}`).join(',')
-    : '';
-  return [
-    isToken ? 'tok' : 'perm',
-    obj.name,
-    obj.tapped ? 'T' : 'U',
-    obj.power ?? '',
-    obj.toughness ?? '',
-    obj.damage_marked ?? 0,
-    obj.has_summoning_sickness ? 'S' : 'R',
-    counters
-  ].join('|');
+  const isToken = obj.is_token || obj.display_source === 'Token' || Boolean(obj.card_types?.core_types?.includes('Token'));
+  const counters = Array.isArray(obj.counters) ? obj.counters : Object.entries(obj.counters ?? {});
+  const stableList = (values: unknown[] | undefined) => (values ?? []).map(value => JSON.stringify(value)).sort();
+  // A representative must not hide another permanent's visible properties.
+  // Include Phase's public grouping dimensions and additional card-face data;
+  // JSON avoids collisions from names or rules containing separators.
+  return JSON.stringify([
+    isToken, obj.controller, obj.name, obj.printed_ref, obj.tapped, obj.face_down,
+    obj.flipped, obj.transformed, obj.modal_back_face, obj.is_copy, obj.is_commander,
+    obj.power, obj.toughness, obj.loyalty, obj.damage_marked, obj.has_summoning_sickness,
+    obj.class_level, stableList(obj.color), stableList(obj.keywords), stableList(obj.abilities),
+    counters.filter(([, value]) => value !== 0).sort(([a], [b]) => a.localeCompare(b)),
+    obj.card_types, obj.oracle_text, obj.token_rules_text, obj.token_image_ref, obj.token_art
+  ]);
 }
 
 /**
@@ -166,7 +164,7 @@ export function groupBattlefieldItems(
     }
     const members = buckets.get(slot.sig) ?? [];
     if (members.length === 0) continue;
-    const isToken = members[0].display_source === 'Token' || Boolean(members[0].card_types?.core_types?.includes('Token'));
+    const isToken = members[0].is_token || members[0].display_source === 'Token' || Boolean(members[0].card_types?.core_types?.includes('Token'));
     const threshold = isToken ? 2 : 4;
     const canCollapse = members.length >= threshold;
     if (!canCollapse) {

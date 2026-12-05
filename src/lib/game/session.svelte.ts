@@ -56,7 +56,6 @@ import {
 } from './priority.ts';
 
 export type Theme = 'light' | 'dark' | 'system';
-export type BoardStyle = 'arena' | 'classic';
 export type CardImageLanguage = 'en' | 'es';
 
 class GameSession {
@@ -76,10 +75,8 @@ class GameSession {
   revealedTurn = $state<number | null>(null);
   handoffMode = $state<'turn' | 'every'>('turn');
   theme = $state<Theme>('system');
-  boardStyle = $state<BoardStyle>('arena');
   cardImageLanguage = $state<CardImageLanguage>('en');
   cardScale = $state(1);
-  density = $state<'comfortable' | 'compact'>('comfortable');
   lastMetrics = $state<EngineSnapshot['metrics'] | null>(null);
   attacks = $state<Record<string, AttackTarget>>({});
   /**
@@ -148,18 +145,6 @@ class GameSession {
   private readonly syncedPreferences = new SvelteMap<string, string>();
   private readonly failedPreferenceSync = new SvelteMap<string, string>();
   private preferenceSyncInFlight: string | null = null;
-  /**
-   * Phone hand drawer. On a touch-sized screen the hand is a fixed sheet over
-   * the board instead of an inline row: thirty cards inline pushed the
-   * battlefield off screen (measured on /stress at 390×844: 3261px of
-   * document height, of which the hand alone was ~1500px).
-   *
-   * This is presentation state only. The hand still renders exactly the
-   * viewer's own cards and Phase's legality marks; nothing about the game
-   * changes when the sheet opens or closes.
-   */
-  handDrawerOpen = $state(false);
-  setHandDrawer(open: boolean) { this.handDrawerOpen = open; }
   autoPasses = $state(0);
   /** Reactive mirror used by the board driver while a recommended pass is queued or in flight. */
   autoPassDispatchPending = $state(false);
@@ -174,14 +159,10 @@ class GameSession {
     if (typeof localStorage !== 'undefined') {
       const saved = localStorage.getItem('mesa:theme') as Theme | null;
       if (saved) this.theme = saved;
-      const savedBoard = localStorage.getItem('mesa:boardStyle');
-      if (savedBoard === 'arena' || savedBoard === 'classic') this.boardStyle = savedBoard;
       const imageLanguage = localStorage.getItem('mesa:cardImageLanguage');
       if (imageLanguage === 'es' || imageLanguage === 'en') this.cardImageLanguage = imageLanguage;
       const scale = Number(localStorage.getItem('mesa:cardScale'));
       if (scale >= 0.7 && scale <= 1.6) this.cardScale = scale;
-      const density = localStorage.getItem('mesa:density');
-      if (density === 'compact' || density === 'comfortable') this.density = density;
       if (localStorage.getItem('mesa:handoffMode') === 'every') this.handoffMode = 'every';
       const savedPreferences = localStorage.getItem('mesa:priorityPreferences');
       try {
@@ -217,10 +198,8 @@ class GameSession {
     const dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   }
-  setBoardStyle(style: BoardStyle) { this.boardStyle = style; localStorage.setItem('mesa:boardStyle', style); }
   setCardImageLanguage(lang: CardImageLanguage) { this.cardImageLanguage = lang; localStorage.setItem('mesa:cardImageLanguage', lang); }
   setCardScale(scale: number) { this.cardScale = scale; localStorage.setItem('mesa:cardScale', String(scale)); }
-  setDensity(density: 'comfortable' | 'compact') { this.density = density; localStorage.setItem('mesa:density', density); }
   setHandoffMode(mode: 'turn' | 'every') {
     this.handoffMode = mode;
     localStorage.setItem('mesa:handoffMode', mode);

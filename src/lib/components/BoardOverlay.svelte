@@ -126,9 +126,6 @@
     session.selected;
     session.inspect;
     session.cardScale;
-    session.density;
-    session.boardStyle;
-    session.handDrawerOpen;
     void tick().then(measure);
   });
 

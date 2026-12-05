@@ -17,12 +17,8 @@ import { fileURLToPath } from 'node:url';
  * después que `data-theme` cambió de verdad, para que una captura no salga
  * etiquetada como oscura con la paleta clara.
  *
- * Se captura con el cromo clásico (`mesa:boardStyle = classic`). El cromo de
- * arena, que es el de por defecto, **no sigue el tema a propósito**
- * (`arena.css`, `.app[data-chrome="arena"]`): va sobre el arte, con su propia
- * paleta, para que el tablero se lea igual con el tema del sistema en claro o en
- * oscuro. Las capturas de este fichero existen para revisar el tema, así que se
- * toman donde el tema manda.
+ * El laboratorio usa la misma superficie Phase en ambos temas; los tokens de
+ * los prompts siguen la preferencia global. No existe un cromo clásico paralelo.
  */
 // Las escenas se particionan en lotes deterministas e independientes (cada
 // captura escribe `${sceneSlug}-${slug}.jpg` sin colisiones y cada test recibe
@@ -228,8 +224,6 @@ const THEMES = [
   { theme: 'light', slug: 'claro' },
   { theme: 'dark', slug: 'oscuro' }
 ] as const;
-/** El cromo que resuelve los tokens del tema global. */
-const CHROME = { boardStyle: 'classic' };
 
 test.beforeAll(async () => {
   await mkdir(shotsDir, { recursive: true });
@@ -248,24 +242,16 @@ for (const { theme, slug } of THEMES) {
   for (const { batchNumber, scenes } of sceneBatches) {
     test(`las vistas de Phase en tema ${slug}, auditadas (lote ${batchNumber}/${sceneBatches.length})`, async ({ page }) => {
       // El ajuste guarda la preferencia; `system` quedaría a merced del anfitrión.
-      await page.addInitScript(
-        ({ value, boardStyle }) => {
-          window.localStorage.setItem('mesa:theme', value);
-          window.localStorage.setItem('mesa:boardStyle', boardStyle);
-        },
-        { value: theme, boardStyle: CHROME.boardStyle }
-      );
+      await page.addInitScript((value) => {
+        window.localStorage.setItem('mesa:theme', value);
+      }, theme);
 
       for (const { scene, slug: sceneSlug, block } of scenes) {
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto(`/ux?scene=${scene}`, { waitUntil: 'networkidle' });
 
-        // El tema tiene que estar aplicado de verdad antes de capturar, y el
-        // cromo tiene que ser el que lo resuelve: si `data-chrome="arena"`
-        // siguiera puesto, las dos capturas saldrían idénticas.
+        // Verificar la preferencia real antes de auditar y capturar.
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-        await expect(page.locator('.app')).toHaveAttribute('data-board-style', CHROME.boardStyle);
-        await expect(page.locator('.app')).not.toHaveAttribute('data-chrome', 'arena');
         checkpoint(`temas: ${scene} montada`);
         const prompt = page.locator(block).first();
         await expect(prompt, `la escena ${scene} no muestra su bloque`).toBeVisible();
@@ -287,7 +273,7 @@ for (const { theme, slug } of THEMES) {
         }
         expect(serious, `axe en ${scene} (${slug}): ${serious.map((v) => v.id).join(', ')}`).toEqual([]);
 
-        // La captura tiene que enseñar el bloque: con el cromo clásico el panel
+        // La captura tiene que enseñar el bloque: en este laboratorio el panel
         // cae por debajo del pliegue a 1440×900 y una foto del campo no dice nada
         // del tema aplicado al prompt.
         await prompt.scrollIntoViewIfNeeded();
@@ -307,7 +293,6 @@ test('los dos temas no pintan lo mismo', async ({ page }) => {
   const inkOf = async (value: 'light' | 'dark') => {
     await page.addInitScript((theme) => {
       window.localStorage.setItem('mesa:theme', theme);
-      window.localStorage.setItem('mesa:boardStyle', 'classic');
     }, value);
     await page.goto('/ux?scene=unless', { waitUntil: 'networkidle' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', value);

@@ -328,7 +328,10 @@
     const warning = penalty && penalty !== 'None' ? ' · tiene un coste adicional' : '';
     return `Producir ${output}${warning}`;
   }
+  let compactCombat = $state(typeof window !== 'undefined' && window.innerWidth <= 640);
 </script>
+
+<svelte:window onresize={() => { compactCombat = window.innerWidth <= 640; }} />
 
 <section
   class="decision phase-glass-plate"
@@ -546,7 +549,14 @@
     {:else if kind === 'DeclareAttackers' || kind === 'DeclareBlockers'}
       <!-- UX-COMBAT-DECLARATION 1.0: una sola superficie para las dos ventanas,
            sobre el mismo borrador que el campo de batalla. -->
-      <CombatDeclaration />
+      {#if compactCombat && !inertCombat}
+        <details class="combat-options">
+          <summary>Opciones de combate</summary>
+          <CombatDeclaration />
+        </details>
+      {:else}
+        <CombatDeclaration />
+      {/if}
     {:else if selected}
       <div class="prompt" aria-label={`Carta seleccionada: ${selected.name}`}>
         <strong>{selected.name}</strong>
@@ -667,6 +677,17 @@
   }
   .primary-slot { flex: 1 1 170px; min-width: 0; }
   .tiers-slot { flex: 1 1 140px; min-width: 0; }
+  .combat-options > summary {
+    cursor: pointer;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    color: var(--ink);
+    font-weight: 650;
+    font-size: .8rem;
+  }
+  .combat-options > summary::before { content: '▸'; margin-right: .45rem; }
+  .combat-options[open] > summary::before { content: '▾'; }
   .inert-controls { flex: 1 1 100%; }
   .inert-controls > summary {
     cursor: pointer; font-size: .8rem; color: var(--ink-muted);
