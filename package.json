@@ -38,6 +38,7 @@
     "coverage:build": "bun scripts/build-coverage.ts",
     "engine:verify": "bun scripts/verify-engine.ts",
     "phase:audit": "bun scripts/phase-upstream-audit.ts",
+    "phase:mirror": "node scripts/phase-mirror/run.mjs",
     "deps:audit": "bun scripts/deps-audit.ts",
     "screenshots": "bun scripts/screenshots.ts",
     "chromium:fetch": "bun scripts/fetch-chromium.ts",

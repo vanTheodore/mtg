@@ -96,3 +96,21 @@ semilla posterior a restauración, tema claro ni fidelidad visual. Cualquier fil
 por el comparador coinciden, no equivalencia completa. Las capturas aún deben
 examinarse visualmente. El flujo es exploratorio y su estado no sustituye los
 gates de PR #103.
+
+**Reproducción local:** seguir las etapas de compilación de
+[phase-mirror.yml](../../../.github/workflows/phase-mirror.yml); se necesitan
+el checkout original en `../phase`, ambos WASM recién compilados y los
+GameScenario del mismo checkout de Mesa. Arrancar Vite de Phase en el puerto
+4173 y Vite de Mesa en el 5173, y después ejecutar desde Mesa:
+
+```sh
+PHASE_CHECKOUT=../phase bun run phase:mirror
+```
+
+`PHASE_ORIGINAL_URL`, `MESA_MIRROR_URL`, `PHASE_CHECKOUT`,
+`PHASE_MIRROR_OUTPUT` y `PHASE_MIRROR_SCENARIOS` permiten adaptar la ejecución.
+El comparador exige Vite en modo desarrollo para leer las proyecciones reales
+de cada sesión, sin alterar Phase; rechaza checkout ajeno al pin, actor o
+perspectiva distintos y sale con error si cualquier fila falla o difiere. No
+sustituye una comparación de las interacciones ni asegura que dos estados
+completos sean idénticos por coincidir la proyección parcial.
