@@ -212,9 +212,9 @@
     margin: 0 0 6px;
     padding: 3px 12px;
     border-radius: 999px;
-    background: rgb(10 15 24 / 72%);
+    background: rgb(10 15 24 / 94%);
     border: 1px solid rgb(255 255 255 / 12%);
-    color: #94a3b8;
+    color: #f1f5f9;
     font-size: 0.72rem;
     pointer-events: auto;
   }
