@@ -37892,6 +37892,7 @@ fn choice_of_fortunes_shuffles_the_sought_set_into_the_library() {
             library_position: None,
             library_shuffle: crate::types::ability::LibraryShuffleMode::TerminalShuffle,
             random_order: false,
+            host_restriction: None,
         }
     );
     let shuffle = optional.sub_ability.as_deref().expect("terminal shuffle");
@@ -39844,31 +39845,95 @@ fn mana_value_referent_gate_binds_the_object_the_clause_names() {
     // Claim set: the present-tense possessive "that spell's mana value is N or greater" keeps
     // its quantity route (it is not claimed by the mana-value noun surface), so the printed
     // cards that use it stay as they were (Prismari Pianist, Zaffai, Thunder Conductor).
-    for (name, type_line, text) in [
+    for (name, type_line, text, thresholds) in [
         (
             "Prismari Pianist",
             "Creature — Djinn Bard",
             "Whenever you cast an instant or sorcery spell, create a 1/1 blue and red Elemental creature token. If that spell's mana value is 5 or greater, create three of those tokens instead.",
+            &[5][..],
         ),
         (
             "Zaffai, Thunder Conductor",
             "Legendary Creature — Human Shaman",
             "Magecraft — Whenever you cast or copy an instant or sorcery spell, scry 1. If that spell's mana value is 5 or greater, create a 4/4 blue and red Elemental creature token. If that spell's mana value is 10 or greater, Zaffai deals 10 damage to an opponent chosen at random.",
+            &[5, 10][..],
         ),
     ] {
         assert!(
             gates_of(text, name, type_line, &[]).is_empty(),
             "{name}: the present-tense `is` form is not a TargetMatchesFilter mana-value gate"
         );
-        // Reach guard: the card does parse, with its mana-value clause on the quantity route.
         let (head, subtypes) = type_line.split_once(" — ").unwrap_or((type_line, ""));
         let subtypes: Vec<&str> = subtypes.split_whitespace().collect();
-        let parsed = format!("{:?}", parse(text, name, &[], &[head.trim_start_matches("Legendary ")], &subtypes).triggers);
+        let parsed = parse(
+            text,
+            name,
+            &[],
+            &[head.trim_start_matches("Legendary ")],
+            &subtypes,
+        );
+        let root = parsed.triggers[0].execute.as_deref().expect("trigger body");
+        let actual: Vec<_> = std::iter::successors(Some(root), |step| step.sub_ability.as_deref())
+            .filter_map(|step| match step.condition.as_ref()? {
+                AbilityCondition::ConditionInstead { inner } => Some(inner.as_ref()),
+                condition => Some(condition),
+            })
+            .map(|condition| match condition {
+                AbilityCondition::QuantityCheck {
+                    lhs: QuantityExpr::Ref {
+                        qty: QuantityRef::ObjectManaValue {
+                            scope: ObjectScope::EventSource,
+                        },
+                    },
+                    comparator: Comparator::GE,
+                    rhs: QuantityExpr::Fixed { value },
+                } => *value,
+                other => panic!("{name}: expected an event-spell mana-value guard, got {other:?}"),
+            })
+            .collect();
+        assert_eq!(actual, thresholds, "{name}: event-spell gates");
+        // Reach guard: keeping the guard must not cost the clause its effect.
         assert!(
-            parsed.contains("QuantityCheck") && !parsed.contains("Unimplemented"), // allow-noncombinator: test instrument reading a Debug dump
-            "{name}: reach guard, the mana-value clause parses to a quantity check, got {parsed}"
+            std::iter::successors(Some(root), |step| step.sub_ability.as_deref())
+                .all(|step| !matches!(*step.effect, Effect::Unimplemented { .. })),
+            "{name}: every step of the trigger body parses to an implemented effect"
         );
     }
+}
+
+#[test]
+fn beseech_the_mirror_retains_its_bargained_cast_ceiling() {
+    use crate::types::ability::{CastPermissionConstraint, Comparator};
+
+    let parsed = parse(
+        "Bargain (You may sacrifice an artifact, enchantment, or token as you cast this spell.)\nSearch your library for a card, exile it face down, then shuffle. If this spell was bargained, you may cast the exiled card without paying its mana cost if that spell's mana value is 4 or less. Put the exiled card into your hand if it wasn't cast this way.",
+        "Beseech the Mirror",
+        &[Keyword::Bargain],
+        &["Sorcery"],
+        &[],
+    );
+    let cast = parsed
+        .abilities
+        .iter()
+        .flat_map(|root| {
+            std::iter::successors(Some(root), |ability| ability.sub_ability.as_deref())
+        })
+        .find(|ability| matches!(&*ability.effect, Effect::CastFromZone { .. }))
+        .expect("Beseech offers the cast after searching");
+    assert!(matches!(
+        &*cast.effect,
+        Effect::CastFromZone {
+            constraint: Some(CastPermissionConstraint::ManaValue {
+                comparator: Comparator::LE,
+                value: QuantityExpr::Fixed { value: 4 },
+            }),
+            ..
+        }
+    ));
+    assert!(matches!(
+        cast.condition,
+        Some(AbilityCondition::AdditionalCostPaid { .. })
+    ));
 }
 
 /// CR 109.5 + CR 608.2c (#8751): in "Then if you control eight or more artifacts,
@@ -41446,6 +41511,184 @@ fn damage_cant_be_prevented_rider_is_source_scoped_and_precedes_its_damage() {
     assert!(matches!(
         root.sub_ability.as_deref().map(|d| d.effect.as_ref()),
         Some(Effect::DealDamage { .. })
+    ));
+}
+
+// These full-card baselines preserve distinct antecedents across the controller
+// grammar change, including Karmic Justice's existing unresolved controller.
+#[test]
+fn player_anaphor_full_card_preservation() {
+    let cases: [(_, _, &[_], &[_]); 9] = [
+        ("Nature's Will", "Whenever one or more creatures you control deal combat damage to a player, tap all lands that player controls and untap all lands you control.", &["Enchantment".into()], &[]),
+        ("Karmic Justice", "Whenever a spell or ability an opponent controls destroys a noncreature permanent you control, you may destroy target permanent that opponent controls.", &["Enchantment".into()], &[]),
+        ("Ood Sphere", "Song of the Ood — Noncreature spells have convoke. (A player's creatures can help cast those spells. Each creature they tap while casting a noncreature spell pays for {1} or one mana of that creature's color.)\nRed-Eye — Whenever chaos ensues, for each opponent, goad up to one target creature that opponent controls. Until your next turn, those creatures can't become tapped unless they're being declared as attackers.", &["Plane".into()], &["Horsehead Nebula".into()]),
+        ("Skulking Killer", "When this creature enters, target creature an opponent controls gets -2/-2 until end of turn if that opponent controls no other creatures.", &["Creature".into()], &["Vampire".into(), "Assassin".into()]),
+        ("Havoc Eater", "Flying\nWhen this creature enters, for each opponent, goad up to one target creature that opponent controls. Put X +1/+1 counters on this creature, where X is the total power of creatures goaded this way.", &["Creature".into()], &["Elemental".into()]),
+        ("Omega, Heartless Evolution", "Wave Cannon — When Omega enters, for each opponent, tap up to one target nonland permanent that opponent controls. Put X stun counters on each of those permanents and you gain X life, where X is the number of nonbasic lands you control. (If a permanent with a stun counter would become untapped, remove one from it instead.)", &["Artifact".into(), "Creature".into()], &["Robot".into()]),
+        ("The Doctor's Childhood Barn", "Creatures enter tapped.\nWhenever chaos ensues, for each opponent, choose up to one target nonland permanent that opponent controls. Untap those permanents. They phase out. They can't phase in for as long as The Doctor's Childhood Barn remains face up. When a player planeswalks, those permanents phase in.", &["Plane".into()], &["Gallifrey".into()]),
+        ("Fear of Burning Alive", "When this creature enters, it deals 4 damage to each opponent.\nDelirium — Whenever a source you control deals noncombat damage to an opponent, if there are four or more card types among cards in your graveyard, this creature deals that amount of damage to target creature that player controls.", &["Enchantment".into(), "Creature".into()], &["Nightmare".into()]),
+        ("Grenzo, Havoc Raiser", "Whenever a creature you control deals combat damage to a player, choose one —\n• Goad target creature that player controls.\n• Exile the top card of that player's library. Until end of turn, you may cast that card and you may spend mana as though it were mana of any color to cast that spell.", &["Creature".into()], &["Goblin".into(), "Rogue".into()]),
+    ];
+    let parsed: std::collections::BTreeMap<_, _> = cases
+        .into_iter()
+        .map(|(name, text, types, subtypes)| {
+            (name, parse_oracle_text(text, name, &[], types, subtypes))
+        })
+        .collect();
+    insta::assert_json_snapshot!(parsed);
+}
+
+#[test]
+fn parapet_thrasher_destroy_mode_targets_one_artifact_of_the_damaged_opponent() {
+    let parsed = parse_oracle_text(
+        "Flying\nWhenever one or more Dragons you control deal combat damage to an opponent, choose one that hasn't been chosen this turn —\n• Destroy target artifact that opponent controls.\n• This creature deals 4 damage to each other opponent.\n• Exile the top card of your library. You may play it this turn.",
+        "Parapet Thrasher",
+        &[],
+        &["Creature".into()],
+        &["Dragon".into()],
+    );
+    let [trigger] = parsed.triggers.as_slice() else {
+        panic!("expected one trigger, got {:?}", parsed.triggers);
+    };
+    assert_eq!(trigger.mode, TriggerMode::DamageDoneOnceByController);
+    assert!(trigger.batched);
+    let execute = trigger.execute.as_deref().expect("trigger body");
+    let [destroy, _, _] = execute.mode_abilities.as_slice() else {
+        panic!("expected three modes, got {:?}", execute.mode_abilities);
+    };
+    assert!(execute.effect.target_filter().is_none());
+    let Effect::Destroy { target, .. } = destroy.effect.as_ref() else {
+        panic!("expected a destroy effect, got {:?}", destroy.effect);
+    };
+    assert_eq!(
+        *target,
+        TargetFilter::Typed(
+            TypedFilter::new(TypeFilter::Artifact).controller(ControllerRef::TriggeringPlayer)
+        ),
+    );
+    assert_eq!(destroy.target_reads, TargetReadOrigin::OwnAnnouncement);
+    assert_eq!(
+        destroy.target_choice_timing,
+        crate::types::ability::TargetChoiceTiming::Stack,
+    );
+    assert!(destroy.multi_target.is_none());
+    assert!(!destroy.optional_targeting);
+    assert!(destroy.sub_ability.is_none());
+    assert!(!crate::types::ability::filter_references_target_player(
+        target
+    ));
+    assert!(crate::types::ability::effect_target_slot_filter(&destroy.effect).is_none());
+}
+
+#[test]
+fn mass_reanimation_riders_printed_returns_keep_history_without_duration() {
+    use crate::types::ability::{filter_grammar_any, FilterGrammarNode};
+    use crate::types::ability_visit::ability_tree_any;
+
+    // Full Oracle text from data/mtgjson/AtomicCards.json.
+    for (name, card_type, oracle) in [
+        (
+            "Second Sunrise",
+            "Instant",
+            "Each player returns to the battlefield all artifact, creature, enchantment, and land cards in their graveyard that were put there from the battlefield this turn.",
+        ),
+        (
+            "Gerrard's Hourglass Pendant",
+            "Artifact",
+            "Flash\nIf a player would begin an extra turn, that player skips that turn instead.\n{4}, {T}, Exile Gerrard's Hourglass Pendant: Return to the battlefield tapped all artifact, creature, enchantment, and land cards in your graveyard that were put there from the battlefield this turn.",
+        ),
+        (
+            "Gerrard, Weatherlight Hero",
+            "Creature",
+            "First strike\nWhen Gerrard dies, exile it and return to the battlefield all artifact and creature cards in your graveyard that were put there from the battlefield this turn.",
+        ),
+    ] {
+        let parsed = parse(oracle, name, &[], &[card_type], &[]);
+        let roots = parsed.abilities.iter().chain(
+            parsed.triggers.iter().filter_map(|trigger| trigger.execute.as_deref()),
+        );
+        let mut found_return = false;
+        for root in roots {
+            found_return |= ability_tree_any(root, &|ability| {
+                let Effect::ChangeZoneAll {
+                    target,
+                    destination: Zone::Battlefield,
+                    ..
+                } = ability.effect.as_ref()
+                else {
+                    return false;
+                };
+                assert_eq!(ability.duration, None, "{name}");
+                assert!(filter_grammar_any(target, &|node| matches!(
+                    node,
+                    FilterGrammarNode::Prop(FilterProp::ZoneChangedThisTurn {
+                        from: Some(Zone::Battlefield),
+                        to: Some(Zone::Graveyard),
+                    })
+                )), "{name}: missing battlefield-to-graveyard history in {target:?}");
+                true
+            });
+        }
+        assert!(found_return, "{name}: missing mass return in {parsed:#?}");
+    }
+}
+
+#[test]
+fn grave_expectations_exile_mode_reads_your_opponents_graveyards() {
+    use crate::types::ability::{filter_grammar_any, FilterGrammarNode};
+
+    // Full Oracle text from data/mtgjson/AtomicCards.json.
+    let oracle = "Choose one —\n• Heist target opponent's library.\n• Exile up to three target cards from your opponents' graveyards. You gain 3 life.";
+    let parsed = parse(oracle, "Grave Expectations", &[], &["Instant"], &[]);
+    let modal = parsed.modal.as_ref().expect("modal instant");
+    assert_eq!(
+        (modal.min_choices, modal.max_choices, modal.mode_count),
+        (1, 1, 2)
+    );
+    let exile = &parsed.abilities[1];
+    let Effect::ChangeZone {
+        target,
+        destination: Zone::Exile,
+        ..
+    } = exile.effect.as_ref()
+    else {
+        panic!("expected the second mode to exile cards, got {exile:#?}");
+    };
+    assert!(
+        filter_grammar_any(target, &|node| {
+            matches!(
+                node,
+                FilterGrammarNode::Prop(FilterProp::Owned {
+                    controller: ControllerRef::Opponent
+                })
+            )
+        }),
+        "missing opponent ownership in {target:?}"
+    );
+    assert!(
+        filter_grammar_any(target, &|node| {
+            matches!(
+                node,
+                FilterGrammarNode::Prop(FilterProp::InZone {
+                    zone: Zone::Graveyard
+                })
+            )
+        }),
+        "missing graveyard zone in {target:?}"
+    );
+    assert_eq!(exile.multi_target, Some(MultiTargetSpec::fixed(0, 3)));
+
+    let gain = exile
+        .sub_ability
+        .as_deref()
+        .expect("life gain in the exile mode");
+    assert_eq!(gain.sub_link, SubAbilityLink::SequentialSibling);
+    assert!(matches!(
+        gain.effect.as_ref(),
+        Effect::GainLife {
+            amount: QuantityExpr::Fixed { value: 3 },
+            player: TargetFilter::Controller,
+        }
     ));
 }
 

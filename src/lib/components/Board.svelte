@@ -346,7 +346,7 @@
           <span class="mark" aria-hidden="true">M</span>
           <div class="brand-text">
             <h1>Mesa</h1>
-            <p>Phase-Svelte · Motor MTG Rust/WASM (`0.140.0`)</p>
+            <p>Phase-Svelte · Motor MTG Rust/WASM (`0.141.0`)</p>
           </div>
         </div>
         <div class="top-actions">

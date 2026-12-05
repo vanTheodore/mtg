@@ -1,8 +1,8 @@
 {
   "origin": "https://github.com/phase-rs/phase",
-  "commit": "48da1400ea8227b9412c7802c510a741d216e0f7",
-  "version": "0.140.0",
-  "sourceSha256": "4998d78e45b5f1adec1a99e63ca17bb2563e87e331155b0aa26561cb44e7dc5b",
+  "commit": "064a52081793ded906278ee51ffecb4c02e35818",
+  "version": "0.141.0",
+  "sourceSha256": "e62ae636352fe6b8817c847851299fc9833c24486b49f18f9143a41d475c8e0f",
   "crates": [
     "phase-engine",
     "phase-ast",
@@ -13,25 +13,25 @@
       "local": "crates/phase-engine/src",
       "upstream": "crates/engine/src",
       "files": 509,
-      "sha256": "8337f7ac88f1950fb7d37d5ba73deb061df27978930e5e81304cabaaca84fa23"
+      "sha256": "e62ae636352fe6b8817c847851299fc9833c24486b49f18f9143a41d475c8e0f"
     },
     {
       "local": "crates/phase-ast/src",
       "upstream": "crates/phase-ast/src",
       "files": 34,
-      "sha256": "eb9cbf91c4665120c61492b971943402465527f31f8f8a3da11943d42fcecf43"
+      "sha256": "afd32f0ef3aa5b24ce046e9eddfa3c7198f286b4dba129b4e0637fb147800cf8"
     },
     {
       "local": "crates/phase-ast/data",
       "upstream": "crates/phase-ast/data",
       "files": 5,
-      "sha256": "be8128019130f3da89412a7694f9ecd088f58b64184b707aec86c03ec89ecacf"
+      "sha256": "d7bc146a517d2158acc8d674be93f3001cb31c50038cb83f7b1bac403aee7962"
     },
     {
       "local": "crates/phase-parser/src",
       "upstream": "crates/phase-parser/src",
-      "files": 405,
-      "sha256": "3eddf2880cf98b25bf4d2daf8dcd055cde007f796c6a6fdebb14d8439ddad2d3"
+      "files": 406,
+      "sha256": "85eb57e32fcf065d0fc758415e9b9cec3f75a2d2faa6b41d6c0ae49e802d97eb"
     },
     {
       "local": "crates/phase-engine/data",
@@ -40,7 +40,7 @@
       "sha256": "86b8a76846990d24538ebbfd51cac4a9cb65953feb882b9307415d4812703bd8"
     }
   ],
-  "tarballSha256": "adb5f4ab332e07def1459237b9259acaad21590f0592aaeea2b4b6bdd8dc360a",
-  "commitDate": "2026-12-04T21:35:13Z",
-  "importedAt": "2026-12-04"
+  "tarballSha256": "628786bead8cb13ca0193f6f7c7a56429d5dbe8e389b9908f94596ff3df78366",
+  "commitDate": "2026-12-05T18:01:49Z",
+  "importedAt": "2026-12-05"
 }

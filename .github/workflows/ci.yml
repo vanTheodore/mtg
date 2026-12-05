@@ -475,7 +475,7 @@ jobs:
           # without these targets a pin bump could leave them uncompiled until
           # the (slower) source workflow reached them; compiling here keeps the
           # mandatory gate honest and the feedback loop short.
-          for target in integration integration_2 integration_3 integration_4 integration_5 mesa_phase_up140 mesa_phase_up142 mesa_phase_up143; do
+          for target in integration integration_2 integration_3 integration_4 integration_5 mesa_phase_up140 mesa_phase_up142 mesa_phase_up143 mesa_phase_up144; do
             echo "::group::cargo test -p phase-engine --test $target --no-run"
             if ! cargo test --locked -p phase-engine --test "$target" --no-run 2>&1 | tee "/tmp/$target-build.log"; then
               # Keep going: a broken module can be shared by several roots, and

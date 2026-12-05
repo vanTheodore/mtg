@@ -1,6 +1,6 @@
 # UP-144 · Auditoría inicial del intervalo Phase 0.141.0
 
-**Estado: investigación parcial; la actualización NO está integrada ni certificada.** El pin efectivo de Mesa sigue siendo `48da1400ea8227b9412c7802c510a741d216e0f7` (0.140.0). No deben utilizarse los WASM, fixtures ni capturas publicados con ese pin como evidencia del destino UP-144.
+**Estado: importación inicial del pin 0.141.0 en curso; compilación, adaptación del cliente y certificación pendientes.** Los WASM, fixtures y capturas publicados anteriormente corresponden a `48da1400ea8227b9412c7802c510a741d216e0f7`, no constituyen evidencia del destino UP-144.
 
 ## Procedencia y alcance
 
@@ -58,7 +58,7 @@
 ## Bloqueantes antes de declarar UP-144 completado
 
 1. Sincronizar literalmente los cinco árboles declarados en `PHASE-UPSTREAM-PIN.json`, versiones, espejo de tipos, bindings generados, fixtures y pruebas retenidas; revisar el delta del corpus sin eliminar las regresiones existentes.
-2. Adaptar puente y comportamiento de prioridad; verificar que el WASM de producción, el WASM E2E y los escenarios se reconstruyen del nuevo pin. Esta sesión no dispone de `cargo`/`rustup` en el entorno local, por lo que una compilación local no se ha ejecutado.
+2. Adaptar puente y comportamiento de prioridad; verificar que el WASM de producción, el WASM E2E y los escenarios se reconstruyen del nuevo pin. La compilación del nuevo pin y la regeneración de artefactos aún deben verificarse; los binarios antiguos no sirven como evidencia.
 3. Migrar y ejecutar las pruebas históricas, los gates de CI y las tres campañas contra el nuevo pin, sin desactivar garantías. El CI del HEAD `dbba822` estaba en curso cuando se hizo esta auditoría.
 4. Ejecutar el cliente original actualizado y obtener capturas con procedencia, tema y estado verificados; actualizar el índice existente. Las capturas actuales originales corresponden a `48da1400`, sin ilustraciones remotas y sin demostrar equivalencia de estado.
 5. Terminar la revisión de interacción y visual, inventario y justificación de diferencias. Este documento no afirma que el intervalo o la UX estén auditados exhaustivamente.

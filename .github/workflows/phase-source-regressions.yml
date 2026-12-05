@@ -863,6 +863,17 @@ jobs:
             bun scripts/rust-annotations.ts /tmp/up143-exec.log || true
             exit 1
           fi
+      - name: Execute the UP-144 original regression modules
+        run: |
+          set -euo pipefail
+          if ! bun scripts/phase-source-run.ts mesa_phase_up144 \
+            aura_co_entry_hosts:: cleanup_and_priority_windows:: intervening_kicker_etb:: \
+            mass_reanimation_riders:: painbringer_exile_any_number:: pako_fetch_counters:: \
+            parapet_thrasher:: wash_away_cast_origin:: wrathful_any_target_exclusion:: \
+            2>&1 | tee /tmp/up144-exec.log; then
+            bun scripts/rust-annotations.ts /tmp/up144-exec.log || true
+            exit 1
+          fi
       - if: always()
         uses: actions/upload-artifact@v4
         with:
