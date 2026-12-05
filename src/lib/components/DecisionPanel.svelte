@@ -668,7 +668,7 @@
   .combat-secondary { width: 100%; min-height: 44px; border-radius: 8px; border: 1px solid #a96016;
     background: #783b0d; color: white; font: inherit; font-size: .76rem; font-weight: 700; }
   .combat-secondary:disabled { opacity: .5; }
-  .combat-rail .combat-options > summary { min-height: 30px; justify-content: center; font-size: .68rem; color: #cbd5e1; }
+  .combat-rail .combat-options > summary { min-height: 44px; justify-content: center; font-size: .68rem; color: #cbd5e1; }
   @media (min-width: 821px) {
     .combat-rail .decision-surface { flex-direction: row; }
     .combat-rail .primary-slot, .combat-rail .combat-secondary { flex: 1 1 0; width: auto; }

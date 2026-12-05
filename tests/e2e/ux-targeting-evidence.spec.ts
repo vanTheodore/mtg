@@ -343,12 +343,22 @@ async function measure(page: Page, spec: ScenarioSpec, viewport: string): Promis
     const pile = page.locator(`.player-bar[data-player-id="0"] [data-zone-pile="${zone}"]`);
     // On a narrow board the target panel may cover the seat. The real peek
     // control temporarily clears it before opening the native zone dialog.
-    const directlyReachable = await pile.evaluate((node) => {
+    const zoneSummary = page.locator('.player-bar[data-player-id="0"] .seat-zones summary');
+    const directlyReachable = await zoneSummary.evaluate((node) => {
       const rect = node.getBoundingClientRect();
       const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
       return hit === node || node.contains(hit);
     });
     if (!directlyReachable) await page.locator('[data-peek-toggle]').click();
+    await zoneSummary.click();
+    const pileReachable = await pile.evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      return hit === node || node.contains(hit);
+    });
+    if (!pileReachable && await page.locator('[data-peek-toggle]').getAttribute('aria-pressed') !== 'true') {
+      await page.locator('[data-peek-toggle]').click();
+    }
     await pile.click({ timeout: 8000 });
     await expect(page.locator(`[data-zone-viewer="${zone}"]`)).toBeVisible();
     await page.screenshot({ path: `${EVIDENCE_DIR}${spec.id}-${viewport}-zone.png`, fullPage: false });

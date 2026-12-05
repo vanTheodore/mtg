@@ -139,7 +139,7 @@ const applied = (page: Page) => page.locator('.app').getAttribute('data-actions-
 
 /** Botón principal en cualquiera de las dos UI (la base no publica la clave). */
 function primaryLocator(page: Page) {
-  return page.locator('[data-decision-primary], section[aria-label="Decisión pendiente"] button.primary-action, section[aria-label="Decisión pendiente"] .confirmations > button').first();
+  return page.locator('[data-decision-primary], section[aria-label="Decisión pendiente"] button.primary-action, section[aria-label="Decisión pendiente"] .confirmations > button:not(.combat-secondary)').first();
 }
 
 async function measure(page: Page, scenario: string, viewport: string, theme: string): Promise<Metrics> {
@@ -397,6 +397,7 @@ test.describe('MESA_EVIDENCE_UX_DECISION · flujos ejecutados (interacciones rea
 
 test.describe('MESA_EVIDENCE_UX_DECISION · matriz de viewports con motor real', () => {
   test('mide y captura los escenarios representativos en seis tamaños', async ({ page }) => {
+    test.setTimeout(360_000); // 48 independent real-engine loads and screenshots
     for (const viewport of VIEWPORTS) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       for (const scenario of SCENARIOS) {
