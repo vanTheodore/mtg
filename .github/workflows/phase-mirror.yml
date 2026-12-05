@@ -1,47 +1,42 @@
 name: Phase Mirror initial observations
 
-# Exploratory, not a parity certification or a required PR check. On mismatch
-# the report and screenshots are still uploaded; a mismatch makes the job fail.
+# Exploratory: a partial comparison is not a parity certification.
 on:
-  push:
-    branches: [arena/287b719b-mtg]
-    paths:
-      - .github/workflows/phase-mirror.yml
-      - scripts/phase-mirror/**
-      - docs/PHASE-UPSTREAM-PIN.json
-      - crates/phase-engine/**
-      - crates/phase-ast/**
-      - crates/phase-parser/**
-      - crates/mtg-engine-wasm/**
-      - src/lib/**
-      - src/routes/**
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: phase-mirror-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_TOOLCHAIN: nightly-2025-03-02
+  MESA_CARGO_JOBS: "4"
+  MESA_HEAD_REPO_FULL_NAME: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+
 jobs:
-  observe:
+  original:
     runs-on: ubuntu-latest
-    timeout-minutes: 100
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           path: mesa
       - name: Read Phase pin
-        id: phase-pin
+        id: pin
         run: echo "sha=$(node -p "require('./mesa/docs/PHASE-UPSTREAM-PIN.json').commit")" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: phase-rs/phase
-          ref: ${{ steps.phase-pin.outputs.sha }}
+          ref: ${{ steps.pin.outputs.sha }}
           path: phase
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.5
       - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
           toolchain: nightly-2026-11-19
@@ -50,23 +45,112 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: wasm-bindgen-cli@0.2.121
-      - name: Install Mesa toolchain
-        run: rustup toolchain install nightly-2025-03-02 --profile minimal --target wasm32-unknown-unknown
-      - name: Check sources and build both engines and fixtures from this checkout
+      - name: Compile unmodified original WASM
         run: |
-          test "$(git -C phase rev-parse HEAD)" = "$(node -p "require('./mesa/docs/PHASE-UPSTREAM-PIN.json').commit")"
+          test "$(git -C phase rev-parse HEAD)" = "${{ steps.pin.outputs.sha }}"
           (cd phase && ./scripts/build-wasm.sh wasm-dev)
-          cd mesa
-          bun install --frozen-lockfile
+          sha256sum phase/client/src/wasm/{engine_wasm.js,engine_wasm_bg.wasm,draft_wasm.js,draft_wasm_bg.wasm}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase-mirror-original-wasm
+          path: |
+            phase/client/src/wasm/*.wasm
+            phase/client/src/wasm/*.js
+          if-no-files-found: error
+          retention-days: 7
+  mesa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Verify pin and compute certified identities
+        id: id
+        run: |
           bun run phase:audit
+          bun scripts/engine-cache.ts identity --kind wasm-e2e --github-output "$GITHUB_OUTPUT"
+          bun scripts/engine-cache.ts identity --kind game-scenario-fixtures --github-output "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        with:
+          path: .cache/mesa-artifacts/wasm-e2e
+          key: ${{ steps.id.outputs.wasm_e2e_cache_key }}
+      - uses: actions/cache/restore@v4
+        with:
+          path: .cache/mesa-artifacts/game-scenario-fixtures
+          key: ${{ steps.id.outputs.game_scenario_fixtures_cache_key }}
+      - name: Verify cached binaries or require rebuild
+        id: check
+        run: |
+          bun scripts/engine-cache.ts restore-check --kind wasm-e2e --bundle-dir .cache/mesa-artifacts/wasm-e2e --install-to static/wasm-e2e --require-ci --on-corrupt rebuild --github-output "$GITHUB_OUTPUT"
+          bun scripts/engine-cache.ts restore-check --kind game-scenario-fixtures --bundle-dir .cache/mesa-artifacts/game-scenario-fixtures --install-to static/e2e-scenarios --require-ci --on-corrupt rebuild --github-output "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        if: steps.check.outputs.wasm_e2e_hit != 'true' || steps.check.outputs.game_scenario_fixtures_hit != 'true'
+        with:
+          toolchain: nightly-2025-03-02
+          targets: wasm32-unknown-unknown
+      - name: Build missing WASM
+        if: steps.check.outputs.wasm_e2e_hit != 'true'
+        run: |
           bun run engine:build-e2e
+          bun scripts/engine-cache.ts pack --kind wasm-e2e --source-dir static/wasm-e2e --bundle-dir .cache/mesa-artifacts/wasm-e2e
+      - name: Build missing fixtures
+        if: steps.check.outputs.game_scenario_fixtures_hit != 'true'
+        run: |
           bun run e2e:scenarios static/e2e-scenarios
+          bun scripts/engine-cache.ts pack --kind game-scenario-fixtures --source-dir static/e2e-scenarios --bundle-dir .cache/mesa-artifacts/game-scenario-fixtures
+      - name: Verify exact CI provenance
+        run: |
+          bun scripts/engine-cache.ts verify --kind wasm-e2e --dir static/wasm-e2e --require-ci
+          bun scripts/engine-cache.ts verify --kind game-scenario-fixtures --dir static/e2e-scenarios --require-ci
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase-mirror-mesa-binaries
+          path: |
+            static/wasm-e2e/
+            static/e2e-scenarios/
+          if-no-files-found: error
+          retention-days: 7
+  observe:
+    needs: [original, mesa]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: mesa
+      - name: Read Phase pin
+        id: pin
+        run: echo "sha=$(node -p "require('./mesa/docs/PHASE-UPSTREAM-PIN.json').commit")" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: phase-rs/phase
+          ref: ${{ steps.pin.outputs.sha }}
+          path: phase
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-mirror-original-wasm
+          path: phase/client/src/wasm
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-mirror-mesa-binaries
+          path: mesa/static
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
       - name: Install clients and browser
         run: |
           corepack enable
           corepack prepare pnpm@9.15.9 --activate
           (cd phase/client && pnpm install --frozen-lockfile)
-          (cd mesa && bunx playwright install --with-deps chromium)
+          (cd mesa && bun install --frozen-lockfile && bunx playwright install --with-deps chromium)
       - name: Observe real clients
         run: |
           (cd phase/client && pnpm exec vite --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/phase-mirror-original.log" 2>&1) &
@@ -77,7 +161,7 @@ jobs:
             test "$ready" = 1
           done
           cd mesa
-          PHASE_CHECKOUT=../phase node scripts/phase-mirror/run.mjs
+          PHASE_CHECKOUT=../phase bun run phase:mirror
       - name: Upload observations including failures
         if: always()
         uses: actions/upload-artifact@v4
