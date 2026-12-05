@@ -82,6 +82,9 @@ export function actionsForViewer(actions: GameAction[], s: EngineSnapshot | null
 }
 export const isManaPrompt = (s: EngineSnapshot | null) => ['ManaPayment', 'ManaAbilityManaPayment', 'ManaSourceSelection', 'UnlessPayment'].includes(s?.state.waiting_for.type ?? '');
 export const isManaAction = (a: GameAction) => ['TapLandForMana', 'ActivateManaSource', 'ActivateAbility'].includes(a.type);
+/** A generic activation is only classified as mana inside a payment prompt. */
+export const isManaActionInWindow = (s: EngineSnapshot | null, a: GameAction) =>
+  isManaAction(a) && (a.type !== 'ActivateAbility' || isManaPrompt(s));
 export function actionObjectId(a: GameAction): ObjectId | undefined {
   const d = a.data ?? {};
   const selection = d.selection as { source?: { object_id?: ObjectId } } | undefined;
@@ -95,9 +98,7 @@ export function manaActions(s: EngineSnapshot | null, id?: ObjectId): GameAction
   const groups = id === undefined ? Object.values(s.legal.by_object).flat() : (s.legal.by_object[String(id)] ?? []);
   const seen = new Set<string>();
   return [...s.legal.actions, ...groups].filter((a) => {
-    if (!isManaAction(a) || (id !== undefined && actionObjectId(a) !== id)) return false;
-    // Generic ActivateAbility is shown as mana only during a mana window.
-    if (a.type === 'ActivateAbility' && !isManaPrompt(s)) return false;
+    if (!isManaActionInWindow(s, a) || (id !== undefined && actionObjectId(a) !== id)) return false;
     const key = JSON.stringify(a);
     if (seen.has(key)) return false;
     seen.add(key); return true;

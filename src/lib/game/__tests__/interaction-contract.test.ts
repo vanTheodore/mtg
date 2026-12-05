@@ -8,7 +8,7 @@
  * that runs everywhere.
  */
 import { describe, expect, test } from 'bun:test';
-import { blockDeclaration, blockPairs, secondActivation, attackDeclaration } from '../interaction.ts';
+import { blockDeclaration, blockPairs, secondActivation, attackDeclaration, isManaActionInWindow } from '../interaction.ts';
 import { summarizeEvents } from '../events.ts';
 import type { EngineSnapshot, GameObject } from '../../engine/types.ts';
 
@@ -63,6 +63,16 @@ describe('a second activation commits only when the choice is unambiguous', () =
   test('a permanent with no committing action is not committed', () => {
     const s = priority({ '40': [{ type: 'ActivateAbility', data: { object_id: 40 } }] });
     expect(secondActivation(s, 40)).toEqual({ action: null, reason: 'no-action' });
+  });
+});
+
+describe('mana classification is shared by the source and the decision panel', () => {
+  test('a generic activation at priority is not lost as a supposed mana action', () => {
+    const activation = { type: 'ActivateAbility', data: { source_id: 40, ability_index: 1 } } as any;
+    const s = priority({ '40': [activation] });
+    expect(isManaActionInWindow(s, activation)).toBe(false);
+    const payment = { ...s, state: { ...s.state, waiting_for: { type: 'ManaPayment', data: {} } } } as unknown as EngineSnapshot;
+    expect(isManaActionInWindow(payment, activation)).toBe(true);
   });
 });
 

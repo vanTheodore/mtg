@@ -108,6 +108,27 @@ describe('§6 · relevo automático y progreso de la partida', () => {
     } finally { session.client = original; }
   });
 
+  test('una fuente con maná y otra habilidad exige elegir sin despachar', () => {
+    begin(3);
+    session.busy = false;
+    session.selected = null;
+    session.snapshot.legal.by_object['40'] = [
+      { type: 'TapLandForMana', data: { object_id: 40 } },
+      { type: 'ActivateAbility', data: { source_id: 40, ability_index: 0 } }
+    ];
+    const dispatch = session.dispatch;
+    let sends = 0;
+    session.dispatch = () => { sends++; return Promise.resolve(); };
+    try {
+      session.selectObject(40);
+      expect(session.selected).toBe(40);
+      expect(sends).toBe(0);
+      session.selectObject(40);
+      expect(session.selected).toBeNull();
+      expect(sends).toBe(0);
+    } finally { session.dispatch = dispatch; }
+  });
+
   test('el primer cambio de asiento automático pide el dispositivo', () => {
     begin(3);
     session.automaticHandoffViewer = 1;

@@ -1167,7 +1167,10 @@ class GameSession {
       return;
     }
     const mana = manaActions(s, id);
-    if (mana.length === 1) { void this.dispatch(mana[0]); return; }
+    // At priority a source can offer both mana and non-mana actions. A single
+    // mana option is not an unambiguous click when another option exists.
+    const offers = s.legal.by_object[String(id)] ?? [];
+    if (mana.length === 1 && (w.type !== 'Priority' || offers.length <= 1)) { void this.dispatch(mana[0]); return; }
     // A second activation on the same card commits the single obvious action
     // (play the land, cast the only option). Ambiguity keeps it a selection.
     if (this.selected === id) {

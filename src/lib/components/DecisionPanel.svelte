@@ -83,7 +83,7 @@
   import PlayDrawPrompt from './PlayDrawPrompt.svelte';
   import BottomOrderPrompt from './BottomOrderPrompt.svelte';
   import { manaText } from '#lib/game/cards.ts';
-  import { actionObjectId, isManaAction, isManaPrompt, isTargetPrompt, manaActions, manualCast, targetLabel } from '#lib/game/interaction.ts';
+  import { actionObjectId, isManaActionInWindow, isManaPrompt, isTargetPrompt, manaActions, manualCast, targetLabel } from '#lib/game/interaction.ts';
   import CombatDeclaration from './CombatDeclaration.svelte';
   import { projectDecision } from '#lib/game/decisionProjection.ts';
   import { combatAuthority } from '#lib/game/combat.ts';
@@ -193,7 +193,7 @@
   const selectedActions = $derived(selected ? actionsForObject(s?.legal.by_object ?? {}, selected.id) : []);
   const casts = $derived(selectedActions.filter((a) => a.type === 'CastSpell'));
   const selectedMana = $derived(selected ? manaActionsFor(selected.id) : []);
-  const otherSelected = $derived(selectedActions.filter((a) => a.type !== 'CastSpell' && !isManaAction(a)));
+  const otherSelected = $derived(selectedActions.filter((a) => a.type !== 'CastSpell' && !isManaActionInWindow(s, a)));
   const targetPrompt = $derived(isTargetPrompt(s));
   const manaPrompt = $derived(isManaPrompt(s));
   const progress = $derived(waiting?.data?.selection);
