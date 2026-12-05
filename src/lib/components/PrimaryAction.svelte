@@ -30,7 +30,7 @@
       data-decision-primary={action.key}
       data-origin={action.origin}
       aria-describedby={action.hint ? 'decision-primary-hint' : undefined}
-      {disabled}
+      disabled={disabled || action.unavailable}
       onclick={() => onplay(action.action)}
     >{action.label}</button>
     {#if action.hint}<span id="decision-primary-hint" class="sr-only">{action.hint}</span>{/if}

@@ -77,6 +77,37 @@ function begin(turn = 3) {
 }
 
 describe('§6 · relevo automático y progreso de la partida', () => {
+  test('UP-144: un pase manual no se reinterpreta en una ventana posterior', async () => {
+    begin(3);
+    session.busy = false;
+    session.queue = Promise.resolve();
+    const original = session.client;
+    let sends = 0;
+    session.client = { action: async () => { sends += 1; throw new Error('no debe enviar'); } };
+    try {
+      const pending = session.dispatch({ type: 'PassPriority' });
+      session.snapshot = snap(2, 1, 3);
+      const outcome = await pending;
+      expect(outcome.kind).toBe('stale');
+      expect(sends).toBe(0);
+    } finally { session.client = original; }
+  });
+
+  test('UP-144: un destino retirado por Phase no se envía', async () => {
+    begin(3);
+    session.busy = false;
+    session.queue = Promise.resolve();
+    session.snapshot.derived.pass_destination = null;
+    const original = session.client;
+    let sends = 0;
+    session.client = { action: async () => { sends += 1; throw new Error('no debe enviar'); } };
+    try {
+      const outcome = await session.dispatch({ type: 'PassPriority' });
+      expect(outcome.kind).toBe('unavailable');
+      expect(sends).toBe(0);
+    } finally { session.client = original; }
+  });
+
   test('el primer cambio de asiento automático pide el dispositivo', () => {
     begin(3);
     session.automaticHandoffViewer = 1;

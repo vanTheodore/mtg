@@ -5,6 +5,8 @@ use engine::database::combo_table::ComboTable;
 use engine::game::deck_loading::{resolve_deck_list, DeckList};
 use engine::game::derived_views::derive_filtered_views;
 use engine::game::engine::{apply_with_rejection, start_game_with_starting_player};
+use engine::game::interaction::submit_interaction_with_rejection;
+use engine::types::interaction::InteractionSubmission;
 use engine::game::visibility::filter_state_for_viewer;
 use engine::game::{load_and_hydrate_decks, turn_control};
 use engine::types::format::FormatConfig;
@@ -87,6 +89,9 @@ struct ActionRequest {
     action: GameAction,
     #[serde(default)]
     expected_revision: Option<u64>,
+    /// Phase's opaque, window-bound pass offer, when published by the engine.
+    #[serde(default)]
+    pass_submission: Option<InteractionSubmission>,
 }
 
 #[derive(Serialize)]
@@ -207,7 +212,23 @@ fn submit(input: &[u8]) -> Vec<u8> {
         }
         let started = now_ms();
         let actor = PlayerId(req.actor);
-        let result = match apply_with_rejection(&mut session.state, actor, req.action) {
+        let applied = if let Some(submission) = req.pass_submission {
+            // Only the exact pass Phase currently offers to this actor can use
+            // this path. An arbitrary interaction response is not a pass.
+            let filtered = filter_state_for_viewer(&session.state, actor);
+            let offered = derive_filtered_views(&session.state, &filtered, Some(actor)).pass_submission;
+            if !matches!(req.action, GameAction::PassPriority) || offered.as_ref() != Some(&submission) {
+                return Err(serde_json::to_vec(&serde_json::json!({
+                    "ok": false, "rejected": true, "code": "stale_action",
+                    "error": "La ventana de prioridad cambió. Vuelve a elegir el pase.",
+                    "revision": session.actions
+                })).unwrap());
+            }
+            submit_interaction_with_rejection(&mut session.state, actor, submission).map(|applied| applied.result)
+        } else {
+            apply_with_rejection(&mut session.state, actor, req.action)
+        };
+        let result = match applied {
             Ok(r) => r,
             Err(rejection) => {
                 return Err(serde_json::to_vec(&serde_json::json!({
@@ -342,6 +363,7 @@ pub fn project_state(state: &GameState) -> serde_json::Value {
         "auto_pass": state.auto_pass,
         "phase_stops": state.phase_stops,
         "priority_passing_modes": state.priority_passing_modes,
+        "priority_passing_interrupted": state.priority_passing_interrupted,
         "battlefield": state.battlefield,
         "stack": state.stack,
         "exile": state.exile,

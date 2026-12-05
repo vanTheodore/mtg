@@ -28,6 +28,14 @@ const anchor: PriorityWindowAnchor = {
 };
 
 describe('UX-PRIORITY · preferencias y gate', () => {
+
+  test('UP-144: AutoPass persistente conserva la preferencia por asiento', () => {
+    expect(readSeatPriorityPreferences({ 0: { mode: 'AutoPass', stops: {} }, 1: { mode: 'Standard', stops: {} } })).toEqual({
+      0: { mode: 'AutoPass', stops: {} }, 1: { mode: 'Standard', stops: {} }
+    });
+    expect(priorityModeAction('AutoPass')).toEqual({ type: 'SetPriorityPassingMode', data: { mode: 'AutoPass' } });
+  });
+
   test('migra las paradas booleanas sólo al asiento 0 y no inventa fases o modos', () => {
     expect(readSeatPriorityPreferences({
       0: { mode: 'SkipLowUseWindows', stops: { DeclareBlockers: true, Cleanup: 'OwnTurn', NotAPhase: true } },

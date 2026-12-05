@@ -50,7 +50,7 @@ import {
 } from './resolution.ts';
 import {
   autoPassUntilBoundaryAction, cancelAutoPassAction, nextPhaseStopScope, phaseStopApplies, phaseStopsAction, PRIORITY_PHASES,
-  priorityModeAction, priorityWindowMatches, PriorityPassGate, readSeatPriorityPreferences,
+  priorityModeAction, priorityPassOffered, priorityWindowMatches, PriorityPassGate, readSeatPriorityPreferences,
   resolveAllOwnAction, type AutoPassResult, type PhaseStopScope, type PriorityMode,
   type PriorityWindowAnchor, type SeatPriorityPreferences, type TurnBoundary
 } from './priority.ts';
@@ -237,7 +237,7 @@ class GameSession {
     return this.priorityPreferences[String(seat)] ?? { mode: 'Standard', stops: {} };
   }
   get priorityMode(): PriorityMode { return this.preferencesFor(this.preferenceSeat).mode; }
-  get effectivePriorityMode(): 'Standard' | 'SkipLowUseWindows' | 'FullControl' {
+  get effectivePriorityMode(): PriorityMode | 'FullControl' {
     return this.fullControlSeats.includes(this.preferenceSeat)
       || (!this.snapshot && (this.fullControlOnNextStart || this.legacyFullControlOnNextStart))
       ? 'FullControl'
@@ -379,6 +379,7 @@ class GameSession {
       && this.preferenceSyncIsCurrent(snapshot.viewer)
       && this.effectivePriorityMode !== 'FullControl'
       && snapshot.state.waiting_for.type === 'Priority'
+      && priorityPassOffered(snapshot)
       && snapshot.auto_pass_recommended === true
       && snapshot.legal.actions.some((action) => action.type === 'PassPriority');
   }
@@ -395,6 +396,7 @@ class GameSession {
       preferencesVersion: this.preferencesVersion,
       waitingFor: snapshot.state.waiting_for.type,
       recommended: snapshot.auto_pass_recommended === true
+        && priorityPassOffered(snapshot)
         && snapshot.legal.actions.some((action) => action.type === 'PassPriority'),
       outcome: !!snapshot.outcome
     };
@@ -798,6 +800,9 @@ class GameSession {
         trace('queue/dropped', { busy: this.busy, game, gameNow: this.gameGeneration, hasSnapshot: !!current });
         return outcome;
       }
+      if (action.type === 'PassPriority' && !priorityPassOffered(current)) {
+        return { kind: 'unavailable', message: 'Phase no ofrece un pase en esta ventana.' };
+      }
       const expected = options.expectedSnapshot;
       const boundary = combatBoundaryRefusal({
         snapshot: current,
@@ -844,7 +849,9 @@ class GameSession {
       let failure: unknown;
       try {
         trace('engine/send', { actor: options.actor ?? current.viewer, revision: actionRevision, action: action.type });
-        reply = await this.client.action(options.actor ?? current.viewer, action, actionRevision);
+        const passSubmission = action.type === 'PassPriority' && current.state.waiting_for.type === 'Priority'
+          ? current.derived?.pass_submission : undefined;
+        reply = await this.client.action(options.actor ?? current.viewer, action, actionRevision, passSubmission);
         trace('engine/reply', {
           ok: reply.ok,
           code: (reply as { code?: string }).code ?? null,
@@ -923,6 +930,13 @@ class GameSession {
     // microtask is first scheduled. Tutorial actions also carry their source
     // snapshot through this same boundary so a changed viewer/revision is
     // rejected locally before Phase receives the old proposal.
+    // Bind a manual pass to the snapshot the player actually saw. The queue
+    // must never replay it against a newer priority window or another seat.
+    if (action.type === 'PassPriority' && this.snapshot?.state.waiting_for.type === 'Priority') {
+      const shown = this.snapshot;
+      expectedSnapshot ??= { viewer: shown.viewer, revision: shown.revision,
+        window: shown.state.waiting_for.type, game: this.gameGeneration };
+    }
     this.autoPassGate.invalidate();
     this.autoPassGate.resume();
     return this.enqueueDispatch(action, { expectedSnapshot });

@@ -1,6 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { createBoardDriver } from './support/board-driver';
 import { checkpoint } from './support/e2e-checkpoint';
+import { ENGINE_ACTION_OP, installEngineWorkerTrace, readEngineWorkerTrace, type WorkerTraceRequest } from './support/engine-worker-trace';
 
 /**
  * UX-PRIORITY 1.0 · Phase-owned priority controls, seat-scoped preferences,
@@ -57,6 +58,32 @@ async function waitForPrioritySync(page: Page, mode: string, stops?: number) {
   // Wait for the controls' disabled guard to clear before issuing the next mode.
   await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false', { timeout: 30_000 });
 }
+
+test('UP-144: el pase usa la oferta ligada de Phase y recibe su respuesta', async ({ page }) => {
+  await installEngineWorkerTrace(page);
+  await openScenario(page, 'priority-empty');
+  await openMoreOptions(page);
+  await waitForPrioritySync(page, 'FullControl', 0);
+  const pass = page.locator('[data-decision-primary]');
+  await expect(pass).toBeEnabled();
+  const before = await applied(page);
+  const start = (await readEngineWorkerTrace(page)).length;
+  await pass.click();
+  await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(before);
+  const trace = (await readEngineWorkerTrace(page)).slice(start);
+  const requests = trace.filter((entry): entry is WorkerTraceRequest => entry.kind === 'request'
+    && entry.op === ENGINE_ACTION_OP
+    && (entry.payload as { action?: { type?: string } })?.action?.type === 'PassPriority');
+  expect(requests).toHaveLength(1);
+  const request = requests[0]!;
+  const payload = request.payload as { expected_revision?: number; pass_submission?: { interactionId?: unknown; response?: unknown } };
+  expect(payload.expected_revision).toEqual(expect.any(Number));
+  expect(payload.pass_submission?.interactionId).toBeTruthy();
+  expect(payload.pass_submission?.response).toBeTruthy();
+  const replies = trace.filter((entry) => entry.kind === 'response' && entry.id === request.id && entry.workerId === request.workerId);
+  expect(replies).toHaveLength(1);
+  expect(replies[0]?.kind === 'response' && replies[0].reply?.ok).toBe(true);
+});
 
 test('modos temporales y alcances por asiento se sincronizan con Phase', async ({ page }) => {
   test.setTimeout(180_000);

@@ -10,7 +10,7 @@
   import { session } from '#lib/game/session.svelte.ts';
   import type { GameAction } from '#lib/engine/types.ts';
   import type { ProjectedAction } from '#lib/game/decisionProjection.ts';
-  import type { PriorityMode, TurnBoundary } from '#lib/game/priority.ts';
+  import { priorityPassOffered, type PriorityMode, type TurnBoundary } from '#lib/game/priority.ts';
 
   let {
     modes = [], disabled = false, onplay
@@ -23,21 +23,23 @@
   const MODE_LABELS: Record<string, string> = {
     Standard: 'Estándar',
     SkipLowUseWindows: 'Saltar ventanas de poco uso',
+    AutoPass: 'Pase automático',
     FullControl: 'Control total'
   };
   const MODE_DESCRIPTIONS: Record<string, string> = {
     Standard: 'Phase decide qué ventanas recomienda pasar. Mesa nunca calcula esa recomendación.',
     SkipLowUseWindows: 'Phase puede omitir ventanas de poco uso; el motor decide cuáles.',
+    AutoPass: 'Phase recomienda pasar automáticamente las ventanas de este asiento, respetando sus paradas e interrupciones.',
     FullControl: 'Conserva todas las ventanas de prioridad de este asiento, también con la pila ocupada. Sólo dura esta partida.'
   };
   const MODE_OPTIONS: readonly (PriorityMode | 'FullControl')[] = [
-    'Standard', 'SkipLowUseWindows', 'FullControl'
+    'Standard', 'SkipLowUseWindows', 'AutoPass', 'FullControl'
   ];
 
   const stops = $derived(Object.keys(session.stops ?? {}).length);
   const snapshot = $derived(session.snapshot);
   const waitingForPriority = $derived(snapshot?.state.waiting_for.type === 'Priority');
-  const canRequestPass = $derived(!!snapshot?.legal.actions.some((action) => action.type === 'PassPriority'));
+  const canRequestPass = $derived(!!snapshot && priorityPassOffered(snapshot) && snapshot.legal.actions.some((action) => action.type === 'PassPriority'));
   const canResolveStack = $derived(waitingForPriority && (snapshot?.state.stack.length ?? 0) > 0);
   const publishedModes = $derived(new Set(modes.map((entry) => String(entry.action.data?.mode ?? ''))));
   const unrecognizedModes = $derived(modes.filter((entry) => !MODE_OPTIONS.includes(String(entry.action.data?.mode ?? '') as PriorityMode | 'FullControl')));
@@ -89,6 +91,7 @@
   <p class="state" data-auto-pass={session.autoPass} data-stops={stops} data-paused={session.autoPassPaused}>
     Modo: {MODE_LABELS[session.effectivePriorityMode]} · Paradas configuradas: {stops}
     {#if snapshot?.auto_pass_recommended}· Phase recomienda pasar esta ventana{/if}
+    {#if snapshot?.state.priority_passing_interrupted?.includes(snapshot.viewer)}· Pase automático interrumpido por Phase{/if}
   </p>
   <p class="explanation">
     La recomendación y la legalidad pertenecen a Phase. Una parada sólo retiene; no crea ventanas ni fuerza pases.

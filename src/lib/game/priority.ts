@@ -1,8 +1,15 @@
-import type { GameAction } from '#lib/engine/types.ts';
+import type { EngineSnapshot, GameAction } from '#lib/engine/types.ts';
 import type { DispatchOutcomeKind } from './dispatchOutcome.ts';
 
+/** UP-144: an explicit null withholds a priority pass. An absent field is
+ * an older writer; other decision windows can also use PassPriority for payment. */
+export function priorityPassOffered(snapshot: EngineSnapshot): boolean {
+  return snapshot.state.waiting_for.type !== 'Priority'
+    || snapshot.derived?.pass_destination !== null;
+}
+
 /** The engine's persistent, per-seat priority preference. */
-export type PriorityMode = 'Standard' | 'SkipLowUseWindows';
+export type PriorityMode = 'Standard' | 'SkipLowUseWindows' | 'AutoPass';
 export type EffectivePriorityMode = PriorityMode | 'FullControl';
 export type PhaseStopScope = 'AllTurns' | 'OwnTurn' | 'OpponentsTurns';
 export type TurnBoundary = 'EndOfCurrentTurn' | 'MyNextTurnStart';
@@ -39,7 +46,7 @@ export const PRIORITY_PHASES = [
 ] as const;
 
 const PHASE_SET = new Set<string>(PRIORITY_PHASES);
-const MODE_SET = new Set<string>(['Standard', 'SkipLowUseWindows']);
+const MODE_SET = new Set<string>(['Standard', 'SkipLowUseWindows', 'AutoPass']);
 const SCOPE_SET = new Set<string>(['AllTurns', 'OwnTurn', 'OpponentsTurns']);
 
 export function isPriorityMode(value: unknown): value is PriorityMode {

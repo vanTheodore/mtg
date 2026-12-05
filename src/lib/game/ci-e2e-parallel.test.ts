@@ -652,7 +652,8 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
         // Counterspell repetitions + stack/inspection contracts); the count
         // is the real catalog size, reconciled with the contractual check
         // below (every legacy test exists verbatim in the shard catalog).
-        expected: 30
+        // UP-144 adds the engine-bound pass transport regression.
+        expected: 31
       },
       {
         name: 'target_double_dispatch',
@@ -709,7 +710,7 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
       }
       totalLegacyTests += subItems.length;
     }
-    expect(totalLegacyTests).toBe(48);
+    expect(totalLegacyTests).toBe(49);
 
     // Single authorized Scryfall conditional skip exists in images-live.spec.ts
     const scryfallTest = fullTests.find(

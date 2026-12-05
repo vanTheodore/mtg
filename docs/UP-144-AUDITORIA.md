@@ -55,6 +55,14 @@
 - `tests/e2e/hand-overflow-evidence.spec.ts` ya se migró a mano en línea en `dbba822`; 6/6 pasaron localmente. `arena-touch-play.spec.ts` comprueba acciones desde la mano real, pero no sustituye automáticamente todos los contratos de la suite histórica.
 - `tests/campaign/campaign.spec.ts` conserva tres campañas; su configuración está separada del Playwright fragmentado. Sus resultados existentes corresponden al pin anterior, no a UP-144.
 
+## Resultado de compilación del pin 0.141.0
+
+El run [Mesa CI 47563352444](https://github.com/vanTheodore/mtg/actions/runs/47563352444) del commit `91f38c8` verificó los árboles vendorizados y ejecutó los builds desde fuente. **Los cuatro builds Rust fallaron**, antes de compilar el puente: WASM de producción, WASM E2E, generador de escenarios y binarios nativos. Las anotaciones indican `E0080` en `crates/phase-ast/src/types/ability.rs:14839` y `crates/phase-ast/src/types/statics.rs:954`.
+
+Ambos archivos son copias literales del destino y contienen comprobaciones constantes que fallan cuando `CARGO_PKG_VERSION_MINOR > 140`; el mismo commit de Phase declara `0.141.0`. Por tanto, cambiar de compilador no corrige estas comprobaciones. No se han eliminado las guardas ni falsificado la versión del paquete; hacerlo ocultaría la incompatibilidad del release y no sería una compilación fiel del pin. Se ha instalado un compilador nightly local mediante paquetes npm; el proveedor local de crates vía GitHub quedó incompleto, de modo que el resultado Rust verificable disponible es el de CI.
+
+La aplicación contiene una **adaptación parcial no certificada**: reconoce y persiste por asiento `AutoPass`, muestra el destino publicado por Phase cuando existe, deshabilita el pase retirado explícitamente, vincula pases manuales a la revisión visualizada y envía la oferta `pass_submission` a una ruta del puente que la coteja y entrega a `submit_interaction_with_rejection`. Hay pruebas unitarias para retiro, destino, persistencia y pase obsoleto, y una prueba E2E de la oferta vinculada preparada para el nuevo WASM. **El puente modificado y la prueba E2E no han podido compilarse ni ejecutarse contra el pin por el fallo anterior**; no se certifica la adaptación completa, recuperación del motor o equivalencia de prioridad.
+
 ## Bloqueantes antes de declarar UP-144 completado
 
 1. Sincronizar literalmente los cinco árboles declarados en `PHASE-UPSTREAM-PIN.json`, versiones, espejo de tipos, bindings generados, fixtures y pruebas retenidas; revisar el delta del corpus sin eliminar las regresiones existentes.

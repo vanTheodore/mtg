@@ -28,6 +28,7 @@ import type { AttackTarget, EngineSnapshot, GameAction, GameObject, ObjectId } f
 import { actionObjectId, actionsForViewer, attackDeclaration, blockDeclaration, manualCast } from '#lib/game/interaction.ts';
 import { blockPairsOf, combatAuthority, type BlockDraft } from '#lib/game/combat.ts';
 import { describeAction, isKeepHand } from '#lib/game/actions.ts';
+import { priorityPassOffered } from '#lib/game/priority.ts';
 
 export type DecisionTier = 'primary' | 'strategic' | 'secondary' | 'advanced' | 'cancel';
 
@@ -69,6 +70,7 @@ export interface ProjectedAction {
   key: string;
   label: string;
   hint?: string;
+  unavailable?: boolean;
   action: GameAction;
   /** La acción consume su propia carta (cycling, channel, copia preparada):
    * el motor lo publica como `consumes_source`. Nunca se auto-despacha. */
@@ -311,6 +313,9 @@ function primaryLabel(snapshot: EngineSnapshot, action: GameAction, attackDraft:
   const stackCount = snapshot.state.stack?.length ?? 0;
   if (action.type === 'PassPriority') {
     if (kind === 'ManaPayment' || kind === 'ManaAbilityManaPayment' || kind === 'ManaSourceSelection' || kind === 'UnlessPayment') return 'Confirmar pago';
+    const destination = snapshot.derived?.pass_destination as { type?: string; data?: string } | null | undefined;
+    if (destination?.type === 'Step' && typeof destination.data === 'string') return `Pasar · ${PHASE_LABELS[destination.data] ?? destination.data}`;
+    if (destination?.type === 'NextTurn') return 'Pasar · siguiente turno';
     if (stackCount) return 'Pasar · permitir respuestas';
     return 'Pasar';
   }
@@ -380,7 +385,8 @@ export function projectDecision(input: ProjectionInput): DecisionProjection | nu
         primary = {
           ...projected(candidate, objects),
           label: isKeepHand(candidate) ? 'Conservar mano' : primaryLabel(snapshot, candidate, attackDraft, blockDraft),
-          hint: context.consequence
+          hint: context.consequence,
+          unavailable: candidate.type === 'PassPriority' && !priorityPassOffered(snapshot)
         };
         classified.add(stableKey(candidate));
       }
@@ -402,7 +408,7 @@ export function projectDecision(input: ProjectionInput): DecisionProjection | nu
       // La cesión ya es la principal (o la ventana la administra el
       // especialista); se conserva también como opción estratégica para que
       // nunca desaparezca del conjunto legal.
-      tiers.strategic.push({ ...entry, hint: context.consequence });
+      tiers.strategic.push({ ...entry, hint: context.consequence, unavailable: !priorityPassOffered(snapshot) });
       classified.add(key);
     } else if (action.type === 'MulliganDecision' || action.type === 'DeclareAttackers' || action.type === 'DeclareBlockers' || action.type === 'CastSpell' || action.type === 'ChooseTarget' || action.type === 'ChooseOption') {
       tiers.strategic.push({ ...entry, hint: entry.confirmation ? 'Consume su carta: sólo se ejecuta al pulsar este botón explícito; inspeccionar nunca lo ejecuta.' : undefined });
@@ -472,7 +478,7 @@ export function projectDecision(input: ProjectionInput): DecisionProjection | nu
   if (!tiers.advanced.some((a) => a.panel === 'phase-stops')) {
     tiers.advanced.push({
       key: 'panel:phase-stops', label: 'Paradas de fase',
-      hint: 'Standard, SkipLowUseWindows, FullControl y las doce paradas siguen disponibles.',
+      hint: 'Standard, SkipLowUseWindows, AutoPass, FullControl y las doce paradas siguen disponibles.',
       action: { type: 'OpenPhaseStops' }, origin: 'navigation', panel: 'phase-stops'
     });
   }

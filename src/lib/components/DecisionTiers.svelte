@@ -116,7 +116,7 @@
                 data-tier={tier}
                 data-decision-action={action.key}
                 data-card-consuming={action.confirmation ? 'true' : undefined} data-starts-cast={action.startsCast ? 'true' : undefined} data-bound-object={action.boundObjectId ?? undefined} data-bound-cast={action.boundCastKey ?? undefined}
-                disabled={disabled}
+                disabled={disabled || action.unavailable}
                 onclick={() => activate(action)}
               >
                 <span>{action.label}{action.confirmation ? ' · consume su carta' : ''}</span>

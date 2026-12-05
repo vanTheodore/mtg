@@ -29,6 +29,28 @@ function snapshot(patch: (s: EngineSnapshot) => void = () => {}): EngineSnapshot
 const actionsOf = (types: string[]): GameAction[] => types.map((type) => ({ type }));
 
 describe('UX-DECISION · proyección de decisiones', () => {
+
+  test('UP-144: Phase publica el destino o retira el pase sin perder la acción clasificada', () => {
+    for (const [destination, label] of [
+      [{ type: 'Step', data: 'DeclareAttackers' }, 'Pasar · Declarar atacantes'],
+      [{ type: 'NextTurn' }, 'Pasar · siguiente turno'],
+      [{ type: 'Unknown' }, 'Pasar'],
+      [null, 'Pasar']
+    ] as const) {
+      const value = snapshot((s) => { s.derived.pass_destination = destination; });
+      const projection = projectDecision({ snapshot: value })!;
+      expect(projection.primary?.label).toBe(label);
+      expect(projection.primary?.unavailable).toBe(destination === null);
+      expect(projection.integrity.ok).toBe(true);
+    }
+    // `null` is only priority admission: PassPriority can also confirm mana.
+    const payment = snapshot((s) => {
+      s.derived.pass_destination = null;
+      s.state.waiting_for = { type: 'ManaPayment', data: { player: 0 } };
+    });
+    expect(projectDecision({ snapshot: payment })?.primary?.unavailable).toBe(false);
+  });
+
   test('prioridad con pila vacía: una acción principal, sin prometer cambio de fase', () => {
     const projection = projectDecision({ snapshot: snapshot() })!;
     expect(projection.primary?.label).toBe('Pasar');
