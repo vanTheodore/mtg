@@ -1,0 +1,313 @@
+{
+  "timestamp": "2026-12-05T03:38:22.434Z",
+  "browser": "153.0.8010.0",
+  "baseURL": "http://127.0.0.1:5173",
+  "environment": "Vite development server; /stress synthetic fixture; no engine or Scryfall",
+  "method": "Programmatic expand click to second animation frame, 12 iterations, includes frame scheduling; not input latency. DOM totals include both seats and hand. CDP Performance duration deltas are renderer-wide and seconds; heap is V8 used/total only, without forced GC and excludes WASM/GPU/browser memory.",
+  "results": [
+    {
+      "viewport": {
+        "width": 320,
+        "height": 800
+      },
+      "collapsed": {
+        "total": 1016,
+        "cards": 52
+      },
+      "expanded": {
+        "total": 1958,
+        "cards": 111
+      },
+      "heapCollapsed": {
+        "usedSize": 11865884,
+        "totalSize": 18505728,
+        "embedderHeapUsedSize": 12337072,
+        "backingStorageSize": 5522745
+      },
+      "heapExpanded": {
+        "usedSize": 16337876,
+        "totalSize": 22962176,
+        "embedderHeapUsedSize": 19806624,
+        "backingStorageSize": 5523203
+      },
+      "samples": [
+        71.29999999888241,
+        65.90000000037253,
+        41.09999999962747,
+        43.69999999925494,
+        39.40000000037253,
+        41.79999999888241,
+        44,
+        47.20000000111759,
+        41.90000000037253,
+        38.90000000037253,
+        41.79999999888241,
+        37
+      ],
+      "mutationCounts": [
+        {
+          "added": 199,
+          "removed": 27
+        },
+        {
+          "added": 199,
+          "removed": 27
+        },
+        {
+          "added": 199,
+          "removed": 27
+        },
+        {
+          "added": 199,
+          "removed": 27
+        },
+        {
+          "added": 199,
+          "removed": 27
+        },
+        {
+          "added": 199,
+          "removed": 27
+        },
+        {
+          "added": 199,
+          "removed": 27
+        },
+        {
+          "added": 199,
+          "removed": 27
+        },
+        {
+          "added": 199,
+          "removed": 27
+        },
+        {
+          "added": 199,
+          "removed": 27
+        },
+        {
+          "added": 199,
+          "removed": 27
+        },
+        {
+          "added": 199,
+          "removed": 27
+        }
+      ],
+      "rendering": [
+        {
+          "layoutSeconds": 0.011684,
+          "styleSeconds": 0.007005000000000001,
+          "scriptSeconds": 0.042562
+        },
+        {
+          "layoutSeconds": 0.014420999999999996,
+          "styleSeconds": 0.006648000000000001,
+          "scriptSeconds": 0.027318999999999996
+        },
+        {
+          "layoutSeconds": 0.009745999999999998,
+          "styleSeconds": 0.006343000000000001,
+          "scriptSeconds": 0.017804000000000014
+        },
+        {
+          "layoutSeconds": 0.010751999999999998,
+          "styleSeconds": 0.005626999999999993,
+          "scriptSeconds": 0.018788
+        },
+        {
+          "layoutSeconds": 0.008831999999999993,
+          "styleSeconds": 0.005867000000000004,
+          "scriptSeconds": 0.016564999999999996
+        },
+        {
+          "layoutSeconds": 0.010008000000000003,
+          "styleSeconds": 0.005354999999999999,
+          "scriptSeconds": 0.01767000000000002
+        },
+        {
+          "layoutSeconds": 0.011031,
+          "styleSeconds": 0.005804000000000004,
+          "scriptSeconds": 0.018500000000000016
+        },
+        {
+          "layoutSeconds": 0.010690000000000005,
+          "styleSeconds": 0.006378999999999996,
+          "scriptSeconds": 0.02205399999999999
+        },
+        {
+          "layoutSeconds": 0.008113000000000009,
+          "styleSeconds": 0.005059000000000008,
+          "scriptSeconds": 0.020587999999999995
+        },
+        {
+          "layoutSeconds": 0.00984500000000002,
+          "styleSeconds": 0.0056790000000000035,
+          "scriptSeconds": 0.014409999999999978
+        },
+        {
+          "layoutSeconds": 0.00923400000000002,
+          "styleSeconds": 0.005734000000000003,
+          "scriptSeconds": 0.017679
+        },
+        {
+          "layoutSeconds": 0.008449000000000012,
+          "styleSeconds": 0.005701999999999999,
+          "scriptSeconds": 0.014842000000000022
+        }
+      ]
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "collapsed": {
+        "total": 1016,
+        "cards": 52
+      },
+      "expanded": {
+        "total": 1958,
+        "cards": 111
+      },
+      "heapCollapsed": {
+        "usedSize": 11821988,
+        "totalSize": 17719296,
+        "embedderHeapUsedSize": 14363456,
+        "backingStorageSize": 5522761
+      },
+      "heapExpanded": {
+        "usedSize": 16281600,
+        "totalSize": 21913600,
+        "embedderHeapUsedSize": 21523248,
+        "backingStorageSize": 5523219
+      },
+      "samples": [
+        68.29999999888241,
+        49.79999999888241,
+        44.100000001490116,
+        49.399999998509884,
+        53.30000000074506,
+        45.80000000074506,
+        47.09999999962747,
+        58.90000000037253,
+        46.09999999962747,
+        48.70000000111759,
+        43.19999999925494,
+        40.80000000074506
+      ],
+      "mutationCounts": [
+        {
+          "added": 199,
+          "removed": 27
+        },
+        {
+          "added": 199,
+          "removed": 27
+        },
+        {
+          "added": 199,
+          "removed": 27
+        },
+        {
+          "added": 199,
+          "removed": 27
+        },
+        {
+          "added": 199,
+          "removed": 27
+        },
+        {
+          "added": 199,
+          "removed": 27
+        },
+        {
+          "added": 199,
+          "removed": 27
+        },
+        {
+          "added": 199,
+          "removed": 27
+        },
+        {
+          "added": 199,
+          "removed": 27
+        },
+        {
+          "added": 199,
+          "removed": 27
+        },
+        {
+          "added": 199,
+          "removed": 27
+        },
+        {
+          "added": 199,
+          "removed": 27
+        }
+      ],
+      "rendering": [
+        {
+          "layoutSeconds": 0.012520999999999997,
+          "styleSeconds": 0.006976000000000003,
+          "scriptSeconds": 0.03912
+        },
+        {
+          "layoutSeconds": 0.009835000000000003,
+          "styleSeconds": 0.005842999999999994,
+          "scriptSeconds": 0.022134
+        },
+        {
+          "layoutSeconds": 0.010530000000000005,
+          "styleSeconds": 0.006158000000000004,
+          "scriptSeconds": 0.01672
+        },
+        {
+          "layoutSeconds": 0.007909,
+          "styleSeconds": 0.009441999999999999,
+          "scriptSeconds": 0.021899000000000002
+        },
+        {
+          "layoutSeconds": 0.008535000000000001,
+          "styleSeconds": 0.005069000000000004,
+          "scriptSeconds": 0.01703199999999999
+        },
+        {
+          "layoutSeconds": 0.009285000000000002,
+          "styleSeconds": 0.0054550000000000015,
+          "scriptSeconds": 0.019561000000000023
+        },
+        {
+          "layoutSeconds": 0.009806999999999996,
+          "styleSeconds": 0.005713999999999997,
+          "scriptSeconds": 0.020580000000000015
+        },
+        {
+          "layoutSeconds": 0.00988,
+          "styleSeconds": 0.00606000000000001,
+          "scriptSeconds": 0.032557
+        },
+        {
+          "layoutSeconds": 0.009687999999999988,
+          "styleSeconds": 0.005518000000000009,
+          "scriptSeconds": 0.020475999999999994
+        },
+        {
+          "layoutSeconds": 0.00916900000000001,
+          "styleSeconds": 0.005291999999999991,
+          "scriptSeconds": 0.014120000000000021
+        },
+        {
+          "layoutSeconds": 0.009054000000000006,
+          "styleSeconds": 0.005208000000000018,
+          "scriptSeconds": 0.019403000000000004
+        },
+        {
+          "layoutSeconds": 0.008540999999999993,
+          "styleSeconds": 0.005223999999999979,
+          "scriptSeconds": 0.018242000000000036
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,118 @@
+{
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "scroll": {
+    "x": 0,
+    "y": 0
+  },
+  "document": {
+    "width": 1440,
+    "height": 900
+  },
+  "horizontalOverflow": 0,
+  "verticalOverflow": 0,
+  "elements": {
+    "layout": {
+      "x": 0,
+      "y": 0,
+      "top": 0,
+      "bottom": 900,
+      "left": 0,
+      "right": 1440,
+      "width": 1440,
+      "height": 900
+    },
+    "hud": {
+      "x": 10,
+      "y": 769,
+      "top": 769,
+      "bottom": 804,
+      "left": 10,
+      "right": 1430,
+      "width": 1420,
+      "height": 35
+    },
+    "opponentField": {
+      "x": 10,
+      "y": 65,
+      "top": 65,
+      "bottom": 392,
+      "left": 10,
+      "right": 1430,
+      "width": 1420,
+      "height": 327
+    },
+    "playerField": {
+      "x": 10,
+      "y": 398,
+      "top": 398,
+      "bottom": 767,
+      "left": 10,
+      "right": 1430,
+      "width": 1420,
+      "height": 369
+    },
+    "attacker": {
+      "x": 559,
+      "y": 231,
+      "top": 231,
+      "bottom": 371,
+      "left": 559,
+      "right": 716,
+      "width": 157,
+      "height": 140
+    },
+    "blocker": {
+      "x": 638,
+      "y": 427,
+      "top": 427,
+      "bottom": 573,
+      "left": 638,
+      "right": 802,
+      "width": 163,
+      "height": 146
+    },
+    "decision": {
+      "x": 1156,
+      "y": 310,
+      "top": 310,
+      "bottom": 886,
+      "left": 1156,
+      "right": 1428,
+      "width": 272,
+      "height": 576
+    },
+    "confirmation": {
+      "x": 1167,
+      "y": 775,
+      "top": 775,
+      "bottom": 819,
+      "left": 1167,
+      "right": 1417,
+      "width": 249,
+      "height": 44
+    },
+    "stack": {
+      "x": 1156,
+      "y": 302,
+      "top": 302,
+      "bottom": 302,
+      "left": 1156,
+      "right": 1428,
+      "width": 272,
+      "height": 0
+    },
+    "hand": {
+      "x": 0,
+      "y": 723,
+      "top": 723,
+      "bottom": 900,
+      "left": 0,
+      "right": 1440,
+      "width": 1440,
+      "height": 177
+    }
+  }
+}

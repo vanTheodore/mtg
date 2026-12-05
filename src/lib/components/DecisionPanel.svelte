@@ -700,4 +700,8 @@
   .muted { color: var(--ink-muted); font-size: .8rem; }
   .finished { font-weight: 700; color: var(--ok); }
   button:disabled { opacity: .55; cursor: wait; }
+  @media (max-width: 640px) {
+    /* Keep the rail title on one line so it does not cover the active field. */
+    .mode-rail :global(.decision-context .heading h2) { font-size: .72rem; white-space: nowrap; }
+  }
 </style>

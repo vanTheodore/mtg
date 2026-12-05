@@ -1,0 +1,4238 @@
+{
+  "schema": 1,
+  "definition": "observed-example is partial case evidence, never exhaustive equivalence; unverified includes not run, failed, skipped and unmapped",
+  "reportSha256": "b9f6e3a9944638acd17dd940a57d18ed52215bbe8803179a1dfa771176e18587",
+  "reportStart": "2026-12-05T03:35:32.419Z",
+  "cases": [
+    {
+      "kind": "Priority",
+      "file": "ux-decision.spec.ts",
+      "title": "prioridad con pila vacía: contexto, una acción principal y cesión real",
+      "stages": [
+        "rendered",
+        "legalOptions",
+        "interaction"
+      ],
+      "scope": "Una cesión de prioridad con pila vacía; revisión avanza, no certifica todas las opciones.",
+      "passed": true
+    },
+    {
+      "kind": "DeclareAttackers",
+      "file": "phase-combat-hit.spec.ts",
+      "title": "atacar: seleccionar en el campo y confirmar en Phase",
+      "stages": [
+        "rendered",
+        "legalOptions",
+        "interaction"
+      ],
+      "scope": "Una criatura y un destino, táctil a 320 px; revisión avanza.",
+      "passed": true
+    },
+    {
+      "kind": "DeclareBlockers",
+      "file": "phase-combat-hit.spec.ts",
+      "title": "bloquear: elegir ambas criaturas y confirmar en Phase",
+      "stages": [
+        "rendered",
+        "legalOptions",
+        "interaction"
+      ],
+      "scope": "Una bloqueadora y un atacante, táctil a 320 px; revisión avanza.",
+      "passed": true
+    },
+    {
+      "kind": "DeclareBlockers",
+      "file": "ui-deck-10e.spec.ts",
+      "title": "bloqueo real: asignar bloqueadora a un atacante y ver que Phase lo acepta",
+      "stages": [
+        "rendered",
+        "legalOptions",
+        "interaction",
+        "engineResult"
+      ],
+      "scope": "Partida natural de 10E con semilla 42; comprueba evento y rol de bloqueo para una pareja.",
+      "passed": true
+    }
+  ],
+  "rows": [
+    {
+      "kind": "AbilityModeChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ActivationCostOneOfChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "AlternativeCastChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ArrangePlanarDeckTopChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "AssignBlockerDamage",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "AssignCombatDamage",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "AssistChoosePlayer",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "AssistPayment",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "BattleProtectorChoice",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "BeholdChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "BetweenGamesChoosePlayDraw",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "BetweenGamesSideboard",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "BlightChoice",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "CastOffer",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "CastingVariantChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "CategoryChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ChooseAnnouncingOpponent",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ChooseDrawStepOrder",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ChooseDungeon",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ChooseDungeonRoom",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ChooseFromZoneChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ChooseFromZoneOpponentChooser",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ChooseGiftRecipient",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ChooseLegend",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ChooseManaColor",
+      "registered": true,
+      "surface": "mana-bar",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ChooseObjectsSelection",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ChooseOneOfBranch",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ChoosePermanentTypeSlot",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ChooseRingBearer",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ChooseRoomDoor",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ChooseStartingPlayer",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ChooseTokenHost",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ChooseUntapSubset",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ChooseXValue",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "CipherEncodeChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ClashCardPlacement",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ClashChooseOpponent",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "CoinFlipKeepChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "CollectEvidenceChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "CombatTaxPayment",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "CommanderZoneChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "CompanionReveal",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ConniveDiscard",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "CopyRetarget",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "CopyTargetChoice",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "CostTypeChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "CrewVehicle",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "DamageSourceChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "DeclareAttackers",
+      "registered": true,
+      "surface": "floating-rail",
+      "stages": {
+        "rendered": {
+          "status": "observed-example",
+          "evidence": [
+            {
+              "file": "phase-combat-hit.spec.ts",
+              "title": "atacar: seleccionar en el campo y confirmar en Phase",
+              "scope": "Una criatura y un destino, táctil a 320 px; revisión avanza."
+            }
+          ]
+        },
+        "legalOptions": {
+          "status": "observed-example",
+          "evidence": [
+            {
+              "file": "phase-combat-hit.spec.ts",
+              "title": "atacar: seleccionar en el campo y confirmar en Phase",
+              "scope": "Una criatura y un destino, táctil a 320 px; revisión avanza."
+            }
+          ]
+        },
+        "interaction": {
+          "status": "observed-example",
+          "evidence": [
+            {
+              "file": "phase-combat-hit.spec.ts",
+              "title": "atacar: seleccionar en el campo y confirmar en Phase",
+              "scope": "Una criatura y un destino, táctil a 320 px; revisión avanza."
+            }
+          ]
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "DeclareBlockers",
+      "registered": true,
+      "surface": "floating-rail",
+      "stages": {
+        "rendered": {
+          "status": "observed-example",
+          "evidence": [
+            {
+              "file": "phase-combat-hit.spec.ts",
+              "title": "bloquear: elegir ambas criaturas y confirmar en Phase",
+              "scope": "Una bloqueadora y un atacante, táctil a 320 px; revisión avanza."
+            },
+            {
+              "file": "ui-deck-10e.spec.ts",
+              "title": "bloqueo real: asignar bloqueadora a un atacante y ver que Phase lo acepta",
+              "scope": "Partida natural de 10E con semilla 42; comprueba evento y rol de bloqueo para una pareja."
+            }
+          ]
+        },
+        "legalOptions": {
+          "status": "observed-example",
+          "evidence": [
+            {
+              "file": "phase-combat-hit.spec.ts",
+              "title": "bloquear: elegir ambas criaturas y confirmar en Phase",
+              "scope": "Una bloqueadora y un atacante, táctil a 320 px; revisión avanza."
+            },
+            {
+              "file": "ui-deck-10e.spec.ts",
+              "title": "bloqueo real: asignar bloqueadora a un atacante y ver que Phase lo acepta",
+              "scope": "Partida natural de 10E con semilla 42; comprueba evento y rol de bloqueo para una pareja."
+            }
+          ]
+        },
+        "interaction": {
+          "status": "observed-example",
+          "evidence": [
+            {
+              "file": "phase-combat-hit.spec.ts",
+              "title": "bloquear: elegir ambas criaturas y confirmar en Phase",
+              "scope": "Una bloqueadora y un atacante, táctil a 320 px; revisión avanza."
+            },
+            {
+              "file": "ui-deck-10e.spec.ts",
+              "title": "bloqueo real: asignar bloqueadora a un atacante y ver que Phase lo acepta",
+              "scope": "Partida natural de 10E con semilla 42; comprueba evento y rol de bloqueo para una pareja."
+            }
+          ]
+        },
+        "engineResult": {
+          "status": "observed-example",
+          "evidence": [
+            {
+              "file": "ui-deck-10e.spec.ts",
+              "title": "bloqueo real: asignar bloqueadora a un atacante y ver que Phase lo acepta",
+              "scope": "Partida natural de 10E con semilla 42; comprueba evento y rol de bloqueo para una pareja."
+            }
+          ]
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "DefilerPayment",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "DieKeepChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "DigBottomOrder",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "DigChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "DigRestSplitChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "DiscardChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "DiscardToHandSize",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "DistributeAmong",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "DrawnThisTurnTopdeckChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "EachPlayerCopyChosenSelection",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "EffectZoneChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "EmpowerJaceChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "EnlistChoice",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "EntryAttackTargetChoice",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "EntryControllerChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "EquipTarget",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ExertChoice",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ExploreChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "GameOver",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "HarmonizeTapChoice",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "HeroEventChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "KeepExactPermanentsChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "KeepWithinTotalPowerChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "LearnChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "LibraryTopArrangement",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "LoopShortcut",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ManaAbilityManaPayment",
+      "registered": true,
+      "surface": "mana-bar",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ManaPayment",
+      "registered": true,
+      "surface": "mana-bar",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ManaSourceSelection",
+      "registered": true,
+      "surface": "mana-bar",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ManifestDreadChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "MeldAttackTargetChoice",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "MeldPairChoice",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "MemberOrderChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "MiracleReveal",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ModalFaceChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ModeChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "MoveCountersDistribution",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "MulliganDecision",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "MultiTargetSelection",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "MutateMergeChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "NamedChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "OpeningHandBottomCards",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "OpponentGuess",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "OpponentMayChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "OptionalCostChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "OptionalEffectChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "OrderCostReductions",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "OrderTriggers",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "OutsideGameChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "PairChoice",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "PayAmountChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "PayCost",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "PayManaAbilityMana",
+      "registered": true,
+      "surface": "mana-bar",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "PhyrexianPayment",
+      "registered": true,
+      "surface": "mana-bar",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "PhysicalContest",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "PopulateChoice",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "PrecastCopyShortcutOffer",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "Priority",
+      "registered": true,
+      "surface": "floating-rail",
+      "stages": {
+        "rendered": {
+          "status": "observed-example",
+          "evidence": [
+            {
+              "file": "ux-decision.spec.ts",
+              "title": "prioridad con pila vacía: contexto, una acción principal y cesión real",
+              "scope": "Una cesión de prioridad con pila vacía; revisión avanza, no certifica todas las opciones."
+            }
+          ]
+        },
+        "legalOptions": {
+          "status": "observed-example",
+          "evidence": [
+            {
+              "file": "ux-decision.spec.ts",
+              "title": "prioridad con pila vacía: contexto, una acción principal y cesión real",
+              "scope": "Una cesión de prioridad con pila vacía; revisión avanza, no certifica todas las opciones."
+            }
+          ]
+        },
+        "interaction": {
+          "status": "observed-example",
+          "evidence": [
+            {
+              "file": "ux-decision.spec.ts",
+              "title": "prioridad con pila vacía: contexto, una acción principal y cesión real",
+              "scope": "Una cesión de prioridad con pila vacía; revisión avanza, no certifica todas las opciones."
+            }
+          ]
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ProliferateChoice",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "RedistributeLifeTotals",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "RemoveCountersChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "RepeatDecision",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ReplacementChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ReplacementDecisionOrder",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ResolutionOptionalPaymentChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ResolveAllConsent",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ResolveAllReady",
+      "registered": true,
+      "surface": "floating-rail",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "RespondToPrecastCopyShortcut",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "RespondToShortcut",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "RetargetChoice",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ReturnAsAuraTarget",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "RevealChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "RevealUntilBottomOrder",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "RevealUntilKeptChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "RippleBottomOrder",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "RippleRevealChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "SaddleMount",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "ScryChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "SearchChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "SearchPartitionChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "SecretAgendaChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "SeparatePilesChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "SeparatePilesChooseOpponent",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "SeparatePilesPartition",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "SpecializeColor",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "SpellbookDraft",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "SpliceOffer",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "StationTarget",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "SurveilChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "TargetSelection",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "TimeTravelChoice",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "TopOrBottomChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "TributeChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "TriggerTargetSelection",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "UnlessBlightChoice",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "UnlessBounceChoice",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "UnlessPayment",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "UnlessPaymentChooseCost",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "UntapChoice",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "VoteChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "WardDiscardChoice",
+      "registered": true,
+      "surface": "modal",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "kind": "WardSacrificeChoice",
+      "registered": true,
+      "surface": "board-banner",
+      "stages": {
+        "rendered": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "legalOptions": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "interaction": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "engineResult": {
+          "status": "unverified",
+          "evidence": []
+        },
+        "phaseEquivalence": {
+          "status": "unverified",
+          "evidence": []
+        }
+      }
+    }
+  ]
+}

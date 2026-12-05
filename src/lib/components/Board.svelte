@@ -1314,12 +1314,21 @@
 
   /* Compact / Mobile Viewport Adaptations (320px–820px & short landscape) */
   @media (max-width: 820px) {
+    /* Reserve a separate row for the controls. Previously the fixed topbar
+     * painted over the rival's life and zones on narrow phones. */
+    .floating-topbar { gap: 4px; }
+    .seat.mode { display: none; }
+    .corner-right { flex-wrap: nowrap; gap: 2px; }
+    .auto-pass.chip { min-height: 44px; padding-inline: 4px; }
+    .help-btn { width: 44px; height: 44px; }
+    .corner-right :global(.settings > button) { min-height: 44px; }
+    .rival-hand { margin-top: 0; }
     .desktop-phase-track { display: none; }
     .mobile-phase-track { display: block; }
     .log-pill { display: none; }
     .phase-tabletop {
       grid-template-rows: auto minmax(0, 0.92fr) 1px minmax(0, 1.02fr) auto 78px;
-      padding: 2px 4px 0;
+      padding: 72px 4px 0;
     }
     .right-floating-dock {
       right: 6px;
@@ -1327,6 +1336,17 @@
       width: min(228px, calc(100vw - 12px));
     }
     .metrics { display: none; }
+  }
+
+  @media (max-width: 640px) {
+    /* Keep the opponent HUD clear for direct targeting; long option lists
+     * scroll within the banner rather than covering the entire table. */
+    .contextual-decision-host.host-banner {
+      top: auto;
+      bottom: 84px;
+      width: min(228px, calc(100vw - 12px));
+      max-height: min(45dvh, 360px);
+    }
   }
 
   @media (max-height: 540px) {

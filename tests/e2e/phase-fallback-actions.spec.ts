@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
 test('el respaldo conserva todas las acciones globales en Más opciones', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('mesa:autoPass', 'off');
-    const target = window as Window & { sentActions: unknown[] };
+    const target = window as unknown as Window & { sentActions: unknown[] };
     target.sentActions = [];
     const NativeWorker = window.Worker;
     window.Worker = class extends NativeWorker {
@@ -19,10 +19,12 @@ test('el respaldo conserva todas las acciones globales en Más opciones', async 
           reply.legal.actions = Array.from({ length: 15 }, (_, i) => ({ type: 'ChooseDrawStepPlayer', data: { player: i } }));
         });
       }
-      postMessage(message: unknown, transfer?: Transferable[]) {
+      postMessage(message: unknown, transfer: Transferable[]): void;
+      postMessage(message: unknown, options?: StructuredSerializeOptions): void;
+      postMessage(message: unknown, transfer?: Transferable[] | StructuredSerializeOptions): void {
         const request = message as { payload?: { action?: unknown } };
         if (request.payload?.action) target.sentActions.push(request.payload.action);
-        if (transfer) super.postMessage(message, transfer); else super.postMessage(message);
+        if (Array.isArray(transfer)) super.postMessage(message, transfer); else super.postMessage(message, transfer);
       }
     };
   });
@@ -35,5 +37,5 @@ test('el respaldo conserva todas las acciones globales en Más opciones', async 
   await expect(options).toHaveCount(15);
   await expect(options.last()).toContainText('Elegir al Jugador 15');
   await options.last().click();
-  await expect.poll(() => page.evaluate(() => (window as Window & { sentActions: unknown[] }).sentActions)).toContainEqual({ type: 'ChooseDrawStepPlayer', data: { player: 14 } });
+  await expect.poll(() => page.evaluate(() => (window as unknown as Window & { sentActions: unknown[] }).sentActions)).toContainEqual({ type: 'ChooseDrawStepPlayer', data: { player: 14 } });
 });

@@ -52,9 +52,15 @@ export function computeBattlefieldRowSizing(input: RowSizingInput): RowSizingRes
   const gap = compactViewport ? 5 : 8;
   const peek = compactViewport ? 14 : 20;
 
-  const baseMaxH = compactViewport ? 68 : 106;
-  const baseMinH = compactViewport ? 40 : 54;
-  const maxH = Math.min(safeH, Math.round(baseMaxH * zoneScale * Math.min(1.25, Math.max(0.75, userScale))));
+  // Sparse desktop boards have abundant field space. The former 106px cap
+  // left permanents small even at 1920×1080; width and actual lane height
+  // still constrain dense boards independently of this ceiling.
+  const baseMaxH = compactViewport ? 76 : 140;
+  const baseMinH = compactViewport ? 72 : 54;
+  const preferredMaxH = Math.round(baseMaxH * zoneScale * Math.min(1.25, Math.max(0.75, userScale)));
+  // On compact boards, width determines wrapping; additional rows scroll
+  // within the field instead of shrinking every permanent to fit the lane.
+  const maxH = compactViewport ? preferredMaxH : Math.min(safeH, preferredMaxH);
   const minH = Math.min(maxH, Math.round(baseMinH * zoneScale));
 
   if (itemCount <= 0) {
@@ -74,14 +80,16 @@ export function computeBattlefieldRowSizing(input: RowSizingInput): RowSizingRes
     const availPerRowW = Math.max(80, safeW - extraAttachW - Math.max(0, cols - 1) * gap);
     const maxTileWByWidth = availPerRowW / cols;
     const maxTileHByWidth = Math.floor(maxTileWByWidth / BATTLEFIELD_TILE_ASPECT);
-    const maxTileHByHeight = Math.floor((safeH - (rows - 1) * gap) / rows);
+    const maxTileHByHeight = compactViewport ? maxH : Math.floor((safeH - (rows - 1) * gap) / rows);
     const candidateH = Math.min(maxH, maxTileHByWidth, maxTileHByHeight);
 
     if (candidateH >= minH || rows === 4) {
-      const clampedH = Math.max(compactViewport ? 34 : 44, Math.min(maxH, candidateH));
+      // If the available lane cannot hold all rows, retain a usable target
+      // size and let the battlefield scroll instead of clipping tiny tiles.
+      const clampedH = Math.max(44, Math.min(maxH, candidateH));
       return {
         tileHeight: clampedH,
-        tileWidth: Math.max(compactViewport ? 38 : 50, Math.round(clampedH * BATTLEFIELD_TILE_ASPECT)),
+        tileWidth: Math.max(50, Math.round(clampedH * BATTLEFIELD_TILE_ASPECT)),
         gap,
         rows,
         attachmentPeekPx: peek

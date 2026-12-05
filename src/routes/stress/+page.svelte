@@ -250,6 +250,11 @@
     }
   }
   .stress > * { min-width: 0; }
+  /* Unlike the game board's viewport grid, this lab is an auto-sized grid.
+   * Give each field an independent height budget: sizing a field from its own
+   * intrinsic content otherwise feeds its shrinking tiles back into itself and
+   * settles at the 112px minimum, regardless of available desktop space. */
+  .stress :global(> .battlefield) { height: clamp(160px, 22dvh, 230px); min-height: clamp(160px, 22dvh, 230px); }
   header { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; }
   h1 { font-size: 1.2rem; margin: 0; }
   /* `flex: 1` (basis 0) lets the paragraph shrink under the heading and its

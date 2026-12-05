@@ -308,10 +308,13 @@
     justify-content: space-evenly;
     gap: 4px;
     padding: 2px 8px;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .row {
+    flex-shrink: 0;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -326,6 +329,7 @@
   }
 
   .back-lanes {
+    flex-shrink: 0;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -345,10 +349,11 @@
   }
 
   .group-toggle {
-    position: absolute;
-    bottom: -4px;
-    left: 50%;
-    transform: translateX(-50%);
+    /* A 44px overlay on a 44px dense tile swallowed the representative's
+     * entire hit target. Keep the disclosure beside the card instead. */
+    position: relative;
+    flex: none;
+    margin-left: 4px;
     z-index: 10;
     padding: 0 5px;
     min-width: 44px;
