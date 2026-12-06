@@ -174,8 +174,8 @@ export const WAITING_FOR_SURFACE_MODES = {
   ChooseRoomDoor: 'modal',
   CategoryChoice: 'modal',
   EachPlayerCopyChosenSelection: 'modal',
-  KeepWithinTotalPowerChoice: 'modal',
-  KeepExactPermanentsChoice: 'modal',
+  KeepWithinTotalPowerChoice: 'floating-rail',
+  KeepExactPermanentsChoice: 'floating-rail',
   SeparatePilesChooseOpponent: 'modal',
   SeparatePilesPartition: 'modal',
   SeparatePilesChoice: 'modal'

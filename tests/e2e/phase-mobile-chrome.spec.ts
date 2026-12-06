@@ -13,6 +13,7 @@ test.describe('cabecera móvil sin ocultar al rival', () => {
       await expect(rival).toBeVisible();
       const [headerBox, hudBox] = await Promise.all([topbar.boundingBox(), rival.boundingBox()]);
       expect(headerBox!.y + headerBox!.height).toBeLessThanOrEqual(hudBox!.y);
+      await page.locator('.game-menu > summary').click();
       for (const control of [
         page.locator('.corner-right label').first(), page.locator('.corner-right label').last(),
         page.getByRole('button', { name: 'Atajos de teclado' }), page.getByRole('button', { name: 'Ajustes' })

@@ -63,6 +63,8 @@ test('constructor: jugar un mazo propio y leer lo que cargó el motor', async ({
 
   await builder.getByRole('button', { name: 'Jugar con este mazo' }).click();
 
+  // Engine details and the mode label live in the game menu.
+  await page.locator('.game-menu > summary').click();
   // The engine is the authority: the notice shows what it actually loaded.
   const notice = page.getByRole('status').filter({ hasText: 'cartas cargadas por asiento' });
   await expect(notice).toContainText('40 / 40', { timeout: START_TIMEOUT });

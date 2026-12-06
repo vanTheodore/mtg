@@ -34,7 +34,10 @@
   const badges = $derived((s?.derived.battlefield_keyword_badges ?? {}) as Record<string, unknown[]>);
   const copies = $derived((s?.derived.copied_permanents ?? []) as number[]);
   const role = $derived(combatRole(s, object.id));
-  const targetable = $derived(canSelectObject(s, object.id));
+  const boardChoice = $derived(session.boardChoice);
+  const choiceEligible = $derived(Boolean(boardChoice?.eligible.includes(object.id)));
+  const choiceSelected = $derived(Boolean(boardChoice?.selected.includes(object.id)));
+  const targetable = $derived(canSelectObject(s, object.id) || choiceEligible);
   const atkCount = $derived(attackTargets(s, object.id).length);
   const blkCount = $derived(blockTargets(s, object.id).length);
   const hasLegalAction = $derived.by(() => {
@@ -79,9 +82,10 @@
             object={att}
             meta={metaFor(att)}
             variant="tile"
-            selected={session.selected === att.id || session.choosing.includes(att.id)}
-            targetable={canSelectObject(s, att.id)}
-            selectLabel={objectSelectLabel(s, att.id)}
+            selected={session.selected === att.id || session.choosing.includes(att.id) || Boolean(boardChoice?.selected.includes(att.id))}
+            chosenTarget={Boolean(boardChoice?.selected.includes(att.id))}
+            targetable={canSelectObject(s, att.id) || Boolean(boardChoice?.eligible.includes(att.id))}
+            selectLabel={boardChoice?.eligible.includes(att.id) ? 'Elegir para conservar' : objectSelectLabel(s, att.id)}
             onselect={(id) => (onselect ? onselect(id) : session.selectObject(id))}
             oninspect={(id) => { session.inspect = id; }}
           />
@@ -98,14 +102,15 @@
       {variant}
       {compact}
       playable={hasLegalAction}
-      selected={session.selected === object.id || session.choosing.includes(object.id) || isAttackDraft || isBlockDraft}
+      selected={session.selected === object.id || session.choosing.includes(object.id) || isAttackDraft || isBlockDraft || choiceSelected}
+      chosenTarget={choiceSelected}
       combat={role ?? (isAttackDraft ? 'attacker' : isBlockDraft ? 'blocker' : undefined)}
       keywords={badges[String(object.id)] ?? []}
       copy={copies.includes(object.id)}
       {targetable}
       attackOptions={atkCount}
       blockOptions={blkCount}
-      selectLabel={objectSelectLabel(s, object.id)}
+      selectLabel={choiceEligible ? 'Elegir para conservar' : objectSelectLabel(s, object.id)}
       {highlight}
       onselect={(id) => (onselect ? onselect(id) : session.selectObject(id))}
       oninspect={(id) => { session.inspect = id; }}

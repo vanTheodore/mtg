@@ -33,8 +33,7 @@
   import TimeTravelPrompt from './TimeTravelPrompt.svelte';
   import CategoryPrompt from './CategoryPrompt.svelte';
   import CopyChosenPrompt from './CopyChosenPrompt.svelte';
-  import KeepPowerPrompt from './KeepPowerPrompt.svelte';
-  import KeepExactPrompt from './KeepExactPrompt.svelte';
+  import BoardChoicePrompt from './BoardChoicePrompt.svelte';
   import RemoveCountersPrompt from './RemoveCountersPrompt.svelte';
   import CopyRetargetPrompt from './CopyRetargetPrompt.svelte';
   import VotePrompt from './VotePrompt.svelte';
@@ -376,7 +375,7 @@
   <!-- UX-DECISION: la cabecera es información contextual pura (turno, fase,
        prioridad, datos necesarios y consecuencia). Conserva los aria-label que
        el HUD y las pruebas de accesibilidad ya conocen. -->
-  {#if projection && (!combatRail || inertCombat)}
+  {#if projection && (!combatRail || inertCombat) && !session.boardChoice}
     <DecisionContext {projection} guide={decisionGuide(kind, s?.state.phase, s?.state.priority_player)} />
   {:else if !projection}
     <div class="decision-head"><h2>Decisión</h2></div>
@@ -407,10 +406,11 @@
       <CategoryPrompt />
     {:else if copyChosen && copyChosen.player === s.viewer}
       <CopyChosenPrompt />
-    {:else if keepPower && keepPower.player === s.viewer}
-      <KeepPowerPrompt />
-    {:else if keepExact && keepExact.player === s.viewer}
-      <KeepExactPrompt />
+    {:else if (keepPower && keepPower.player === s.viewer) || (keepExact && keepExact.player === s.viewer)}
+      <BoardChoicePrompt />
+      {#if projection}
+        <details class="board-choice-extra"><summary>Otras acciones</summary><DecisionTiers {projection} disabled={session.busy} onplay={play} /></details>
+      {/if}
     {:else if removeCounters && removeCounters.player === s.viewer}
       <RemoveCountersPrompt />
     {:else if copyRetarget && copyRetarget.player === s.viewer}
@@ -604,7 +604,7 @@
     {#if discard && discard.player === s.viewer && !session.discardReady}
       <p class="muted discard-count">{discard.upTo ? `Puedes descartar hasta ${discard.count} carta(s).` : `Elige exactamente ${discard.count} carta(s).`}</p>
     {/if}
-    {#if projection}
+    {#if projection && !session.boardChoice}
       {#if inertCombat}
         <!-- UX-COMBAT-DECLARATION 1.1 · G: en una ventana de combate que no es de
              este asiento no hay nada que confirmar. Antes el panel seguía
@@ -716,6 +716,7 @@
   }
   .primary-slot { flex: 1 1 170px; min-width: 0; }
   .tiers-slot { flex: 1 1 140px; min-width: 0; }
+  .board-choice-extra > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: .72rem; color: var(--ink-muted); }
   .combat-options > summary {
     cursor: pointer;
     min-height: 44px;

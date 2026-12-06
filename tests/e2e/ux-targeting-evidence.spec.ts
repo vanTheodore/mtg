@@ -315,6 +315,7 @@ async function measure(page: Page, spec: ScenarioSpec, viewport: string): Promis
   // The target banner must not cover the settings popup: the player can
   // change appearance and close it without losing the pending target window.
   if (spec.id === 'target-arc-trail' && viewport === '1440x900') {
+    await page.locator('.game-menu > summary').click();
     await page.getByRole('button', { name: 'Ajustes', exact: true }).first().click();
     const settings = page.getByRole('group', { name: 'Ajustes de apariencia' });
     await expect(settings).toBeVisible();

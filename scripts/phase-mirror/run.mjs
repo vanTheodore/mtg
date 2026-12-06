@@ -94,7 +94,7 @@ const installCombatTrace = page => page.addInitScript(() => {
     const s = raw?.state && raw?.derived ? raw.state : raw;
     if (!s) return null;
     return { turn: s.turn_number, phase: s.phase, waiting: s.waiting_for?.type,
-      battlefield: s.battlefield, life: s.players?.map(p => p.life),
+      battlefield: s.battlefield, life: s.players?.map(p => p.life), graveyards: s.players?.map(p => p.graveyard),
       attackers: (s.combat?.attackers ?? []).map(a => ({ id: a.object_id, target: a.attack_target, blocked: a.blocked })) };
   };
   window.Worker = class extends NativeWorker {
@@ -119,7 +119,7 @@ const installCombatTrace = page => page.addInitScript(() => {
     postMessage(message, transfer) {
       const command = message?.request?.command;
       const action = command?.kind === 'action' ? command.action : message?.op === 2 ? message.payload?.action : null;
-      if (action?.type === 'DeclareAttackers') {
+      if (action?.type === 'DeclareAttackers' || action?.type === 'ChooseKeptPermanents') {
         const request = { actor: command?.actor ?? message.payload?.actor, action };
         this.mirrorPending.set(message.id, request);
         window.__mirrorCombatRequests.push(request);
@@ -304,6 +304,39 @@ try {
         row.interaction.declaration.differences = [...actionDiff, ...resultDiff];
         if (actionDiff.length || resultDiff.length) throw new Error('declared attack or immediate public result differs');
       }
+      if (!row.differences.length && scenario === 'obligatory-decision') {
+        const ids = fixture.state.waiting_for.data.eligible.slice(0, 2);
+        if (ids.length !== 2 || fixture.state.waiting_for.data.required_count !== 2) throw new Error('keeper fixture must publish exactly two required choices');
+        // Original Phase fans these three identical cards: the first two are
+        // genuinely hit via their exposed left edge, not DOM-dispatched clicks.
+        for (const id of ids) {
+          await phase.locator(`[data-permanent-card="${id}"]`).click({ position: { x: 8, y: 60 }, timeout: 15000 });
+          await mesa.locator(`section.battlefield [data-card-id="${id}"]`).click({ timeout: 15000 });
+        }
+        const selectedPhase = await phase.evaluate(async () => [...(await import('/src/stores/uiStore.ts')).useUiStore.getState().selectedCardIds]);
+        const selectedMesa = await mesa.evaluate(async () => [...(await import('/src/lib/game/session.svelte.ts')).session.keepExactPick]);
+        const selectedDiff = differences(selectedPhase, selectedMesa);
+        if (selectedDiff.length || differences(ids, selectedPhase).length) throw new Error('direct keeper selection differs');
+        row.phaseSelected = `${scenario}-${width}x${height}-phase-selected.png`;
+        row.mesaSelected = `${scenario}-${width}x${height}-mesa-selected.png`;
+        await phase.mouse.move(0, 0); await mesa.mouse.move(0, 0);
+        await phase.screenshot({ path: join(output, row.phaseSelected) });
+        await mesa.screenshot({ path: join(output, row.mesaSelected) });
+        await phase.getByRole('button', { name: 'Confirm (2/2)', exact: true }).click();
+        await mesa.locator('[data-board-choice] button.primary').click();
+        await phase.waitForFunction(() => window.__mirrorCombatTrace.length > 0, null, { timeout: 30000 });
+        await mesa.waitForFunction(() => window.__mirrorCombatTrace.length > 0, null, { timeout: 30000 });
+        const phaseTrace = await combatTrace(phase), mesaTrace = await combatTrace(mesa);
+        const phaseRequests = await phase.evaluate(() => window.__mirrorCombatRequests.length);
+        const mesaRequests = await mesa.evaluate(() => window.__mirrorCombatRequests.length);
+        if (phaseRequests !== 1 || mesaRequests !== 1 || phaseTrace.length !== 1 || mesaTrace.length !== 1) throw new Error('keeper choice did not dispatch exactly once');
+        const expected = { type: 'ChooseKeptPermanents', data: { kept: ids } };
+        const p = phaseTrace[0], m = mesaTrace[0];
+        if (!p.accepted || !m.accepted || p.request.actor !== 0 || m.request.actor !== 0 || differences(expected, p.request.action).length || differences(expected, m.request.action).length) throw new Error('keeper action was not accepted with the selected identities');
+        const resultDiff = differences(p.result, m.result);
+        if (resultDiff.length || ids.some(id => !p.result.battlefield.includes(id)) || !p.result.graveyards[0].includes(fixture.state.waiting_for.data.eligible[2])) throw new Error('keeper result or sacrifice differs');
+        row.interaction = { kind: 'choose-kept-permanents', selected: ids, selectedDiff, phaseTrace, mesaTrace, phaseRequests, mesaRequests, resultDiff };
+      }
       if (errors.length) throw new Error(errors.join('; '));
     } catch (error) {
       row.status = 'error'; row.error = String(error); row.errors = errors;
@@ -312,7 +345,7 @@ try {
 } finally {
   await browser.close();
   const report = { pin, mesaCommit, mesaDirty, ciRunId: process.env.GITHUB_RUN_ID ?? null, originalProvenance, hashes, browser: browser.version(), conditions: { theme: 'dark', locale: 'es-419', phaseLanguage: 'es', log: 'closed', remoteArt: false, phaseBackground: 'air_angelic_sky', mesaBackground: 'practice/white', phaseMode: 'ai', viewer: 0 },
-    limitations: 'Only the projected initial state and published actions are compared. Mesa WASM and fixture manifests pass content-addressed CI provenance checks; the original binary hash records identity, while its compilation provenance requires the workflow run. For matching attacker projections the harness attempts selection, cancellation and one declaration, comparing the immediate public engine receipt; no later AI continuation, random consequence, meaningful animation or visual equality is certified. Original loads the state without the scenario seed; do not treat subsequent random actions as equivalent.', results: rows };
+    limitations: 'Only the projected initial state and published actions are compared. Mesa WASM and fixture manifests pass content-addressed CI provenance checks; the original binary hash records identity, while its compilation provenance requires the workflow run. For matching attacker projections the harness attempts selection, cancellation and one declaration; for the keeper fixture it compares selected IDs and the immediate engine receipt including the sacrificed card; no later AI continuation, random consequence, meaningful animation or visual equality is certified. Original loads the state without the scenario seed; do not treat subsequent random actions as equivalent.', results: rows };
   await writeFile(join(output, 'manifest.json'), JSON.stringify(report, null, 2));
   const escape = s => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
   const sections = rows.map(r => `<section><h2>${escape(r.scenario)} · ${r.viewport.width}×${r.viewport.height}</h2><p>${escape(r.status)}</p>${r.error ? `<pre>${escape(r.error)}</pre>` : ''}${r.differences?.length ? `<pre>${escape(JSON.stringify(r.differences, null, 2))}</pre>` : ''}<details><summary>Geometría, privacidad y acciones</summary><pre>${escape(JSON.stringify({ geometry: r.geometry, privacy: r.privacy, interaction: r.interaction, mutations: r.mutations }, null, 2))}</pre></details>${r.phase && r.mesa ? `<div class="pair"><figure><figcaption>Phase original · inicial</figcaption><img loading="lazy" src="${escape(r.phase)}"></figure><figure><figcaption>Mesa Svelte · inicial</figcaption><img loading="lazy" src="${escape(r.mesa)}"></figure></div>` : ''}${r.phaseSelected && r.mesaSelected ? `<div class="pair"><figure><figcaption>Phase · selección</figcaption><img loading="lazy" src="${escape(r.phaseSelected)}"></figure><figure><figcaption>Mesa · selección</figcaption><img loading="lazy" src="${escape(r.mesaSelected)}"></figure></div>` : ''}</section>`).join('\n');

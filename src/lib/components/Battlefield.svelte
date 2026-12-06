@@ -106,6 +106,9 @@
     if (focusId !== null) ids.add(focusId);
     if (session.selected !== null) ids.add(session.selected);
     for (const id of session.choosing) ids.add(id);
+    // Phase offers individual identities in board-choice windows. Never hide
+    // an eligible member behind a representative of a collapsed stack.
+    for (const id of session.boardChoice?.eligible ?? []) ids.add(id);
     for (const k of Object.keys(session.attacks)) ids.add(Number(k));
     for (const [blk, targets] of Object.entries(session.blocks)) {
       ids.add(Number(blk));
@@ -179,7 +182,8 @@
     phaseCreatureSizing({
       width: Math.max(1, boxW - 16), height: rowBudgetH,
       slots: creatureGroups.length, attachmentWidth: creatureAttachmentTotal * 20,
-      viewportWidth: viewportW, viewportHeight: viewportH, userScale: session.cardScale
+      viewportWidth: viewportW, viewportHeight: viewportH, userScale: session.cardScale,
+      preferSingleRow: Boolean(session.boardChoice)
     })
   );
 

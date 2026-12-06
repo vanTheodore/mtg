@@ -311,7 +311,11 @@ async function executeFlow(page: Page, scenario: string): Promise<number> {
   } else if (scenario === 'optional-decision') {
     await click(panel.locator('[data-optional-effect] button').first());
   } else if (scenario === 'obligatory-decision') {
-    const choices = panel.locator('[data-keep-exact-object]');
+    // The reconstructed client projects these IDs directly onto the board;
+    // the historical baseline still exposes the same choice as a list.
+    const choices = VARIANT === 'baseline'
+      ? panel.locator('[data-keep-exact-object]')
+      : page.locator('section.battlefield [data-card-id][data-targetable="true"]');
     await click(choices.nth(0));
     await click(choices.nth(1));
     await click(panel.locator('[data-keep-exact] button.primary'));

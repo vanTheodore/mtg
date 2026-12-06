@@ -1132,6 +1132,12 @@ class GameSession {
     const s = this.snapshot;
     if (!s || this.busy) return;
     if (this.discardPrompt) { this.toggleChoice(id); return; }
+    // A board choice is a single projection of the engine's candidate IDs.
+    // It owns the gesture for the whole window, including non-candidates.
+    if (s.state.waiting_for.type === 'KeepExactPermanentsChoice' || s.state.waiting_for.type === 'KeepWithinTotalPowerChoice') {
+      this.toggleBoardChoice(id);
+      return;
+    }
     const target = targetAction(s, objectTarget(id));
     if (target) { void this.dispatch(target); return; }
     const w = s.state.waiting_for;
@@ -2497,6 +2503,25 @@ class GameSession {
     void this.dispatch(copyChosenAction(ids));
   }
 
+  /** Candidates and selections for direct battlefield choices. The prompt,
+   * count/power rules and draft remain authoritative in the existing session
+   * methods; cards and the accessible fallback both use this same projection. */
+  get boardChoice() {
+    const s = this.snapshot;
+    if (!s) return null;
+    const exact = this.keepExactPrompt;
+    if (exact && exact.player === s.viewer) return { kind: 'keep-exact' as const, eligible: exact.eligible, selected: this.keepExactPick };
+    const power = this.keepPowerPrompt;
+    if (power && power.player === s.viewer) return { kind: 'keep-power' as const, eligible: power.eligible, selected: this.keepPowerPick };
+    return null;
+  }
+  toggleBoardChoice(id: ObjectId) {
+    const choice = this.boardChoice;
+    if (!choice || this.busy || !choice.eligible.includes(id)) return;
+    if (choice.kind === 'keep-exact') this.toggleKeepExact(id);
+    else this.toggleKeepPower(id);
+  }
+
   /** CR 107.1c: keep a subset whose combined power fits the cap. */
   get keepPowerPrompt() {
     return readKeepPower(this.snapshot);
@@ -2533,7 +2558,7 @@ class GameSession {
   }
   toggleKeepPower(id: ObjectId) {
     const prompt = this.keepPowerPrompt;
-    if (!prompt) return;
+    if (!prompt || prompt.player !== this.snapshot?.viewer || this.busy) return;
     if (this.keepPowerPick.includes(id)) {
       this.keepPowerPick = this.keepPowerPick.filter((entry) => entry !== id);
       return;
@@ -2544,7 +2569,7 @@ class GameSession {
   /** Zero is a legal answer, and it sacrifices everything: nothing blocks here. */
   confirmKeepPower() {
     const prompt = this.keepPowerPrompt;
-    if (!prompt) return;
+    if (!prompt || prompt.player !== this.snapshot?.viewer || this.busy) return;
     const kept = this.keepPowerPick;
     this.keepPowerPick = [];
     void this.dispatch(keepPowerAction(kept));
@@ -2565,7 +2590,7 @@ class GameSession {
   }
   toggleKeepExact(id: ObjectId) {
     const prompt = this.keepExactPrompt;
-    if (!prompt) return;
+    if (!prompt || prompt.player !== this.snapshot?.viewer || this.busy) return;
     if (this.keepExactPick.includes(id)) {
       this.keepExactPick = this.keepExactPick.filter((entry) => entry !== id);
       return;
@@ -2584,7 +2609,7 @@ class GameSession {
     return picked >= prompt.minimumCount && picked <= prompt.requiredCount;
   }
   confirmKeepExact() {
-    if (!this.keepExactReady) return;
+    if (!this.keepExactReady || this.keepExactPrompt?.player !== this.snapshot?.viewer || this.busy) return;
     const kept = this.keepExactPick;
     this.keepExactPick = [];
     void this.dispatch(keepExactAction(kept));

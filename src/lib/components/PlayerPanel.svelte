@@ -276,7 +276,7 @@
 
   /* Phase's seat is a small portrait-and-life plate, not a dashboard row.
      The complete zone controls remain available from the adjacent disclosure. */
-  .seat-hud { position: relative; flex-wrap: nowrap; padding: 5px 8px; border-radius: 10px;
+  .seat-hud { position: relative; width: max-content; flex-wrap: nowrap; padding: 5px 8px; border-radius: 10px;
     background: #0b1225; border-color: #354155; min-height: 48px; }
   .seat-hud.active-turn { border-color: #165e59; }
   .seat-hud.has-priority { box-shadow: 0 0 10px rgb(45 212 191 / 36%); }
@@ -288,7 +288,7 @@
   .seat-tag { font-size: .55rem; letter-spacing: .12em; text-transform: uppercase; color: #22d3ee; }
   .seat-hud:not(.is-viewer) .seat-tag { color: #fb7185; }
   .life-value { color: #00e397; font-size: 1.16rem; font-weight: 900; }
-  button.life.targetable { min-height: 38px; border-radius: 6px; }
+  button.life.targetable { min-height: 44px; min-width: 44px; border-radius: 6px; }
   .seat-zones { position: absolute; left: calc(100% + 5px); top: 50%; transform: translateY(-50%); z-index: 40; }
   .seat-zones summary { list-style: none; width: 36px; height: 44px; display: grid; place-items: center;
     color: #cbd5e1; background: rgb(2 6 23 / 90%); border: 1px solid #475569; border-radius: 8px; cursor: pointer; }

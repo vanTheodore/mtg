@@ -1335,7 +1335,9 @@
     .corner-right :global(.settings > button) { min-height: 44px; }
     .rival-hand { margin-top: 0; }
     .desktop-phase-track { display: none; }
-    .mobile-phase-track { display: block; position: fixed; left: 8px; bottom: 8px; z-index: 55; }
+    .mobile-phase-track { display: block; position: fixed; left: 8px; bottom: 8px; z-index: 55; width: min(38vw, 160px); }
+    .mobile-phase-track :global(.chip) { overflow: hidden; white-space: nowrap; }
+    .mobile-phase-track :global(.stops) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     /* The legacy fixed chip covered the seat's zone controls. In this HUD it
        belongs in the flex row, so both priority stops and zones remain tappable. */
     .mobile-phase-track :global(.phase-chip) { position: static; }
@@ -1360,6 +1362,7 @@
       bottom: 6px;
       max-height: calc(100dvh - 64px);
     }
+    .app:has(:global([data-board-choice])) .right-floating-dock { bottom: 6px; }
     /* Keep the opponent HUD clear for direct targeting; long option lists
      * scroll within the banner rather than covering the entire table. */
     .contextual-decision-host.host-banner {

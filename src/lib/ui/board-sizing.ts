@@ -197,7 +197,7 @@ export function groupBattlefieldItems(
  */
 export function phaseCreatureSizing(input: {
   width: number; height: number; slots: number; attachmentWidth?: number;
-  viewportWidth: number; viewportHeight: number; userScale?: number;
+  viewportWidth: number; viewportHeight: number; userScale?: number; preferSingleRow?: boolean;
 }): RowSizingResult {
   const { width, height, slots, viewportWidth, viewportHeight } = input;
   const count = Math.max(1, slots);
@@ -205,7 +205,13 @@ export function phaseCreatureSizing(input: {
   const rowGap = 12;
   const compactHeight = viewportHeight <= 500;
   const userScale = Math.min(1.6, Math.max(0.7, input.userScale ?? 1));
-  const minH = (compactHeight ? 56 : 80) * userScale;
+  const defaultMinH = (compactHeight ? 56 : 80) * userScale;
+  // During direct selection every offered identity must remain independently
+  // hittable. Prefer a single row when it can still provide 56px targets;
+  // larger pools retain the regular measured multi-row layout.
+  const oneRowHeight = (width - Math.max(0, count - 1) * gap - Math.max(0, input.attachmentWidth ?? 0)) / count / (4 / 3);
+  const minH = input.preferSingleRow && oneRowHeight >= 56 * userScale
+    ? Math.min(defaultMinH, oneRowHeight) : defaultMinH;
   const scale = Math.max(1, Math.min(viewportWidth / 1920, viewportHeight / 1080));
   const maxH = (compactHeight ? 90 : Math.round(150 * scale)) * userScale;
   const reserved = Math.max(0, input.attachmentWidth ?? 0);

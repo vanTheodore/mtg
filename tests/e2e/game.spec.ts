@@ -20,7 +20,10 @@ test('partida real: inicializa WASM, conserva manos y juega una tierra', async (
   const driver = createBoardDriver(page);
   await driver.waitForDecision(60_000);
   await expect(page.getByRole('heading', { name: /Tu mano/ })).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator('.metrics')).toContainText('Reglas');
+  await page.locator('.game-menu > summary').click();
+  await page.locator('.menu-metrics summary').click();
+  await expect(page.locator('.menu-metrics')).toContainText('Reglas');
+  await page.locator('.game-menu > summary').click();
 
   const app = page.locator('.app');
   const decision = page.locator('section[aria-label="Decisión pendiente"]');
@@ -57,8 +60,7 @@ test('partida real: inicializa WASM, conserva manos y juega una tierra', async (
   // Reach the first main phase of the displayed seat.
   for (let i = 0; i < 20; i++) {
     await settle();
-    const text = await decision.innerText();
-    if (text.includes('Fase principal')) break;
+    if (await app.getAttribute('data-phase') === 'PreCombatMain') break;
     const pass = decision.locator('.confirmations button').filter({ hasText: /^Pasar/ }).first();
     if (!(await pass.count()) || !(await press(pass))) break;
   }
@@ -87,8 +89,9 @@ test('partida real: inicializa WASM, conserva manos y juega una tierra', async (
   await expect(page.locator('section[aria-label^="Tu campo de batalla"] [data-card-id][data-zone="Battlefield"]').first()).toBeVisible({ timeout: 15_000 });
 
   // The metrics footer separates the measured phases.
-  await expect(page.locator('.metrics')).toContainText('objetos');
-  await expect(page.locator('.metrics')).toContainText('Proyección');
+  await page.locator('.game-menu > summary').click();
+  await expect(page.locator('.menu-metrics')).toContainText('objetos');
+  await expect(page.locator('.menu-metrics')).toContainText('Proyección');
 
   const critical = errors.filter((e) => !/scryfall|Failed to load resource|net::/i.test(e));
   expect(critical).toEqual([]);

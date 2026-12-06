@@ -199,7 +199,7 @@
     aria-pressed={selected}
     aria-current={highlight ? 'step' : undefined}
     onclick={() => onselect?.(object.id)}
-    ondblclick={() => { if (!attackOptions && !blockOptions) oninspect?.(object.id); }}
+    ondblclick={() => { if (!attackOptions && !blockOptions && !session.boardChoice?.eligible.includes(object.id)) oninspect?.(object.id); }}
     onkeydown={handleKey}
     onpointerenter={handlePointerEnter}
     onpointerleave={handlePointerLeave}

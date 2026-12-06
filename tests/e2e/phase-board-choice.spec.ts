@@ -1,0 +1,45 @@
+import { expect, test } from '@playwright/test';
+import { ENGINE_ACTION_OP, installEngineWorkerTrace, readEngineWorkerTrace, type WorkerTraceRequest, type WorkerTraceResponse } from './support/engine-worker-trace';
+
+test.describe('elecciones directas sobre el campo', () => {
+  for (const viewport of [{ width: 320, height: 844 }, { width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    test(`conserva identidades y confirmación en ${viewport.width}×${viewport.height}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.addInitScript(() => { localStorage.setItem('mesa:autoPass', 'off'); localStorage.setItem('mesa:handoffMode', 'turn'); });
+      await page.route('**/api.scryfall.com/**', r => r.abort());
+      await installEngineWorkerTrace(page);
+      await page.goto('/?e2e-scenario=obligatory-decision');
+      await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'KeepExactPermanentsChoice', { timeout: 30_000 });
+      const board = page.locator('section.battlefield[data-side="player"]');
+      const card = (id: number) => board.locator(`[data-card-id="${id}"]`);
+      const confirm = page.locator('[data-board-choice] button.primary');
+      await expect(page.locator('[data-board-choice] details')).not.toHaveAttribute('open', '');
+      await expect(confirm).toBeDisabled();
+      for (const id of [1, 2, 3]) await expect(card(id)).toHaveAttribute('data-targetable', 'true');
+      await card(1).click();
+      await expect(card(1)).toHaveAttribute('aria-pressed', 'true');
+      await card(1).click();
+      await expect(card(1)).toHaveAttribute('aria-pressed', 'false');
+      await expect(page.getByRole('dialog', { name: 'Carta ampliada' })).toHaveCount(0);
+      await card(2).focus(); await page.keyboard.press('Enter');
+      await card(1).click();
+      await expect(confirm).toBeEnabled();
+      await card(3).click(); // Cannot exceed the engine's maximum.
+      await expect(card(3)).toHaveAttribute('aria-pressed', 'false');
+      const before = await readEngineWorkerTrace(page);
+      await confirm.click();
+      await expect.poll(async () => (await readEngineWorkerTrace(page)).filter(e => e.kind === 'request' && e.op === ENGINE_ACTION_OP && (e.payload as { action?: { type?: string } })?.action?.type === 'ChooseKeptPermanents').length).toBe(1);
+      const trace = await readEngineWorkerTrace(page);
+      const sent = trace.filter((entry): entry is WorkerTraceRequest => entry.kind === 'request' && entry.op === ENGINE_ACTION_OP && (entry.payload as { action?: { type?: string } })?.action?.type === 'ChooseKeptPermanents');
+      expect(sent).toHaveLength(1);
+      expect((sent[0].payload as { action: { data: unknown } }).action.data).toEqual({ kept: [2, 1] });
+      await expect.poll(async () => (await readEngineWorkerTrace(page)).some(entry => entry.kind === 'response' && entry.workerId === sent[0].workerId && entry.id === sent[0].id && (entry as WorkerTraceResponse).reply?.ok === true)).toBe(true);
+      expect(trace.length).toBeGreaterThan(before.length);
+      await expect(page.locator('.app')).not.toHaveAttribute('data-waiting', 'KeepExactPermanentsChoice');
+      await expect(card(1)).toBeVisible();
+      await expect(card(2)).toBeVisible();
+      await expect(card(3)).toHaveCount(0);
+      await expect(page.locator('.player-bar[data-player-id="0"] [data-zone-pile="graveyard"]')).toHaveAttribute('data-count', '1');
+    });
+  }
+});

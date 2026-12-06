@@ -73,6 +73,7 @@ test.describe('teléfono girado 844×390', () => {
     await loadFixture(page);
     const primary = page.locator('section[aria-label="Decisión pendiente"] [data-decision-primary]').first();
     await expect(primary).toBeVisible();
+    await page.locator('.desktop-phase-track > summary').click();
     const bar = page.getByRole('region', { name: 'Fases y paradas' });
     await expect(bar).toBeVisible();
     await expect(bar.locator('button[data-step]')).toHaveCount(12);
