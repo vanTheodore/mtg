@@ -1,0 +1,227 @@
+{
+  "pin": "4aafdda3b33db2d34685cfcd9cb644b54f57f8d2",
+  "mesaCommit": "b4e2f9817ef92b324233b59de49c3b3222d71d6c",
+  "mesaDirty": false,
+  "provenance": {
+    "phaseCommit": "4aafdda3b33db2d34685cfcd9cb644b54f57f8d2",
+    "referenceRun": "47575566943",
+    "reused": true
+  },
+  "hashes": {
+    "phaseEngine": "0f79f90759d4cb85676788d06385776b3bde7b7c87d6c358031dc014ee31a974",
+    "mesaE2eEngine": "64304f0c1abbfd2bd1d0f31aad8214a0355e49fb06fc3a413b0bdb7d993ebfb9"
+  },
+  "browser": "153.0.8010.0",
+  "conditions": {
+    "locale": "es-419",
+    "reducedMotion": true,
+    "remoteArt": false,
+    "phaseBackground": "air_angelic_sky",
+    "mesaBackground": "practice/white",
+    "mode": "ai",
+    "viewer": 0
+  },
+  "limitations": "An actual fresh Limited game is driven by Phase through mulligans, priority and land play, then cloned from its trusted export. No waiting window or object is fabricated. Both clients use pointer gestures to cast and target; comparisons cover only the public projection and immediate actions, not animation, full visual equality, random continuations, opponent secrets or later resolution. Mesa loads only the engine GameState via its development E2E bridge; the Phase export runtime envelope is not installed there. Identical action/position projections are not visual parity.",
+  "results": [
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "frames": [
+        {
+          "label": "before-cast",
+          "phase": "390x844-before-cast-phase.png",
+          "mesa": "390x844-before-cast-mesa.png",
+          "waiting": "Priority",
+          "publicProjectionMatches": true
+        },
+        {
+          "label": "choose-target",
+          "phase": "390x844-choose-target-phase.png",
+          "mesa": "390x844-choose-target-mesa.png",
+          "waiting": "TargetSelection",
+          "publicProjectionMatches": true
+        },
+        {
+          "label": "after-target",
+          "phase": "390x844-after-target-phase.png",
+          "mesa": "390x844-after-target-mesa.png",
+          "waiting": "Priority",
+          "publicProjectionMatches": true
+        }
+      ],
+      "checks": {
+        "phase": {
+          "cast": {
+            "type": "CastSpell",
+            "data": {
+              "object_id": 23,
+              "card_id": 23,
+              "targets": [],
+              "payment_mode": {
+                "type": "Auto"
+              }
+            }
+          },
+          "target": {
+            "type": "ChooseTarget",
+            "data": {
+              "target": {
+                "Player": 1
+              }
+            }
+          },
+          "accepted": true,
+          "requestCount": 2
+        },
+        "mesa": {
+          "cast": {
+            "data": {
+              "card_id": 23,
+              "object_id": 23,
+              "payment_mode": {
+                "type": "Auto"
+              },
+              "targets": []
+            },
+            "type": "CastSpell"
+          },
+          "target": {
+            "data": {
+              "target": {
+                "Player": 1
+              }
+            },
+            "type": "ChooseTarget"
+          },
+          "accepted": true,
+          "requestCount": 2
+        },
+        "publicConsequence": {
+          "spellOnStack": true,
+          "targetPlayer": 1,
+          "manaSpent": 1,
+          "landTapped": true
+        }
+      },
+      "status": "public-projections-and-actions-match"
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "frames": [
+        {
+          "label": "before-cast",
+          "phase": "1440x900-before-cast-phase.png",
+          "mesa": "1440x900-before-cast-mesa.png",
+          "waiting": "Priority",
+          "publicProjectionMatches": true
+        },
+        {
+          "label": "choose-target",
+          "phase": "1440x900-choose-target-phase.png",
+          "mesa": "1440x900-choose-target-mesa.png",
+          "waiting": "TargetSelection",
+          "publicProjectionMatches": true
+        },
+        {
+          "label": "after-target",
+          "phase": "1440x900-after-target-phase.png",
+          "mesa": "1440x900-after-target-mesa.png",
+          "waiting": "Priority",
+          "publicProjectionMatches": true
+        }
+      ],
+      "checks": {
+        "phase": {
+          "cast": {
+            "type": "CastSpell",
+            "data": {
+              "object_id": 23,
+              "card_id": 23,
+              "targets": [],
+              "payment_mode": {
+                "type": "Auto"
+              }
+            }
+          },
+          "target": {
+            "type": "ChooseTarget",
+            "data": {
+              "target": {
+                "Player": 1
+              }
+            }
+          },
+          "accepted": true,
+          "requestCount": 2
+        },
+        "mesa": {
+          "cast": {
+            "data": {
+              "card_id": 23,
+              "object_id": 23,
+              "payment_mode": {
+                "type": "Auto"
+              },
+              "targets": []
+            },
+            "type": "CastSpell"
+          },
+          "target": {
+            "data": {
+              "target": {
+                "Player": 1
+              }
+            },
+            "type": "ChooseTarget"
+          },
+          "accepted": true,
+          "requestCount": 2
+        },
+        "publicConsequence": {
+          "spellOnStack": true,
+          "targetPlayer": 1,
+          "manaSpent": 1,
+          "landTapped": true
+        }
+      },
+      "status": "public-projections-and-actions-match"
+    }
+  ],
+  "setup": {
+    "method": "Phase WasmAdapter.initializeGame and accepted engine-published actions",
+    "deck": "25 Mountain / 15 Lightning Bolt per seat (Limited)",
+    "actions": [
+      {
+        "actor": 0,
+        "type": "MulliganDecision",
+        "phase": "Untap"
+      },
+      {
+        "actor": 1,
+        "type": "MulliganDecision",
+        "phase": "Untap"
+      },
+      {
+        "actor": 0,
+        "type": "PassPriority",
+        "phase": "Upkeep"
+      },
+      {
+        "actor": 1,
+        "type": "PassPriority",
+        "phase": "Upkeep"
+      },
+      {
+        "actor": 0,
+        "type": "PlayLand",
+        "phase": "PreCombatMain"
+      }
+    ],
+    "spellId": 23
+  }
+}
