@@ -1121,7 +1121,10 @@
     overflow: hidden;
   }
 
-  .lane:has(:global(.battlefield.allow-overflow)) { overflow: visible; }
+  .lane:has(:global(.battlefield.allow-overflow)),
+  .lane:has(:global(.seat-zones[open])) { overflow: visible; }
+  /* An open zone chooser must remain reachable above a selected hand card. */
+  .phase-tabletop:has(:global(.seat-zones[open])) { z-index: calc(var(--z-action-rail, 56) + 2); }
   .combat-horizon { visibility: hidden; }
 
   .desktop-phase-track { position: fixed; bottom: 8px; left: 8px; z-index: var(--z-hud, 24); }
@@ -1162,6 +1165,10 @@
     width: min(272px, calc(100vw - 24px));
     max-height: calc(100dvh - 72px);
     pointer-events: none;
+  }
+  /* Board-choice alternatives belong by the top instruction, not on the hand. */
+  .right-floating-dock:has(:global(.board-choice-panel)):not(:has(:global(.stack[data-empty='false']))) {
+    top: 72px; bottom: auto; right: 8px; width: min(190px, calc(100vw - 16px));
   }
   .right-floating-dock:has(:global(.combat-rail)) { width: min(384px, calc(100vw - 24px)); }
   .right-floating-dock:has(:global(.stack[data-empty='false'])) {
@@ -1339,7 +1346,11 @@
       width: min(160px, calc(100vw - 12px));
       max-height: calc(100dvh - 142px);
     }
-    .right-floating-dock:has(:global(.combat-rail)) { width: min(160px, calc(100vw - 12px)); }
+    /* Board-choice alternatives belong by the top instruction, not on the hand. */
+  .right-floating-dock:has(:global(.board-choice-panel)):not(:has(:global(.stack[data-empty='false']))) {
+    top: 72px; bottom: auto; right: 8px; width: min(190px, calc(100vw - 16px));
+  }
+  .right-floating-dock:has(:global(.combat-rail)) { width: min(160px, calc(100vw - 12px)); }
     .right-floating-dock:has(:global(.combat-options[open])) { width: min(320px, calc(100vw - 12px)); }
   }
 

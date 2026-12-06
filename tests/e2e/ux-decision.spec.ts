@@ -292,8 +292,10 @@ test('pago manual: accesible bajo demanda, nunca dominante', async ({ page }) =>
 test('decisión obligatoria: KeepExact conserva la ventana exacta sin auto-selección', async ({ page }) => {
   await openScenario(page, 'obligatory-decision');
   await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'KeepExactPermanentsChoice');
-  await expect(panel(page).locator('[data-keep-exact]')).toBeVisible();
-  await expect(panel(page).locator('[data-keep-exact-up-to]')).toHaveAttribute('data-keep-exact-up-to', 'false');
+  await expect(page.locator('[data-board-choice][data-keep-exact]')).toBeVisible();
+  await expect(page.locator('[data-board-choice][data-keep-exact-up-to]')).toHaveAttribute('data-keep-exact-up-to', 'false');
+  await expect(page.locator('section.battlefield [data-targetable="true"]')).toHaveCount(3);
+  await expect(page.locator('[data-board-choice] button.primary')).toBeDisabled();
   await expect(page.locator('[data-decision-primary]')).toHaveCount(0);
 });
 

@@ -19,14 +19,20 @@
   import AdvancedControls from './AdvancedControls.svelte';
 
   let {
-    projection, disabled = false, onplay
+    projection, disabled = false, excludeActionType, onplay
   }: {
     projection: DecisionProjection;
     disabled?: boolean;
+    /** The external board choice owns this response and its draft. */
+    excludeActionType?: string;
     onplay: (action: GameAction) => void;
   } = $props();
 
-  const tiers = $derived(projection.tiers);
+  const tiers = $derived.by(() => {
+    const include = (action: ProjectedAction) => action.action.type !== excludeActionType;
+    return { strategic: projection.tiers.strategic.filter(include), secondary: projection.tiers.secondary.filter(include),
+      advanced: projection.tiers.advanced.filter(include), cancel: projection.tiers.cancel.filter(include) };
+  });
   /** Con especialista activo, sus propios controles ya están a la vista: el
    * desplegable es un rescate/auditoría y nace cerrado. Si no hay principal ni
    * especialista (ventanas de objetivos o de carta seleccionada), nace abierto

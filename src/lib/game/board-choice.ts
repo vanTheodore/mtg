@@ -43,6 +43,18 @@ export function boardChoiceView(snapshot: EngineSnapshot | null): BoardChoiceVie
     sourceId: list.sourceId };
 }
 
+/** The submitted draft is already represented by the direct battlefield
+ * interaction. Other engine-published actions remain available separately. */
+export function boardChoiceResponseType(choice: BoardChoiceView): 'ChooseKeptPermanents' | 'ChooseKeptCreatures' | 'SelectCards' {
+  return choice.kind === 'keep-exact' ? 'ChooseKeptPermanents'
+    : choice.kind === 'keep-power' ? 'ChooseKeptCreatures' : 'SelectCards';
+}
+
+export function boardChoiceHasExtraActions(choice: BoardChoiceView, actions: readonly { type: string }[]): boolean {
+  const response = boardChoiceResponseType(choice);
+  return actions.some(action => action.type !== response);
+}
+
 export function boardChoiceVerb(intent: BoardChoiceView['intent']): string {
   return { keep: 'conservar', sacrifice: 'sacrificar', return: 'devolver a la mano', exile: 'exiliar', untap: 'enderezar' }[intent];
 }

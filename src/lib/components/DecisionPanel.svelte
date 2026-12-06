@@ -85,6 +85,7 @@
   import { actionObjectId, attackTargets, isManaActionInWindow, isManaPrompt, isTargetPrompt, manaActions, manualCast, targetLabel } from '#lib/game/interaction.ts';
   import CombatDeclaration from './CombatDeclaration.svelte';
   import { projectDecision } from '#lib/game/decisionProjection.ts';
+  import { boardChoiceHasExtraActions, boardChoiceResponseType } from '#lib/game/board-choice.ts';
   import { combatAuthority } from '#lib/game/combat.ts';
   import type { GameAction } from '#lib/engine/types.ts';
   import DecisionContext from './DecisionContext.svelte';
@@ -121,6 +122,7 @@
   const waiting = $derived(s?.state.waiting_for);
   const kind = $derived(waiting?.type);
   const surfaceMode = $derived(session.boardChoice ? 'floating-rail' : surfaceModeForWaiting(kind));
+  const choiceHasExtras = $derived(session.boardChoice ? boardChoiceHasExtraActions(session.boardChoice, s?.legal.actions ?? []) : false);
   let peeking = $state(false);
   $effect(() => {
     void s?.revision;
@@ -347,6 +349,8 @@
   class:mode-modal={surfaceMode === 'modal' || (surfaceMode === 'floating-rail' && session.selected !== null && !combatRail)}
   class:combat-rail={combatRail}
   class:priority-rail={kind === 'Priority' && session.selected === null}
+  class:board-choice-panel={Boolean(session.boardChoice)}
+  class:empty-board-choice={Boolean(session.boardChoice) && boardChoiceExternal && !choiceHasExtras}
   class:is-peeking={peeking}
   id="decision-pendiente"
   tabindex="-1"
@@ -407,8 +411,8 @@
       <CopyChosenPrompt />
     {:else if session.boardChoice}
       {#if !boardChoiceExternal}<BoardChoicePrompt />{/if}
-      {#if projection}
-        <details class="board-choice-extra"><summary>Otras acciones</summary><DecisionTiers {projection} disabled={session.busy} onplay={play} /></details>
+      {#if projection && (!boardChoiceExternal || choiceHasExtras)}
+        <details class="board-choice-extra"><summary>Otras acciones</summary><DecisionTiers {projection} disabled={session.busy} excludeActionType={boardChoiceExternal ? boardChoiceResponseType(session.boardChoice) : undefined} onplay={play} /></details>
       {/if}
     {:else if removeCounters && removeCounters.player === s.viewer}
       <RemoveCountersPrompt />
@@ -647,6 +651,12 @@
     overflow-y: auto;
     color: var(--ink);
     box-shadow: var(--phase-shadow-float, 0 12px 32px rgb(0 0 0 / 55%));
+  }
+  /* When the engine publishes only the choice already rendered on the field,
+     do not create an empty floating control over the game. */
+  .decision.empty-board-choice.mode-rail {
+    width: 1px; height: 1px; min-height: 0; padding: 0; border: 0;
+    background: transparent; box-shadow: none; overflow: hidden;
   }
   .decision.mode-rail {
     padding: 0.55rem 0.65rem;

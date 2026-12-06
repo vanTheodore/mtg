@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 
 // This position was reached by legal Phase engine actions. Unlike the stress
 // page it includes both HUDs, actual permanents and a live board choice.
-for (const viewport of [{width: 320, height: 844}, {width: 390, height: 844}, {width: 1440, height: 900}]) {
+for (const viewport of [{width: 320, height: 844}, {width: 390, height: 844}, {width: 768, height: 900}, {width: 1440, height: 900}]) {
   test(`HUD y controles no cubren permanentes en sacrificio genuino ${viewport.width}`, async ({ page }) => {
     const fixture = JSON.parse(await readFile('tests/e2e/fixtures/genuine-sacrifice.json', 'utf8'));
     await page.setViewportSize(viewport);
@@ -24,5 +24,18 @@ for (const viewport of [{width: 320, height: 844}, {width: 390, height: 844}, {w
     expect(overlaps).toEqual([]);
     await expect(page.locator('[data-board-choice] strong')).toContainText('Sacrifica');
     await expect(page.locator('[data-board-choice] .source')).toHaveText('Cruel Edict');
+    // The original immediate choice has no floating list/confirmation over
+    // the hand; the accessible fallback is attached to the top instruction.
+    await expect(page.locator('[data-board-choice] button.primary')).toHaveCount(0);
+    await expect(page.locator('.board-choice-extra')).toHaveCount(0);
+    const hand = page.locator('.bottom-hand-dock [data-card-id]').first();
+    await expect(hand).toBeVisible();
+    expect(await hand.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(16, r.height / 2));
+      return !!hit && (hit === el || el.contains(hit));
+    })).toBe(true);
+    await expect(page.locator('.seat-hud .seat-dot')).toHaveCount(2);
+    await expect(page.locator('.seat-hud .avatar')).toHaveCount(0);
   });
 }

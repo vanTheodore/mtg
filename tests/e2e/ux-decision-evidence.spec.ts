@@ -148,7 +148,15 @@ async function measure(page: Page, scenario: string, viewport: string, theme: st
     const board = document.querySelector('section[aria-label^="Tu campo de batalla"]') as HTMLElement | null;
     const app = document.querySelector('.app') as HTMLElement | null;
     if (!panel || !board || !app) throw new Error('falta el panel, el tablero o la app');
-    const controls = [...panel.querySelectorAll('button, summary, input, select')] as HTMLElement[];
+    // Board choices are no longer descendants of the legacy decision panel.
+    // Measure the actual direct field targets and the overlay controls too;
+    // identities, hit testing and minimum touch size remain required.
+    const externalChoice = document.querySelector('[data-board-choice].overlay');
+    const controls = [...new Set([
+      ...panel.querySelectorAll('button, summary, input, select'),
+      ...(externalChoice ? externalChoice.querySelectorAll('button, summary, input, select') : []),
+      ...(externalChoice ? document.querySelectorAll('section.battlefield [data-card-id][data-targetable="true"]') : [])
+    ])] as HTMLElement[];
 
     const cssVisible = (el: HTMLElement): boolean => {
       const rect = el.getBoundingClientRect();
@@ -196,6 +204,8 @@ async function measure(page: Page, scenario: string, viewport: string, theme: st
     const identityOf = (el: HTMLElement): string => {
       const keyed = el.getAttribute('data-decision-action') ?? el.getAttribute('data-decision-primary') ?? el.getAttribute('data-decision-cancel');
       if (keyed) return keyed;
+      const objectId = el.getAttribute('data-card-id');
+      if (objectId !== null) return `board-object:${objectId}`;
       return `label:${(el.textContent ?? '').trim().split('\n')[0].slice(0, 80)}`;
     };
     return {

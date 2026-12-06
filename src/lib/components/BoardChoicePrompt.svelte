@@ -51,14 +51,7 @@
     {#if (exact?.chooserScope === 'forAll' || power?.chooserScope === 'forAll')}
       <span class="status">Eliges para el Jugador {(exact?.targetPlayer ?? power?.targetPlayer ?? 0) + 1}.</span>
     {/if}
-    </div>
-    <div class="choice-actions">
-    {#if !immediate}
-      <button class="primary" type="button" disabled={session.busy || !ready} data-keep-exact-ready={exact ? ready : undefined} onclick={confirm}>
-        {ready ? `Confirmar (${count})` : `Elige ${selection?.type === 'count' ? Math.max(0, selection.min - count) : 0} más`}
-      </button>
-    {/if}
-    <details>
+    <details class="choice-list">
       <summary>Elegir de una lista</summary>
       <ul>
         {#each ids as id, i (id)}
@@ -68,13 +61,23 @@
       </ul>
     </details>
     </div>
+    <div class="choice-actions">
+    {#if !immediate}
+      <button class="primary" type="button" disabled={session.busy || !ready} data-keep-exact-ready={exact ? ready : undefined} onclick={confirm}>
+        {ready ? `Confirmar (${count})` : `Elige ${selection?.type === 'count' ? Math.max(0, selection.min - count) : 0} más`}
+      </button>
+    {/if}
+
+    </div>
   </div>
 {/if}
 
 <style>
   .choice, .choice-banner, .choice-actions { display: grid; gap: 5px; }
   strong { font-size: .8rem; }
-  .overlay { position: fixed; inset: 0; z-index: var(--z-banner, 62); pointer-events: none; display: block; }
+  /* TargetingOverlay.tsx: a click-through black/30 wash, with only the
+     instruction and its actual controls receiving pointer events. */
+  .overlay { position: fixed; inset: 0; z-index: var(--z-banner, 62); pointer-events: none; display: block; background: rgb(0 0 0 / 30%); }
   .overlay .choice-banner {
     position: absolute; top: 4px; left: 50%; transform: translateX(-50%);
     min-width: min(260px, calc(100vw - 100px)); max-width: calc(100vw - 100px);
@@ -85,9 +88,32 @@
   .overlay .choice-banner .source { color: #facc15; font-size: 12px; }
   .overlay .choice-banner .status { color: #cbd5e1; }
   .overlay .choice-banner .immediate-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .overlay .choice-actions { position: absolute; right: 8px; bottom: 54px; width: min(180px, calc(100vw - 16px)); pointer-events: auto; }
-  .overlay .choice-actions details { color: var(--ink); background: rgb(17 24 39 / 94%); border-radius: 8px; padding: 0 8px; }
-  .overlay .choice-actions details[open] { max-height: min(50vh, 400px); overflow: auto; }
+  /* Phase's TargetingOverlay anchors confirmations above the hand row. The
+     row height and portrait lifts below are the shared upstream CSS contract,
+     not an independent per-viewport scale. */
+  .overlay {
+    --game-player-row-height: min(calc(.18 * (100dvh - var(--game-top-overlay-offset, 0px))), calc(150px * var(--screen-scale, 1)));
+    --game-mobile-hand-lift: 0rem;
+  }
+  .overlay .choice-actions { position: absolute; left: 0; right: 0;
+    bottom: calc(env(safe-area-inset-bottom) + var(--game-player-row-height) + var(--game-mobile-hand-lift) + .75rem);
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; padding: 0 .5rem; }
+  .overlay .choice-actions > * { pointer-events: auto; }
+  /* Accessible list is a disclosure attached to the instruction, never a
+     floating card over the hand. The battlefield remains the primary surface. */
+  .overlay .choice-list { pointer-events: auto; text-align: left; position: absolute;
+    top: 100%; right: 0; width: min(260px, calc(100vw - 16px));
+    background: rgb(17 24 39 / 96%); border-radius: 8px; }
+  .overlay .choice-list:not([open]):not(:focus-within) {
+    width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  .overlay .choice-list summary { justify-content: center; }
+  .overlay .choice-list[open] { max-height: min(40dvh, 320px); overflow: auto; }
+  @media (width < 64rem) and (orientation: portrait) {
+    .overlay { --game-mobile-hand-lift: 1rem; --game-player-row-height: min(calc(.24 * (100dvh - var(--game-top-overlay-offset, 0px))), 190px); }
+  }
+  @media (width < 64rem) and (max-aspect-ratio: 10/11) { .overlay { --game-mobile-hand-lift: 3.25rem; } }
+  @media (width < 64rem) and (orientation: portrait) and (max-height: 500px) { .overlay { --game-mobile-hand-lift: .75rem; } }
   .overlay .primary { padding: 6px 12px; }
 
   .status { font-size: .72rem; color: var(--ink-muted); }

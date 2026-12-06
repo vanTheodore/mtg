@@ -193,6 +193,7 @@ jobs:
           PHASE_CHECKOUT=../phase bun run phase:mirror
           PHASE_CHECKOUT=../phase node scripts/phase-mirror/sacrifice.mjs
           PHASE_CHECKOUT=../phase node scripts/phase-mirror/mutations.mjs
+          PHASE_CHECKOUT=../phase node scripts/phase-mirror/standard-priority.mjs
       - name: Upload observations including failures
         if: always()
         uses: actions/upload-artifact@v4
@@ -202,6 +203,7 @@ jobs:
             mesa/test-results/phase-mirror/
             mesa/test-results/phase-mirror-sacrifice-pair/
             mesa/test-results/phase-mirror-mutations/
+            mesa/test-results/phase-mirror-standard/
             ${{ runner.temp }}/phase-mirror-original.log
             ${{ runner.temp }}/phase-mirror-mesa.log
           if-no-files-found: warn

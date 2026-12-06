@@ -354,7 +354,8 @@
     overscroll-behavior: contain;
   }
 
-  .battlefield.allow-overflow { overflow: visible; }
+  .battlefield.allow-overflow,
+  .battlefield:has(:global(.seat-zones[open])) { overflow: visible; }
   .battlefield.player-side:has(.back-lanes.is-empty) { justify-content: flex-start; }
   .battlefield.opponent-side:has(.back-lanes.is-empty) { justify-content: flex-end; }
 

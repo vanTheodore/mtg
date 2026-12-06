@@ -102,3 +102,37 @@ test('una elección genuina de sacrificio responde directamente una sola vez', a
   await expect(board.locator(`[data-card-id="${other}"]`)).toBeVisible();
   await expect(page.locator('.player-bar[data-player-id="0"] [data-zone-pile="graveyard"]')).toHaveAttribute('data-count', '1');
 });
+
+
+test('lista accesible contextual usa el mismo borrador y no ocupa la mano', async ({ page }) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.addInitScript(() => localStorage.setItem('mesa:autoPass', 'off'));
+  // The stock keeper fixture has an empty hand. For this geometry regression
+  // only, attach synthetic hand objects to that fixture; it is not evidence of
+  // a naturally reached game state.
+  const { readFile } = await import('node:fs/promises');
+  const fixture = JSON.parse(await readFile('static/e2e-scenarios/obligatory-decision.json', 'utf8'));
+  const genuine = JSON.parse(await readFile('tests/e2e/fixtures/genuine-sacrifice.json', 'utf8'));
+  fixture.state.players[0].hand = genuine.state.players[0].hand;
+  for (const id of fixture.state.players[0].hand) fixture.state.objects[String(id)] = genuine.state.objects[String(id)];
+  await page.route('**/e2e-scenarios/obligatory-decision.json', r => r.fulfill({json: fixture}));
+  await page.goto('/?e2e-scenario=obligatory-decision');
+  await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'KeepExactPermanentsChoice', {timeout: 30000});
+  const summary = page.locator('[data-board-choice] details summary');
+  // Focus, as a keyboard or assistive-technology user does; it becomes visible.
+  await summary.focus();
+  await expect(summary).toBeVisible();
+  await page.keyboard.press('Enter');
+  const candidate = page.locator('[data-board-choice-object="1"]');
+  await expect(candidate).toBeVisible();
+  await candidate.click();
+  await expect(candidate).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('section.battlefield [data-card-id="1"]').first()).toHaveAttribute('aria-pressed', 'true');
+  await summary.click();
+  await expect(page.locator('[data-board-choice] details')).not.toHaveAttribute('open', '');
+  const confirm = page.locator('[data-board-choice] button.primary');
+  const hand = page.locator('.bottom-hand-dock [data-card-id]').first();
+  const a = await confirm.boundingBox(), b = await hand.boundingBox();
+  expect(a && b).toBeTruthy();
+  expect(a!.y + a!.height).toBeLessThanOrEqual(b!.y);
+});

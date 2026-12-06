@@ -10,6 +10,24 @@ test.describe('volver a la mesa durante decisiones', () => {
         await page.route('**/api.scryfall.com/**', route => route.abort());
         await page.goto(`/?e2e-scenario=${scenario}`);
         await expect(page.locator('.app')).toHaveAttribute('data-waiting', scenario === 'optional-decision' ? 'OptionalEffectChoice' : 'KeepExactPermanentsChoice', { timeout: 30000 });
+        if (scenario === 'obligatory-decision') {
+          // Phase presents this choice directly on the field; there is no
+          // obscuring modal to peek through. Verify the real candidates can be
+          // reached and toggled without dispatching until confirmation.
+          await expect(page.locator('[data-peek-toggle]')).toHaveCount(0);
+          const cards = page.locator('section.battlefield [data-card-id][data-targetable="true"]');
+          await expect(cards).toHaveCount(3);
+          const card = cards.first();
+          await expect(card).toBeVisible();
+          const before = await page.locator('.app').getAttribute('data-actions-applied');
+          await card.tap();
+          await expect(card).toHaveAttribute('aria-pressed', 'true');
+          await card.tap();
+          await expect(card).toHaveAttribute('aria-pressed', 'false');
+          expect(await page.locator('.app').getAttribute('data-actions-applied')).toBe(before);
+          await expect(page.locator('[data-board-choice] button.primary')).toBeDisabled();
+          return;
+        }
         const toggle = page.locator('[data-peek-toggle]');
         const box = await toggle.boundingBox();
         expect(box).not.toBeNull();

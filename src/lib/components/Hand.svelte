@@ -17,7 +17,7 @@
   import { canSelectObject, objectSelectLabel } from '#lib/game/interaction.ts';
   import { sheetActions } from '#lib/game/handSheetActions.ts';
   import { handWingObjects } from '#lib/game/hand-wings.ts';
-  import { computeHandFanGeometry } from '#lib/ui/fan-geometry.ts';
+  import { computeHandFanGeometry, fanExceedsBottomInset } from '#lib/ui/fan-geometry.ts';
   import type { CardMeta, GameObject } from '#lib/engine/types.ts';
 
   let {
@@ -37,7 +37,8 @@
   let containerEl = $state<HTMLElement | undefined>();
   // Avoid rendering a desktop-width fan before ResizeObserver measures a phone.
   let containerWidth = $state(typeof window === 'undefined' ? 320 : window.innerWidth);
-  let viewportHeight = $state(860);
+  let viewportWidth = $state(typeof window === 'undefined' ? 320 : window.innerWidth);
+  let viewportHeight = $state(typeof window === 'undefined' ? 860 : window.innerHeight);
   let hoveredId = $state<number | null>(null);
 
   onMount(() => {
@@ -46,6 +47,7 @@
         const w = containerEl.getBoundingClientRect().width;
         if (w > 0) containerWidth = w;
       }
+      viewportWidth = window.innerWidth;
       viewportHeight = window.innerHeight;
     };
     sync();
@@ -70,14 +72,16 @@
   const layout = $derived(
     computeHandFanGeometry({
       count: objects.length,
-      containerWidth: Math.max(180, containerWidth - wingReservePx),
-      compactViewport,
+      containerWidth: Math.max(0, containerWidth - wingReservePx - 16),
+      viewportWidth,
+      viewportHeight,
       userScale: session.cardScale
     })
   );
   // In a packed fan the exposed strip can be only a few pixels wide. Keep
   // each card independently targetable rather than forcing precision taps.
-  const scrollHand = $derived(objects.length > 1 && (layout.stepPx < 44 || layout.cardWidth < 44));
+  const scrollHand = $derived(objects.length > 1 && (layout.stepPx < 44 || layout.cardWidth < 44 ||
+    (compactViewport && fanExceedsBottomInset(layout, 12))));
   const scrollCardWidth = $derived(Math.round((compactViewport ? 72 : 96) * Math.min(1.2, Math.max(0.8, session.cardScale))));
   const selectedChoices = $derived(s && session.selected !== null ? sheetActions(s, session.selected).choices.length : 0);
   // Reserve space inside the horizontal scroller for the selected card's

@@ -2,6 +2,12 @@
 
 **[Abrir la galería diferencial autónoma](differential-gallery.html)** · [Índice de revisión visual anterior](REVISION-VISUAL.md)
 
+## Mirror 2.1: avance parcial
+
+La composición de elección en campo ahora usa los candidatos y el borrador existentes; la respuesta ya representada no se duplica como «Otras acciones», pero se mantienen acciones adicionales publicadas por el motor. El HUD usa una placa más compacta y el cálculo del abanico adopta los solapamientos, ángulos y tamaños declarativos de Phase. **No es todavía la misma interfaz**: el acceso a zonas sigue siendo un disclosure propio, la mano conserva un scroller para evitar tarjetas inaccesibles y no reproduce el cajón móvil ni los wings integrados de Phase; permanecen diferencias importantes de posición, iluminación, fondos, controles y tipografía. No se afirma fidelidad visual por pasar pruebas funcionales.
+
+La prueba `scripts/phase-mirror/standard-priority.mjs` compara una única ventana recomendada del asiento 0 en Standard, sin paradas y sin Control total. Phase envía la interacción de pase enlazada ofrecida por su motor; Mesa envía `PassPriority`. Ambos recibos son aceptados; coinciden la proyección inicial del asiento 0 y la proyección filtrada del asiento 1 después del pase, bajo las restricciones detalladas en el manifiesto. Phase local conserva la perspectiva 0; Mesa cambia de asiento y exige relevo. Esto no demuestra paridad visual ni comportamiento Standard de todas las ventanas o del asiento 1. El caso anterior de sacrificio comparaba configuraciones de automatización distintas y se conserva como control negativo, no como divergencia Standard/Standard.
+
 ## Mirror 1.2–1.3: comparación y límites
 
 La galería abre directamente desde el archivo HTML, sin servidor ni servicios externos. Incluye pares originales a resolución completa, lado a lado, superposición y diferencia; identifica fixtures, momentos no disponibles y divergencias. La comparación de [lanzamiento y objetivo genuinos](mirror-1.2-live-cast/manifest.json) y la de [sacrificio genuino](mirror-1.3-field-7965f82/manifest.json) usan el motor real. Las imágenes de sacrificio recogen los commits limpios [3f26c30](mirror-1.3-field-3f26c30/manifest.json) y `7965f82`, y también el [anterior](mirror-1.3-sacrifice/manifest.json), antes de los cambios de giro, orientación y señalización. Los manifiestos conservan condiciones, límites y hashes. Las capturas no certifican paridad visual.
