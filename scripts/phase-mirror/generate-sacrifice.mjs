@@ -33,7 +33,8 @@ try {
       await adapter.initializeGame({ player, opponent, ai_decks: [], ai_difficulties: [] }, FORMAT_DEFAULTS.Limited, 2, undefined, 0);
       const control = { type: 'SetPriorityPassingMode', data: { mode: 'FullControl' } };
       await adapter.submitAction(control, 0);
-      const actionsTaken = [{ actor: 0, phase: 'Untap', waiting: 'MulliganDecision', action: control }];
+      await adapter.submitAction(control, 1);
+      const actionsTaken = [0, 1].map(actor => ({ actor, phase: 'Untap', waiting: 'MulliganDecision', action: control }));
       for (let i = 0; i < 140; i++) {
         const saved = JSON.parse(await adapter.exportPersistenceState());
         const state = saved.state, waiting = state.waiting_for;

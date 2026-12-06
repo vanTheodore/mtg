@@ -191,6 +191,7 @@ jobs:
           done
           cd mesa
           PHASE_CHECKOUT=../phase bun run phase:mirror
+          PHASE_CHECKOUT=../phase node scripts/phase-mirror/sacrifice.mjs
       - name: Upload observations including failures
         if: always()
         uses: actions/upload-artifact@v4
@@ -198,6 +199,7 @@ jobs:
           name: phase-mirror-initial-observations
           path: |
             mesa/test-results/phase-mirror/
+            mesa/test-results/phase-mirror-sacrifice-pair/
             ${{ runner.temp }}/phase-mirror-original.log
             ${{ runner.temp }}/phase-mirror-mesa.log
           if-no-files-found: warn

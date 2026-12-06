@@ -23,6 +23,17 @@
       }
     },
     {
+      "actor": 1,
+      "phase": "Untap",
+      "waiting": "MulliganDecision",
+      "action": {
+        "type": "SetPriorityPassingMode",
+        "data": {
+          "mode": "FullControl"
+        }
+      }
+    },
+    {
       "actor": 0,
       "phase": "Untap",
       "waiting": "MulliganDecision",
@@ -71,8 +82,8 @@
       "action": {
         "type": "PlayLand",
         "data": {
-          "object_id": 1,
-          "card_id": 1
+          "object_id": 6,
+          "card_id": 6
         }
       }
     },
@@ -83,8 +94,8 @@
       "action": {
         "type": "CastSpell",
         "data": {
-          "object_id": 13,
-          "card_id": 13,
+          "object_id": 5,
+          "card_id": 5,
           "targets": [],
           "payment_mode": {
             "type": "Auto"
@@ -227,8 +238,8 @@
       "action": {
         "type": "PlayLand",
         "data": {
-          "object_id": 42,
-          "card_id": 42
+          "object_id": 46,
+          "card_id": 46
         }
       }
     },
@@ -351,8 +362,8 @@
       "action": {
         "type": "PlayLand",
         "data": {
-          "object_id": 4,
-          "card_id": 4
+          "object_id": 10,
+          "card_id": 10
         }
       }
     },
@@ -363,8 +374,8 @@
       "action": {
         "type": "CastSpell",
         "data": {
-          "object_id": 15,
-          "card_id": 15,
+          "object_id": 13,
+          "card_id": 13,
           "targets": [],
           "payment_mode": {
             "type": "Auto"
@@ -519,8 +530,8 @@
       "action": {
         "type": "PlayLand",
         "data": {
-          "object_id": 51,
-          "card_id": 51
+          "object_id": 59,
+          "card_id": 59
         }
       }
     },
@@ -531,8 +542,8 @@
       "action": {
         "type": "CastSpell",
         "data": {
-          "object_id": 44,
-          "card_id": 44,
+          "object_id": 47,
+          "card_id": 47,
           "targets": [],
           "payment_mode": {
             "type": "Auto"

@@ -818,6 +818,13 @@
   /* The tools appear when a card receives focus on touch. They must be usable
      with a finger, not merely scaled-up versions of desktop hover icons. */
   @media (pointer: coarse) {
+    /* A tap focuses the card but does not necessarily match :focus-visible.
+       Touch-generated :hover is transient, so relying on it makes the tools
+       disappear between tapping the card and reaching its controls. */
+    .card-shell:has(.card:focus) .card-tools {
+      opacity: 1;
+      pointer-events: auto;
+    }
     .card-tools button { width: 44px; height: 44px; font-size: .9rem; }
   }
 </style>

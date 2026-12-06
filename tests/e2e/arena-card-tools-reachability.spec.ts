@@ -104,6 +104,11 @@ test.describe('móvil con puntero táctil', () => {
     await face.tap();
     const inspect = first.getByRole('button', { name: /^Ampliar / });
     await expect(inspect).toBeVisible();
+    // A finger cannot activate the tool during a transient synthetic :hover.
+    // Wait beyond both the lift and opacity transitions, then hit-test the
+    // settled control; otherwise this test passes or fails by animation timing.
+    await page.waitForTimeout(300);
+    await expect(inspect.locator('..')).toHaveCSS('opacity', '1');
     const box = await inspect.boundingBox();
     expect(box).not.toBeNull();
     expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
