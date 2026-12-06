@@ -1,0 +1,560 @@
+{
+  "phaseCommit": "4aafdda3b33db2d34685cfcd9cb644b54f57f8d2",
+  "provenance": {
+    "phaseCommit": "4aafdda3b33db2d34685cfcd9cb644b54f57f8d2",
+    "referenceRun": "47575566943",
+    "reused": true
+  },
+  "method": "Phase WasmAdapter.initializeGame Limited and accepted engine actions; no hand, object, waiting window or battlefield was edited",
+  "decks": {
+    "player": "24 Swamp + 16 Gutterbones",
+    "opponent": "24 Swamp + 16 Cruel Edict"
+  },
+  "actions": [
+    {
+      "actor": 0,
+      "phase": "Untap",
+      "waiting": "MulliganDecision",
+      "action": {
+        "type": "SetPriorityPassingMode",
+        "data": {
+          "mode": "FullControl"
+        }
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "Untap",
+      "waiting": "MulliganDecision",
+      "action": {
+        "type": "MulliganDecision",
+        "data": {
+          "choice": {
+            "type": "Keep"
+          }
+        }
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "Untap",
+      "waiting": "MulliganDecision",
+      "action": {
+        "type": "MulliganDecision",
+        "data": {
+          "choice": {
+            "type": "Keep"
+          }
+        }
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "Upkeep",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "Upkeep",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": {
+        "type": "PlayLand",
+        "data": {
+          "object_id": 1,
+          "card_id": 1
+        }
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": {
+        "type": "CastSpell",
+        "data": {
+          "object_id": 13,
+          "card_id": 13,
+          "targets": [],
+          "payment_mode": {
+            "type": "Auto"
+          }
+        }
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "BeginCombat",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "BeginCombat",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "EndCombat",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "EndCombat",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "PostCombatMain",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "PostCombatMain",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "End",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "End",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "Upkeep",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "Upkeep",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "Draw",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "Draw",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": {
+        "type": "PlayLand",
+        "data": {
+          "object_id": 42,
+          "card_id": 42
+        }
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "BeginCombat",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "BeginCombat",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "EndCombat",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "EndCombat",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "PostCombatMain",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "PostCombatMain",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "End",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "End",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "Upkeep",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "Upkeep",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "Draw",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "Draw",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": {
+        "type": "PlayLand",
+        "data": {
+          "object_id": 4,
+          "card_id": 4
+        }
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": {
+        "type": "CastSpell",
+        "data": {
+          "object_id": 15,
+          "card_id": 15,
+          "targets": [],
+          "payment_mode": {
+            "type": "Auto"
+          }
+        }
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "BeginCombat",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "BeginCombat",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "DeclareAttackers",
+      "waiting": "DeclareAttackers",
+      "action": {
+        "type": "DeclareAttackers",
+        "data": {
+          "attacks": [],
+          "bands": []
+        }
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "EndCombat",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "EndCombat",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "PostCombatMain",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "PostCombatMain",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "End",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "End",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "Upkeep",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "Upkeep",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "Draw",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "Draw",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": {
+        "type": "PlayLand",
+        "data": {
+          "object_id": 51,
+          "card_id": 51
+        }
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": {
+        "type": "CastSpell",
+        "data": {
+          "object_id": 44,
+          "card_id": 44,
+          "targets": [],
+          "payment_mode": {
+            "type": "Auto"
+          }
+        }
+      }
+    },
+    {
+      "actor": 1,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    },
+    {
+      "actor": 0,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": {
+        "type": "PassPriority"
+      }
+    }
+  ]
+}

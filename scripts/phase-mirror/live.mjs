@@ -93,7 +93,9 @@ try {
       await adapter.initialize();
       const deck = { main_deck: [...Array(25).fill('Mountain'), ...Array(15).fill('Lightning Bolt')] };
       await adapter.initializeGame({ player: deck, opponent: deck, ai_decks: [], ai_difficulties: [] }, FORMAT_DEFAULTS.Limited, 2, undefined, 0);
-      const setup = [];
+      const control = { type: 'SetPriorityPassingMode', data: { mode: 'FullControl' } };
+      await adapter.submitAction(control, 0);
+      const setup = [{ actor: 0, type: control.type, phase: 'Untap' }];
       for (let i = 0; i < 20; i++) {
         const saved = JSON.parse(await adapter.exportPersistenceState());
         const state = saved.state, w = state.waiting_for;
@@ -142,6 +144,7 @@ try {
       async function capture(label) {
         const p = await phaseObservation(phase), m = await mesaObservation(mesa);
         if (p.mode !== 'ai' || m.viewer !== 0) throw new Error('Mismatched seat or mode');
+        if ((p.state.priority_passing_modes?.['0'] ?? 'Standard') !== (m.state.priority_passing_modes?.['0'] ?? 'Standard')) throw new Error(`${label}: seat 0 priority mode differs`);
         const projectedP = observe(p), projectedM = observe(m);
         const diff = differences(projectedP, projectedM);
         if (diff.length) throw new Error(`${label}: unequal public observation: ${JSON.stringify(diff)}`);

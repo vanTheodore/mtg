@@ -43,3 +43,34 @@ test.describe('elecciones directas sobre el campo', () => {
     });
   }
 });
+
+test('una elección genuina de sacrificio responde directamente una sola vez', async ({ page }) => {
+  const { readFile } = await import('node:fs/promises');
+  const fixture = JSON.parse(await readFile('tests/e2e/fixtures/genuine-sacrifice.json', 'utf8'));
+  expect(fixture.state.waiting_for.type).toBe('EffectZoneChoice');
+  expect(fixture.state.waiting_for.data.cards).toHaveLength(2);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => { localStorage.setItem('mesa:autoPass', 'off'); localStorage.setItem('mesa:handoffMode', 'turn'); });
+  await page.route('**/api.scryfall.com/**', r => r.abort());
+  await page.route('**/e2e-scenarios/genuine-sacrifice.json', r => r.fulfill({ json: fixture }));
+  await installEngineWorkerTrace(page);
+  await page.goto('/?e2e-scenario=genuine-sacrifice');
+  await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'EffectZoneChoice', { timeout: 30_000 });
+  const [id, other] = fixture.state.waiting_for.data.cards as number[];
+  const board = page.locator('section.battlefield[data-side="player"]');
+  const card = board.locator(`[data-card-id="${id}"]`);
+  await expect(card).toHaveAttribute('data-targetable', 'true');
+  await expect(board.locator(`[data-card-id="${other}"]`)).toHaveAttribute('data-targetable', 'true');
+  await expect(page.locator('[data-board-choice] button.primary')).toHaveCount(0);
+  await card.click();
+  await expect.poll(async () => (await readEngineWorkerTrace(page)).filter(e => e.kind === 'request' && e.op === ENGINE_ACTION_OP && (e.payload as { action?: { type?: string } })?.action?.type === 'SelectCards').length).toBe(1);
+  const trace = await readEngineWorkerTrace(page);
+  const sent = trace.filter((entry): entry is WorkerTraceRequest => entry.kind === 'request' && entry.op === ENGINE_ACTION_OP && (entry.payload as { action?: { type?: string } })?.action?.type === 'SelectCards');
+  expect((sent[0].payload as { actor: number; action: { data: unknown } }).actor).toBe(0);
+  expect((sent[0].payload as { action: { data: unknown } }).action.data).toEqual({ cards: [id] });
+  await expect.poll(async () => (await readEngineWorkerTrace(page)).some(entry => entry.kind === 'response' && entry.workerId === sent[0].workerId && entry.id === sent[0].id && (entry as WorkerTraceResponse).reply?.ok === true)).toBe(true);
+  await expect(page.locator('.app')).not.toHaveAttribute('data-waiting', 'EffectZoneChoice');
+  await expect(card).toHaveCount(0);
+  await expect(board.locator(`[data-card-id="${other}"]`)).toBeVisible();
+  await expect(page.locator('.player-bar[data-player-id="0"] [data-zone-pile="graveyard"]')).toHaveAttribute('data-count', '1');
+});
