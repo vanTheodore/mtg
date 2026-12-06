@@ -8,6 +8,7 @@
   import Hand from './Hand.svelte';
   import Battlefield from './Battlefield.svelte';
   import DecisionPanel from './DecisionPanel.svelte';
+  import BoardChoicePrompt from './BoardChoicePrompt.svelte';
   import StackPanel from './StackPanel.svelte';
   import InspectDialog from './InspectDialog.svelte';
   import Settings from './Settings.svelte';
@@ -562,7 +563,6 @@
               <span class="fan-count" aria-hidden="true">{rivalHand.length}</span>
             </div>
           {/if}
-          <PlayerPanel player={rival!} showHand />
           <div class="mobile-phase-track">
             <MobilePhaseChip
               phase={snapshot.state.phase ?? ''}
@@ -580,7 +580,9 @@
             owner={opponent}
             side="opponent"
             label={`Campo de batalla · Jugador ${opponent + 1}`}
-          />
+          >
+            {#snippet hud()}<PlayerPanel player={rival!} showHand />{/snippet}
+          </Battlefield>
         </div>
 
         <!-- Row 3: Subtle Phase Combat Horizon -->
@@ -603,23 +605,21 @@
             owner={viewer}
             side="player"
             label={`Tu campo de batalla · Jugador ${viewer + 1}`}
+          >
+            {#snippet hud()}<PlayerPanel player={player!} isViewer />{/snippet}
+          </Battlefield>
+        </div>
+
+        <details class="desktop-phase-track">
+          <summary>Fases</summary>
+          <PhaseStopBar
+            phase={snapshot.state.phase ?? ''}
+            turn={snapshot.state.turn_number ?? 0}
+            activePlayer={snapshot.state.active_player ?? 0}
           />
-        </div>
+        </details>
 
-        <!-- Row 5: Player Floating HUD + Phase Track -->
-        <div class="player-hud-row">
-          <PlayerPanel player={player!} isViewer />
-          <details class="desktop-phase-track">
-            <summary>Fases</summary>
-            <PhaseStopBar
-              phase={snapshot.state.phase ?? ''}
-              turn={snapshot.state.turn_number ?? 0}
-              activePlayer={snapshot.state.active_player ?? 0}
-            />
-          </details>
-        </div>
-
-        <!-- Row 6: Reserve slot for Player Hand Fan -->
+        <!-- Reserve slot for Player Hand Fan -->
         <div class="hand-reserve" aria-hidden="true"></div>
       </main>
 
@@ -627,7 +627,7 @@
       <div class="right-floating-dock" inert={needsHandoff} aria-hidden={needsHandoff}>
         <StackPanel />
         {#if showDecision && decisionMode === 'floating-rail'}
-          <DecisionPanel />
+          <DecisionPanel boardChoiceExternal={Boolean(session.boardChoice)} />
         {/if}
       </div>
 
@@ -641,6 +641,8 @@
           <DecisionPanel />
         </div>
       {/if}
+
+      {#if showDecision && session.boardChoice}<BoardChoicePrompt overlay />{/if}
 
       {#if !needsHandoff}
         <div class="bottom-hand-dock" class:card-selected={session.selected !== null}>
@@ -1057,7 +1059,7 @@
     width: 100dvw;
     height: 100dvh;
     display: grid;
-    grid-template-rows: auto minmax(0, 0.94fr) 2px minmax(0, 1.06fr) auto 94px;
+    grid-template-rows: auto minmax(0, 0.94fr) 2px minmax(0, 1.06fr) 94px;
     gap: 2px;
     padding: 4px 10px 0;
     overflow: hidden;
@@ -1070,7 +1072,6 @@
     gap: 2px;
     z-index: var(--z-hud, 24);
   }
-  .opponent-top-zone > :global(.seat-hud) { transform: translateY(100px); }
   .rival-hand {
     display: inline-flex;
     align-items: center;
@@ -1123,18 +1124,7 @@
   .lane:has(:global(.battlefield.allow-overflow)) { overflow: visible; }
   .combat-horizon { visibility: hidden; }
 
-  .player-hud-row {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 6px;
-    z-index: var(--z-hud, 24);
-    transform: translateY(calc(-1 * min(12vh, 110px)));
-    pointer-events: none;
-  }
-  .player-hud-row > :global(*) { pointer-events: auto; }
-  .desktop-phase-track { position: fixed; bottom: 8px; left: 8px; }
+  .desktop-phase-track { position: fixed; bottom: 8px; left: 8px; z-index: var(--z-hud, 24); }
   .desktop-phase-track summary { cursor: pointer; color: #e2e8f0; background: #0b1225; border-radius: 8px; padding: 8px; }
   .mobile-phase-track { display: none; }
 
@@ -1326,8 +1316,6 @@
     /* Reserve a separate row for the controls. Previously the fixed topbar
      * painted over the rival's life and zones on narrow phones. */
     .floating-topbar { gap: 4px; }
-    .opponent-top-zone > :global(.seat-hud) { transform: translateY(34px); }
-    .player-hud-row { transform: translateY(-20vh); }
     .seat.mode { display: none; }
     .corner-right { flex-wrap: nowrap; gap: 2px; }
     .auto-pass.chip { min-height: 44px; padding-inline: 4px; }
@@ -1342,8 +1330,8 @@
        belongs in the flex row, so both priority stops and zones remain tappable. */
     .mobile-phase-track :global(.phase-chip) { position: static; }
     .phase-tabletop {
-      grid-template-rows: auto minmax(0, 0.92fr) 1px minmax(0, 1.02fr) auto 78px;
-      padding: 72px 4px 0;
+      grid-template-rows: auto minmax(0, 0.92fr) 1px minmax(0, 1.02fr) 78px;
+      padding: 4px 4px 0;
     }
     .right-floating-dock {
       right: 6px;
@@ -1400,7 +1388,7 @@
       max-height: calc(100dvh - 60px);
     }
     .phase-tabletop {
-      grid-template-rows: auto minmax(0, 1fr) 1px minmax(0, 1fr) auto 64px;
+      grid-template-rows: auto minmax(0, 1fr) 1px minmax(0, 1fr) 64px;
     }
     .rival-hand { display: none; }
   }

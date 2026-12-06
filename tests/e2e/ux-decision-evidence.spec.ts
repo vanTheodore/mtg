@@ -318,7 +318,9 @@ async function executeFlow(page: Page, scenario: string): Promise<number> {
       : page.locator('section.battlefield [data-card-id][data-targetable="true"]');
     await click(choices.nth(0));
     await click(choices.nth(1));
-    await click(panel.locator('[data-keep-exact] button.primary'));
+    await click(VARIANT === 'baseline'
+      ? panel.locator('[data-keep-exact] button.primary')
+      : page.locator('[data-board-choice] button.primary'));
   } else if (scenario === 'target-cast' || scenario === 'manual-payment') {
     const card = page.locator('.hand-zone [data-card-id], .hand [data-card-id]').first();
     // La carta del abanico queda parcialmente solapada por la siguiente: el

@@ -3,6 +3,7 @@
   import { boardChoiceVerb } from '#lib/game/board-choice.ts';
   import { counterLabel, distinctTargetLabels, objectTarget } from '#lib/game/interaction.ts';
 
+  let { overlay = false }: { overlay?: boolean } = $props();
   const choice = $derived(session.boardChoice);
   const exact = $derived(session.keepExactPrompt);
   const power = $derived(session.keepPowerPrompt);
@@ -12,6 +13,7 @@
   const total = $derived(session.keepPowerTotal);
   const verb = $derived(choice ? boardChoiceVerb(choice.intent) : 'elegir');
   const selection = $derived(choice?.selection);
+  const source = $derived(choice?.sourceId == null ? undefined : session.snapshot?.state.objects[String(choice.sourceId)]?.name);
   const immediate = $derived(selection?.type === 'count' && selection.immediate);
   const heading = $derived.by(() => {
     if (!choice || !selection) return '';
@@ -37,16 +39,20 @@
 </script>
 
 {#if choice}
-  <div class="choice" data-board-choice={choice.kind} data-keep-exact={exact ? '' : undefined} data-keep-power={power ? '' : undefined}
+  <div class="choice" class:overlay data-board-choice={choice.kind} data-keep-exact={exact ? '' : undefined} data-keep-power={power ? '' : undefined}
     data-keep-exact-up-to={exact ? String(exact.minimumCount < exact.requiredCount) : undefined}>
-    <strong>{heading}</strong>
-    <span class="status" aria-live="polite">{#if immediate}Elige un permanente en el campo{:else}{status}{#if choice.intent === 'keep'} · el resto se sacrifica{/if}{/if}</span>
+    <div class="choice-banner">
+      <strong>{heading}</strong>
+      {#if source && overlay}<span class="source">{source}</span>{/if}
+      <span class="status" class:immediate-status={immediate} aria-live="polite">{#if immediate}Elige un permanente en el campo{:else}{status}{#if choice.intent === 'keep'} · el resto se sacrifica{/if}{/if}</span>
     {#if exact?.keeperCounter}
       <span class="status">Cada permanente conservado recibe {exact.keeperCounter.count} contador(es) de {counterLabel(exact.keeperCounter.type)}.</span>
     {/if}
     {#if (exact?.chooserScope === 'forAll' || power?.chooserScope === 'forAll')}
       <span class="status">Eliges para el Jugador {(exact?.targetPlayer ?? power?.targetPlayer ?? 0) + 1}.</span>
     {/if}
+    </div>
+    <div class="choice-actions">
     {#if !immediate}
       <button class="primary" type="button" disabled={session.busy || !ready} data-keep-exact-ready={exact ? ready : undefined} onclick={confirm}>
         {ready ? `Confirmar (${count})` : `Elige ${selection?.type === 'count' ? Math.max(0, selection.min - count) : 0} más`}
@@ -61,12 +67,29 @@
         {/each}
       </ul>
     </details>
+    </div>
   </div>
 {/if}
 
 <style>
-  .choice { display: grid; gap: 5px; }
+  .choice, .choice-banner, .choice-actions { display: grid; gap: 5px; }
   strong { font-size: .8rem; }
+  .overlay { position: fixed; inset: 0; z-index: var(--z-banner, 62); pointer-events: none; display: block; }
+  .overlay .choice-banner {
+    position: absolute; top: 4px; left: 50%; transform: translateX(-50%);
+    min-width: min(260px, calc(100vw - 100px)); max-width: calc(100vw - 100px);
+    padding: 6px 16px; text-align: center; border-radius: 8px;
+    background: rgb(17 24 39 / 90%); box-shadow: 0 0 0 1px rgb(255 255 255 / 10%), 0 8px 20px rgb(0 0 0 / 35%);
+  }
+  .overlay .choice-banner strong { font-size: 18px; line-height: 1.3; color: #22d3ee; }
+  .overlay .choice-banner .source { color: #facc15; font-size: 12px; }
+  .overlay .choice-banner .status { color: #cbd5e1; }
+  .overlay .choice-banner .immediate-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .overlay .choice-actions { position: absolute; right: 8px; bottom: 54px; width: min(180px, calc(100vw - 16px)); pointer-events: auto; }
+  .overlay .choice-actions details { color: var(--ink); background: rgb(17 24 39 / 94%); border-radius: 8px; padding: 0 8px; }
+  .overlay .choice-actions details[open] { max-height: min(50vh, 400px); overflow: auto; }
+  .overlay .primary { padding: 6px 12px; }
+
   .status { font-size: .72rem; color: var(--ink-muted); }
   .primary, summary, .candidate { min-height: 44px; font: inherit; cursor: pointer; }
   .primary { border: 1px solid #14b8a6; border-radius: 8px; background: #07534c; color: #fff; font-weight: 700; }

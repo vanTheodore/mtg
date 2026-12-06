@@ -119,7 +119,10 @@ test('la cara de la carta no se desborda ni tapa texto, a 320 y 1440', async ({ 
       const nameBox = name.getBoundingClientRect();
       return {
         zone: (card.closest('[data-zone="lands"], [data-zone="creatures"], [data-zone="support"]') as HTMLElement | null)?.dataset.zone ?? 'other',
-        height: Math.round(box.height),
+        // Compare layout heights, not transformed bounding boxes: Phase tilts
+        // tapped permanents, so their axis-aligned bounds are taller despite
+        // sharing the same underlying face size.
+        height: (card as HTMLElement).offsetHeight,
         overflows: face.scrollHeight - face.clientHeight,
         artHeight: Math.round(artBox.height),
         artText: art.textContent?.trim() ?? '',

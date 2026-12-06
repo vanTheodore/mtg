@@ -32,7 +32,7 @@ const mutants = [
   { id:'wrong-actor', module:'/src/lib/engine/client.ts', from:'\t\t\tactor,\n\t\t\taction,\n\t\t\texpected_revision:', to:'\t\t\tactor: action.type === "SelectCards" ? 1 : actor,\n\t\t\taction,\n\t\t\texpected_revision:', kind:'actor and acceptance' },
   { id:'missing-dispatch', module:'/src/lib/game/session.svelte.ts', from:'if (action && s) void this.dispatch(action, {', to:'if (false && action && s) void this.dispatch(action, {', kind:'gesture and missing transition' },
   { id:'missing-feedback', module:'/src/lib/components/BoardCard.svelte', from:'<span class="choice-badge ', to:'<span style="display:none" class="choice-badge ', kind:'visual feedback' },
-  { id:'displaced-lands', module:'/src/lib/components/Battlefield.svelte', style:true, from:'justify-content: space-between;', to:'justify-content: center;', kind:'geometry' }
+  { id:'displaced-lands', module:'/src/lib/components/Battlefield.svelte', style:true, from:'grid-column: 1; grid-row: 1;', to:'grid-column: 3; grid-row: 1;', kind:'geometry' }
 ];
 await mkdir(out, { recursive:true });
 const browser = await chromium.launch({ executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH, args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu'] });

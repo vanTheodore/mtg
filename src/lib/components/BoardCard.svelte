@@ -251,7 +251,8 @@
     box-shadow: 0 0 0 1px rgb(0 0 0 / 70%), 0 1px 4px rgb(0 0 0 / 75%);
     font-size: 9px; line-height: 1; font-weight: 900; text-transform: uppercase;
   }
-  .choice-badge[data-choice-badge='sacrifice'] { background: #ef4444; color: white; }
+  /* Preserve Phase's red sacrifice cue while meeting text contrast at 9px. */
+  .choice-badge[data-choice-badge='sacrifice'] { background: #c52b2b; color: white; }
   .choice-badge[data-choice-badge='untap'] { background: #22d3ee; color: #083344; }
   .host-wrap[data-choice-intent='sacrifice'] :global(.card.targetable) {
     box-shadow: 0 0 0 2px rgb(252 165 165 / 80%), 0 0 10px 3px rgb(248 113 113 / 35%);

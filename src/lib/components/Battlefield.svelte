@@ -12,7 +12,7 @@
    * continuously as Phase `4:3` `ArtCropCard` tiles with zero horizontal scroll
    * and zero overlap, nesting Auras/Equipment into their host's `AttachmentFan`.
    */
-  import { onMount } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import BoardCard from './BoardCard.svelte';
   import { session } from '#lib/game/session.svelte.ts';
   import { canSelectObject, combatRole } from '#lib/game/interaction.ts';
@@ -31,6 +31,7 @@
     label,
     side = 'player',
     focusId = null,
+    hud,
     onselect
   }: {
     objects: GameObject[];
@@ -39,10 +40,13 @@
     label: string;
     side?: 'player' | 'opponent';
     focusId?: number | null;
+    hud?: Snippet;
     onselect?: (id: number) => void;
   } = $props();
 
   let sectionEl = $state<HTMLElement | undefined>();
+  let hudEl = $state<HTMLElement | undefined>();
+  let hudW = $state(0);
   let boxW = $state(960);
   let boxH = $state(210);
   let viewportW = $state(1024);
@@ -54,12 +58,14 @@
       viewportW = window.innerWidth; viewportH = window.innerHeight;
       if (!sectionEl) return;
       const r = sectionEl.getBoundingClientRect();
+      if (hudEl) hudW = hudEl.getBoundingClientRect().width;
       if (r.width > 0) boxW = r.width;
       if (r.height > 0) boxH = r.height;
     };
     sync();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sync) : null;
     if (sectionEl) ro?.observe(sectionEl);
+    if (hudEl) ro?.observe(hudEl);
     window.addEventListener('resize', sync);
     return () => {
       ro?.disconnect();
@@ -190,8 +196,8 @@
     })
   );
 
-  const backSizing = $derived(
-    computeBattlefieldRowSizing({
+  const backSizing = $derived.by(() => {
+    const base = computeBattlefieldRowSizing({
       containerWidth: boxW,
       containerHeight: backBudgetH,
       itemCount: backItemCount,
@@ -204,8 +210,28 @@
       zoneScale: compactViewport ? 0.88 : 0.68,
       userScale: session.cardScale,
       compactViewport
-    })
-  );
+    });
+    if (!hud || hudW <= 0) return base;
+    // Fit sparse middle tracks around the measured HUD, including tapped-slot
+    // margins, attachments and group disclosures. If one row would create
+    // targets under 44px, keep the normal wrapping/scrolling path instead.
+    const trackWidth = Math.max(0, (boxW - 16 - hudW - 8) / 2);
+    let cap = base.tileWidth;
+    for (const groups of [landGroups, supportGroups]) {
+      if (!groups.length) continue;
+      const extraFor = (g: PermanentGroupItem) => (g.primary.tapped ? 10 + Math.ceil(base.tileHeight * .16) : 0)
+        + (attachmentsByHost.get(g.primary.id)?.length ?? 0) * base.attachmentPeekPx
+        + (g.collapsed || g.expandedGroupKey ? 48 : 0);
+      const extra = groups.reduce((sum, g) => sum + extraFor(g), 0);
+      const fit = (trackWidth - extra - Math.max(0, groups.length - 1) * base.gap) / groups.length;
+      // A multi-row group still has to fit its widest swept slot in its track.
+      const singleFit = trackWidth - Math.max(...groups.map(extraFor));
+      if (singleFit >= 44) cap = Math.min(cap, Math.floor(singleFit));
+      if (fit >= 44) cap = Math.min(cap, Math.floor(fit));
+    }
+    if (cap >= base.tileWidth) return base;
+    return { ...base, tileWidth: cap, tileHeight: Math.round(cap / (base.tileWidth / base.tileHeight)) };
+  });
 
   function metaFor(obj: GameObject): CardMeta | undefined {
     return metas[obj.printed_ref?.oracle_id ?? ''] ?? metas[obj.name.toLowerCase()];
@@ -277,9 +303,10 @@
   {/snippet}
 
   {#snippet backRow()}
-    {#if landGroups.length > 0 || supportGroups.length > 0}
+    {#if landGroups.length > 0 || supportGroups.length > 0 || hud}
       <div
         class="back-lanes"
+        class:with-hud={Boolean(hud)}
         data-zone="middle"
         style:--tile-w={`${backSizing.tileWidth}px`}
         style:--tile-h={`${backSizing.tileHeight}px`}
@@ -295,6 +322,7 @@
             {@render renderGroupList(supportGroups, backSizing.attachmentPeekPx)}
           </div>
         {/if}
+        {#if hud}<div class="hud-band" bind:this={hudEl}>{@render hud()}</div>{/if}
       </div>
     {:else}
       <div class="back-lanes is-empty" data-zone="middle" aria-hidden="true"></div>
@@ -364,6 +392,19 @@
   }
   .back-cluster[data-zone='lands'] { justify-content: flex-start; }
   .back-cluster[data-zone='support'] { justify-content: flex-end; margin-left: auto; }
+
+  /* Phase anchors the seat HUD to the middle row of each PlayerArea, rather
+     than translating an unrelated screen row by a viewport percentage. Give
+     that anchor its own centre track so it cannot paint over permanents. */
+  .back-lanes.with-hud {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    column-gap: 4px;
+  }
+  .with-hud .back-cluster { max-width: 100%; }
+  .with-hud .back-cluster[data-zone='lands'] { grid-column: 1; grid-row: 1; }
+  .with-hud .back-cluster[data-zone='support'] { grid-column: 3; grid-row: 1; }
+  .hud-band { grid-column: 2; grid-row: 1; justify-self: center; z-index: var(--z-hud, 24); }
 
   .group-cell {
     position: relative;

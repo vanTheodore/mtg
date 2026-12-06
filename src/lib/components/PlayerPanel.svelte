@@ -289,7 +289,9 @@
   .seat-hud:not(.is-viewer) .seat-tag { color: #fb7185; }
   .life-value { color: #00e397; font-size: 1.16rem; font-weight: 900; }
   button.life.targetable { min-height: 44px; min-width: 44px; border-radius: 6px; }
-  .seat-zones { position: absolute; left: calc(100% + 5px); top: 50%; transform: translateY(-50%); z-index: 40; }
+  /* The disclosure participates in the HUD's measured width. An absolutely
+     positioned button escaped the middle-row track and could cover support. */
+  .seat-zones { position: relative; z-index: 40; }
   .seat-zones summary { list-style: none; width: 36px; height: 44px; display: grid; place-items: center;
     color: #cbd5e1; background: rgb(2 6 23 / 90%); border: 1px solid #475569; border-radius: 8px; cursor: pointer; }
   .seat-zones summary::-webkit-details-marker { display: none; }

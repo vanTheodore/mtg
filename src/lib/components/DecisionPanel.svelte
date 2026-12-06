@@ -92,6 +92,7 @@
   import DecisionTiers from './DecisionTiers.svelte';
   import { surfaceModeForWaiting } from '#lib/game/waiting-for-registry.ts';
 
+  let { boardChoiceExternal = false }: { boardChoiceExternal?: boolean } = $props();
   const s = $derived(session.snapshot);
 
   /**
@@ -405,7 +406,7 @@
     {:else if copyChosen && copyChosen.player === s.viewer}
       <CopyChosenPrompt />
     {:else if session.boardChoice}
-      <BoardChoicePrompt />
+      {#if !boardChoiceExternal}<BoardChoicePrompt />{/if}
       {#if projection}
         <details class="board-choice-extra"><summary>Otras acciones</summary><DecisionTiers {projection} disabled={session.busy} onplay={play} /></details>
       {/if}
