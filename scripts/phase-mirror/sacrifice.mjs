@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { observe, differences } from './compare.mjs';
+import { compareObservedDecision } from './experience.mjs';
 
 const phaseDir = resolve(process.env.PHASE_CHECKOUT ?? '../phase');
 const phaseUrl = process.env.PHASE_ORIGINAL_URL ?? 'http://127.0.0.1:4173';
@@ -49,7 +50,15 @@ const mesaObserve = page => page.evaluate(async () => {
   return JSON.parse(JSON.stringify({ state: s.state, viewer: s.viewer, legalActions: s.legal.actions, byObject: s.legal.by_object }));
 });
 const trace = page => page.addInitScript(() => {
-  window.__mirrorWire = []; const Native = window.Worker; let worker = 0;
+  window.__mirrorWire = [];
+  window.__mirrorGestures = [];
+  document.addEventListener('click', event => {
+    if (!event.isTrusted || !(event.target instanceof Element)) return;
+    const card = event.target.closest('[data-permanent-card], [data-card-id]');
+    const raw = card?.getAttribute('data-permanent-card') ?? card?.getAttribute('data-card-id');
+    if (raw !== null && raw !== undefined && /^\d+$/.test(raw)) window.__mirrorGestures.push({kind:'select-object', objectId:Number(raw)});
+  }, true);
+  const Native = window.Worker; let worker = 0;
   window.Worker = class extends Native {
     constructor(url, options) {
       super(url, options); this.ident = ++worker; this.pending = new Map();
@@ -117,6 +126,8 @@ try {
         row.beforeImages = [`${prefix}-before-phase.png`, `${prefix}-before-mesa.png`];
       }
       const id = fixture.state.waiting_for.data.cards[0];
+      await phase.evaluate(() => { window.__mirrorGestures = []; });
+      await mesa.evaluate(() => { window.__mirrorGestures = []; });
       await phase.locator(`[data-permanent-card="${id}"]`).click({ position: { x: 8, y: 60 } });
       await mesa.locator(`section.battlefield[data-side="player"] [data-card-id="${id}"]`).click();
       await phase.waitForFunction(() => window.__mirrorWire.some(e => e.action.type === 'SelectCards' && e.accepted === true), null, { timeout: 30000 });
@@ -128,7 +139,8 @@ try {
       }, null, { timeout: 30000 });
       const wireP = await phase.evaluate(() => window.__mirrorWire), wireM = await mesa.evaluate(() => window.__mirrorWire);
       const chosenP = wireP.filter(e => e.action.type === 'SelectCards'), chosenM = wireM.filter(e => e.action.type === 'SelectCards');
-      if (chosenP.length !== 1 || chosenM.length !== 1 || !chosenP[0].accepted || !chosenM[0].accepted || chosenP[0].actor !== 0 || chosenM[0].actor !== 0 || differences(chosenP[0].action, chosenM[0].action).length || chosenP[0].action.data.cards[0] !== id) throw new Error('Different or unaccepted selection');
+      if (chosenP.length !== 1 || chosenM.length !== 1 || !chosenP[0].accepted || !chosenM[0].accepted || chosenP[0].actor !== 0 || chosenM[0].actor !== 0 ||
+          differences(chosenP[0].action.data.cards, [id]).length || differences(chosenM[0].action.data.cards, [id]).length) throw new Error('Different or unaccepted selection');
       row.selection = { objectId: id, action: chosenP[0].action, actor: 0, phaseAccepted: true, mesaAccepted: true };
       const phaseAfter = await phaseObserve(phase, 0);
       row.phasePriorityAfterChoice = phaseAfter.state.priority_player;
@@ -142,9 +154,17 @@ try {
         if (row.mesaAutomaticPasses || m.viewer !== 1 || m.state.priority_player !== 1) throw new Error('Seat 1 did not retain priority in Full Control');
         const seat1 = await phaseObserve(phase, 1);
         if (seat1.state.priority_passing_modes?.['1'] !== 'FullControl' || m.state.priority_passing_modes?.['1'] !== 'FullControl') throw new Error('Seat-1 priority preferences differ');
-        const p1 = observe(seat1);
-        row.seat1ProjectionDiff = differences(p1, observe(m));
+        const p1 = observe(seat1), m1 = observe(m);
+        row.seat1ProjectionDiff = differences(p1, m1);
         if (row.seat1ProjectionDiff.length) throw new Error('Seat-1 read-only projections differ');
+        const pGestures = await phase.evaluate(() => window.__mirrorGestures);
+        const mGestures = await mesa.evaluate(() => window.__mirrorGestures);
+        if (differences(pGestures, [{kind:'select-object',objectId:id}]).length || differences(mGestures, [{kind:'select-object',objectId:id}]).length) throw new Error('Expected one trusted gesture per client');
+        row.experience = { phaseGestures:pGestures.length, mesaGestures:mGestures.length,
+          differences:compareObservedDecision(
+            {actor:chosenP[0].actor,gestures:pGestures,selected:chosenP[0].action.data.cards,accepted:chosenP[0].accepted,priority:row.phasePriorityAfterChoice,position:p1},
+            {actor:chosenM[0].actor,gestures:mGestures,selected:chosenM[0].action.data.cards,accepted:chosenM[0].accepted,priority:row.mesaPriorityAfterChoice,position:m1}) };
+        if (row.experience.differences.length) throw new Error('Observable decision differs');
         row.status = 'action-and-seat1-projection-match';
       } else {
         if (row.mesaAutomaticPasses !== 1 || m.state.priority_player !== 0) throw new Error('Expected seat-1 Standard auto-pass not observed');

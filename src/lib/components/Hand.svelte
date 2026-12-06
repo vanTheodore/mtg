@@ -17,6 +17,7 @@
   import { canSelectObject, objectSelectLabel } from '#lib/game/interaction.ts';
   import { sheetActions } from '#lib/game/handSheetActions.ts';
   import { handWingObjects } from '#lib/game/hand-wings.ts';
+  import { composeHandFan } from '#lib/game/hand-fan.ts';
   import { computeHandFanGeometry, fanExceedsBottomInset } from '#lib/ui/fan-geometry.ts';
   import type { CardMeta, GameObject } from '#lib/engine/types.ts';
 
@@ -68,11 +69,12 @@
     return s ? handWingObjects(s, new Set(objects.map((object) => object.id))) : [];
   });
 
-  const wingReservePx = $derived(wingCards.length > 0 ? Math.min(200, wingCards.length * (compactViewport ? 62 : 84) + 18) : 0);
+  const fan = $derived(composeHandFan(objects, wingCards));
   const layout = $derived(
     computeHandFanGeometry({
-      count: objects.length,
-      containerWidth: Math.max(0, containerWidth - wingReservePx - 16),
+      count: fan.cards.length,
+      seamIndices: fan.seams,
+      containerWidth: Math.max(0, containerWidth - 16),
       viewportWidth,
       viewportHeight,
       userScale: session.cardScale
@@ -80,7 +82,7 @@
   );
   // In a packed fan the exposed strip can be only a few pixels wide. Keep
   // each card independently targetable rather than forcing precision taps.
-  const scrollHand = $derived(objects.length > 1 && (layout.stepPx < 44 || layout.cardWidth < 44 ||
+  const scrollHand = $derived(fan.cards.length > 1 && (layout.stepPx < 44 || layout.cardWidth < 44 ||
     (compactViewport && fanExceedsBottomInset(layout, 12))));
   const scrollCardWidth = $derived(Math.round((compactViewport ? 72 : 96) * Math.min(1.2, Math.max(0.8, session.cardScale))));
   const selectedChoices = $derived(s && session.selected !== null ? sheetActions(s, session.selected).choices.length : 0);
@@ -107,9 +109,8 @@
   <h2 class="sr-only">{title} ({objects.length})</h2>
 
   <div class="hand-stage">
-    {#if objects.length === 0}
-      <p class="empty-hand">Mano vacía</p>
-    {:else}
+    {#if objects.length === 0}<p class="empty-hand">Mano vacía</p>{/if}
+    {#if fan.cards.length > 0}
       <div
         class="hand-scroll"
         class:fan={!scrollHand}
@@ -118,7 +119,7 @@
         style:height={`${scrollHand ? Math.round(scrollCardWidth * 7 / 5) + scrollTrayReserve : layout.cardHeight + (compactViewport ? 10 : 18)}px`}
         style:--card-w={`${scrollHand ? scrollCardWidth : layout.cardWidth}px`}
       >
-        {#each objects as obj, i (obj.id)}
+        {#each fan.cards as obj, i (obj.id)}
           {@const pose = layout.poses[i]}
           {@const isSelected = session.selected === obj.id || session.choosing.includes(obj.id)}
           {@const isLifted = hoveredId === obj.id || isSelected || focusId === obj.id}
@@ -126,7 +127,10 @@
           <div
             class="hand-card"
             class:lifted={isLifted}
-            role="presentation"
+            class:wing-card={obj.zone === 'Exile' || obj.zone === 'Graveyard'}
+            data-fan-zone={obj.zone === 'Exile' ? 'exile' : obj.zone === 'Graveyard' ? 'graveyard' : 'hand'}
+            role={obj.zone === 'Exile' || obj.zone === 'Graveyard' ? 'group' : 'presentation'}
+            aria-label={obj.zone === 'Exile' ? 'Carta jugable desde exilio' : obj.zone === 'Graveyard' ? 'Carta jugable desde cementerio' : undefined}
             style:left={scrollHand ? undefined : `${(layout.totalWidth - layout.cardWidth) / 2 + (pose?.xPx ?? 0)}px`}
             style:--fan-y={`${pose?.yArcPx ?? 0}px`}
             style:--fan-rot={`${pose?.angleDeg ?? 0}deg`}
@@ -134,6 +138,9 @@
             onpointerenter={() => { hoveredId = obj.id; }}
             onpointerleave={() => { if (hoveredId === obj.id) hoveredId = null; }}
           >
+            {#if obj.zone === 'Exile' || obj.zone === 'Graveyard'}
+              <span class="wing-tag" aria-hidden="true">{obj.zone === 'Exile' ? 'Exilio' : 'Cem.'}</span>
+            {/if}
             {#if acts && acts.choices.length > 0 && !onselect}
               <div class="quick-cast-tray" role="group" aria-label={`Acciones rápidas de ${obj.name}`}>
                 {#each acts.choices as choice, ci (ci)}
@@ -167,25 +174,6 @@
       </div>
     {/if}
 
-    {#if wingCards.length > 0}
-      <div class="playable-wing" role="group" aria-label="Jugables desde exilio o cementerio">
-        {#each wingCards as wObj (wObj.id)}
-          {@const wSelected = session.selected === wObj.id}
-          <div class="wing-card" style:--card-w={`${Math.round(layout.cardWidth * 0.84)}px`}>
-            <span class="wing-tag">{wObj.zone === 'Exile' ? 'Exilio' : 'Cem.'}</span>
-            <CardView
-              object={wObj}
-              meta={metaFor(wObj)}
-              variant="full"
-              playable
-              selected={wSelected}
-              onselect={(id) => (onselect ? onselect(id) : session.selectObject(id))}
-              oninspect={(id) => { session.inspect = id; }}
-            />
-          </div>
-        {/each}
-      </div>
-    {/if}
   </div>
 </section>
 
@@ -310,19 +298,6 @@
     background: linear-gradient(180deg, #0891b2, #0e7490);
   }
 
-  .playable-wing {
-    display: inline-flex;
-    align-items: flex-end;
-    gap: 6px;
-    padding: 4px 6px 2px;
-    border-radius: 10px 10px 4px 4px;
-    background: rgb(15 23 42 / 76%);
-    border: 1px dashed rgb(167 139 250 / 48%);
-    pointer-events: auto;
-  }
-  .wing-card {
-    position: relative;
-  }
   .wing-tag {
     position: absolute;
     top: -8px;

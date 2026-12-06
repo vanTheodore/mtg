@@ -1,6 +1,6 @@
 # Laboratorio de experiencia: avance y límites
 
-**[Abrir la galería diferencial autónoma](differential-gallery.html)** · [Índice de revisión visual anterior](REVISION-VISUAL.md)
+**[Abrir la galería diferencial autónoma](differential-gallery.html)** · [Índice de revisión visual anterior](REVISION-VISUAL.md) · [Arquitectura y matriz por subsistema](../../PHASE-MIRROR-ARQUITECTURA.md)
 
 ## Mirror 2.1: avance parcial
 

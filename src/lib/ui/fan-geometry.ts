@@ -2,9 +2,9 @@
  * Phase's wide hand geometry, from client/src/components/card/fanGeometry.ts,
  * hand/handFanPresentation.ts and index.css at the pinned upstream commit
  * (MIT OR Apache-2.0). This is presentation only: the engine owns card identity
- * and legal actions. The Svelte hand still has an independent accessible
- * scrolling fallback and separate wings; neither is claimed to match Phase's
- * mobile drawer or combined-wing fan yet.
+ * and legal actions. The Svelte hand now composes wings in the same row, but
+ * still has an independent accessible scrolling fallback instead of Phase's
+ * mobile drawer; visual and interaction parity remain unverified.
  */
 export interface HandCardPose { index: number; xPx: number; yArcPx: number; angleDeg: number }
 export interface HandFanLayout { cardWidth: number; cardHeight: number; totalWidth: number; stepPx: number; poses: HandCardPose[] }
@@ -38,20 +38,28 @@ export function phaseHandCardBase(viewportWidth: number, viewportHeight: number)
 
 export function computeHandFanGeometry(input: {
   count: number; containerWidth: number; viewportWidth?: number; viewportHeight?: number;
-  compactViewport?: boolean; userScale?: number;
+  /** First index in a new non-empty section. Phase removes the negative margin
+   * at these boundaries (exile → hand, hand → graveyard, companion). */
+  seamIndices?: readonly number[]; userScale?: number;
 }): HandFanLayout {
   const count = Math.max(0, Math.trunc(input.count));
   const viewportWidth = input.viewportWidth ?? input.containerWidth;
   const viewportHeight = input.viewportHeight ?? 900;
   const scale = input.userScale ?? 1;
   const spread = phaseWideSpread(count);
-  // Phase serializes the width-cap percentage to two decimals before CSS.
+  const overlap = phaseWideOverlap(count);
+  const seams = [...new Set(input.seamIndices ?? [])].filter(index => Number.isInteger(index) && index > 0 && index < count).sort((a, b) => a - b);
+  // Phase's width cap uses the whole row's spreadFactor. The rendered flex row
+  // additionally removes overlap at section boundaries. Account for those real
+  // seams when fitting the measured Svelte container, not by reserving a
+  // separate estimated width for wings.
+  const occupiedSpread = spread - overlap * seams.length;
   const capVw = Number((92 / spread).toFixed(2));
   const cardWidth = Math.min(phaseHandCardBase(viewportWidth, viewportHeight) * scale,
-    viewportWidth * capVw / 100, Math.max(0, input.containerWidth) / spread);
+    viewportWidth * capVw / 100, Math.max(0, input.containerWidth) / occupiedSpread);
   const cardHeight = cardWidth * 1.4;
-  const stepPx = cardWidth * (1 + phaseWideOverlap(count));
-  const totalWidth = count === 0 ? 0 : cardWidth * spread;
+  const stepPx = cardWidth * (1 + overlap);
+  const totalWidth = count === 0 ? 0 : cardWidth * occupiedSpread;
   const center = (count - 1) / 2;
   const shape = Math.max(2, count);
   const delta = Math.min(4, 24 / (shape - 1));
@@ -60,7 +68,9 @@ export function computeHandFanGeometry(input: {
   const edgeLift = center * center * coefficient;
   const poses = Array.from({length:count}, (_, index) => {
     const distance = index - center;
-    return { index, xPx: distance * stepPx, yArcPx: Math.min(distance * distance * coefficient, edgeLift) * verticalScale, angleDeg: distance * delta };
+    const offset = seams.filter(seam => seam <= index).length * -overlap * cardWidth;
+    const xPx = index * stepPx + offset - (totalWidth - cardWidth) / 2;
+    return { index, xPx, yArcPx: Math.min(distance * distance * coefficient, edgeLift) * verticalScale, angleDeg: distance * delta };
   });
   return {cardWidth, cardHeight, totalWidth, stepPx:count <= 1 ? cardWidth : stepPx, poses};
 }
