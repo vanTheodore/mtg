@@ -75,7 +75,20 @@ test('una elección genuina de sacrificio responde directamente una sola vez', a
   });
   expect(positions.landLeft).toBeLessThan(positions.fieldLeft + positions.fieldWidth / 3);
   await expect(card).toHaveAttribute('data-targetable', 'true');
-  await expect(board.locator(`[data-card-id="${other}"]`)).toHaveAttribute('data-targetable', 'true');
+  const otherCard = board.locator(`[data-card-id="${other}"]`);
+  await expect(otherCard).toHaveAttribute('data-targetable', 'true');
+  // The tapped slot's margins must be included in the single-row fit. Without
+  // them the two choices wrap, placing the second under the HUD on a phone.
+  const slots = await board.locator('[data-zone="creatures"] .permanent-slot').evaluateAll(elements => elements.map(element => {
+    const rect = element.getBoundingClientRect();
+    const face = element.querySelector<HTMLElement>('[data-card-id]')!;
+    const box = face.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return { y: rect.y, hit: hit === face || face.contains(hit) };
+  }));
+  expect(slots).toHaveLength(2);
+  expect(Math.abs(slots[0].y - slots[1].y)).toBeLessThan(2);
+  expect(slots.every(slot => slot.hit)).toBe(true);
   await expect(page.locator('[data-board-choice] button.primary')).toHaveCount(0);
   await card.click();
   await expect.poll(async () => (await readEngineWorkerTrace(page)).filter(e => e.kind === 'request' && e.op === ENGINE_ACTION_OP && (e.payload as { action?: { type?: string } })?.action?.type === 'SelectCards').length).toBe(1);

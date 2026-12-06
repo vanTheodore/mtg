@@ -181,7 +181,10 @@
   const frontSizing = $derived(
     phaseCreatureSizing({
       width: Math.max(1, boxW - 16), height: rowBudgetH,
-      slots: creatureGroups.length, attachmentWidth: creatureAttachmentTotal * 20,
+      // A tapped slot reserves 5px on each side for its rotated frame.
+      // Account for that space in sizing; otherwise a nominal single row
+      // wraps on mobile and can collide with the player HUD.
+      slots: creatureGroups.length, attachmentWidth: creatureAttachmentTotal * 20 + creatureGroups.filter(g => g.primary.tapped).length * 10,
       viewportWidth: viewportW, viewportHeight: viewportH, userScale: session.cardScale,
       preferSingleRow: Boolean(session.boardChoice)
     })
