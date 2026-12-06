@@ -3,6 +3,7 @@
   import { session } from '#lib/game/session.svelte.ts';
   import { actionsForObject } from '#lib/game/actions.ts';
   import { attackTargets, blockTargets, canSelectObject, combatRole, manaActions, objectSelectLabel } from '#lib/game/interaction.ts';
+  import { boardChoiceVerb } from '#lib/game/board-choice.ts';
   import { attachmentGlyph } from '#lib/ui/card-frame.ts';
   import type { CardMeta, GameObject } from '#lib/engine/types.ts';
 
@@ -85,7 +86,7 @@
             selected={session.selected === att.id || session.choosing.includes(att.id) || Boolean(boardChoice?.selected.includes(att.id))}
             chosenTarget={Boolean(boardChoice?.selected.includes(att.id))}
             targetable={canSelectObject(s, att.id) || Boolean(boardChoice?.eligible.includes(att.id))}
-            selectLabel={boardChoice?.eligible.includes(att.id) ? 'Elegir para conservar' : objectSelectLabel(s, att.id)}
+            selectLabel={boardChoice?.eligible.includes(att.id) ? `Elegir para ${boardChoiceVerb(boardChoice.intent)}` : objectSelectLabel(s, att.id)}
             onselect={(id) => (onselect ? onselect(id) : session.selectObject(id))}
             oninspect={(id) => { session.inspect = id; }}
           />
@@ -110,7 +111,7 @@
       {targetable}
       attackOptions={atkCount}
       blockOptions={blkCount}
-      selectLabel={choiceEligible ? 'Elegir para conservar' : objectSelectLabel(s, object.id)}
+      selectLabel={choiceEligible && boardChoice ? `Elegir para ${boardChoiceVerb(boardChoice.intent)}` : objectSelectLabel(s, object.id)}
       {highlight}
       onselect={(id) => (onselect ? onselect(id) : session.selectObject(id))}
       oninspect={(id) => { session.inspect = id; }}

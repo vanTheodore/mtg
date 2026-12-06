@@ -78,7 +78,7 @@
   const battlefieldObjects = $derived((snapshot?.state.battlefield ?? []).map((id) => objects[String(id)]).filter(Boolean) as GameObject[]);
   const needsHandoff = $derived(session.needsHandoff);
   const waitingKind = $derived(snapshot?.state.waiting_for.type);
-  const decisionMode = $derived(surfaceModeForWaiting(waitingKind));
+  const decisionMode = $derived(session.boardChoice ? 'floating-rail' : surfaceModeForWaiting(waitingKind));
   // The terminal result already has its own persistent banner and rematch
   // control. Do not present GameOver as another pending player decision.
   const showDecision = $derived(!needsHandoff && !(waitingKind === 'GameOver' && snapshot?.outcome));

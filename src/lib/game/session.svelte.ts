@@ -1,3 +1,4 @@
+import { boardChoiceView } from './board-choice.ts';
 import { tick } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { EngineClient, isSnapshot } from '#lib/engine/client.ts';
@@ -1134,7 +1135,7 @@ class GameSession {
     if (this.discardPrompt) { this.toggleChoice(id); return; }
     // A board choice is a single projection of the engine's candidate IDs.
     // It owns the gesture for the whole window, including non-candidates.
-    if (s.state.waiting_for.type === 'KeepExactPermanentsChoice' || s.state.waiting_for.type === 'KeepWithinTotalPowerChoice') {
+    if (this.boardChoice) {
       this.toggleBoardChoice(id);
       return;
     }
@@ -2148,7 +2149,7 @@ class GameSession {
   }
   toggleSelectFromList(id: ObjectId) {
     const prompt = this.selectFromListPrompt;
-    if (!prompt || !prompt.cards.includes(id)) return;
+    if (!prompt || prompt.player !== this.snapshot?.viewer || this.busy || !prompt.cards.includes(id)) return;
     if (this.selectFromList.includes(id)) {
       this.selectFromList = this.selectFromList.filter((value) => value !== id);
       return;
@@ -2160,11 +2161,13 @@ class GameSession {
   }
   confirmSelectFromList() {
     const prompt = this.selectFromListPrompt;
-    if (!prompt) return;
+    if (!prompt || prompt.player !== this.snapshot?.viewer || this.busy) return;
     const action = selectFromListAction(prompt, this.selectFromList);
     if (!action) return;
+    const s = this.snapshot!;
     this.selectFromList = [];
-    void this.dispatch(action);
+    void this.dispatch(action, { viewer: s.viewer, revision: s.revision,
+      window: s.state.waiting_for.type, game: this.gameGeneration });
   }
 
   /**
@@ -2507,19 +2510,24 @@ class GameSession {
    * count/power rules and draft remain authoritative in the existing session
    * methods; cards and the accessible fallback both use this same projection. */
   get boardChoice() {
-    const s = this.snapshot;
-    if (!s) return null;
-    const exact = this.keepExactPrompt;
-    if (exact && exact.player === s.viewer) return { kind: 'keep-exact' as const, eligible: exact.eligible, selected: this.keepExactPick };
-    const power = this.keepPowerPrompt;
-    if (power && power.player === s.viewer) return { kind: 'keep-power' as const, eligible: power.eligible, selected: this.keepPowerPick };
-    return null;
+    const view = boardChoiceView(this.snapshot);
+    if (!view) return null;
+    const selected = view.kind === 'keep-exact' ? this.keepExactPick
+      : view.kind === 'keep-power' ? this.keepPowerPick : this.selectFromList;
+    return { ...view, selected };
   }
   toggleBoardChoice(id: ObjectId) {
     const choice = this.boardChoice;
     if (!choice || this.busy || !choice.eligible.includes(id)) return;
     if (choice.kind === 'keep-exact') this.toggleKeepExact(id);
-    else this.toggleKeepPower(id);
+    else if (choice.kind === 'keep-power') this.toggleKeepPower(id);
+    else if (choice.selection.type === 'count' && choice.selection.immediate) {
+      const prompt = this.selectFromListPrompt;
+      const action = prompt && selectFromListAction(prompt, [id]);
+      const s = this.snapshot;
+      if (action && s) void this.dispatch(action, { viewer: s.viewer, revision: s.revision,
+        window: s.state.waiting_for.type, game: this.gameGeneration });
+    } else this.toggleSelectFromList(id);
   }
 
   /** CR 107.1c: keep a subset whose combined power fits the cap. */
@@ -3158,7 +3166,7 @@ class GameSession {
       // La identidad de la ventana anterior no autoriza nada en la nueva.
       this.damageConfirmedIdentity = null;
       this.damageDraftAnchor = null;
-      this.choosing = []; this.searched = []; this.dug = []; this.zonePick = [];
+      this.choosing = []; this.searched = []; this.dug = []; this.zonePick = []; this.selectFromList = [];
       this.optionalRemember = false; this.optionalSameCard = false; this.payEntry = null; this.revealPick = null; this.revealPicks = []; this.pairPick = null; this.untapSubsetPick = []; this.payCostPick = []; this.phyrexianPick = [];
       this.scryKeep = [];
       this.tapPick = [];

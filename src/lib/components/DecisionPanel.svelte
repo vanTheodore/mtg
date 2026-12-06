@@ -119,7 +119,7 @@
   });
   const waiting = $derived(s?.state.waiting_for);
   const kind = $derived(waiting?.type);
-  const surfaceMode = $derived(surfaceModeForWaiting(kind));
+  const surfaceMode = $derived(session.boardChoice ? 'floating-rail' : surfaceModeForWaiting(kind));
   let peeking = $state(false);
   $effect(() => {
     void s?.revision;
@@ -260,9 +260,7 @@
   // CR 707.2: an ordered pick — the first is copied, the second scales the copy.
   const copyChosen = $derived(session.copyChosenPrompt);
   // CR 107.1c: a keep window measured in combined power, not in count.
-  const keepPower = $derived(session.keepPowerPrompt);
   // CR 609.3: the exact number the engine resolved and capped.
-  const keepExact = $derived(session.keepExactPrompt);
   // CR 107.1c + CR 608.2d: counters leaving the source, with the engine's budget.
   const removeCounters = $derived(session.removeCountersPrompt);
   // CR 707.10c: the copy target walk, one slot at a time.
@@ -406,7 +404,7 @@
       <CategoryPrompt />
     {:else if copyChosen && copyChosen.player === s.viewer}
       <CopyChosenPrompt />
-    {:else if (keepPower && keepPower.player === s.viewer) || (keepExact && keepExact.player === s.viewer)}
+    {:else if session.boardChoice}
       <BoardChoicePrompt />
       {#if projection}
         <details class="board-choice-extra"><summary>Otras acciones</summary><DecisionTiers {projection} disabled={session.busy} onplay={play} /></details>
