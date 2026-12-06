@@ -59,6 +59,21 @@ test('una elección genuina de sacrificio responde directamente una sola vez', a
   const [id, other] = fixture.state.waiting_for.data.cards as number[];
   const board = page.locator('section.battlefield[data-side="player"]');
   const card = board.locator(`[data-card-id="${id}"]`);
+  // This genuine position has one tapped creature: its whole frame, not just
+  // its art, must show Phase's MTGA-style rotation even without card images.
+  const tappedId = (fixture.state.waiting_for.data.cards as number[]).find(candidate => fixture.state.objects[String(candidate)].tapped);
+  expect(tappedId).toBeDefined();
+  await expect.poll(() => board.locator(`[data-card-id="${tappedId}"]`).evaluate(element => {
+    const transform = getComputedStyle(element.closest('.host-wrap')!).transform;
+    const matrix = new DOMMatrix(transform);
+    return Math.round(Math.atan2(matrix.b, matrix.a) * 180 / Math.PI);
+  })).toBe(17);
+  const positions = await board.evaluate(field => {
+    const land = field.querySelector<HTMLElement>('[data-zone="lands"] [data-card-id]')!.getBoundingClientRect();
+    const bounds = field.getBoundingClientRect();
+    return { landLeft: land.left, fieldLeft: bounds.left, fieldWidth: bounds.width };
+  });
+  expect(positions.landLeft).toBeLessThan(positions.fieldLeft + positions.fieldWidth / 3);
   await expect(card).toHaveAttribute('data-targetable', 'true');
   await expect(board.locator(`[data-card-id="${other}"]`)).toHaveAttribute('data-targetable', 'true');
   await expect(page.locator('[data-board-choice] button.primary')).toHaveCount(0);

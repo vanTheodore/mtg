@@ -96,7 +96,8 @@
     </div>
   {/if}
 
-  <div class="host-wrap" class:attack-selected={isAttackDraft} class:tapped-tilt={Boolean(variant === 'tile' && object.tapped)}>
+  <div class="host-wrap" class:attack-selected={isAttackDraft} class:tapped-tilt={Boolean(variant === 'tile' && object.tapped)}
+    data-choice-intent={choiceEligible ? boardChoice?.intent : undefined} data-choice-selected={choiceSelected ? 'true' : undefined}>
     <CardView
       {object}
       {meta}
@@ -117,8 +118,11 @@
       oninspect={(id) => { session.inspect = id; }}
     />
 
-    {#if variant === 'tile' && object.tapped}
-      <span class="tap-badge" title="Girada" aria-hidden="true">↷</span>
+    {#if variant === 'tile' && object.tapped && !object.face_down}
+      <span class="tap-wash" title="Girada" aria-hidden="true"><span>↷</span></span>
+    {/if}
+    {#if variant === 'tile' && choiceEligible && boardChoice}
+      <span class="choice-badge" data-choice-badge={boardChoice.intent} aria-hidden="true">{choiceSelected ? '✓ ' : ''}{{ sacrifice: 'Sac', return: 'Return', exile: 'Exile', untap: 'Enderezar', keep: 'Mant.' }[boardChoice.intent]}</span>
     {/if}
     {#if role === 'attacker' && !isAttackDraft}
       <span class="combat-pill atk" aria-hidden="true">⚔</span>
@@ -156,12 +160,16 @@
   }
   @media (prefers-reduced-motion: reduce) { .host-wrap { transition: none; } }
   .host-wrap.tapped-tilt {
-    filter: brightness(0.82) saturate(0.82);
+    transform: rotate(17deg);
+    opacity: .85;
   }
+  .host-wrap.attack-selected.tapped-tilt { transform: translateY(-20px) rotate(17deg); }
   .permanent-slot.tile-mode:hover .host-wrap {
     z-index: 12;
     transform: translateY(-3px) scale(1.04);
-    filter: brightness(1);
+  }
+  .permanent-slot.tile-mode:hover .host-wrap.tapped-tilt {
+    transform: translateY(-3px) scale(1.04) rotate(17deg);
   }
 
   /* Phase GroupedPermanent stack depth */
@@ -230,21 +238,26 @@
     pointer-events: none;
   }
 
-  .tap-badge {
-    position: absolute;
-    top: 2px;
-    right: 3px;
-    z-index: 5;
-    width: 15px;
-    height: 15px;
-    border-radius: 999px;
-    background: rgb(9 13 22 / 86%);
-    border: 1px solid rgb(255 255 255 / 25%);
-    color: #cbd5e1;
-    font-size: 0.6rem;
-    display: grid;
-    place-items: center;
-    pointer-events: none;
+  .tap-wash {
+    position: absolute; inset: 0; z-index: 5; border-radius: 8px;
+    background: rgb(255 255 255 / 20%); pointer-events: none;
+    display: grid; place-items: center; color: rgb(255 255 255 / 90%);
+    text-shadow: 0 1px 4px #000; font-size: clamp(16px, calc(var(--tile-w, 108px) * .32), 40px);
+  }
+  .tap-wash span { transform: rotate(-17deg); }
+  .choice-badge {
+    position: absolute; top: 4px; right: 4px; z-index: 6; pointer-events: none;
+    border-radius: 4px; padding: 2px 5px; background: #38bdf8; color: #082f49;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 70%), 0 1px 4px rgb(0 0 0 / 75%);
+    font-size: 9px; line-height: 1; font-weight: 900; text-transform: uppercase;
+  }
+  .choice-badge[data-choice-badge='sacrifice'] { background: #ef4444; color: white; }
+  .choice-badge[data-choice-badge='untap'] { background: #22d3ee; color: #083344; }
+  .host-wrap[data-choice-intent='sacrifice'] :global(.card.targetable) {
+    box-shadow: 0 0 0 2px rgb(252 165 165 / 80%), 0 0 10px 3px rgb(248 113 113 / 35%);
+  }
+  .host-wrap[data-choice-intent='sacrifice'][data-choice-selected='true'] :global(.card.targetable) {
+    box-shadow: 0 0 0 2px #f87171, 0 0 14px 4px rgb(248 113 113 / 55%), inset 0 0 18px 5px rgb(248 113 113 / 30%);
   }
 
   .combat-pill {

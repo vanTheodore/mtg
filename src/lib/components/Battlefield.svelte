@@ -193,7 +193,12 @@
       containerHeight: backBudgetH,
       itemCount: backItemCount,
       attachmentCount: backAttachmentTotal,
-      zoneScale: 0.88,
+      // In Phase's default desktop layout the land/support art crop is much
+      // smaller than a creature (0.82 × the responsive base). The previous
+      // 0.88 × our 140px cap produced 138px-wide lands against Phase's ~110px.
+      // Retain the compact floor on phones until a separate responsive fit is
+      // available; shrinking both axes below touch size would hide identities.
+      zoneScale: compactViewport ? 0.88 : 0.68,
       userScale: session.cardScale,
       compactViewport
     })
@@ -342,18 +347,20 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: center;
+    justify-content: space-between;
+    width: 100%;
     gap: calc(var(--row-gap, 8px) * 2.2);
     min-height: 0;
   }
 
   .back-cluster {
-    /* A flex item's intrinsic width otherwise exceeds the narrow battlefield,
-     * centering cards beyond its clipped left edge where they cannot be hit. */
+    /* Phase defaults to lands on the left, support on the right, even when
+     * one of those zones is empty. Keep the clusters bounded on small screens. */
     min-width: 0;
-    max-width: 100%;
-    justify-content: center;
+    max-width: 48%;
   }
+  .back-cluster[data-zone='lands'] { justify-content: flex-start; }
+  .back-cluster[data-zone='support'] { justify-content: flex-end; margin-left: auto; }
 
   .group-cell {
     position: relative;

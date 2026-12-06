@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Phase Mirror · Galería diferencial</title>
+  <style>
+    :root{color-scheme:dark;font:16px/1.45 system-ui,sans-serif;background:#0c1320;color:#ebf2fb}
+    *{box-sizing:border-box} body{margin:0} header,main{max-width:1800px;margin:auto;padding:1.25rem}
+    header{border-bottom:1px solid #344154} h1{margin:0 0 .4rem;font-size:clamp(1.4rem,2.5vw,2.2rem)} p{margin:.5rem 0;color:#c9d4e4}
+    a{color:#80d9fb} .disclaimer{border-left:3px solid #f5bc58;padding:.7rem 1rem;background:#211c18}
+    .controls{display:flex;flex-wrap:wrap;gap:.8rem;align-items:end;background:#172233;padding:1rem;border-radius:.75rem}
+    label{display:grid;gap:.25rem;color:#c9d4e4;font-size:.85rem} select,button{font:inherit;color:#eef8ff;background:#202f43;border:1px solid #51657e;border-radius:.4rem;padding:.55rem;min-height:44px}
+    select{min-width:12rem} button{cursor:pointer} button[aria-pressed=true]{border-color:#67e8f9;background:#17506b}
+    .modes{display:flex;gap:.35rem;flex-wrap:wrap}.range{min-width:10rem;flex:1}.range input{width:100%;accent-color:#67e8f9}
+    .status{margin:1rem 0;padding:.8rem 1rem;background:#162235;border:1px solid #344154;border-radius:.6rem}
+    .status strong{color:#ffcd73}.status p{margin:.3rem 0}.image-links{display:flex;gap:1rem;flex-wrap:wrap;margin:.65rem 0}
+    .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;align-items:start}
+    figure{margin:0;min-width:0}figcaption{font-weight:700;margin-bottom:.45rem} img{display:block;width:100%;height:auto}
+    .stage{position:relative;isolation:isolate;background:#000;max-width:1440px;margin:auto;line-height:0}
+    .stage .upper{position:absolute;inset:0;width:100%;height:100%;opacity:var(--opacity,.5)}
+    .stage.diff .upper{mix-blend-mode:difference;opacity:1}
+    .frame{background:#070d17;border:1px solid #344154;overflow:hidden;border-radius:.4rem}
+    .mode-help{min-height:1.5rem} footer{color:#a8b6c8;margin:2rem 0}.hidden{display:none!important}
+    @media(max-width:700px){.pair{grid-template-columns:1fr}.controls label{flex:1}.modes{width:100%}select{min-width:0;width:100%}}
+  </style>
+</head>
+<body>
+<header>
+  <h1>Phase Mirror · Galería diferencial</h1>
+  <p>Capturas originales sin modificar · Phase a la izquierda / base · Svelte a la derecha / capa</p>
+  <p class="disclaimer"><strong>Progreso, no certificación.</strong> Una coincidencia funcional parcial no implica paridad visual. Algunas ventanas históricas fueron construidas artificialmente y el contenido de cartas puede usar fallbacks sin conexión. La diferencia de píxeles también refleja idioma, fuentes, fondo y capturas en momentos distintos; no es una puntuación de semejanza.</p>
+</header>
+<main>
+  <div class="controls" aria-label="Controles de comparación">
+    <label>Escenario<select id="case"></select></label>
+    <label>Resolución<select id="size"><option value="390x844">390 × 844 · móvil</option><option value="1440x900">1440 × 900 · escritorio</option></select></label>
+    <label>Momento<select id="frame"></select></label>
+    <div class="modes" role="group" aria-label="Modo de comparación">
+      <button type="button" data-mode="side" aria-pressed="true">Lado a lado</button>
+      <button type="button" data-mode="overlay" aria-pressed="false">Superposición</button>
+      <button type="button" data-mode="difference" aria-pressed="false">Diferencia</button>
+    </div>
+    <label class="range" id="opacity-label">Opacidad Svelte <output id="opacity-value">50 %</output><input id="opacity" type="range" min="0" max="100" value="50" step="1"></label>
+  </div>
+  <section class="status" aria-live="polite"><strong id="classification"></strong><p id="limitations"></p><p id="visual"></p><p id="mode-help" class="mode-help"></p><div class="image-links"><a id="phase-link" target="_blank" rel="noopener">Abrir Phase a resolución original</a><a id="mesa-link" target="_blank" rel="noopener">Abrir Svelte a resolución original</a><a id="manifest" target="_blank" rel="noopener">Manifiesto y procedencia</a></div></section>
+  <div id="side" class="pair">
+    <figure><figcaption>Phase original</figcaption><div class="frame"><img id="phase" alt="Captura original de Phase"></div></figure>
+    <figure><figcaption>Svelte</figcaption><div class="frame"><img id="mesa" alt="Captura original de Svelte"></div></figure>
+  </div>
+  <div id="comparison" class="hidden"><div id="stage" class="stage frame"><img id="under" alt="Phase, imagen base"><img id="over" class="upper" alt="Svelte, capa superpuesta"></div></div>
+  <footer>Se conservan los archivos PNG en su resolución nativa. Las imágenes se ajustan sólo para mostrarse en la página. Sin peticiones a servicios externos; los enlaces abren el original. Consulte también <a href="README.md">el índice de evidencia</a>.</footer>
+</main>
+<script>
+  // Paths point to original files, not re-encoded thumbnails. All data is
+  // embedded so the gallery works offline via file:// without fetch or canvas.
+  const cases = [
+    { id:'live', title:'Partida genuina · lanzar y elegir jugador', dir:'mirror-1.2-live-cast', manifest:'manifest.json', classification:'Funcional: acción y proyección pública coincidentes en los pasos capturados. Visual: divergencias abiertas.', limitations:'Partida Limited genuina, actor 0; estado clonado. No cubre resolución ni continuación aleatoria. Fondos no son exactamente la misma variante; arte remoto bloqueado.', visual:'Objetivos: rail inferior y pila lateral en Phase; panel lateral y pila compacta en Svelte. Gestos de lanzamiento diferentes.', frames:[['before-cast','Antes de lanzar'],['choose-target','Durante: elegir objetivo'],['after-target','Después: hechizo en pila']], path:(s,f,c)=>`${s}-${f}-${c}.png` },
+    { id:'sacrifice', title:'Partida genuina · sacrificio obligatorio', dir:'mirror-1.3-sacrifice', manifest:'manifest.json', classification:'Funcional: gesto y acción del asiento 0 coinciden; proyección posterior del asiento 1 coincide con Control total. Visual: pendiente.', limitations:'La captura es anterior a la elección. Tras ella los clientes muestran perspectivas distintas; la comparación posterior usa la observación filtrada de Phase, no capturas equiparables. El control Standard reproduce un pase automático adicional.', visual:'Diferencias de agrupación, densidad y tratamiento de permanentes. No se incluye un supuesto par visual posterior equivalente.', frames:[['before','Antes: elegir sacrificio']], path:(s,f,c)=>`${s}-equal-full-control-before-${c}.png` },
+    { id:'keep', title:'Conservar permanentes · selección', dir:'mirror-1.2-keep-progress', manifest:'manifest.json', classification:'Funcional parcial: selección, solicitud y consecuencia coinciden. Visual: agrupación distinta.', limitations:'Ventana fabricada por fixture; no demuestra que la situación surgió durante una partida.', visual:'Phase agrupa y solapa permanentes; Svelte los presenta separados.', frames:[['initial','Antes de seleccionar'],['selected','Durante: dos permanentes']], path:(s,f,c)=>`obligatory-decision-${s}-${c}${f==='selected'?'-selected':''}.png` },
+    { id:'attack', title:'Combate · declarar atacantes', dir:'mirror-1.1-progress', manifest:'manifest-combate.json', classification:'Funcional parcial: selección y estado inicial comparados. Visual: divergencias abiertas.', limitations:'Fixture de combate; no es una secuencia íntegra originada en una partida. No prueba bloqueo ni daño.', visual:'Examinar tamaño de cartas, agrupación, relación del campo con mano y controles de declaración.', frames:[['initial','Antes de seleccionar'],['selected','Durante: atacante seleccionado']], path:(s,f,c)=>`declare-attackers-${s}-${c}${f==='selected'?'-selected':''}.png` },
+    ...[
+      ['priority-empty','Prioridad · campo inicial','Sin interacción posterior en esta captura.'],
+      ['priority-long-stack','Prioridad · pila múltiple','La pila proviene de una fixture, no de una secuencia de lanzamiento.'],
+      ['combat-planeswalker','Combate · destinos de ataque','No se prueba la resolución del combate.'],
+      ['target-graveyard','Antes de lanzar hacia cementerio','Es prioridad inicial, no una ventana de selección de objetivos.'],
+      ['obligatory-decision','Decisión obligatoria · vista inicial','La ventana se construyó artificialmente.']
+    ].map(([id,title,limit])=>({id,title,dir:'mirror-1.1-progress',manifest:'manifest-ampliado.json',classification:'Sólo observación inicial; equivalencia visual y secuencia sin certificar.',limitations:`${limit} Arte remoto bloqueado.`,visual:'Revisar composición, escala, posición y jerarquía; los colores de píxel no son una métrica semántica.',frames:[['initial','Estado inicial']],path:(s,f,c)=>`${id}-${s}-${c}.png`}))
+  ];
+  const $=id=>document.getElementById(id), caseSelect=$('case'), size=$('size'), frame=$('frame');
+  for(const item of cases){const option=document.createElement('option');option.value=item.id;option.textContent=item.title;caseSelect.append(option)}
+  let mode='side';
+  function selected(){return cases.find(item=>item.id===caseSelect.value)}
+  function frames(){const item=selected();frame.replaceChildren();for(const [value,label] of item.frames){const option=document.createElement('option');option.value=value;option.textContent=label;frame.append(option)}render()}
+  function render(){const item=selected(), base=`${item.dir}/`, p=base+item.path(size.value,frame.value,'phase'), m=base+item.path(size.value,frame.value,'mesa');
+    $('phase').src=$('under').src=p;$('mesa').src=$('over').src=m;$('phase-link').href=p;$('mesa-link').href=m;$('manifest').href=base+item.manifest;
+    $('classification').textContent=item.classification;$('limitations').textContent=item.limitations;$('visual').textContent=item.visual;
+    $('side').classList.toggle('hidden',mode!=='side');$('comparison').classList.toggle('hidden',mode==='side');$('stage').classList.toggle('diff',mode==='difference');
+    $('opacity-label').classList.toggle('hidden',mode!=='overlay');$('stage').style.setProperty('--opacity',Number($('opacity').value)/100);$('opacity-value').textContent=`${$('opacity').value} %`;
+    $('mode-help').textContent=mode==='difference'?'Diferencia RGB mediante mezcla CSS: negro indica píxeles idénticos; no compensa desplazamientos, animaciones ni distintas fuentes.':mode==='overlay'?'Phase es la base; regule la opacidad de Svelte sobre ella.':'Seleccione un momento para recorrer la secuencia disponible.';
+    for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
+  }
+  caseSelect.addEventListener('change',frames);size.addEventListener('change',render);frame.addEventListener('change',render);$('opacity').addEventListener('input',render);
+  for(const b of document.querySelectorAll('[data-mode]'))b.addEventListener('click',()=>{mode=b.dataset.mode;render()});
+  frames();
+</script>
+</body>
+</html>

@@ -481,9 +481,6 @@
   .tile-art img.loaded {
     opacity: 1;
   }
-  .card.tapped .tile-art img {
-    transform: rotate(12deg) scale(1.1);
-  }
   .card.sick .tile-art img,
   .card.sick .tile-fallback {
     filter: saturate(0.75) brightness(0.9);
@@ -797,7 +794,9 @@
     pointer-events: none;
     transition: opacity 120ms ease;
   }
-  .card-shell:has(.card:focus-visible) .card-tools,
+  /* Pointer focus is not always :focus-visible. The control must remain
+     reachable after a tap and after programmatic focus following a mouse click. */
+  .card-shell:has(.card:focus) .card-tools,
   .card-tools:focus-within,
   .card-shell:hover .card-tools {
     opacity: 1;
@@ -818,13 +817,6 @@
   /* The tools appear when a card receives focus on touch. They must be usable
      with a finger, not merely scaled-up versions of desktop hover icons. */
   @media (pointer: coarse) {
-    /* A tap focuses the card but does not necessarily match :focus-visible.
-       Touch-generated :hover is transient, so relying on it makes the tools
-       disappear between tapping the card and reaching its controls. */
-    .card-shell:has(.card:focus) .card-tools {
-      opacity: 1;
-      pointer-events: auto;
-    }
     .card-tools button { width: 44px; height: 44px; font-size: .9rem; }
   }
 </style>
