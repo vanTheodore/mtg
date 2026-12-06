@@ -24,6 +24,14 @@ async function setup(page: Page, handCount: number) {
       '90002':[{type:'CastSpell',data:{object_id:90002,card_id:90002,targets:[]}}],
       '90003':[{type:'CastSpell',data:{object_id:90003,card_id:90003,targets:[]}}]}};
     session.snapshot = {...snapshot, state, legal} as typeof snapshot;
+    const client = session.client;
+    const action = client.action.bind(client);
+    (window as unknown as { wingActions: unknown[] }).wingActions = [];
+    client.action = async (...args: unknown[]) => {
+      const request = args[1] as {type?:string; data?:{object_id?:number}};
+      if (request?.data?.object_id === 90001) (window as unknown as {wingActions: unknown[]}).wingActions.push(request);
+      return action(...args);
+    };
   });
 }
 
@@ -42,7 +50,13 @@ for (const width of [390, 768, 1440]) {
     const exile = fan.locator('[data-card-id="90001"]');
     await exile.scrollIntoViewIfNeeded();
     await exile.click();
-    await expect(page.getByRole('group',{name:'Acciones rápidas de Exile wing'}).getByRole('button',{name:'Jugar tierra'})).toBeVisible();
+    const play = page.getByRole('group',{name:'Acciones rápidas de Exile wing'}).getByRole('button',{name:'Jugar tierra'});
+    await expect(play).toBeVisible();
+    await play.click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as {wingActions: unknown[]}).wingActions.length)).toBe(1);
+    expect(await page.evaluate(() => (window as unknown as {wingActions: unknown[]}).wingActions)).toEqual([
+      {type:'PlayLand',data:{object_id:90001,card_id:90001}}
+    ]);
   });
 }
 

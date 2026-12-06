@@ -9,7 +9,9 @@ test.describe('cabecera móvil sin ocultar al rival', () => {
       await page.goto('/?e2e-scenario=declare-blockers');
       await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'DeclareBlockers', { timeout: 30_000 });
       const topbar = page.locator('.floating-topbar');
-      const rival = page.locator('.opponent-top-zone section[aria-label^="Jugador"]');
+      // Phase places the HUD inside the opponent battlefield's middle row;
+      // keep testing the actual seat plate rather than the retired top zone.
+      const rival = page.locator('section.battlefield[data-side="opponent"] .seat-hud');
       await expect(rival).toBeVisible();
       const [headerBox, hudBox] = await Promise.all([topbar.boundingBox(), rival.boundingBox()]);
       expect(headerBox!.y + headerBox!.height).toBeLessThanOrEqual(hudBox!.y);
