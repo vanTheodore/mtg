@@ -6,6 +6,7 @@
   import CardActionMenu from './CardActionMenu.svelte';
   import AttackTargetPicker from './AttackTargetPicker.svelte';
   import Hand from './Hand.svelte';
+  import OpponentHand from './OpponentHand.svelte';
   import HandBadge from './HandBadge.svelte';
   import ZonePile from './ZonePile.svelte';
   import Battlefield from './Battlefield.svelte';
@@ -21,7 +22,6 @@
   import HoverPreview from './phase/HoverPreview.svelte';
   import { session } from '#lib/game/session.svelte.ts';
   import { attackTargets } from '#lib/game/interaction.ts';
-  import { isHidden } from '#lib/game/cards.ts';
   import { surfaceModeForWaiting } from '#lib/game/waiting-for-registry.ts';
   import { handleTabletopKeydown, PHASE_SHORTCUTS_LIST } from '#lib/ui/shortcuts.ts';
   import type { CardMeta, GameObject } from '#lib/engine/types.ts';
@@ -547,28 +547,7 @@
       >
         <!-- Row 1: Opponent Top Edge (Fanned Opponent Hand Backs + Floating Opponent HUD) -->
         <div class="opponent-top-zone">
-          {#if rivalHand.length && !needsHandoff}
-            <div
-              class="rival-hand"
-              role="group"
-              aria-label={`Mano del Jugador ${opponent + 1} (${rivalHand.length})`}
-            >
-              {#each rivalHand.slice(0, 14) as obj, i (obj.id)}
-                {@const revealed = !isHidden(obj) && Boolean(obj.name)}
-                <div
-                  class="mini-back"
-                  class:revealed
-                  style:--opp-rot={`${(i - (Math.min(rivalHand.length, 14) - 1) / 2) * 2.5}deg`}
-                  title={revealed ? obj.name : undefined}
-                >
-                  {#if revealed}
-                    <span class="mini-revealed-name">{obj.name}</span>
-                  {/if}
-                </div>
-              {/each}
-              <span class="fan-count" aria-hidden="true">{rivalHand.length}</span>
-            </div>
-          {/if}
+          {#if !needsHandoff}<OpponentHand objects={rivalHand} player={opponent} />{/if}
           <div class="opponent-piles">
             <ZonePile zone="exile" playerId={opponent} />
             <ZonePile zone="library" playerId={opponent} />
@@ -1079,7 +1058,9 @@
     grid-template-columns: 1fr;
     overflow: hidden;
   }
-  .phase-game-board { z-index: 30; display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; overflow: visible; }
+  /* Do not create a board-wide stacking context: the seat HUD must rise
+     above the hand while individual battlefield cards remain below it. */
+  .phase-game-board { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; overflow: visible; }
   /* The row is a stacking context: the lifted hand must sit above the board's
      otherwise transparent surface, or it intercepts all pointer hits. */
   .player-hand-row { position: relative; z-index: 31; min-width: 0; height: var(--game-player-row-height, min(18dvh, 150px)); align-self: end; overflow: visible; pointer-events: none; }
@@ -1107,49 +1088,6 @@
   @media (width < 64rem) and (orientation: portrait) { .player-piles { bottom:16rem; } }
   @media (width < 64rem) and (max-aspect-ratio: 10/11) { .player-piles { bottom:18.5rem; } }
   @media (width < 64rem) and (orientation: portrait) and (max-height:500px) { .player-piles { bottom:12.5rem; } }
-  .rival-hand {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    margin-top: -16px;
-    padding: 0 8px;
-  }
-  .mini-back {
-    width: 28px;
-    height: 38px;
-    margin-inline: -4px;
-    border-radius: 4px;
-    background: repeating-linear-gradient(135deg, #162032 0 4px, #0f172a 4px 8px);
-    border: 1px solid rgb(216 180 106 / 45%);
-    box-shadow: 0 3px 8px rgb(0 0 0 / 55%);
-    transform: rotate(var(--opp-rot, 0deg));
-    display: grid;
-    place-items: center;
-  }
-  .mini-back.revealed {
-    width: 44px;
-    background: #1e293b;
-    border-color: #38bdf8;
-    padding: 2px;
-  }
-  .mini-revealed-name {
-    font-size: 0.45rem;
-    line-height: 1.05;
-    text-align: center;
-    color: #f8fafc;
-    overflow: hidden;
-  }
-  .fan-count {
-    margin-left: 8px;
-    padding: 0 6px;
-    border-radius: 999px;
-    background: rgb(9 13 22 / 88%);
-    border: 1px solid rgb(255 255 255 / 20%);
-    color: #cbd5e1;
-    font-size: 0.62rem;
-    font-weight: 800;
-  }
-
   .lane { position: relative; flex: 1 1 0%; min-height: 0; min-width: 0; overflow: visible; }
 
   .lane:has(:global(.battlefield.allow-overflow)),
@@ -1371,7 +1309,6 @@
     .auto-pass.chip { min-height: 44px; padding-inline: 4px; }
     .help-btn { width: 44px; height: 44px; }
     .corner-right :global(.settings > button) { min-height: 44px; }
-    .rival-hand { margin-top: 0; }
     .desktop-phase-track { display: none; }
     .mobile-phase-track { display: block; position: fixed; left: 12px; bottom: 72px; z-index: 55; width: min(38vw, 160px); }
     .mobile-phase-track :global(.chip) { overflow: hidden; white-space: nowrap; }
@@ -1393,6 +1330,9 @@
   }
   .right-floating-dock:has(:global(.combat-rail)) { width: min(160px, calc(100vw - 12px)); }
     .right-floating-dock:has(:global(.combat-options[open])) { width: min(320px, calc(100vw - 12px)); }
+    /* The stack's own panel is 290px wide. Its scroll rail must not clip
+       the left half of inspection controls on touch-sized viewports. */
+    .right-floating-dock:has(:global(.stack[data-empty='false'])) { width: min(290px, calc(100vw - 12px)); }
   }
 
   @media (max-width: 640px) {
@@ -1439,6 +1379,5 @@
       bottom: auto;
       max-height: calc(100dvh - 60px);
     }
-    .rival-hand { display: none; }
   }
 </style>

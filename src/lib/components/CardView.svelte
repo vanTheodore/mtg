@@ -813,6 +813,9 @@
   /* The tools appear when a card receives focus on touch. They must be usable
      with a finger, not merely scaled-up versions of desktop hover icons. */
   @media (pointer: coarse) {
+    /* Two 44px controls side by side exceed a narrow fanned card and push the
+       first tool outside the viewport. Stack them within the card's width. */
+    .card-tools { flex-direction: column; }
     .card-tools button { width: 44px; height: 44px; font-size: .9rem; }
   }
 </style>

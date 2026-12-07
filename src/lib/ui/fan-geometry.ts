@@ -75,6 +75,18 @@ export function computeHandFanGeometry(input: {
   return {cardWidth, cardHeight, totalWidth, stepPx:count <= 1 ? cardWidth : stepPx, poses};
 }
 
+/** The same wide fan mirrored at the opponent's top edge. Phase sizes opponent
+ * cards to .78 of the base card and scales the vertical arc by .78 / 1.4. */
+export function computeOpponentHandFanGeometry(input: { count: number; viewportWidth: number; viewportHeight: number; userScale?: number }): HandFanLayout {
+  const handScale = input.viewportWidth >= 768 ? 1.4 : input.viewportWidth >= 640 ? 1.34 : 1.14;
+  const fan = computeHandFanGeometry({ ...input, containerWidth: input.viewportWidth - 16,
+    userScale: (input.userScale ?? 1) * .78 / handScale });
+  const verticalScale = .78 / 1.4;
+  const resting = 48 * verticalScale * (input.viewportHeight < 500 ? .5 : 1);
+  return { ...fan, poses: fan.poses.map(pose => ({ ...pose, angleDeg: -pose.angleDeg,
+    yArcPx: -resting - pose.yArcPx * verticalScale })) };
+}
+
 /** Mesa currently interacts with the inline cards, unlike Phase's mobile drawer.
  * If an edge falls below the available inset, use the accessible scroller until
  * the drawer is implemented. Account for CSS's 50% 115% transform origin. */

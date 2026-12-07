@@ -349,12 +349,15 @@ async function executeFlow(page: Page, scenario: string): Promise<number> {
         : panel.locator('button').filter({ hasText: /^Lanzar/ }).first();
       await click(castButton);
     } else {
-      // Phase's Manual pill is a per-game override applied to the actual cast.
-      // Exercise the visible mobile drawer and let it dispatch the offered card.
-      if (scenario === 'manual-payment') await click(page.getByRole('button', { name: 'Manual', exact: true }));
+      // The drawer exposes a one-shot manual cast for an unambiguous offered
+      // spell. It does not change Phase's separate per-game Manual preference.
       await click(page.getByRole('button', { name: /ver toda la mano/ }));
       const drawer = page.locator('dialog.hand-drawer[open]');
-      await click(drawer.locator('[data-card-id]').filter({ hasText: 'Lightning Bolt' }).first());
+      if (scenario === 'manual-payment') {
+        await click(drawer.getByRole('button', { name: 'Lanzar Lightning Bolt con maná manual' }).first());
+      } else {
+        await click(drawer.locator('[data-card-id]').filter({ hasText: 'Lightning Bolt' }).first());
+      }
     }
     // Objetivos/pago reales si el motor los pide tras el lanzamiento.
     for (let step = 0; step < 6; step += 1) {

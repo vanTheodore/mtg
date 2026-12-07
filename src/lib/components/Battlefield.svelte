@@ -44,7 +44,10 @@
   let sectionEl = $state<HTMLElement | undefined>();
   let frontEl = $state<HTMLElement | undefined>();
   let frontRowEl = $state<HTMLElement | undefined>();
+  let middleScrollEl = $state<HTMLElement | undefined>();
+  let middleContentEl = $state<HTMLElement | undefined>();
   let frontOverflows = $state(false);
+  let middleOverflows = $state(false);
   let frontW = $state(960);
   let frontH = $state(210);
   let viewportW = $state(1024);
@@ -79,6 +82,22 @@
     const measure = () => { frontOverflows = row.scrollHeight > band.clientHeight + 1; };
     const observer = new ResizeObserver(measure);
     observer.observe(row);
+    measure();
+    return () => observer.disconnect();
+  });
+
+  // Middle rows may be constrained by the creature band. Expose the actual
+  // scrollport to keyboard users only when it really clips content, including
+  // after a group expands or the viewport changes.
+  $effect(() => {
+    const port = middleScrollEl, content = middleContentEl;
+    if (!port || !content || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      const overflow = getComputedStyle(port).overflowY;
+      middleOverflows = (overflow === 'auto' || overflow === 'scroll') && port.scrollHeight > port.clientHeight + 1;
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(port); observer.observe(content);
     measure();
     return () => observer.disconnect();
   });
@@ -286,8 +305,10 @@
 
   {#snippet backRow()}
     <div class="middle-anchor">
-      <div class="middle-scroll">
-      <div class="back-lanes" data-zone="middle">
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex: an overflowing middle row must be scrollable by keyboard. -->
+      <div class="middle-scroll" bind:this={middleScrollEl} tabindex={middleOverflows ? 0 : undefined}
+        role={middleOverflows ? 'region' : undefined} aria-label={middleOverflows ? `Tierras y permanentes de ${label}, desplazable` : undefined}>
+      <div class="back-lanes" data-zone="middle" bind:this={middleContentEl}>
         <div class="middle-cell land-cell">
           {#if landGroups.length}
             <div class="paint-row" style:padding-block={`${landPaint.block}px`} style:padding-inline={`${landPaint.inline}px`}>
@@ -351,7 +372,10 @@
      rather than letting it cover the other seat or run beyond the viewport. */
   .front-overflows .front-band { min-height: min(50%, var(--front-readable-height)); overflow: auto; overscroll-behavior: contain; }
   .front-overflows.opponent-side .front-band { align-items: flex-start; }
-  .front-overflows .middle-anchor { flex: 0 1 auto; min-height: 0; overflow: hidden; }
+  /* Clip only the scrollport, never its sibling HUD: the HUD is positioned
+     outside the middle band just as in Phase and must remain visible/hittable
+     when dense creature rows constrain that band. */
+  .front-overflows .middle-anchor { flex: 0 1 auto; min-height: 0; }
   .front-overflows .middle-scroll { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--row-gap, 8px); min-width: 0; }
   .front-row { justify-content: center; align-items: flex-end; flex-wrap: nowrap; width: 100%; }
@@ -368,13 +392,14 @@
   .support-cell { justify-content: flex-end; }
   .back-cluster { min-width: 0; min-height: calc(var(--tile-h) + 8px); }
   .support-cell .back-cluster { justify-content: flex-end; }
-  .hud-band { position: absolute; left: 50%; top: 165%; transform: translate(-50%, -100%); z-index: var(--z-hud, 24); }
+  .hud-band { position: absolute; left: 50%; top: 165%; transform: translate(-50%, -100%); z-index: calc(var(--z-hand, 30) + 2); }
   .opponent-side .hud-band { top: auto; bottom: 130%; transform: translate(-50%, 100%); }
   @media (width < 64rem) and (orientation: portrait) {
     .player-side .hud-band { transform: translate(calc(-50% + 1.125rem), calc(-100% - .5rem)); }
   }
   @media (width < 64rem) and (max-aspect-ratio: 10/11) {
-    .player-side .hud-band { transform: translate(calc(-50% + 1.5rem), calc(-100% - 1.25rem)); }
+    /* Reserve the right-hand decision rail while keeping clear of lands. */
+    .player-side .hud-band { left: min(calc(50% + 10px), calc(100% - 185px)); transform: translate(-50%, calc(-100% - 1.25rem)); }
   }
   @media (width < 64rem) and (orientation: portrait) and (max-height: 500px) {
     .player-side .hud-band { transform: translate(calc(-50% + .75rem), calc(-100% - .25rem)); }

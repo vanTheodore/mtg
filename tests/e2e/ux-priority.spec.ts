@@ -624,10 +624,12 @@ test('pila activa e hit-testing en la matriz responsive 320–1920 px', async ({
   ];
   for (const [index, { width, height }] of viewports.entries()) {
     const theme = index % 2 === 0 ? 'light' : 'dark';
+    await page.getByLabel('Menú de partida').click();
     await page.getByRole('button', { name: 'Ajustes' }).click({ timeout: 5_000 });
     await page.getByRole('combobox', { name: 'Tema' }).selectOption(theme);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await page.getByRole('button', { name: 'Cerrar' }).click();
+    await page.getByLabel('Menú de partida').click();
     await page.setViewportSize({ width, height });
     await expect(stackPanel).toBeVisible();
     await expect(stackPanel.locator('ol li')).toHaveCount(2);

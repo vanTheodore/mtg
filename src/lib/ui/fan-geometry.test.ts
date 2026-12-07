@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { computeHandFanGeometry, fanExceedsBottomInset, phaseHandCardBase, phaseWideOverlap, phaseWideSpread } from './fan-geometry';
+import { computeHandFanGeometry, computeOpponentHandFanGeometry, fanExceedsBottomInset, phaseHandCardBase, phaseWideOverlap, phaseWideSpread } from './fan-geometry';
 
 describe('pinned Phase wide-hand presentation', () => {
   test('overlap and saturation use the upstream piecewise profile', () => {
@@ -23,6 +23,21 @@ describe('pinned Phase wide-hand presentation', () => {
     expect(fan.totalWidth).toBeLessThanOrEqual(1440 * .92 + 1);
     const short=computeHandFanGeometry({count:10,containerWidth:844,viewportWidth:844,viewportHeight:390});
     expect(short.poses[0]!.yArcPx).toBeCloseTo(16);
+  });
+  test('opponent uses the same wide fan, mirrored and scaled to Phase card backs', () => {
+    const fan=computeOpponentHandFanGeometry({count: 6,viewportWidth:390,viewportHeight:844});
+    expect(fan.cardWidth).toBeCloseTo(56 * .78);
+    expect(fan.cardHeight).toBeCloseTo(56 * .78 * 1.4);
+    expect(fan.poses[0]!.angleDeg).toBeCloseTo(10);
+    expect(fan.poses[5]!.angleDeg).toBeCloseTo(-10);
+    expect(fan.poses[0]!.yArcPx).toBeLessThan(fan.poses[2]!.yArcPx);
+    expect(fan.poses[0]!.yArcPx).toBeCloseTo(fan.poses[5]!.yArcPx);
+    for (const count of [0,1,30,100]) {
+      const dense=computeOpponentHandFanGeometry({count,viewportWidth:320,viewportHeight:844});
+      expect(dense.poses).toHaveLength(count);
+      expect(dense.totalWidth).toBeLessThanOrEqual(320 * .92 + 1);
+      expect(Number.isFinite(dense.cardWidth)).toBe(true);
+    }
   });
   test('touch fallback detects cards rotated or displaced below the bottom inset', () => {
     const fan=computeHandFanGeometry({count:7,containerWidth:374,viewportWidth:390,viewportHeight:844});

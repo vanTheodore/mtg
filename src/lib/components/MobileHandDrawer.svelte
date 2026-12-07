@@ -5,6 +5,7 @@
   import { session } from '#lib/game/session.svelte.ts';
   import { sheetActions, type SheetActionChoice } from '#lib/game/handSheetActions.ts';
   import { cardConsumesSource } from '#lib/game/decisionProjection.ts';
+  import { phasePaymentAction } from '#lib/game/phase-payment.ts';
   import type { CardMeta, GameObject } from '#lib/engine/types.ts';
 
   let { objects, metas, open = $bindable(false) }: {
@@ -73,6 +74,22 @@
     }
     chosen = id;
   }
+  // A one-shot manual cast, distinct from Phase's persistent per-game Manual
+  // toggle. Offer it only when the engine published one unambiguous cast and
+  // it does not consume the source; ambiguous/sacrificial offers retain their
+  // explicit chooser and confirmation path.
+  function manualCast(id: number): SheetActionChoice | undefined {
+    const current = session.snapshot;
+    if (!current || !hasPriority || !objects.some(o => o.id === id)) return;
+    const actions = sheetActions(current, id).choices;
+    const only = actions.length === 1 ? actions[0] : undefined;
+    return only?.kind === 'cast' && !cardConsumesSource(only.action, current.state.objects) ? only : undefined;
+  }
+  function castManually(id: number) {
+    const choice = manualCast(id); // Re-read the current legal offer at dispatch.
+    if (!choice || session.busy) return;
+    close(); void session.dispatch(phasePaymentAction(choice.action, true));
+  }
   function commit(choice: SheetActionChoice) {
     const current = session.snapshot;
     if (!current || !hasPriority || chosen === null || !objects.some(o => o.id === chosen)) return;
@@ -113,6 +130,10 @@
         onpointerup={cancelHold} onpointercancel={cancelHold}>
         <CardView object={obj} meta={metaFor(obj)} variant="full" playable={hasPriority && sheetActions(snapshot, obj.id).choices.length > 0}
           onselect={() => select(obj.id)} oninspect={() => { close(); session.inspect = obj.id; }} />
+        {#if manualCast(obj.id)}
+          <button type="button" class="manual-cast" disabled={session.busy} onclick={() => castManually(obj.id)}
+            aria-label={`Lanzar ${obj.name} con maná manual`}>Maná manual</button>
+        {/if}
       </div>
     {/each}
   </div>
@@ -136,6 +157,7 @@
      Keep contextual tools inside their own card so the first row is reachable. */
   .drawer-card :global(.card-tools) { top: 4px; bottom: auto; right: 4px; }
   .drawer-card.playable { outline: 2px solid #22d3ee; }
+  .manual-cast { width: 100%; margin-top: 4px; }
   .choices { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 16px; border-block: 1px solid #475569; }
   .choices button { max-width: 100%; }
 </style>

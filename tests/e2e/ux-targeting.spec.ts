@@ -393,16 +393,15 @@ test.describe('táctil', () => {
   test('un toque en el asiento elige el objetivo y no hace falta abrir la lista', async ({ page }) => {
     test.setTimeout(180_000);
     await openScenario(page, 'target-cast');
-    // La mano Phase se usa directamente: tocar la carta y su acción publicada.
-    checkpoint('targeting: elegir la carta en el abanico');
-    const card = page.locator('section[aria-label^="Tu mano"] [data-card-id]').filter({ hasText: 'Lightning Bolt' }).first();
+    // En teléfonos el abanico abre el drawer Phase; una acción inequívoca se
+    // despacha con un toque en la carta, sin inventar un segundo botón.
+    checkpoint('targeting: abrir la mano');
+    await page.getByRole('button', {name: /ver toda la mano/}).tap();
+    const card = page.getByRole('dialog', {name: /Mano \(/}).locator('[data-card-id]').filter({hasText:'Lightning Bolt'}).first();
     await expect(card).toBeVisible();
-    await card.tap();
-    const play = page.getByRole('group', { name: 'Acciones rápidas de Lightning Bolt' }).getByRole('button', { name: 'Lanzar', exact: true });
-    await expect(play, 'Phase no publicó el lanzamiento').toBeVisible();
     const beforeCast = await appliedNumber(page);
-    checkpoint('targeting: lanzar desde el abanico');
-    await play.tap();
+    checkpoint('targeting: lanzar desde el drawer');
+    await card.tap();
     await expect.poll(() => appliedNumber(page), { timeout: 20_000 }).toBeGreaterThan(beforeCast);
     await expect(prompt(page)).toBeVisible({ timeout: 30_000 });
     const button = page.locator('section[aria-label="Jugador 2"] [data-player-target-button="true"]');

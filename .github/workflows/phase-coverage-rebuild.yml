@@ -5,6 +5,18 @@ on:
     paths:
       - .github/workflows/phase-coverage-rebuild.yml
       - scripts/phase-mirror/rebuild-coverage-ci.sh
+      # Coverage must follow the exact engine and pack bytes, not just the
+      # rebuild script. UI-only changes keep the existing content-addressed data.
+      - docs/PHASE-UPSTREAM-PIN.json
+      - crates/phase-engine/**
+      - crates/phase-ast/**
+      - crates/phase-parser/**
+      - crates/mtg-engine-wasm/**
+      - Cargo.toml
+      - Cargo.lock
+      - scripts/build-coverage.ts
+      - static/data/catalog/packs/**
+      - static/data/catalog/index.json
   workflow_dispatch:
 permissions:
   contents: read
