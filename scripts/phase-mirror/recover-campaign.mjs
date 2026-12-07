@@ -1,0 +1,24 @@
+// Recover only redacted campaign previews and synthetic reproducibility data.
+import {execFileSync} from 'node:child_process';
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {downloadBundle} from './git-object-bundle.mjs';
+const [treeSha]=process.argv.slice(2);
+const {manifest,bundle}=downloadBundle(treeSha);
+const head=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+if(manifest.kind!=='redacted-campaign' || manifest.head!==head || !/^\d+$/.test(manifest.run)) throw new Error('Campaign does not belong to this checkout');
+const run=JSON.parse(execFileSync('gh',['run','view',manifest.run,'--repo','vanTheodore/mtg','--json','headSha,workflowName,jobs'],{encoding:'utf8',maxBuffer:8*1024*1024}));
+if(run.headSha!==head || run.workflowName!=='Phase Mirror initial observations' || !run.jobs.some(j=>j.name==='Exact-candidate Phase differential captures' && j.conclusion==='success')) throw new Error('Producing campaign job did not succeed');
+const dir=resolve('.cache/phase-mirror-campaign',head); mkdirSync(dir,{recursive:true});
+writeFileSync(`${dir}/publish.tar.gz`,bundle);
+const names=execFileSync('tar',['-tzf',`${dir}/publish.tar.gz`],{encoding:'utf8'}).trim().split('\n');
+const folders=['developed-dark','developed-light','sacrifice-dark','sacrifice-light'];
+const images=folders.flatMap(f=>['1440x900','390x844','320x844'].flatMap(s=>['phase','mesa'].map(side=>`./${f}/${s}-${side}.png`)));
+const expected=['./','./README.txt','./summary.json','./developed.json','./provenance.json',...folders.map(f=>`./${f}/`),...images].sort();
+if(JSON.stringify(names.sort())!==JSON.stringify(expected)) throw new Error('Unexpected archive contents');
+const verbose=execFileSync('tar',['-tvzf',`${dir}/publish.tar.gz`],{encoding:'utf8'}).trim().split('\n');
+if(verbose.some(line=>!['-','d'].includes(line[0]))) throw new Error('Unsafe archive entry');
+execFileSync('tar',['-xzf',`${dir}/publish.tar.gz`,'-C',dir,'--no-same-owner','--no-same-permissions']);
+const summary=JSON.parse(readFileSync(`${dir}/summary.json`,'utf8'));
+if(summary.identity?.mesaCommit!==head || summary.rows?.length!==12) throw new Error('Invalid recovered summary');
+console.log(JSON.stringify({treeSha,head,run:manifest.run,directory:dir,aggregate:summary.aggregate},null,2));

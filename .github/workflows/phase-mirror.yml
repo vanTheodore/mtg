@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   actions: read
 
 concurrency:
@@ -88,6 +88,9 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   mesa:
+    permissions:
+      contents: write
+      actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -139,10 +142,10 @@ jobs:
       # temporary blobs are unreferenced, never committed, and only published for
       # our own explicitly named branch after content-address verification.
       - name: Offer verified WASM via temporary Git objects
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'arena/287b719b-mtg'
+        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'arena/287b719b-mtg') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/287b719b-mtg')
         env:
           GH_TOKEN: ${{ github.token }}
-          MIRROR_EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+          MIRROR_EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: node scripts/phase-mirror/transfer-current-ci.mjs
       - uses: actions/upload-artifact@v4
         with:
@@ -217,3 +220,77 @@ jobs:
             ${{ runner.temp }}/phase-mirror-mesa.log
           if-no-files-found: warn
           retention-days: 14
+
+  convergence-captures:
+    name: Exact-candidate Phase differential captures
+    needs: [original, mesa]
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: mesa
+      - name: Read Phase pin
+        id: pin
+        run: echo "sha=$(node -p "require('./mesa/docs/PHASE-UPSTREAM-PIN.json').commit")" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: phase-rs/phase
+          ref: ${{ steps.pin.outputs.sha }}
+          path: phase
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-mirror-original-wasm
+          path: phase/client/src/wasm
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-mirror-mesa-binaries
+          path: mesa/static
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Install the exact clients and browser
+        run: |
+          corepack enable
+          corepack prepare pnpm@9.15.9 --activate
+          (cd phase/client && pnpm install --frozen-lockfile)
+          (cd mesa && bun install --frozen-lockfile && bunx playwright install --with-deps chromium)
+          if ! command -v convert >/dev/null || ! command -v compare >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y imagemagick
+          fi
+      - name: Repeated local restores and complete capture matrix
+        working-directory: mesa
+        env:
+          PHASE_CHECKOUT: ${{ github.workspace }}/phase
+          MIRROR_EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -o pipefail
+          bash scripts/phase-mirror/campaign-ci.sh 2>&1 | tee "$RUNNER_TEMP/phase-mirror-campaign-output.log"
+      - name: Annotate the failure without relying on artifact downloads
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/phase-mirror-campaign-output.log" ]; then
+            node -e 'const s=require("fs").readFileSync(process.env.RUNNER_TEMP+"/phase-mirror-campaign-output.log","utf8").split("\n").slice(-30).join("\n").replace(/%/g,"%25").replace(/\r/g,"%0D").replace(/\n/g,"%0A"); console.log("::error title=Capture campaign tail::"+s)'
+          fi
+      - name: Offer redacted campaign via temporary Git objects
+        if: success() && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'arena/287b719b-mtg') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/287b719b-mtg'))
+        working-directory: mesa
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIRROR_EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/phase-mirror/transfer-campaign-ci.mjs
+      - name: Publish synthetic fixture, redacted previews and summary
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase-mirror-exact-candidate-campaign
+          path: ${{ runner.temp }}/phase-mirror-campaign/publish/
+          if-no-files-found: error
+          retention-days: 7

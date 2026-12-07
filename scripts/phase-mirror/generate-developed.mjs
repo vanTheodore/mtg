@@ -65,7 +65,9 @@ try {
     throw new Error('No developed state found in five real games');
   }, creatureGoal);
   const s=generated.saved.state;
-  await writeFile(join(output,'developed.json'),JSON.stringify({id:'developed',seed:42,state:s}));
+  // The adapter draws its seed at initialization; never label that game as 42.
+  if (!Number.isSafeInteger(s.rng_seed)) throw new Error('Phase did not expose a reproducible game seed');
+  await writeFile(join(output,'developed.json'),JSON.stringify({id:'developed',seed:s.rng_seed,state:s}));
   await writeFile(join(output,'provenance.json'),JSON.stringify({pin,provenance,method:'Phase WASM engine, actions accepted, no state patched',trace:generated.trace,turn:s.turn_number,phase:s.phase,battlefield:s.battlefield.length,hand0:s.players[0].hand.length},null,2));
   console.log(JSON.stringify({turn:s.turn_number,phase:s.phase,battlefield:s.battlefield.length,hand0:s.players[0].hand.length,actions:generated.trace.length,output}));
 } finally {await browser.close();}

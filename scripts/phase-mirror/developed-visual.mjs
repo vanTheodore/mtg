@@ -6,7 +6,9 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { release, platform, arch } from 'node:os';
 import { observe, differences } from './compare.mjs';
+import { openPhaseLocal } from './phase-local.mjs';
 const phaseDir = resolve(process.env.PHASE_CHECKOUT ?? '../phase');
 const phaseUrl = process.env.PHASE_ORIGINAL_URL ?? 'http://127.0.0.1:4173';
 const mesaUrl = process.env.MESA_MIRROR_URL ?? 'http://127.0.0.1:5173';
@@ -33,6 +35,14 @@ const wasmHash = await hashFile('static/wasm-e2e/mtg_engine_wasm_e2e.wasm');
 if (wasmHash !== await hashFile(join(baseline,'static/wasm-e2e/mtg_engine_wasm_e2e.wasm'))) throw new Error('Mesa WASM differs from verified baseline');
 const provenance = JSON.parse(await readFile(join(phaseDir, 'client/src/wasm/mirror-provenance.json'), 'utf8'));
 if (provenance.phaseCommit !== pin || !provenance.referenceRun) throw new Error('Missing Phase provenance');
+const mesaHead = execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+const mesaTree = execFileSync('git',['rev-parse','HEAD^{tree}'],{encoding:'utf8'}).trim();
+if (process.env.MIRROR_EXPECTED_HEAD && mesaHead !== process.env.MIRROR_EXPECTED_HEAD) throw new Error('Wrong candidate checkout');
+if (process.env.MIRROR_EXPECTED_HEAD && execFileSync('git',['status','--porcelain'],{encoding:'utf8'}).trim()) throw new Error('Candidate checkout is not clean');
+const phaseWasmSha256 = await hashFile(join(phaseDir, 'client/src/wasm/engine_wasm_bg.wasm'));
+const wasmManifest = JSON.parse(await readFile('static/wasm-e2e/manifest.json','utf8'));
+const runtime = {node:process.version,os:platform(),arch:arch(),kernel:release(),runnerImage:process.env.ImageVersion ?? null,
+  mesaLockSha256:await hashFile('bun.lock'),phaseLockSha256:await hashFile(join(phaseDir,'client/pnpm-lock.yaml'))};
 const bytes = await readFile(fixturePath), fixture = JSON.parse(bytes);
 const waitingType = fixture.state.waiting_for.type;
 if ((fixture.state.waiting_for.data?.player ?? fixture.state.priority_player) !== 0) throw new Error('Position must be actionable by seat 0');
@@ -49,7 +59,7 @@ const workspaceHash = async () => {
   return hash.digest('hex');
 };
 const sourceHash = await workspaceHash();
-const report = {pin, waitingType, mesaServerSource: process.env.MESA_SERVER_SOURCE ?? 'working tree (same checkout as runner)', measurement: {theme, phaseTheme: 'upstream-default', artwork:'blocked', locale:'es-419', reducedMotion:true}, workspaceSha256:sourceHash, mesaCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(), mesaDirty:Boolean(execFileSync('git',['status','--porcelain'],{encoding:'utf8'}).trim()), fixtureSha256:createHash('sha256').update(bytes).digest('hex'), mesaWasmSha256:wasmHash, wasmBaseline:baseline === process.cwd() ? 'working tree' : 'external verified baseline', browser:browser.version(), limitations:'Fixture origin must be verified separately; seat 0 only. Remote artwork blocked. Phase uses its upstream default appearance; Mesa theme is recorded. The E2E WASM may not include local Rust changes. Captures may contain private hand data; do not publish without redaction. This is not a parity assertion.', rows:[]};
+const report = {pin, phaseWasmSha256, phaseReferenceRun:provenance.referenceRun, runtime, waitingType, mesaServerSource: process.env.MESA_SERVER_SOURCE ?? 'working tree (same checkout as runner)', measurement: {theme, phaseTheme: 'upstream-default', artwork:'blocked', locale:'es-419', reducedMotion:true}, workspaceSha256:sourceHash, mesaCommit:mesaHead, mesaTree, mesaDirty:Boolean(execFileSync('git',['status','--porcelain'],{encoding:'utf8'}).trim()), fixtureSha256:createHash('sha256').update(bytes).digest('hex'), mesaWasmSha256:wasmHash, mesaWasmInputKey:wasmManifest.inputKey, wasmBaseline:baseline === process.cwd() ? 'working tree' : 'external verified baseline', browser:browser.version(), limitations:'Fixture origin must be verified separately; seat 0 only. Remote artwork blocked. Phase uses its upstream default appearance; Mesa theme is recorded. An external baseline WASM may not include local Rust changes. Captures may contain private hand data; do not publish without redaction. This is not a parity assertion.', rows:[]};
 try {
  for (const viewport of viewports) {
   const row={viewport,status:'error',attempts:[]}; report.rows.push(row);
@@ -66,12 +76,7 @@ try {
    await phase.addInitScript(()=>localStorage.setItem('phase-preferences',JSON.stringify({version:42,state:{language:'es',logPanelLastChoice:'closed',boardBackground:'air_angelic_sky',animationSpeedMultiplier:0,nativeEngineEnabled:false,priorityPassingMode:'FullControl'}})));
    await mesa.addInitScript((theme)=>{localStorage.setItem('mesa:autoPass','off');localStorage.setItem('mesa:theme',theme);localStorage.setItem('mesa:handoffMode','turn');}, theme);
    await mesa.route('**/e2e-scenarios/mirror-developed.json',r=>r.fulfill({json:{...fixture,id:'mirror-developed'}}));
-   stage='open Phase'; await phase.goto(phaseUrl,{waitUntil:'domcontentloaded'});
-   await phase.getByRole('button',{name:'Cargar estado de la partida',exact:true}).click({timeout:60000});
-   await phase.getByRole('textbox').fill(JSON.stringify(fixture.state)); await phase.getByRole('button',{name:'Cargar',exact:true}).click();
-   stage='import Phase'; await phase.getByTestId('player-area-0').waitFor({timeout:60000});
-   const url=new URL(phase.url()); if(url.searchParams.get('mode')!=='ai') throw new Error('Unexpected import mode'); url.searchParams.set('mode','local');
-   stage='Phase local mode'; await phase.goto(url.href,{waitUntil:'domcontentloaded'}); await phase.getByTestId('player-area-0').waitFor({timeout:60000});
+   stage='Phase admitted local restore'; await openPhaseLocal(phase, phaseUrl, fixture.state);
    await phase.setViewportSize(viewport);
    await phase.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
    stage='Mesa restore'; await mesa.goto(`${mesaUrl}/?e2e-scenario=mirror-developed`,{waitUntil:'domcontentloaded'});
@@ -129,9 +134,15 @@ try {
     visibilityMismatches:delta.filter(d=>d.visibilityMismatch).length,centerHitMismatches:delta.filter(d=>d.centerHitMismatch).length};
    const prefix=`${viewport.width}x${viewport.height}`;
    await phase.mouse.move(0,0); await mesa.mouse.move(0,0);
+   await Promise.all([phase,mesa].map(p=>p.evaluate(async()=>{await document.fonts.ready; await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));})));
    await phase.screenshot({path:join(output,`${prefix}-phase.png`),animations:'disabled'});
    await mesa.screenshot({path:join(output,`${prefix}-mesa.png`),animations:'disabled'});
-   row.images=[`${prefix}-phase.png`,`${prefix}-mesa.png`]; row.status='captured'; delete row.error;
+   const poAfter=await phase.evaluate(async()=>{const s=(await import('/src/stores/gameStore.ts')).useGameStore.getState();return JSON.parse(JSON.stringify({state:s.gameState,viewer:0,legalActions:s.legalActions,byObject:s.legalActionsByObject}));});
+   const moAfter=await mesa.evaluate(async()=>{const s=(await import('/src/lib/game/session.svelte.ts')).session.snapshot;return JSON.parse(JSON.stringify({state:s.state,viewer:s.viewer,legalActions:s.legal.actions,byObject:s.legal.by_object}));});
+   if(differences(observe(po),observe(poAfter)).length || differences(observe(mo),observe(moAfter)).length) throw new Error('Public observation changed during capture');
+   row.images=[`${prefix}-phase.png`,`${prefix}-mesa.png`];
+   row.imageSha256=await Promise.all(row.images.map(image=>hashFile(join(output,image))));
+   row.status='captured'; delete row.error;
   } catch(e){row.error=String(e); row.attempts.push({attempt,stage,error:row.error}); console.error(`${viewport.width}x${viewport.height} attempt ${attempt}, ${stage}: ${row.error}`);} finally {await context.close();}
   if(row.status==='captured') break;
   }
@@ -140,6 +151,8 @@ try {
  await browser.close();
  report.workspaceSha256After=await workspaceHash();
  report.sourceChanged=report.workspaceSha256After!==sourceHash;
+ report.fixtureSha256After=await hashFile(fixturePath);
+ report.fixtureChanged=report.fixtureSha256After!==report.fixtureSha256;
  await writeFile(join(output,'report.json'),JSON.stringify(report,null,2));
 }
-if(report.sourceChanged || report.rows.some(r=>r.status!=='captured')) process.exitCode=1;
+if(report.sourceChanged || report.fixtureChanged || report.rows.some(r=>r.status!=='captured')) process.exitCode=1;
