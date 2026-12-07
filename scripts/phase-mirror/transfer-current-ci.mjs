@@ -18,7 +18,7 @@ const temp = process.env.RUNNER_TEMP;
 if (!temp) throw new Error('RUNNER_TEMP required');
 const folder = `${temp}/mirror-recovery`;
 mkdirSync(folder, {recursive:true});
-execFileSync('tar', ['-czf', `${folder}/wasm.tar.gz`, '-C', 'static/wasm-e2e', 'mtg_engine_wasm_e2e.wasm', 'manifest.json', 'mtg_engine_wasm_e2e.wasm.sha256']);
+execFileSync('tar', ['-czf', `${folder}/wasm.tar.gz`, '-C', 'static/wasm-e2e', 'mtg_engine_wasm_e2e.wasm', 'manifest.json']);
 const bundle = readFileSync(`${folder}/wasm.tar.gz`);
 const {treeSha,manifest:info} = publishBundle(bundle, {kind:'wasm-e2e',head,inputKey:manifest.inputKey,wasmSha256:hash(wasm)});
 console.log(`::notice title=Verified Mesa WASM recovery::tree=${treeSha} head=${head} run=${info.run} inputKey=${info.inputKey} wasmSha256=${info.wasmSha256} bundleSha256=${info.bundleSha256} chunks=${info.chunks}`);
