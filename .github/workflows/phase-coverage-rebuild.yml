@@ -1,0 +1,43 @@
+name: Phase catalog coverage rebuild
+on:
+  push:
+    branches: [arena/287b719b-mtg]
+    paths:
+      - .github/workflows/phase-coverage-rebuild.yml
+      - scripts/phase-mirror/rebuild-coverage-ci.sh
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  coverage:
+    name: Recompute Phase coverage for exact catalog bytes
+    if: github.repository == 'vanTheodore/mtg' && github.ref == 'refs/heads/arena/287b719b-mtg'
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2025-03-02
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: '. -> target'
+          shared-key: mesa-catalog-ed241e9
+      - name: Analyze exact regenerated packs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          bash scripts/phase-mirror/rebuild-coverage-ci.sh 2>&1 | tee "$RUNNER_TEMP/coverage-rebuild.log"
+      - name: Annotate coverage failure
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/coverage-rebuild.log" ]; then
+            node -e 'const s=require("fs").readFileSync(process.env.RUNNER_TEMP+"/coverage-rebuild.log","utf8").split("\n").slice(-45).join("\n").replace(/%/g,"%25").replace(/\r/g,"%0D").replace(/\n/g,"%0A"); console.log("::error title=Coverage rebuild tail::"+s)'
+          fi
