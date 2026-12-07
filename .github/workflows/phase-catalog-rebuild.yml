@@ -1,5 +1,10 @@
 name: Phase catalog rebuild
 on:
+  push:
+    branches: [arena/287b719b-mtg]
+    paths:
+      - 'scripts/phase-mirror/rebuild-catalog-ci.sh'
+      - '.github/workflows/phase-catalog-rebuild.yml'
   workflow_dispatch:
 permissions:
   contents: read
