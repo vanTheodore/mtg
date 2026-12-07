@@ -44,7 +44,12 @@ for(const scene of scenes) for(const theme of themes){
       sums[cell]+=Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2]); counts[cell]+=3;
     }
     const cells=sums.map((sum,i)=>sum/counts[i]/255), worstCell=Math.max(...cells);
-    rows.push({scene,theme,viewport:row.viewport,mae:value,cells,worstCell,worstCellIndex:cells.indexOf(worstCell),publicDifferencePaths:row.publicDifferences.map(d=>d.path),matched:row.geometry.matched,total:row.geometry.total,missing:row.geometry.missing.length,visibilityMismatches:row.geometry.visibilityMismatches,centerHitMismatches:row.geometry.centerHitMismatches});
+    rows.push({scene,theme,viewport:row.viewport,mae:value,cells,worstCell,worstCellIndex:cells.indexOf(worstCell),
+      // The source frames are synthetic but may show a hand. Preserve their
+      // hashes (and public per-object geometry), not unredacted pixels.
+      unredactedImageSha256:hashes, phaseGroups:row.phaseGroups, mesaGroups:row.mesaGroups,
+      phaseGeometry:row.geometry.phase, mesaGeometry:row.geometry.mesa,
+      publicDifferencePaths:row.publicDifferences.map(d=>d.path),matched:row.geometry.matched,total:row.geometry.total,missing:row.geometry.missing.length,visibilityMismatches:row.geometry.visibilityMismatches,centerHitMismatches:row.geometry.centerHitMismatches});
   }
 }
 const values=rows.map(r=>r.mae).sort((a,b)=>a-b);

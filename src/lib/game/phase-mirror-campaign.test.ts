@@ -58,7 +58,7 @@ if(cmd==='convert'){const m=file.match(/(\\d+)x(\\d+)-/);process.stdout.write(Bu
           writeFileSync(join(folder, `${width}x${height}-${side}.png`), bytes);
           imageSha256.push(createHash('sha256').update(bytes).digest('hex'));
         }
-        rows.push({ viewport: { width, height }, status: 'captured', imageSha256, publicDifferences: [], geometry: { matched: 1, total: 1, missing: [], visibilityMismatches: 0, centerHitMismatches: 0 } });
+        rows.push({ viewport: { width, height }, status: 'captured', imageSha256, publicDifferences: [], phaseGroups: [{ creatures: [[7]] }], mesaGroups: [{ creatures: [[7]] }], geometry: { phase: { 7: { cx: 0.5 } }, mesa: { 7: { cx: 0.6 } }, matched: 1, total: 1, missing: [], visibilityMismatches: 0, centerHitMismatches: 0 } });
       }
       const report = { pin: 'pin', phaseWasmSha256: 'phase', phaseReferenceRun: 'run', mesaCommit: 'head', mesaTree: 'tree', workspaceSha256: 'source', mesaWasmSha256: 'wasm', mesaWasmInputKey: 'input', browser: 'browser', runtime: { node: 'node' }, mesaDirty: false, sourceChanged: false, fixtureChanged: false, fixtureSha256: scene, fixtureSha256After: scene, wasmBaseline: 'working tree', measurement: { theme, artwork: 'blocked' }, rows };
       const file = join(folder, 'report.json'); writeFileSync(file, JSON.stringify(report)); reports.push(file);
@@ -70,6 +70,11 @@ if(cmd==='convert'){const m=file.match(/(\\d+)x(\\d+)-/);process.stdout.write(Bu
     expect(summary.aggregate.count).toBe(12);
     expect(summary.aggregate.median).toBe(0.123);
     expect(summary.aggregate.worstCell.mae).toBe(1);
+    const captured = readFileSync(join(root, 'developed-dark/1440x900-phase.png'));
+    expect(summary.rows[0].unredactedImageSha256[0]).toBe(createHash('sha256').update(captured).digest('hex'));
+    expect(summary.rows[0].phaseGroups[0].creatures).toEqual([[7]]);
+    expect(summary.rows[0].phaseGeometry['7'].cx).toBe(0.5);
+    expect(summary.rows[0].mesaGeometry['7'].cx).toBe(0.6);
     const file = reports[1]!;
     const original = JSON.parse(readFileSync(file, 'utf8'));
     writeFileSync(file, JSON.stringify({ ...original, mesaCommit: 'another-commit' }));

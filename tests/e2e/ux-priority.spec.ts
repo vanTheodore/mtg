@@ -184,7 +184,7 @@ test('pasar hasta una frontera es explícito y protege la mano del siguiente asi
   await page.locator('.handoff button').click();
   await expect(page.locator('.handoff')).toHaveCount(0);
   await expect(page.locator('.app')).toHaveAttribute('data-viewer', '1');
-  await expect(page.locator('section[aria-label^="Tu mano"] .fallback-name')).toContainText('Spectral Sailor');
+  await expect(page.getByRole('region', { name: 'Tu mano · Jugador 2' }).getByRole('button', { name: /^Spectral Sailor/ })).toBeVisible();
 });
 
 test('handoff estricto oculta y después identifica la mano privada del asiento siguiente', async ({ page }) => {
@@ -215,7 +215,7 @@ test('handoff estricto oculta y después identifica la mano privada del asiento 
   await expect(incomingTiers).toHaveAttribute('data-open-by-default', 'false');
   await expect(incomingTiers).toHaveJSProperty('open', false);
   checkpoint('handoff estricto: verificar la superficie privada entrante');
-  await expect(page.locator('section[aria-label^="Tu mano"] .fallback-name')).toContainText('Spectral Sailor');
+  await expect(page.getByRole('region', { name: 'Tu mano · Jugador 2' }).getByRole('button', { name: /^Spectral Sailor/ })).toBeVisible();
 });
 
 async function putCounterspellOnStack(page: Page) {

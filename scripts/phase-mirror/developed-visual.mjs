@@ -126,7 +126,10 @@ try {
     visibilityMismatch:phaseGeometry[id].visible!==mesaGeometry[id].visible,
     centerHitMismatch:phaseGeometry[id].centerHittable!==mesaGeometry[id].centerHittable}));
    const percentile=(values, p)=>{const v=[...values].sort((a,b)=>a-b);return v.length ? v[Math.ceil(p*v.length)-1] : null;};
-   row.geometry={phase:phaseGeometry,mesa:mesaGeometry,matched:matched.length,total:publicIds.length,
+   // Only publish battlefield IDs: Phase's player-area selector can also see
+   // private-zone elements. The full intermediate maps must not leave CI.
+   const publicGeometry = map => Object.fromEntries(publicIds.filter(id=>map[id]).map(id=>[id,map[id]]));
+   row.geometry={phase:publicGeometry(phaseGeometry),mesa:publicGeometry(mesaGeometry),matched:matched.length,total:publicIds.length,
     missing:publicIds.filter(id=>!phaseGeometry[id] || !mesaGeometry[id]),
     meanAbsolute:matched.length ? Object.fromEntries(['cx','cy','w','h'].map(k=>[k,delta.reduce((sum,d)=>sum+d[k],0)/matched.length])) : null,
     p95Absolute:matched.length ? Object.fromEntries(['cx','cy','w','h'].map(k=>[k,percentile(delta.map(d=>d[k]),.95)])) : null,

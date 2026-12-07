@@ -149,7 +149,12 @@ for (const [width, height] of [[320, 800], [390, 844], [768, 1024]] as const) {
     await page.setViewportSize({ width, height });
     await page.goto('/ux?scene=targets');
     await expect(page.locator('.board-overlay .arc')).toHaveCount(4);
-    await expect(page.locator('[data-zone-pile]')).toHaveCount(6);
+    // Phase hides an empty exile pile. The fixture has two libraries, two
+    // graveyards and just the first player's nonempty exile.
+    await expect(page.locator('[data-zone-pile="library"]')).toHaveCount(2);
+    await expect(page.locator('[data-zone-pile="graveyard"]')).toHaveCount(2);
+    await expect(page.locator('[data-zone-pile="exile"][data-zone-owner="0"]')).toHaveCount(1);
+    await expect(page.locator('[data-zone-pile="exile"][data-zone-owner="1"]')).toHaveCount(0);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(1);
   });

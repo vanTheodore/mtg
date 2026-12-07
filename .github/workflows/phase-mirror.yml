@@ -103,6 +103,29 @@ jobs:
             phase/client/src/wasm/mirror-provenance.json
           if-no-files-found: error
           retention-days: 7
+  recover-original:
+    name: Verified original WASM recovery
+    needs: [original]
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'arena/287b719b-mtg') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/287b719b-mtg')
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-mirror-original-wasm
+          path: ${{ runner.temp }}/phase-original
+      - name: Offer verified original binary via temporary Git objects
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIRROR_EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/phase-mirror/transfer-original-ci.mjs
+
   mesa:
     runs-on: ubuntu-latest
     timeout-minutes: 35
