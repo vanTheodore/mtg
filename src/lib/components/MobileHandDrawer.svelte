@@ -18,6 +18,7 @@
   let opener: HTMLElement | null = null;
   let openedViewer: number | undefined;
   let swipeStart: { y: number; time: number } | null = null;
+  let hold: { pointer: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null = null;
   const snapshot = $derived(session.snapshot);
   const waiting = $derived(snapshot?.state.waiting_for.type);
   const forbidden = $derived(['TargetSelection', 'TriggerTargetSelection', 'ChooseXValue', 'PayAmountChoice'].includes(waiting ?? ''));
@@ -47,7 +48,18 @@
   // A chooser must never survive a changed offer or an object leaving the hand.
   $effect(() => { if (chosen !== null && (!hasPriority || !chosenObject || choices.length === 0)) chosen = null; });
 
-  function close() { open = false; chosen = null; }
+  function cancelHold() { if (hold) clearTimeout(hold.timer); hold = null; }
+  function beginHold(e: PointerEvent, id: number) {
+    if (e.pointerType !== 'touch') return;
+    cancelHold();
+    const timer = setTimeout(() => { hold = null; close(); session.inspect = id; }, 500);
+    hold = { pointer: e.pointerId, x: e.clientX, y: e.clientY, timer };
+  }
+  function moveHold(e: PointerEvent) {
+    if (hold && hold.pointer === e.pointerId && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) cancelHold();
+  }
+  $effect(() => () => cancelHold());
+  function close() { cancelHold(); open = false; chosen = null; }
   function onClose() { open = false; chosen = null; openedViewer = undefined; opener?.focus(); opener = null; }
   function metaFor(obj: GameObject) { return metas[obj.printed_ref?.oracle_id ?? ''] ?? metas[obj.name.toLowerCase()]; }
   function select(id: number) {
@@ -96,7 +108,9 @@
   {/if}
   <div class="grid" aria-label="Cartas de tu mano">
     {#each visible as obj (obj.id)}
-      <div class="drawer-card" class:playable={hasPriority && sheetActions(snapshot, obj.id).choices.length > 0} style:--card-w="100%">
+      <div class="drawer-card" class:playable={hasPriority && sheetActions(snapshot, obj.id).choices.length > 0} style:--card-w="100%"
+        role="presentation" onpointerdown={(e) => beginHold(e, obj.id)} onpointermove={moveHold}
+        onpointerup={cancelHold} onpointercancel={cancelHold}>
         <CardView object={obj} meta={metaFor(obj)} variant="full" playable={hasPriority && sheetActions(snapshot, obj.id).choices.length > 0}
           onselect={() => select(obj.id)} oninspect={() => { close(); session.inspect = obj.id; }} />
       </div>

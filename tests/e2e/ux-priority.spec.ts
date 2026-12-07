@@ -516,6 +516,9 @@ async function resolveCounterspellAndContinue(page: Page, testInfo?: TestInfo) {
   expect(afterResolution.stack.count).toBe(0);
 
   const history = page.locator('section[aria-label="Registro de la partida"]');
+  // The compact log itself lives inside the game-menu disclosure.
+  const gameMenu = page.locator('.game-menu');
+  if (await gameMenu.getAttribute('open') === null) await gameMenu.locator(':scope > summary').click();
   await history.locator('details summary').click();
   await expect(history).toContainText('Lightning Bolt fue contrarrestado.');
   if (testInfo) await page.screenshot({ path: testInfo.outputPath('stack-counterspell-resolved-1440.png'), animations: 'disabled' });

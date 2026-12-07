@@ -1,0 +1,66 @@
+// Visual comparison of one private, Phase-generated position. The fixture is
+// supplied externally because it contains both players' hidden zones. Screenshots
+// show only seat 0; this is evidence of rendering, not a parity assertion.
+import { chromium } from 'playwright-core';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { observe, differences } from './compare.mjs';
+const phaseDir = resolve(process.env.PHASE_CHECKOUT ?? '../phase');
+const phaseUrl = process.env.PHASE_ORIGINAL_URL ?? 'http://127.0.0.1:4173';
+const mesaUrl = process.env.MESA_MIRROR_URL ?? 'http://127.0.0.1:5173';
+const fixturePath = process.env.PHASE_DEVELOPED_FIXTURE;
+if (!fixturePath) throw new Error('PHASE_DEVELOPED_FIXTURE is required');
+const output = resolve(process.env.PHASE_MIRROR_OUTPUT ?? 'test-results/phase-developed-visual');
+const pin = JSON.parse(await readFile('docs/PHASE-UPSTREAM-PIN.json', 'utf8')).commit;
+if (execFileSync('git', ['-C', phaseDir, 'rev-parse', 'HEAD'], {encoding:'utf8'}).trim() !== pin) throw new Error('Wrong Phase checkout');
+execFileSync('git', ['-C', phaseDir, 'diff', '--exit-code'], {stdio:'inherit'});
+execFileSync('bun', ['run', 'phase:audit'], {stdio:'inherit'});
+// If the working bridge has changed, verify the exact binary against an
+// explicitly supplied clean baseline rather than pretending it was rebuilt.
+const baseline = resolve(process.env.MESA_WASM_BASELINE ?? '.');
+execFileSync('bun', ['scripts/engine-cache.ts', 'verify', '--kind', 'wasm-e2e', '--dir', 'static/wasm-e2e', '--require-ci'], {stdio:'inherit', cwd:baseline});
+const hashFile = async path => createHash('sha256').update(await readFile(path)).digest('hex');
+const wasmHash = await hashFile('static/wasm-e2e/mtg_engine_wasm_e2e.wasm');
+if (wasmHash !== await hashFile(join(baseline,'static/wasm-e2e/mtg_engine_wasm_e2e.wasm'))) throw new Error('Mesa WASM differs from verified baseline');
+const provenance = JSON.parse(await readFile(join(phaseDir, 'client/src/wasm/mirror-provenance.json'), 'utf8'));
+if (provenance.phaseCommit !== pin || !provenance.referenceRun) throw new Error('Missing Phase provenance');
+const bytes = await readFile(fixturePath), fixture = JSON.parse(bytes);
+if (fixture.state.waiting_for.type !== 'DeclareAttackers' || fixture.state.waiting_for.data.player !== 0) throw new Error('Unexpected position');
+const database = {...JSON.parse(await readFile('static/data/cards.json','utf8')), ...JSON.parse(await readFile('static/data/catalog/packs/10e.json','utf8'))};
+await mkdir(output,{recursive:true});
+const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']});
+const report = {pin, mesaCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(), mesaDirty:Boolean(execFileSync('git',['status','--porcelain'],{encoding:'utf8'}).trim()), fixtureSha256:createHash('sha256').update(bytes).digest('hex'), mesaWasmSha256:wasmHash, wasmBaseline:baseline === process.cwd() ? 'working tree' : 'external verified baseline', browser:browser.version(), limitations:'Synthetic game created with accepted Phase actions; seat 0 only. Remote artwork blocked. Mesa uses the CI E2E WASM, which may not include local Rust changes. This is not a parity assertion.', rows:[]};
+try {
+ for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
+  const row={viewport,status:'error'}; report.rows.push(row);
+  const context=await browser.newContext({viewport,locale:'es-419',colorScheme:'dark',reducedMotion:'reduce',serviceWorkers:'block',hasTouch:viewport.width<640});
+  try {
+   await context.route('**/api.scryfall.com/**',r=>r.abort()); await context.route('**/cards.scryfall.io/**',r=>r.abort());
+   const phase=await context.newPage(), mesa=await context.newPage();
+   await phase.route('**/card-data.json',r=>r.fulfill({json:database})); await phase.route('**/scryfall-data.json',r=>r.fulfill({json:{}})); await phase.route('**/scryfall-sets.json',r=>r.fulfill({json:{}}));
+   await phase.addInitScript(()=>localStorage.setItem('phase-preferences',JSON.stringify({version:42,state:{language:'es',logPanelLastChoice:'closed',boardBackground:'air_angelic_sky',animationSpeedMultiplier:0,nativeEngineEnabled:false,priorityPassingMode:'FullControl'}})));
+   await mesa.addInitScript(()=>{localStorage.setItem('mesa:autoPass','off');localStorage.setItem('mesa:theme','dark');localStorage.setItem('mesa:handoffMode','turn');});
+   await mesa.route('**/e2e-scenarios/mirror-developed.json',r=>r.fulfill({json:{...fixture,id:'mirror-developed'}}));
+   await phase.goto(phaseUrl,{waitUntil:'domcontentloaded'});
+   await phase.getByRole('button',{name:'Cargar estado de la partida',exact:true}).click({timeout:60000});
+   await phase.getByRole('textbox').fill(JSON.stringify(fixture.state)); await phase.getByRole('button',{name:'Cargar',exact:true}).click();
+   await phase.getByTestId('player-area-0').waitFor({timeout:90000});
+   const url=new URL(phase.url()); if(url.searchParams.get('mode')!=='ai') throw new Error('Unexpected import mode'); url.searchParams.set('mode','local');
+   await phase.goto(url.href,{waitUntil:'domcontentloaded'}); await phase.getByTestId('player-area-0').waitFor({timeout:90000});
+   await mesa.goto(`${mesaUrl}/?e2e-scenario=mirror-developed`,{waitUntil:'domcontentloaded'});
+   await mesa.locator('.app[data-waiting="DeclareAttackers"][data-busy="false"]').waitFor({timeout:90000});
+   await mesa.waitForFunction(()=>document.querySelector('.app')?.getAttribute('data-priority-sync-pending')==='false',null,{timeout:30000});
+   const po=await phase.evaluate(async()=>{const s=(await import('/src/stores/gameStore.ts')).useGameStore.getState();return JSON.parse(JSON.stringify({state:s.gameState,viewer:0,legalActions:s.legalActions,byObject:s.legalActionsByObject}));});
+   const mo=await mesa.evaluate(async()=>{const s=(await import('/src/lib/game/session.svelte.ts')).session.snapshot;return JSON.parse(JSON.stringify({state:s.state,viewer:s.viewer,legalActions:s.legal.actions,byObject:s.legal.by_object}));});
+   row.publicDifferences=differences(observe(po),observe(mo));
+   const prefix=`${viewport.width}x${viewport.height}`;
+   await phase.mouse.move(0,0); await mesa.mouse.move(0,0);
+   await phase.screenshot({path:join(output,`${prefix}-phase.png`),animations:'disabled'});
+   await mesa.screenshot({path:join(output,`${prefix}-mesa.png`),animations:'disabled'});
+   row.images=[`${prefix}-phase.png`,`${prefix}-mesa.png`]; row.status='captured';
+  } catch(e){row.error=String(e); console.error(row.error);} finally {await context.close();}
+ }
+} finally {await browser.close(); await writeFile(join(output,'report.json'),JSON.stringify(report,null,2));}
+if(report.rows.some(r=>r.status!=='captured')) process.exitCode=1;

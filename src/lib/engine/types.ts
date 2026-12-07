@@ -224,8 +224,16 @@ export type EnginePriorityPassingMode = 'Standard' | 'SkipLowUseWindows' | 'Auto
 export type EnginePhaseStopScope = 'AllTurns' | 'OwnTurn' | 'OpponentsTurns';
 export interface EnginePhaseStop { phase: string; scope: EnginePhaseStopScope }
 
+/** Revealed companion, outside the game until the special action succeeds. */
+export interface CompanionInfo {
+  card: { card: { name: string; scryfall_oracle_id?: string | null }; count: number };
+  used: boolean;
+  printing?: unknown;
+}
+
 export interface PlayerView {
   id: PlayerId;
+  companion?: CompanionInfo | null;
   life: number;
   mana_pool: ManaPoolSummary;
   hand: ObjectId[];

@@ -67,9 +67,9 @@
         data-player-target-button={String(isTarget)}
         onclick={() => session.selectPlayer(player.id)}
       >
-        <span class="sr-only">{label}</span>
-        <span class="seat-tag"><span class="seat-dot" aria-hidden="true"></span>{isViewer ? 'Tú' : `J${player.id + 1}`}</span>
-        <span class="life-value">{life.value}</span>
+        <span class="sr-only">{label} {life.value} vidas{life.shared ? ' compartidas' : ''}</span>
+        <span class="seat-tag" aria-hidden="true"><span class="seat-dot"></span>{isViewer ? 'Tú' : `J${player.id + 1}`}</span>
+        <span class="life-value" aria-hidden="true">{life.value}</span>
         <span class="target-mark" aria-hidden="true">◎</span>
       </button>
     {:else}
@@ -122,6 +122,10 @@
   .seat-hud { position: relative; display: inline-flex; width: max-content; max-width: calc(100vw - 16px);
     align-items: center; justify-content: center; gap: 4px; padding: 2px; border: 0;
     background: transparent; box-shadow: none; color: #f1f5f9; }
+  /* The expanded zone menu must paint and receive input above neighboring
+     battlefield rows; a z-index on the nested details alone cannot escape the
+     seat's parent stacking context. */
+  .seat-hud:has(.seat-zones[open]) { z-index: var(--z-action-rail, 56); }
   .identity { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px;
     border-radius: 8px; background: rgb(2 6 23 / 90%); border: 1px solid rgb(255 255 255 / 12%);
     box-shadow: 0 1px 0 rgb(255 255 255 / 5%); transition: border-color 150ms, background-color 150ms, box-shadow 150ms; }

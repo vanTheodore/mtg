@@ -360,6 +360,14 @@ pub fn project_state(state: &GameState) -> serde_json::Value {
             "poison_counters": p.poison_counters,
             "energy": p.energy,
             "lands_played_this_turn": p.lands_played_this_turn,
+            // The companion has already been revealed; the caller passes
+            // Phase's viewer-filtered state. Send presentation identity only,
+            // not the card definition or any pre-reveal companion offers.
+            "companion": p.companion.as_ref().map(|c| serde_json::json!({
+                "card": { "card": { "name": c.card.card.name, "scryfall_oracle_id": c.card.card.scryfall_oracle_id }, "count": c.card.count },
+                "used": c.used,
+                "printing": c.printing,
+            })),
         })
     }).collect();
     serde_json::json!({
@@ -459,3 +467,38 @@ pub fn export_catalog(db: &CardDatabase, names: &std::collections::BTreeSet<Stri
 
 /// Stable object identity helper for UI keyed lists.
 pub fn object_key(id: ObjectId) -> u64 { id.0 }
+
+#[cfg(test)]
+mod projection_tests {
+    use super::*;
+    use engine::game::deck_loading::DeckEntry;
+    use engine::types::card::CardFace;
+    use engine::types::display_only::DisplayOnly;
+    use engine::types::player::CompanionInfo;
+
+    #[test]
+    fn revealed_companion_projection_is_small_and_does_not_fabricate_an_object() {
+        let mut state = GameState::new(FormatConfig::limited(), 2, 42);
+        assert!(project_state(&filter_state_for_viewer(&state, PlayerId(0)))["players"][0]["companion"].is_null());
+        // Phase only installs player.companion after the reveal. This is a
+        // projection fixture, not evidence that the reveal action was played.
+        state.players[0].companion = Some(CompanionInfo {
+            card: DeckEntry { card: CardFace { name: "Revealed companion".into(),
+                oracle_text: Some("private test definition must not be projected".into()),
+                scryfall_oracle_id: Some("oracle-id".into()), ..Default::default() }, count: 1 },
+            used: false,
+            printing: DisplayOnly::default(),
+        });
+        for viewer in [PlayerId(0), PlayerId(1)] {
+            let projected = project_state(&filter_state_for_viewer(&state, viewer));
+            let companion = &projected["players"][0]["companion"];
+            assert_eq!(companion["card"]["card"]["name"], "Revealed companion");
+            assert_eq!(companion["card"]["card"]["scryfall_oracle_id"], "oracle-id");
+            assert_eq!(companion["used"], false);
+            assert!(companion["card"]["card"].get("oracle_text").is_none());
+            assert!(projected["objects"].as_object().unwrap().is_empty());
+        }
+        state.players[0].companion.as_mut().unwrap().used = true;
+        assert_eq!(project_state(&filter_state_for_viewer(&state, PlayerId(0)))["players"][0]["companion"]["used"], true);
+    }
+}

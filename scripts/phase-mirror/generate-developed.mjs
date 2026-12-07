@@ -1,0 +1,68 @@
+// Generate a developed synthetic game with Phase's real engine and accepted
+// actions. The full state contains synthetic hidden hands; keep it out of public
+// evidence. No object, phase, decision or legal offer is fabricated.
+import { chromium } from 'playwright-core';
+import { execFileSync } from 'node:child_process';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+const phaseDir = resolve(process.env.PHASE_CHECKOUT ?? '../phase');
+const phaseUrl = process.env.PHASE_ORIGINAL_URL ?? 'http://127.0.0.1:4173';
+const output = resolve(process.env.PHASE_MIRROR_OUTPUT ?? 'test-results/phase-developed-private');
+const pin = JSON.parse(await readFile('docs/PHASE-UPSTREAM-PIN.json', 'utf8')).commit;
+if (execFileSync('git', ['-C', phaseDir, 'rev-parse', 'HEAD'], {encoding:'utf8'}).trim() !== pin) throw new Error('Wrong Phase checkout');
+execFileSync('git', ['-C', phaseDir, 'diff', '--exit-code'], {stdio:'inherit'});
+const provenance = JSON.parse(await readFile(join(phaseDir, 'client/src/wasm/mirror-provenance.json'), 'utf8'));
+if (provenance.phaseCommit !== pin || !provenance.referenceRun) throw new Error('Missing Phase binary provenance');
+const cards = {...JSON.parse(await readFile('static/data/cards.json', 'utf8')), ...JSON.parse(await readFile('static/data/catalog/packs/10e.json', 'utf8'))};
+await mkdir(output, {recursive:true});
+const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,args:['--no-sandbox','--disable-dev-shm-usage']});
+try {
+  const page = await browser.newPage();
+  await page.route('**/card-data.json', r => r.fulfill({json:cards}));
+  await page.route('**/scryfall-data.json', r => r.fulfill({json:{}}));
+  await page.route('**/scryfall-sets.json', r => r.fulfill({json:{}}));
+  await page.goto(phaseUrl, {waitUntil:'domcontentloaded'});
+  const generated = await page.evaluate(async () => {
+    const {WasmAdapter} = await import('/src/adapter/wasm-adapter.ts');
+    const {FORMAT_DEFAULTS} = await import('/src/stores/multiplayerStore.ts');
+    for (let attempt=0; attempt<5; attempt++) {
+      const adapter = new WasmAdapter(); await adapter.initialize();
+      const deck = {main_deck:[...Array(24).fill('Mountain'),...Array(12).fill('Raging Goblin'),...Array(4).fill('Lightning Bolt')]};
+      await adapter.initializeGame({player:deck,opponent:deck,ai_decks:[],ai_difficulties:[]},FORMAT_DEFAULTS.Limited,2,undefined,0);
+      const control={type:'SetPriorityPassingMode',data:{mode:'FullControl'}};
+      await adapter.submitAction(control,0); await adapter.submitAction(control,1);
+      const trace=[];
+      for (let step=0; step<600; step++) {
+        const saved=JSON.parse(await adapter.exportPersistenceState()), state=saved.state, waiting=state.waiting_for;
+        const actor=waiting.type==='MulliganDecision' ? waiting.data.pending[0]?.player : waiting.data?.player ?? state.priority_player;
+        if (!Number.isInteger(actor)) break;
+        if (waiting.type==='DeclareAttackers' && actor===0 && state.battlefield.length>=12 && state.players[0].hand.length>=7) {
+          adapter.dispose(); return {saved, trace};
+        }
+        const legal=await adapter.getLegalActionsForViewer(actor);
+        const actions=[...legal.actions,...Object.values(legal.legalActionsByObject).flat()];
+        let action=actions.find(x=>x.type==='MulliganDecision' && x.data.choice.type==='Keep');
+        if (!action && waiting.type==='Priority') {
+          const creatures=state.battlefield.filter(id=>state.objects[id]?.controller===actor && state.objects[id]?.name==='Raging Goblin').length;
+          const lands=state.battlefield.filter(id=>state.objects[id]?.controller===actor && state.objects[id]?.name==='Mountain' && !state.objects[id]?.tapped).length;
+          action=actions.find(x=>x.type==='PlayLand') ?? (creatures<4 && lands>=1 ? actions.find(x=>x.type==='CastSpell' && state.objects[x.data.object_id]?.name==='Raging Goblin') : null) ?? actions.find(x=>x.type==='PassPriority');
+        }
+        if (!action && waiting.type==='DeclareAttackers') action={type:'DeclareAttackers',data:{attacks:[],bands:[]}};
+        if (!action && waiting.type==='DeclareBlockers') action={type:'DeclareBlockers',data:{assignments:[]}};
+        if (!action && waiting.type==='DiscardDownToHandSize') {
+          // Use only the exact engine offer; never select private cards in a report.
+          action=actions.find(x=>x.type==='DiscardCards');
+        }
+        if (!action) break;
+        await adapter.submitAction(action,actor);
+        trace.push({step,actor,phase:state.phase,waiting:waiting.type,action:action.type,battlefield:state.battlefield.length,hand0:state.players[0].hand.length});
+      }
+      adapter.dispose();
+    }
+    throw new Error('No developed state found in five real games');
+  });
+  const s=generated.saved.state;
+  await writeFile(join(output,'developed.json'),JSON.stringify({id:'developed',seed:42,state:s}));
+  await writeFile(join(output,'provenance.json'),JSON.stringify({pin,provenance,method:'Phase WASM engine, actions accepted, no state patched',trace:generated.trace,turn:s.turn_number,phase:s.phase,battlefield:s.battlefield.length,hand0:s.players[0].hand.length},null,2));
+  console.log(JSON.stringify({turn:s.turn_number,phase:s.phase,battlefield:s.battlefield.length,hand0:s.players[0].hand.length,actions:generated.trace.length,output}));
+} finally {await browser.close();}

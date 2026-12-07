@@ -98,6 +98,9 @@ test('sin decisiones de Phase no se inventa ninguna línea', async ({ page }) =>
 test('una pila de zona abre su visor, se lee con teclado y devuelve el foco', async ({ page }) => {
   await page.goto('/ux?scene=combat');
 
+  // Zone piles are inside the seat's collapsed menu; open the real control
+  // before exercising the pile and its keyboard focus contract.
+  await page.locator('.seat-hud[data-player-id="0"] .seat-zones summary').click();
   const pile = page.getByRole('button', { name: /Cementerio 2 · Cementerio de Jugador 1/ });
   await expect(pile).toBeVisible();
   await pile.focus();
@@ -135,6 +138,7 @@ test('el laboratorio y su visor no tienen violaciones axe críticas o serias', a
   }
   expect(seriousBoard).toEqual([]);
 
+  await page.locator('.seat-hud[data-player-id="1"] .seat-zones summary').click();
   await page.getByRole('button', { name: /Cementerio 1 · Cementerio de Jugador 2/ }).click();
   const dialog = page.getByRole('dialog', { name: /Cementerio · Jugador 2/ });
   await expect(dialog).toBeVisible();
@@ -167,6 +171,7 @@ test('la mesa real muestra turno, mano y prioridad y permite cambiar el auto-pas
   await expect(page.locator('section[aria-label^="Tu mano"]')).toBeVisible();
   await expect(page.locator('[data-decision-context]')).toContainText('Turno');
   await expect(page.locator('.player-bar.has-priority')).toBeVisible();
+  await page.getByLabel('Menú de partida').click();
   const auto = page.getByRole('checkbox', { name: /Pase recomendado por Phase/ });
   await expect(auto).not.toBeChecked();
   await auto.check();
@@ -180,6 +185,7 @@ test('la mesa explica el auto-paso y el atajo de control total funciona', async 
   await page.addInitScript(() => { localStorage.setItem('mesa:autoPass', 'off'); localStorage.setItem('mesa:handoffMode', 'turn'); });
   await page.goto('/?e2e-scenario=priority-empty');
   await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority', { timeout: 30_000 });
+  await page.getByLabel('Menú de partida').click();
   const auto = page.getByRole('checkbox', { name: /Pase recomendado por Phase/ });
   await expect(auto).not.toBeChecked();
   await expect(auto.locator('..')).toHaveAttribute('title', 'Pase recomendado por Phase');
@@ -3473,6 +3479,7 @@ test('el menú también se abre con el botón derecho y respeta un diálogo abie
   await page.keyboard.press('Escape');
 
   // With a modal open the background menu must not open over it.
+  await page.locator('.seat-hud[data-player-id="0"] .seat-zones summary').click();
   await page.getByRole('button', { name: /Biblioteca 33 · Biblioteca de Jugador 1/ }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');

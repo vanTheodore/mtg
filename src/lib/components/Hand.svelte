@@ -15,6 +15,7 @@
   import CardView from './CardView.svelte';
   import MobileHandDrawer from './MobileHandDrawer.svelte';
   import HandBadge from './HandBadge.svelte';
+  import CompanionFanCard from './CompanionFanCard.svelte';
   import { session } from '#lib/game/session.svelte.ts';
   import { canSelectObject, objectSelectLabel } from '#lib/game/interaction.ts';
   import { sheetActions } from '#lib/game/handSheetActions.ts';
@@ -76,10 +77,13 @@
   });
 
   const fan = $derived(composeHandFan(objects, wingCards));
+  const companion = $derived(s?.state.players[s.viewer]?.companion?.used === false ? s.state.players[s.viewer].companion : null);
+  const fanCount = $derived(fan.cards.length + (companion ? 1 : 0));
+  const fanSeams = $derived(companion && fan.cards.length ? [...fan.seams, fan.cards.length] : fan.seams);
   const layout = $derived(
     computeHandFanGeometry({
-      count: fan.cards.length,
-      seamIndices: fan.seams,
+      count: fanCount,
+      seamIndices: fanSeams,
       containerWidth: Math.max(0, containerWidth - 16),
       viewportWidth,
       viewportHeight,
@@ -88,7 +92,7 @@
   );
   // In a packed fan the exposed strip can be only a few pixels wide. Keep
   // each card independently targetable rather than forcing precision taps.
-  const scrollHand = $derived(fan.cards.length > 1 && (layout.stepPx < 44 || layout.cardWidth < 44 ||
+  const scrollHand = $derived(fanCount > 1 && (layout.stepPx < 44 || layout.cardWidth < 44 ||
     (compactViewport && fanExceedsBottomInset(layout, 12))));
   const scrollCardWidth = $derived(Math.round((compactViewport ? 72 : 96) * Math.min(1.2, Math.max(0.8, session.cardScale))));
   const selectedChoices = $derived(s && session.selected !== null ? sheetActions(s, session.selected).choices.length : 0);
@@ -120,7 +124,7 @@
 
   <div class="hand-stage">
     {#if objects.length === 0}<p class="empty-hand">Mano vacía</p>{/if}
-    {#if fan.cards.length > 0}
+    {#if fanCount > 0}
       <div
         class="hand-scroll"
         class:fan={!scrollHand}
@@ -176,11 +180,31 @@
               targetable={canSelectObject(s, obj.id)}
               selectLabel={objectSelectLabel(s, obj.id)}
               highlight={focusId === obj.id}
-              onselect={(id) => (onselect ? onselect(id) : session.selectObject(id))}
+              onselect={(id) => {
+                if (onselect) { onselect(id); return; }
+                // Phase opens the hand drawer on mobile hand-card taps. Zone
+                // wings remain separate actions, and live object selections
+                // must never be diverted into a priority-only drawer.
+                if (obj.zone === 'Hand' && viewportWidth < 1024 && !canSelectObject(s, id)) {
+                  drawerOpen = true;
+                  return;
+                }
+                session.selectObject(id);
+              }}
               oninspect={(id) => { session.inspect = id; }}
             />
           </div>
         {/each}
+        {#if companion}
+          {@const pose = layout.poses[fan.cards.length]}
+          <div class="hand-card companion-card" data-fan-zone="companion"
+            style:left={scrollHand ? undefined : `${(layout.totalWidth - layout.cardWidth) / 2 + (pose?.xPx ?? 0)}px`}
+            style:--fan-y={`${pose?.yArcPx ?? 0}px`}
+            style:--fan-rot={`${pose?.angleDeg ?? 0}deg`}
+            style:z-index={fanCount}>
+            <CompanionFanCard {companion} />
+          </div>
+        {/if}
       </div>
     {/if}
 
