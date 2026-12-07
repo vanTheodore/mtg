@@ -64,7 +64,9 @@ jobs:
       - name: Svelte & TypeScript check
         run: bun run check
       - name: Unit & CI contract tests
-        run: bun test src/lib
+        run: |
+          bun test src/lib
+          bun test scripts/e2e-timeline-reporter.test.ts
       - name: Dependency audit (native, no extra tooling)
         # TECH-DEPS: `bun audit` is built in, so security advisories cost one step
         # and zero dependencies.
@@ -554,7 +556,11 @@ jobs:
             --out-dir .cache/shard-plan
 
       - name: Run Playwright shard ${{ matrix.shard }}/${{ env.MESA_E2E_SHARDS }} (${{ env.MESA_E2E_WORKERS }} workers)
+        # Reserve job time to upload partial diagnostics on a stuck run. This is
+        # still a failure, not a skip or a substitute for the full JSON gate.
+        timeout-minutes: 32
         env:
+          MESA_E2E_TIMELINE: .cache/shards/timeline-${{ matrix.shard }}.jsonl
           PLAYWRIGHT_JSON_OUTPUT_NAME: .cache/shards/shard-${{ matrix.shard }}-of-${{ env.MESA_E2E_SHARDS }}.json
         run: |
           mkdir -p .cache/shards
@@ -562,7 +568,7 @@ jobs:
           bun --bun playwright test \
             --test-list ".cache/shard-plan/shard-${{ matrix.shard }}-of-${{ env.MESA_E2E_SHARDS }}.txt" \
             --workers "${{ env.MESA_E2E_WORKERS }}" \
-            --reporter=list,json
+            --reporter=list,json,./scripts/e2e-timeline-reporter.ts
           PW_EXIT=$?
           set -e
           mkdir -p test-results/shards
@@ -575,6 +581,18 @@ jobs:
       - name: Annotate shard failures
         if: failure()
         run: bun scripts/e2e-annotations.ts "test-results/shards/shard-${{ matrix.shard }}-of-${{ env.MESA_E2E_SHARDS }}.json" || true
+
+      - name: Upload partial timeline and shard plan
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-timeline-shard-${{ matrix.shard }}
+          path: |
+            .cache/shards/timeline-${{ matrix.shard }}.jsonl
+            .cache/shard-plan/shard-${{ matrix.shard }}-of-${{ env.MESA_E2E_SHARDS }}.txt
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Upload shard JSON report
         if: always()

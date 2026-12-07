@@ -1,0 +1,131 @@
+name: Phase 0.141 upstream candidate (unmodified)
+
+# A candidate is not an adopted pin. This runs on the existing PR and leaves
+# Phase's source unchanged; the Mesa compatibility job uses a disposable checkout.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/phase-upstream-candidate.yml'
+      - 'scripts/phase-candidate-prepare.py'
+      - 'docs/PHASE-UPSTREAM-PIN.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phase-candidate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  PHASE_CANDIDATE: f55f6277211ea556b359d83d97b883ad557bbc71
+  PHASE_RELEASE: 064a52081793ded906278ee51ffecb4c02e35818
+
+jobs:
+  original:
+    name: Original Phase WASM and client from f55
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: phase-rs/phase
+          ref: f55f6277211ea556b359d83d97b883ad557bbc71
+          fetch-depth: 2
+          path: phase
+      - name: Verify exact immutable source and parent
+        run: |
+          test "$(git -C phase rev-parse HEAD)" = "$PHASE_CANDIDATE"
+          test "$(git -C phase rev-parse HEAD^)" = "$PHASE_RELEASE"
+          test -z "$(git -C phase status --porcelain)"
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: nightly-2026-11-19
+          target: wasm32-unknown-unknown
+          rustflags: ''
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@0.2.121
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install original client dependencies
+        working-directory: phase/client
+        run: pnpm install --frozen-lockfile
+      - name: Build both original WASM engines
+        working-directory: phase
+        run: ./scripts/build-wasm.sh wasm-dev
+      - name: Build original client with its generated bindings
+        working-directory: phase/client
+        run: pnpm build
+      - name: Run the original browser suite against the built WASM
+        working-directory: phase/client
+        run: |
+          pnpm exec playwright install --only-shell chromium
+          pnpm test:e2e
+      - name: Check original tracked source unchanged and publish provenance
+        run: |
+          git -C phase diff --exit-code
+          git -C phase diff --cached --exit-code
+          sha256sum phase/client/src/wasm/{engine_wasm.js,engine_wasm_bg.wasm,draft_wasm.js,draft_wasm_bg.wasm}
+          printf '{"phaseCommit":"%s","run":"%s"}\n' "$PHASE_CANDIDATE" "$GITHUB_RUN_ID" > phase/client/src/wasm/candidate-provenance.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase-f55-original-wasm
+          path: |
+            phase/client/src/wasm/*.wasm
+            phase/client/src/wasm/*.js
+            phase/client/src/wasm/candidate-provenance.json
+          if-no-files-found: error
+          retention-days: 7
+
+  mesa-candidate:
+    name: Mesa bridge and AST tests against f55 (disposable)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: mesa
+      - uses: actions/checkout@v4
+        with:
+          repository: phase-rs/phase
+          ref: f55f6277211ea556b359d83d97b883ad557bbc71
+          fetch-depth: 2
+          path: phase
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2025-03-02
+          targets: wasm32-unknown-unknown
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Prepare a disposable Mesa checkout from the exact official delta
+        env:
+          PHASE_CANDIDATE_DISPOSABLE: '1'
+        run: python3 mesa/scripts/phase-candidate-prepare.py phase mesa
+      - name: Install Mesa dependencies
+        working-directory: mesa
+        run: bun install --frozen-lockfile
+      - name: Compile candidate bridge, production and E2E WASM
+        working-directory: mesa
+        run: |
+          RUSTFLAGS='-Zcrate-attr=feature(if_let_guard) -Zcrate-attr=feature(let_chains) -Zcrate-attr=feature(slice_as_chunks) -Zthreads=1 -Zshare-generics -Zmir-opt-level=0' cargo check --locked -p mtg-engine-wasm
+          bun run engine:build
+          bun run engine:build-e2e
+      - name: Run candidate AST serialization and bridge regressions
+        working-directory: mesa
+        env:
+          RUSTFLAGS: '-Zcrate-attr=feature(if_let_guard) -Zcrate-attr=feature(let_chains) -Zcrate-attr=feature(slice_as_chunks) -Zthreads=1 -Zshare-generics -Zmir-opt-level=0'
+          CARGO_BUILD_JOBS: '2'
+        run: |
+          cargo test --locked -p phase-ast --lib trigger_cause_round_trips_every_shape_and_refuses_the_pre_parameterization_tag
+          cargo test --locked -p phase-ast --lib history_tags_default_their_window_and_refuse_the_pre_window_tags
+          cargo test --locked -p mtg-engine-wasm --lib
+      - name: Verify original tracked Phase files were not modified
+        if: always()
+        run: git -C phase diff --exit-code && git -C phase diff --cached --exit-code
