@@ -55,6 +55,22 @@ jobs:
             gh run download "$run" --repo "$GITHUB_REPOSITORY" --name phase-mirror-original-wasm --dir phase/client/src/wasm
             echo "restored=true" >> "$GITHUB_OUTPUT"
             echo "reference_run=$run" >> "$GITHUB_OUTPUT"
+          elif [ "${{ steps.pin.outputs.sha }}" = "ed241e9a2f79e0483a4bd0963d1d3a247ce59d69" ]; then
+            # The original job built this exact unmodified Phase commit even
+            # though another job in that run failed. Reuse only that successful
+            # job's artifact; if it has expired, rebuild instead of using an old pin.
+            run=47923580274
+            test "$(gh run view "$run" --repo "$GITHUB_REPOSITORY" --json headSha --jq .headSha)" = "3d7a27178d633ddd0c3ea664d62fcf94b0ef46b8"
+            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '[.jobs[] | select(.name == "original" and .conclusion == "success")] | length')" = 1
+            if gh run download "$run" --repo "$GITHUB_REPOSITORY" --name phase-mirror-original-wasm --dir phase/client/src/wasm; then
+              test "$(node -p "require('./phase/client/src/wasm/mirror-provenance.json').phaseCommit")" = "${{ steps.pin.outputs.sha }}"
+              test "$(node -p "require('./phase/client/src/wasm/mirror-provenance.json').referenceRun")" = "$run"
+              echo "restored=true" >> "$GITHUB_OUTPUT"
+              echo "reference_run=$run" >> "$GITHUB_OUTPUT"
+            else
+              echo "Original artifact unavailable; build exact source instead."
+              echo "restored=false" >> "$GITHUB_OUTPUT"
+            fi
           else
             echo "restored=false" >> "$GITHUB_OUTPUT"
           fi
@@ -129,8 +145,15 @@ jobs:
       - name: Build missing fixtures
         if: steps.check.outputs.game_scenario_fixtures_hit != 'true'
         run: |
-          bun run e2e:scenarios static/e2e-scenarios
+          set -o pipefail
+          bun run e2e:scenarios static/e2e-scenarios 2>&1 | tee "$RUNNER_TEMP/mirror-fixtures.log"
           bun scripts/engine-cache.ts pack --kind game-scenario-fixtures --source-dir static/e2e-scenarios --bundle-dir .cache/mesa-artifacts/game-scenario-fixtures
+      - name: Annotate fixture failure
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/mirror-fixtures.log" ]; then
+            node -e 'const s=require("fs").readFileSync(process.env.RUNNER_TEMP+"/mirror-fixtures.log","utf8").split("\n").slice(-35).join("\n").replace(/%/g,"%25").replace(/\r/g,"%0D").replace(/\n/g,"%0A"); console.log("::error title=Mirror fixture tail::"+s)'
+          fi
       - name: Verify exact CI provenance
         run: |
           bun scripts/engine-cache.ts verify --kind wasm-e2e --dir static/wasm-e2e --require-ci

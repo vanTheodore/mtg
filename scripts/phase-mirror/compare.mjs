@@ -14,12 +14,13 @@ const normalizeAction = value => {
     .map(key => [key, normalizeAction(value[key])]));
 };
 const canonical = value => JSON.stringify(normalizeAction(value));
-const actionList = (actions, where) => {
+const actionList = (actions, where, sorted = true) => {
   if (!Array.isArray(actions)) fail(`missing ${where}`);
-  return actions.map(action => {
+  const normalized = actions.map(action => {
     if (!action || typeof action.type !== 'string') fail(`invalid ${where} action`);
     return canonical(action);
-  }).sort();
+  });
+  return sorted ? normalized.sort() : normalized;
 };
 
 /** Project only information visible to the specified seat. */
@@ -49,8 +50,9 @@ export function observe({ state, viewer, legalActions, byObject }) {
       abilities: hidden ? null : obj.abilities ?? null, oracleText: hidden ? null : obj.oracle_text ?? null };
   }).sort((a, b) => Number(a.id) - Number(b.id));
   const grouped = required(byObject, 'per-object offers');
-  const offers = Object.fromEntries(Object.keys(grouped).sort((a, b) => Number(a) - Number(b))
-    .map(id => [id, actionList(grouped[id], `offers ${id}`)]));
+  const offerIds = Object.keys(grouped).sort((a, b) => Number(a) - Number(b));
+  const offers = Object.fromEntries(offerIds.map(id => [id, actionList(grouped[id], `offers ${id}`)]));
+  const orderedOffers = Object.fromEntries(offerIds.map(id => [id, actionList(grouped[id], `offers ${id}`, false)]));
   const stack = required(state.stack, 'stack');
   if (!Array.isArray(stack)) fail('invalid stack');
   const waiting = required(state.waiting_for, 'waiting_for');
@@ -65,7 +67,10 @@ export function observe({ state, viewer, legalActions, byObject }) {
     }),
     ownHand: hand, opponentHandCount: Array.isArray(other.hand) ? other.hand.length : required(other.hand_count, 'opponent hand count'),
     battlefield, graveyards: graves, exile, visible, stack: normalizeAction(stack), combat: normalizeAction(state.combat ?? null),
-    legal: actionList(legalActions, 'legal actions'), byObject: offers
+    legal: actionList(legalActions, 'legal actions'), byObject: offers,
+    // Keep the multiset checks above AND retain exact published order. A pair
+    // can have identical actions but a different sequence of presented offers.
+    legalOrder: actionList(legalActions, 'legal actions', false), byObjectOrder: orderedOffers
   };
 }
 

@@ -74,3 +74,18 @@ describe('Phase Mirror controlled mutations', () => {
     expect(() => compareFeedback(before, after, before, Buffer.alloc(0))).toThrow('missing visual frame');
   });
 });
+
+test('same legal action multiset in a different order is still a divergence', () => {
+  const phase = input();
+  phase.legalActions = [{type:'PassPriority'}, {type:'ChooseOption', data:{index:1}}] as any;
+  phase.byObject['7'] = [{type:'CastSpell', data:{object_id:7}}, {type:'ActivateAbility', data:{object_id:7}}] as any;
+  const mesa = structuredClone(phase);
+  mesa.legalActions.reverse();
+  mesa.byObject['7'].reverse();
+  const left = observe(phase), right = observe(mesa);
+  expect(left.legal).toEqual(right.legal);
+  expect(left.byObject).toEqual(right.byObject);
+  const paths = differences(left, right).map((d: {path:string}) => d.path);
+  expect(paths.some((p: string) => p.startsWith('$.legalOrder'))).toBe(true);
+  expect(paths.some((p: string) => p.startsWith('$.byObjectOrder.7'))).toBe(true);
+});

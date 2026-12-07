@@ -56,11 +56,10 @@ const PROFILES: Profile[] = [
 /** The phone hand is a drawer; open it with the real button so the cards are
  *  on screen and touchable, exactly like a player would. */
 async function showHand(page: Page) {
-  const trigger = page.locator('.hand-trigger');
-  if (!(await trigger.isVisible())) return;
-  if ((await trigger.getAttribute('aria-expanded')) === 'true') return;
+  const trigger = page.getByRole('button', {name: /ver toda la mano/});
+  await expect(trigger).toBeVisible();
   await trigger.tap();
-  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('dialog', {name: /Mano \(/})).toBeVisible();
 }
 
 async function persist(testInfo: TestInfo, label: string, data: unknown) {
@@ -81,7 +80,7 @@ for (const profile of PROFILES) {
 
     test('navegación, ratón, teclado, táctil, axe y evidencia', async ({ page }, testInfo) => {
       await page.route('**/api.scryfall.com/**', (route) => route.abort());
-      await page.goto('/stress?hand=7&tokens=4&mirror=1');
+      await page.goto('/stress?hand=7&tokens=4&mirror=1&actions=1');
       await expect(page.getByTestId('stress-page')).toBeVisible();
 
       // 2) The document never scrolls sideways at any promised width.
@@ -90,6 +89,11 @@ for (const profile of PROFILES) {
 
       // 3) A real pointer hit test: the centre of a battlefield card is the card.
       const fieldCard = page.locator('.battlefield [data-card-id]').first();
+      const group = fieldCard.locator('xpath=ancestor::*[@data-phase-group-mode][1]');
+      if (await group.count() && await group.getAttribute('data-phase-group-mode') === 'staggered') {
+        await group.getByRole('button', {name:/Expandir grupo/}).click();
+        await expect(group).toHaveAttribute('data-phase-group-mode', 'expanded');
+      }
       await fieldCard.scrollIntoViewIfNeeded();
       const hit = await fieldCard.evaluate((card) => {
         const rect = card.getBoundingClientRect();
@@ -99,11 +103,9 @@ for (const profile of PROFILES) {
       expect(hit.inside, `el centro de la carta no es la carta (${hit.tag}) a ${profile.width}px`).toBe(true);
 
       // 4) Keyboard: card -> its own Ampliar -> dialog -> Escape.
-      // UX-HAND: on a phone the hand is the sheet; on desktop it is the fan.
-      await showHand(page);
-      // The wrapper holds the card face and its own "Ampliar" control, in the
-      // sheet and in the fan alike.
-      const handCard = page.locator('.hand-sheet .sheet-cell, .hand-zone .hand-card').first();
+      // Use the real drawer on touch profiles and the fan on desktop.
+      if (profile.touch) await showHand(page);
+      const handCard = page.locator(profile.touch ? '.hand-drawer .drawer-card' : '.hand-zone .hand-card').first();
       const face = handCard.locator('[data-card-id]').first();
       const inspect = handCard.getByRole('button', { name: /^Ampliar / });
       await face.focus();
@@ -117,6 +119,9 @@ for (const profile of PROFILES) {
 
       // 5) Touch: the same control answers a finger, without hover.
       if (profile.touch) {
+        // Inspecting closes the drawer; reopen it and reveal the same tool.
+        await showHand(page);
+        await face.focus();
         await inspect.tap();
         await expect(page.getByRole('dialog', { name: 'Carta ampliada' })).toBeVisible();
         // Scoped to the dialog: the phone drawer also has a close control and
@@ -132,8 +137,8 @@ for (const profile of PROFILES) {
         .map((violation) => `${violation.id} (${violation.nodes.length})`);
       expect(serious, `violaciones axe a ${profile.width}px`).toEqual([]);
 
-      // The Phase hand is inline on every viewport; no separate drawer or
-      // duplicate copy of its cards needs to be closed before measuring.
+      // Inspecting from the drawer closes it; the inline fan must still retain
+      // all seven identities after both keyboard and touch paths.
       await expect(page.locator('.hand-zone [data-card-id]')).toHaveCount(7);
 
       // 7) Evidence, with the same marker the rest of the suite uses.
@@ -145,7 +150,7 @@ for (const profile of PROFILES) {
           opponentField: '.battlefield[data-side="opponent"]',
           battlefield: '.battlefield[data-side="player"]',
           hand: '.hand-zone',
-          trigger: '.hand-trigger'
+          trigger: '.hand-badge'
         }
       );
       expect(evidence.horizontalOverflow).toBeLessThanOrEqual(1);

@@ -157,6 +157,32 @@ jobs:
           if-no-files-found: error
           retention-days: ${{ github.ref == 'refs/heads/main' && 30 || 7 }}
 
+  recover-production:
+    name: Verified production WASM recovery
+    needs: [wasm]
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'arena/287b719b-mtg') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/287b719b-mtg')
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: mtg-engine-wasm
+          path: static/wasm
+      - name: Offer verified production binary via temporary Git objects
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIRROR_EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/phase-mirror/transfer-production-ci.mjs
+
   wasm-e2e:
     name: E2E WASM (content-addressed)
     needs: [scope]
@@ -279,7 +305,7 @@ jobs:
           MESA_CARGO_JOBS: "4"
         run: |
           set -euo pipefail
-          bun run e2e:scenarios static/e2e-scenarios 2> >(tee build-scenarios-gen.stderr >&2)
+          bun run e2e:scenarios static/e2e-scenarios 2>&1 | tee build-scenarios-gen.stderr
           bun scripts/engine-cache.ts pack \
             --kind game-scenario-fixtures \
             --source-dir static/e2e-scenarios \
@@ -287,7 +313,11 @@ jobs:
 
       - name: Annotate GameScenario generator errors
         if: failure()
-        run: '[ -f build-scenarios-gen.stderr ] && bun scripts/rust-annotations.ts build-scenarios-gen.stderr || true'
+        run: |
+          if [ -f build-scenarios-gen.stderr ]; then
+            bun scripts/rust-annotations.ts build-scenarios-gen.stderr || true
+            node -e 'const s=require("fs").readFileSync("build-scenarios-gen.stderr","utf8").split("\n").slice(-35).join("\n").replace(/%/g,"%25").replace(/\r/g,"%0D").replace(/\n/g,"%0A"); console.log("::error title=GameScenario generator tail::"+s)'
+          fi
 
       - name: Verify certified GameScenario fixtures
         run: bun scripts/engine-cache.ts verify --kind game-scenario-fixtures --dir static/e2e-scenarios --require-ci
@@ -419,7 +449,7 @@ jobs:
           rm -f docs/parity-report.json docs/scenarios-report.json
           EXEC_START=$(date +%s%3N)
           bun run engine:parity
-          bun run engine:scenarios
+          bun run engine:scenarios 2>&1 | tee "$RUNNER_TEMP/native-scenarios.log"
           EXEC_END=$(date +%s%3N)
 
           pin="phase $(jq -r .commit docs/PHASE-UPSTREAM-PIN.json)"
@@ -433,6 +463,12 @@ jobs:
           echo "::notice title=Native parity::$(jq -c '[.reports[] | {seed,steps,mismatches}]' docs/parity-report.json)"
           echo "::notice title=Native Validation::Fresh parity + scenarios executed in $((EXEC_END - EXEC_START))ms (native_bins_hit=${NATIVE_BINS_HIT})"
 
+      - name: Annotate native scenario failure
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/native-scenarios.log" ]; then
+            node -e 'const s=require("fs").readFileSync(process.env.RUNNER_TEMP+"/native-scenarios.log","utf8").split("\n").slice(-35).join("\n").replace(/%/g,"%25").replace(/\r/g,"%0D").replace(/\n/g,"%0A"); console.log("::error title=Native scenarios tail::"+s)'
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: engine-reports

@@ -97,3 +97,27 @@ test.describe('teléfono con puntero táctil', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   });
 });
+
+test.describe('herramientas del drawer móvil', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 800 } });
+  test('la herramienta de la primera carta recibe el toque sin quedar bajo la cabecera', async ({page}) => {
+    await page.route('**/api.scryfall.com/**', route => route.abort());
+    await page.goto('/stress?hand=7&tokens=0&actions=1');
+    await page.getByRole('button', {name:/ver toda la mano/}).tap();
+    const drawer = page.getByRole('dialog', {name:/Mano \(/});
+    const first = drawer.locator('.drawer-card').first();
+    await first.locator('[data-card-id]').focus();
+    const inspect = first.getByRole('button', {name:/^Ampliar /});
+    await expect(inspect).toHaveCSS('opacity','1');
+    const box = await inspect.boundingBox();
+    expect(box).not.toBeNull();
+    expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
+    const hits = await inspect.evaluate(el => {
+      const r=el.getBoundingClientRect(); const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+      return hit === el || el.contains(hit);
+    });
+    expect(hits, 'el control no debe quedar recortado ni debajo de la cabecera').toBe(true);
+    await inspect.tap();
+    await expect(page.getByRole('dialog', {name:'Carta ampliada'})).toBeVisible();
+  });
+});

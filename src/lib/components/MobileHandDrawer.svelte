@@ -132,6 +132,9 @@
   .organizer input { width: 20px; height: 20px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr)); align-content: start; gap: 12px; overflow-y: auto; overscroll-behavior: contain; padding: 12px; }
   .drawer-card { min-width: 0; border-radius: 8px; }
+  /* Unlike the fan, the drawer clips its scrolling grid below a fixed header.
+     Keep contextual tools inside their own card so the first row is reachable. */
+  .drawer-card :global(.card-tools) { top: 4px; bottom: auto; right: 4px; }
   .drawer-card.playable { outline: 2px solid #22d3ee; }
   .choices { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 16px; border-block: 1px solid #475569; }
   .choices button { max-width: 100%; }

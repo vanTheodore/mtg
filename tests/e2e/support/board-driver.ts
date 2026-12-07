@@ -228,7 +228,8 @@ export function createBoardDriver(page: Page): BoardDriver {
       throw new Error('El handoff de privacidad sigue visible; el driver no lo trató como un panel de decisión ausente.');
     }
     if (!finalState.decisionVisible) {
-      throw new Error(`Phase espera ${finalState.engineWaiting || 'un estado desconocido'}, pero no hay un panel de decisión visible.`);
+      const alerts = (await page.getByRole('alert').allTextContents()).map(text => text.trim()).filter(Boolean);
+      throw new Error(`Phase espera ${finalState.engineWaiting || 'un estado desconocido'}, pero no hay un panel de decisión visible.${alerts.length ? ` Avisos: ${alerts.join(' · ')}` : ''}`);
     }
     const blockers = [
       finalState.busy !== 'false' ? 'sesión ocupada' : '',

@@ -46,6 +46,11 @@ const text = result.stdout.toString();
 const executionWallMs = Date.now() - startedAt;
 const executedAt = new Date().toISOString();
 
+// A terminated native process may leave no JSON at all. Report its exit before
+// parsing, rather than hiding an engine panic/signal behind "Unexpected EOF".
+if (!text.trim()) {
+  throw new Error(`Native scenarios produced no JSON (exit=${String(result.exitCode)}, signal=${String(result.signalCode)}); see native stderr above`);
+}
 try {
   const parsed = JSON.parse(text) as Record<string, unknown>;
   const report = {

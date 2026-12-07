@@ -16,6 +16,13 @@ describe('Phase Mirror capture campaign accounting', () => {
     copyFileSync(resolve('docs/PHASE-UPSTREAM-PIN.json'), join(dir, 'docs/PHASE-UPSTREAM-PIN.json'));
     const run = () => spawnSync('node', [resolve('scripts/phase-mirror/verify-fixed-fixture.mjs')], { cwd: dir, encoding: 'utf8' });
     expect(run().status).toBe(0);
+    const provenanceFile = join(dir, 'tests/e2e/fixtures/mirror-developed-provenance.json');
+    const originalProvenance = readFileSync(provenanceFile, 'utf8');
+    const forged = JSON.parse(originalProvenance);
+    forged.pin = JSON.parse(readFileSync(join(dir, 'docs/PHASE-UPSTREAM-PIN.json'), 'utf8')).commit;
+    writeFileSync(provenanceFile, JSON.stringify(forged));
+    expect(run().status).not.toBe(0); // A historic fixture cannot be relabelled as the current pin.
+    writeFileSync(provenanceFile, originalProvenance);
     const file = join(dir, 'tests/e2e/fixtures/mirror-developed.json');
     writeFileSync(file, readFileSync(file, 'utf8') + ' ');
     expect(run().status).not.toBe(0);
