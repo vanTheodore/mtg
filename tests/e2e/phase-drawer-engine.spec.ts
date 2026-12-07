@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 
 // target-cast is an engine fixture, not a naturally reached twin-game state.
 // The cast and resulting target selection are sent to the actual Phase WASM.
@@ -9,8 +10,10 @@ for (const width of [390, 1440]) {
     await page.route('**/api.scryfall.com/**', route => route.abort());
     await page.goto('/?e2e-scenario=target-cast');
     await expect(page.locator('.app')).toHaveAttribute('data-waiting','Priority',{timeout:30000});
-    const badge = page.getByRole('button',{name:/Ver toda la mano/});
+    const badge = page.getByRole('button',{name:/ver toda la mano/});
     await expect(badge).toBeVisible();
+    const a11y = await new AxeBuilder({page}).analyze();
+    expect(a11y.violations.filter(v => v.impact === 'critical' || v.impact === 'serious').map(v => v.id)).toEqual([]);
     await badge.click();
     const drawer = page.getByRole('dialog',{name:/Mano \(/});
     await expect(drawer).toBeVisible();

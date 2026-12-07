@@ -50,6 +50,7 @@
   let loadingPacks = $state(false);
   let shortcutsOpen = $state(false);
   let logOpen = $state(false);
+  let handDrawerOpen = $state(false);
 
   let coverage = $state<Map<string, CoverageDocument | null>>(new Map());
   const coveragePending = new Set<string>();
@@ -110,7 +111,10 @@
   }
 
   $effect(() => {
-    if (needsHandoff) handoffButton?.focus();
+    if (needsHandoff) {
+      handDrawerOpen = false;
+      handoffButton?.focus();
+    }
   });
 
   onMount(async () => {
@@ -606,7 +610,7 @@
             side="player"
             label={`Tu campo de batalla · Jugador ${viewer + 1}`}
           >
-            {#snippet hud()}<PlayerPanel player={player!} isViewer />{/snippet}
+            {#snippet hud()}<PlayerPanel player={player!} isViewer onopenhand={() => { handDrawerOpen = true; }} />{/snippet}
           </Battlefield>
         </div>
 
@@ -646,7 +650,7 @@
 
       {#if !needsHandoff}
         <div class="bottom-hand-dock" class:card-selected={session.selected !== null}>
-          <Hand objects={handObjects} {metas} title={`Tu mano · Jugador ${viewer + 1}`} />
+          <Hand objects={handObjects} {metas} title={`Tu mano · Jugador ${viewer + 1}`} externalBadge bind:drawerOpen={handDrawerOpen} />
         </div>
         <BoardOverlay />
         <HoverPreview />

@@ -9,6 +9,7 @@
    */
   import ManaPool from './ManaPool.svelte';
   import ZonePile from './ZonePile.svelte';
+  import HandBadge from './HandBadge.svelte';
   import { session } from '#lib/game/session.svelte.ts';
   import { attackTargets, playerTarget, targetAction } from '#lib/game/interaction.ts';
   import { playerLifeReadout } from '#lib/game/life-readout.ts';
@@ -18,11 +19,13 @@
   let {
     player,
     showHand = false,
-    isViewer = false
+    isViewer = false,
+    onopenhand
   }: {
     player: PlayerView;
     showHand?: boolean;
     isViewer?: boolean;
+    onopenhand?: () => void;
   } = $props();
 
   const s = $derived(session.snapshot);
@@ -97,6 +100,7 @@
     {/if}
   </div>
 
+  {#if isViewer && onopenhand}<HandBadge count={player.hand.length} onclick={onopenhand} />{/if}
   <details class="seat-zones">
     <summary aria-label={`Zonas de Jugador ${player.id + 1}`} title="Zonas">☷</summary>
   <div class="zone-counts">

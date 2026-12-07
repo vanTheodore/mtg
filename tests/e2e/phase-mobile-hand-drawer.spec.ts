@@ -24,7 +24,7 @@ async function setup(page: Page) {
       return dispatch(...args);
     };
   });
-  await page.getByRole('button', {name: 'Ver toda la mano (6)'}).click();
+  await page.getByRole('button', {name: 'Mano 6, ver toda la mano'}).click();
   await expect(page.getByRole('dialog', {name: 'Mano (6)'})).toBeVisible();
 }
 
@@ -47,7 +47,7 @@ test.describe('drawer de mano de Phase', () => {
     expect(names).toEqual(['1000','1001','1002','1004','1003']);
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
-    await expect(page.getByRole('button',{name:'Ver toda la mano (6)'})).toBeFocused();
+    await expect(page.getByRole('button',{name:'Mano 6, ver toda la mano'})).toBeFocused();
   });
   test('acción única se despacha una vez; una que consume la fuente exige elección', async ({page}) => {
     await setup(page);
