@@ -1,6 +1,6 @@
 {
-  "version": 5,
-  "generated_at": "2026-10-29T21:42:52.560Z",
+  "version": 6,
+  "generated_at": "2026-12-07T22:03:20.803Z",
   "format": "atomic",
   "packs": [
     {
@@ -25,10 +25,12 @@
         "chop down",
         "cleric of the forward order",
         "cloudreader sphinx",
+        "colfenor's urn",
         "colossal might",
         "counterspell",
         "cut down",
         "darksteel myr",
+        "dawnhand dissident",
         "delver of secrets",
         "disenchant",
         "divine offering",
@@ -66,6 +68,7 @@
         "lightning strike",
         "linden, the steadfast queen",
         "lovestruck beast",
+        "momentary blink",
         "monastery swiftspear",
         "mountain",
         "mox pearl",
@@ -75,9 +78,12 @@
         "opt",
         "path to exile",
         "plains",
+        "prowl, pursuit vehicle",
+        "prowl, stoic strategist",
         "rampant growth",
         "rancor",
         "revitalize",
+        "rona, disciple of gix",
         "sakashima of a thousand faces",
         "savannah lions",
         "searing spear",
@@ -94,6 +100,8 @@
         "unsummon",
         "vampire nighthawk",
         "viashino pyromancer",
+        "volt-charged berserker",
+        "voltaic visionary",
         "walk the plank",
         "witherbloom apprentice",
         "wrath of god"
@@ -101,14 +109,14 @@
       "set": null,
       "core": true,
       "verified": true,
-      "faces": 90,
-      "bytes": 125111,
-      "sha256": "b0e06de97473e9a60f0d569b3a5b70fed297ca11690cf2660ed30088c6c4c428",
+      "faces": 98,
+      "bytes": 146213,
+      "sha256": "c32c9c37ef61701ab28ed52e247a9f2b90f38ccca984216fedfc020db1238423",
       "source": "Fixture de Phase (data/mtgjson/test_fixture.json)"
     },
     {
       "id": "10e",
-      "label": "Décima Edición (10E)",
+      "label": "10E",
       "names": [
         "abundance",
         "academy researchers",
@@ -469,19 +477,19 @@
       "core": false,
       "verified": true,
       "faces": 354,
-      "bytes": 495730,
-      "sha256": "fa1cd22d5f2b3d2398d3c65f031a54ecf65b65d247e4a8eb47d29a81b1525317",
+      "bytes": 496185,
+      "sha256": "07b58e164399d6baf24eb35bb21146bfad62520dd13b4fa1c43dd3fc807eb1db",
       "source": "MTGJSON 10E.es.json (v3) → scripts/import-set.ts → bin catalog (Phase export)",
       "overlap": {
         "fixture": [
-          "giant growth",
-          "unsummon",
-          "wrath of god",
-          "naturalize",
-          "shock",
           "serra angel",
           "rampant growth",
+          "wrath of god",
+          "shock",
           "grizzly bears",
+          "unsummon",
+          "naturalize",
+          "giant growth",
           "cancel"
         ]
       }

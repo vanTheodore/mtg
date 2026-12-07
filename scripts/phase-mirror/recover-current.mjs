@@ -14,8 +14,12 @@ const {manifest,bundle}=downloadBundle(treeSha);
 const head = execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 if (manifest.kind !== 'wasm-e2e' || manifest.head !== head || !/^\d+$/.test(manifest.run)) throw new Error('Recovery provenance does not match the current checkout');
 const run = JSON.parse(execFileSync('gh',['run','view',manifest.run,'--repo',repo,'--json','headSha,workflowName,jobs'],{encoding:'utf8',maxBuffer:8*1024*1024}));
-const recoveryJob = run.jobs.find(job => job.name === 'Verified WASM recovery channel') ?? run.jobs.find(job => job.name === 'mesa');
-if (run.headSha !== head || run.workflowName !== 'Phase Mirror initial observations' || recoveryJob?.conclusion !== 'success') throw new Error('Producing CI job is not successful at this exact head');
+const recoveryJob = run.workflowName === 'Mesa CI'
+  ? run.jobs.find(job => job.name === 'Verified E2E WASM recovery')
+  : run.workflowName === 'Phase Mirror initial observations'
+    ? (run.jobs.find(job => job.name === 'Verified WASM recovery channel') ?? run.jobs.find(job => job.name === 'mesa'))
+    : undefined;
+if (run.headSha !== head || recoveryJob?.conclusion !== 'success') throw new Error('Producing CI job is not successful at this exact head');
 const hash = data => createHash('sha256').update(data).digest('hex');
 const dir=resolve('.cache/phase-mirror-recovery',head);
 mkdirSync(dir,{recursive:true});

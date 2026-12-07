@@ -260,6 +260,33 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  recover-e2e:
+    name: Verified E2E WASM recovery
+    needs: [wasm-e2e]
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'arena/287b719b-mtg') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/287b719b-mtg')
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: mtg-engine-wasm-e2e
+          path: static/wasm-e2e
+      - name: Offer verified E2E binary via temporary Git objects
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIRROR_EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          MESA_HEAD_REPO_FULL_NAME: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+        run: node scripts/phase-mirror/transfer-current-ci.mjs
+
   scenario-fixtures:
     name: GameScenario fixtures (content-addressed)
     needs: [scope]
