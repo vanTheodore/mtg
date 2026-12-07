@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 for (const width of widths) {
   test(`todas las cartas de una mano de 30 son accesibles a ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/stress?hand=30&tokens=20');
+    await page.goto('/stress?hand=30&tokens=20&actions=1');
     const hand = page.getByRole('region', { name: 'Mano de prueba', exact: true });
     await expect(hand).toBeVisible();
     const cards = hand.locator('[role="button"][data-card-id]');
@@ -20,15 +20,16 @@ for (const width of widths) {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(1);
 
-    // Every card can be scrolled into view and focused. UX-HAND: on a phone
-    // the hand is the sheet, so the cards live there and the inline strip is
-    // `inert`; on desktop it is the fan/strip and the region's own cards are
-    // the focusable ones.
-    const sheetTrigger = page.locator('.hand-trigger');
-    const isPhone = await sheetTrigger.isVisible();
-    if (isPhone) await sheetTrigger.click();
-    const focusable = isPhone ? page.locator('.hand-sheet [role="button"][data-card-id]') : cards;
+    // On phones exercise the actual Phase drawer; on desktop use the fan.
+    const ids = await cards.evaluateAll(els => els.map(el => el.getAttribute('data-card-id')));
+    const isPhone = width < 1024;
+    if (isPhone) await page.getByRole('button', { name: /ver toda la mano/ }).click();
+    const drawer = page.getByRole('dialog', { name: /Mano \(/ });
+    const focusable = isPhone ? drawer.locator('[role="button"][data-card-id]') : cards;
     await expect(focusable).toHaveCount(30);
+    const focusedIds = await focusable.evaluateAll(els => els.map(el => el.getAttribute('data-card-id')));
+    expect(new Set(focusedIds).size).toBe(30);
+    expect(focusedIds.slice().sort()).toEqual(ids.slice().sort());
     for (let i = 0; i < 30; i++) {
       const card = focusable.nth(i);
       await card.scrollIntoViewIfNeeded();
@@ -37,7 +38,8 @@ for (const width of widths) {
       await expect(card).toBeFocused();
     }
     if (isPhone) {
-      await page.locator('.hand-sheet .sheet-close').click();
+      await page.keyboard.press('Escape');
+      await expect(drawer).toBeHidden();
     }
 
     // Token-heavy board: collapsed group exposes an expansion control and all members after expansion.
