@@ -238,6 +238,8 @@ export interface PlayerView {
   mana_pool: ManaPoolSummary;
   hand: ObjectId[];
   library_count: number;
+  /** Phase viewer-filtered library; hidden members are in canonical, not game order. */
+  library?: ObjectId[];
   graveyard: ObjectId[];
   exile: ObjectId[];
   is_eliminated: boolean;

@@ -354,6 +354,10 @@ pub fn project_state(state: &GameState) -> serde_json::Value {
             "mana_pool": mana_pool_json(&p.mana_pool),
             "hand": p.hand,
             "library_count": p.library.len(),
+            // `state` is the viewer-filtered clone. Phase canonicalizes hidden
+            // slots before returning it, while retaining legitimately revealed
+            // positions; never serialize this field from the authoritative game.
+            "library": p.library,
             "graveyard": p.graveyard,
             "exile": state.exile.iter().filter(|id| state.objects.get(id).map(|o| o.owner == p.id).unwrap_or(false)).copied().collect::<Vec<_>>(),
             "is_eliminated": p.is_eliminated,
@@ -476,6 +480,37 @@ mod projection_tests {
     use engine::types::card::CardFace;
     use engine::types::display_only::DisplayOnly;
     use engine::types::player::CompanionInfo;
+
+    #[test]
+    fn library_projection_preserves_only_phase_viewer_filtered_order_and_faces() {
+        use engine::game::zones::create_object;
+        use engine::types::identifiers::CardId;
+        use engine::types::zones::Zone;
+
+        let mut state = GameState::new_two_player(7);
+        let shown = create_object(&mut state, CardId(1), PlayerId(0), "Revealed Top".into(), Zone::Library);
+        let lower = create_object(&mut state, CardId(2), PlayerId(0), "Secret Lower".into(), Zone::Library);
+        let higher = create_object(&mut state, CardId(3), PlayerId(0), "Secret Higher".into(), Zone::Library);
+        state.players[0].library.clear();
+        state.players[0].library.push_back(shown);
+        state.players[0].library.push_back(higher);
+        state.players[0].library.push_back(lower);
+        state.revealed_cards.insert(shown);
+        for viewer in [PlayerId(0), PlayerId(1)] {
+            let filtered = filter_state_for_viewer(&state, viewer);
+            let wire = project_state(&filtered);
+            assert_eq!(wire["players"][0]["library"], serde_json::json!([shown, lower, higher]));
+            assert_eq!(wire["players"][0]["library_count"], 3);
+            assert_eq!(wire["objects"][shown.0.to_string()]["name"], "Revealed Top");
+            assert_eq!(wire["objects"][shown.0.to_string()]["display_visible_to_viewer"], true);
+            for id in [lower, higher] {
+                let obj = &wire["objects"][id.0.to_string()];
+                assert_eq!(obj["name"], "Hidden Card");
+                assert_eq!(obj["display_visible_to_viewer"], false);
+                assert!(!obj.to_string().contains("Secret"));
+            }
+        }
+    }
 
     #[test]
     fn revealed_companion_projection_is_small_and_does_not_fabricate_an_object() {

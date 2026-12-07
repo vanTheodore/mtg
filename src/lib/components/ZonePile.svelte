@@ -3,7 +3,7 @@
    * Only a face explicitly projected to the viewer may be resolved as art. */
   import { cardImageLookup, isHidden } from '#lib/game/cards.ts';
   import { resolveCardImage } from '#lib/game/scryfall.ts';
-  import { playerOf, zoneCount, zoneTop, ZONE_LABELS, type TableZone } from '#lib/game/zones.ts';
+  import { directZoneAction, libraryTop, zoneSurfaceActions, zoneCount, zoneTop, ZONE_LABELS, type TableZone } from '#lib/game/zones.ts';
   import { session } from '#lib/game/session.svelte.ts';
   import ZoneViewer from './ZoneViewer.svelte';
 
@@ -19,11 +19,21 @@
     }
     // Phase's library top is index zero, never the first *revealed* card in an
     // otherwise hidden list. Do not infer or request a hidden card's image.
-    const ids = (playerOf(snapshot, playerId) as { library?: number[] } | undefined)?.library;
-    const object = ids?.length ? snapshot?.state.objects[String(ids[0])] : undefined;
+    const object = libraryTop(snapshot, playerId);
     return object?.display_visible_to_viewer === true ? object : undefined;
   });
+  const libraryObject = $derived(zone === 'library' ? libraryTop(snapshot, playerId) : undefined);
+  const libraryActions = $derived(libraryObject ? zoneSurfaceActions(snapshot, libraryObject.id) : []);
+  const canOpen = $derived(zone !== 'library' || Boolean(top));
+  const canInteract = $derived(canOpen || libraryActions.length > 0);
   const label = $derived(`${ZONE_LABELS[zone]} de Jugador ${playerId + 1}`);
+  function activate() {
+    if (canOpen) { open = true; return; }
+    if (!libraryObject || !libraryActions.length) return;
+    const action = directZoneAction(snapshot, libraryObject.id);
+    if (action) void session.dispatch(action);
+    else session.selected = libraryObject.id;
+  }
   let imageUrl = $state<string | null>(null);
   $effect(() => {
     const object = top;
@@ -44,11 +54,12 @@
     data-zone-owner={playerId}
     data-zone-pile={zone}
     data-count={count}
-    aria-haspopup="dialog"
-    aria-expanded={open}
-    aria-label={`${ZONE_LABELS[zone]} ${count} · ${label}. Abrir`}
+    disabled={!canInteract}
+    aria-haspopup={canOpen ? 'dialog' : undefined}
+    aria-expanded={canOpen ? open : undefined}
+    aria-label={`${ZONE_LABELS[zone]} ${count} · ${label}${canOpen ? '. Abrir' : ''}`}
     title={top ? `${label}: ${top.name}` : label}
-    onclick={() => { open = true; }}
+    onclick={activate}
   >
     {#if zone !== 'exile'}
       {#each Array.from({ length: Math.min(count - 1, zone === 'library' ? 4 : 3) }) as _, i}
@@ -76,6 +87,7 @@
 <style>
   .pile { position:relative; display:block; padding:0; flex:none; cursor:pointer; border:0; background:transparent;
     width:clamp(45px, 4.5vw, 70px); height:clamp(63px, 6.3vw, 98px); }
+  .pile:disabled { cursor:default; }
   .layer { position:absolute; width:100%; height:100%; border-radius:8px; border:1px solid #374151; background:#1f2937; pointer-events:none; }
   .face { position:relative; display:block; width:100%; height:100%; overflow:hidden; border:1px solid #4b5563;
     border-radius:8px; background:#1f2937; box-shadow:0 4px 6px #0005; }

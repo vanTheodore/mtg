@@ -198,7 +198,7 @@
     role="button"
     tabindex="0"
     data-image-state={imageState}
-    aria-label={hidden ? 'Carta oculta' : undefined}
+    aria-label={hidden ? (targetable ? 'Elegir carta oculta' : 'Carta oculta') : undefined}
     aria-describedby={!hidden && rulesText ? rulesDescriptionId : undefined}
     aria-pressed={selected}
     aria-current={highlight ? 'step' : undefined}
