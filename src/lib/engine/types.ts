@@ -266,6 +266,7 @@ export interface EngineSnapshot {
     phase_stops?: Record<string, EnginePhaseStop[]>;
     priority_passing_modes?: Record<string, EnginePriorityPassingMode>;
     priority_passing_interrupted?: PlayerId[];
+    ring_bearer?: Record<string, ObjectId | null>;
     battlefield: ObjectId[];
     stack: unknown[];
     exile: ObjectId[];

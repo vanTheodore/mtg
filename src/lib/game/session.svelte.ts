@@ -1,4 +1,5 @@
 import { boardChoiceView } from './board-choice.ts';
+import { phasePaymentAction } from './phase-payment.ts';
 import { tick } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { EngineClient, isSnapshot } from '#lib/engine/client.ts';
@@ -78,6 +79,8 @@ class GameSession {
   theme = $state<Theme>('system');
   cardImageLanguage = $state<CardImageLanguage>('en');
   cardScale = $state(1);
+  /** Phase's per-game Manual mana override; never persisted. */
+  manualManaOverride = $state(false);
   lastMetrics = $state<EngineSnapshot['metrics'] | null>(null);
   attacks = $state<Record<string, AttackTarget>>({});
   /**
@@ -594,6 +597,7 @@ class GameSession {
   private resetPriorityAutomationForNewGame(): void {
     const initialFullControl = this.fullControlOnNextStart || this.legacyFullControlOnNextStart;
     this.gameGeneration += 1;
+    this.manualManaOverride = false;
     this.preferencesVersion += 1;
     this.autoPassGate.reset();
     this.fullControlSeats = initialFullControl ? [0] : [];
@@ -699,6 +703,7 @@ class GameSession {
    */
   reset() {
     this.client.terminate();
+    this.manualManaOverride = false;
     this.gameGeneration += 1;
     this.startRequestGeneration += 1;
     this.preparedStartGeneration = null;
@@ -940,7 +945,7 @@ class GameSession {
     }
     this.autoPassGate.invalidate();
     this.autoPassGate.resume();
-    return this.enqueueDispatch(action, { expectedSnapshot });
+    return this.enqueueDispatch(phasePaymentAction(action, this.manualManaOverride), { expectedSnapshot });
   }
 
   /**
@@ -1127,6 +1132,19 @@ class GameSession {
     // Dropping the selection too is what stops the picker from reopening: the
     // table opens it when a multi-target attacker becomes the selection.
     if (id !== undefined && this.selected === id) this.selected = null;
+  }
+
+  /** Replace the selected members of one Phase pile; destination is only
+   * assigned when the engine publishes exactly one valid target for each. */
+  setSingleTargetGroupAttackers(groupIds: readonly ObjectId[], eligibleIds: readonly ObjectId[], count: number) {
+    const s = this.snapshot;
+    if (!s || s.state.waiting_for.type !== 'DeclareAttackers' || !combatAuthority(s).canAct || this.busy) return;
+    const group = new Set(groupIds);
+    const legal = eligibleIds.filter(id => group.has(id) && attackTargets(s, id).length === 1);
+    const next = Object.fromEntries(Object.entries(this.attacks).filter(([id]) => !group.has(Number(id))));
+    for (const id of legal.slice(0, Math.max(0, Math.min(count, legal.length)))) next[String(id)] = attackTargets(s, id)[0];
+    this.attacks = next;
+    if (legal.length && count > 0) this.noteCombatDraftAnchor();
   }
 
   selectObject(id: ObjectId) {

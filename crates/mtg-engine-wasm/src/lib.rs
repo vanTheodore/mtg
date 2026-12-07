@@ -385,6 +385,7 @@ pub fn project_state(state: &GameState) -> serde_json::Value {
         "phase_stops": state.phase_stops,
         "priority_passing_modes": state.priority_passing_modes,
         "priority_passing_interrupted": state.priority_passing_interrupted,
+        "ring_bearer": state.ring_bearer,
         "battlefield": state.battlefield,
         "stack": state.stack,
         "exile": state.exile,

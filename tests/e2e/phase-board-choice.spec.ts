@@ -16,15 +16,18 @@ test.describe('elecciones directas sobre el campo', () => {
       await expect(page.locator('[data-board-choice] details')).not.toHaveAttribute('open', '');
       await expect(confirm).toBeDisabled();
       for (const id of [1, 2, 3]) await expect(card(id)).toHaveAttribute('data-targetable', 'true');
-      await card(1).click();
+      // Phase staggers matching permanents: earlier members expose their left
+      // edge rather than their center. Click that visible strip, not a covered
+      // center point, so this exercises the actual individual target.
+      await card(1).click({ position: { x: 10, y: 35 } });
       await expect(card(1)).toHaveAttribute('aria-pressed', 'true');
-      await card(1).click();
+      await card(1).click({ position: { x: 10, y: 35 } });
       await expect(card(1)).toHaveAttribute('aria-pressed', 'false');
       await expect(page.getByRole('dialog', { name: 'Carta ampliada' })).toHaveCount(0);
       await card(2).focus(); await page.keyboard.press('Enter');
-      await card(1).click();
+      await card(1).click({ position: { x: 10, y: 35 } });
       await expect(confirm).toBeEnabled();
-      await card(3).click(); // Cannot exceed the engine's maximum.
+      await card(3).click({ position: { x: 10, y: 35 } }); // Cannot exceed the engine's maximum.
       await expect(card(3)).toHaveAttribute('aria-pressed', 'false');
       const before = await readEngineWorkerTrace(page);
       await confirm.click();

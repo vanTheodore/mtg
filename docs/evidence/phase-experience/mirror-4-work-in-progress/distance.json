@@ -1,0 +1,30 @@
+{
+  "pin": "4aafdda3b33db2d34685cfcd9cb644b54f57f8d2",
+  "fixtureSha256": "9eaa94c3a2409295d22429126150f0f39d2718f24561347acbb2088678f02578",
+  "mesaWasmSha256": "64304f0c1abbfd2bd1d0f31aad8214a0355e49fb06fc3a413b0bdb7d993ebfb9",
+  "browser": "153.0.8010.0",
+  "beforeCommit": "98f2ea1460422326f98a8741c14a0d9423f3a822",
+  "afterCommit": "b8edd172294432fb0ab6b81b061adc2d46b0ee8f",
+  "afterDirty": true,
+  "rows": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "beforeMae": 0.167049,
+      "afterMae": 0.0957986,
+      "delta": -0.0712504
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "beforeMae": 0.238931,
+      "afterMae": 0.216505,
+      "delta": -0.022426
+    }
+  ],
+  "limitations": "Normalized full-image RGB MAE; lower is closer in pixels, not proof of visual or semantic parity. Backgrounds and blocked art dominate. Before/after Phase reference screenshots are separate captures; transitions, fonts and runtime differences can affect this number."
+}

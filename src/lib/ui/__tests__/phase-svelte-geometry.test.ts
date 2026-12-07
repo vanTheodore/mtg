@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
-  computeBattlefieldRowSizing,
-  groupBattlefieldItems
+  computeBattlefieldRowSizing
 } from '../board-sizing.ts';
 import { computeHandFanGeometry } from '../fan-geometry.ts';
 import {
@@ -55,54 +54,7 @@ describe('Phase-Svelte 1.0 battlefield sizing & grouping', () => {
     }
   });
 
-  test('never hides different visible characteristics behind a representative', () => {
-    const token = mockPermanent({ id: 1, name: 'Soldier', is_token: true, power: 1, toughness: 1 });
-    const options = { expandedKeys: new Set<string>(), uncollapsibleIds: new Set<number>() };
-    for (const difference of [
-      { keywords: ['Flying'] }, { color: ['Red'] }, { loyalty: 3 },
-      { transformed: true }, { token_rules_text: 'Flying' }, { is_commander: true },
-      { counters: { Charge: 1 } }, { controller: 1 }
-    ]) {
-      const groups = groupBattlefieldItems([token, { ...token, ...difference, id: 2 }], options);
-      expect(groups).toHaveLength(2);
-      expect(groups.every(group => !group.collapsed)).toBe(true);
-    }
-    const identical = groupBattlefieldItems([token, { ...token, id: 2 }], options);
-    expect(identical).toHaveLength(1);
-    expect(identical[0]?.members).toHaveLength(2);
-  });
 
-  test('collapses identical tokens (2+) and 4+ swarms while keeping attached permanents distinct', () => {
-    const plains = [1, 2, 3, 4].map((id) =>
-      mockPermanent({
-        id,
-        name: 'Plains',
-        card_types: { supertypes: ['Basic'], core_types: ['Land'], subtypes: ['Plains'] }
-      })
-    );
-    const soldier1 = mockPermanent({ id: 10, name: 'Soldier', display_source: 'Token', power: 1, toughness: 1 });
-    const soldier2 = mockPermanent({ id: 11, name: 'Soldier', display_source: 'Token', power: 1, toughness: 1 });
-    const bear = mockPermanent({ id: 20, name: 'Grizzly Bears', power: 2, toughness: 2, attachments: [21] });
-
-    const grouped = groupBattlefieldItems([...plains, soldier1, soldier2, bear], {
-      expandedKeys: new Set(),
-      uncollapsibleIds: new Set()
-    });
-    expect(grouped.length).toBe(3);
-    expect(grouped[0]?.members.length).toBe(4);
-    expect(grouped[0]?.collapsed).toBe(true);
-    expect(grouped[1]?.members.length).toBe(2);
-    expect(grouped[1]?.collapsed).toBe(true);
-    expect(grouped[2]?.primary.id).toBe(20);
-    expect(grouped[2]?.collapsed).toBe(false);
-
-    const expanded = groupBattlefieldItems([...plains, soldier1, soldier2, bear], {
-      expandedKeys: new Set([grouped[1]!.key]),
-      uncollapsibleIds: new Set()
-    });
-    expect(expanded[1]?.expandedGroupKey).toBe(grouped[1]!.key);
-    expect(expanded[2]?.expandedGroupKey).toBeUndefined();
-  });
 });
 
 describe('Phase-Svelte 1.0 parabolic hand fan & card frame helpers', () => {

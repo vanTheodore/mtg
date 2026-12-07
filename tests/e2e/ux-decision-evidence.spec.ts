@@ -326,21 +326,36 @@ async function executeFlow(page: Page, scenario: string): Promise<number> {
     const choices = VARIANT === 'baseline'
       ? panel.locator('[data-keep-exact-object]')
       : page.locator('section.battlefield [data-card-id][data-targetable="true"]');
-    await click(choices.nth(0));
-    await click(choices.nth(1));
+    if (VARIANT === 'baseline') {
+      await click(choices.nth(0));
+      await click(choices.nth(1));
+    } else {
+      // Earlier cards in Phase's stagger are reached through their exposed
+      // 20px strips; their centers belong to later members.
+      await choices.nth(0).click({ position: { x: 10, y: 35 }, timeout: 15_000 }); interactions++;
+      await choices.nth(1).click({ position: { x: 10, y: 35 }, timeout: 15_000 }); interactions++;
+    }
     await click(VARIANT === 'baseline'
       ? panel.locator('[data-keep-exact] button.primary')
       : page.locator('[data-board-choice] button.primary'));
   } else if (scenario === 'target-cast' || scenario === 'manual-payment') {
-    const card = page.locator('.hand-zone [data-card-id], .hand [data-card-id]').first();
-    // La carta del abanico queda parcialmente solapada por la siguiente: el
-    // clic que recibe el componente es el de su propio elemento.
-    await card.evaluate((el) => (el as HTMLElement).click());
-    interactions += 1;
-    const castButton = scenario === 'manual-payment'
-      ? panel.locator('button').filter({ hasText: 'maná manualmente' }).first()
-      : panel.locator('button').filter({ hasText: /^Lanzar/ }).first();
-    await click(castButton);
+    if (VARIANT === 'baseline') {
+      const card = page.locator('.hand-zone [data-card-id], .hand [data-card-id]').first();
+      // Baseline's fan overlaps its first card; this preserves its historical path.
+      await card.evaluate((el) => (el as HTMLElement).click());
+      interactions += 1;
+      const castButton = scenario === 'manual-payment'
+        ? panel.locator('button').filter({ hasText: 'maná manualmente' }).first()
+        : panel.locator('button').filter({ hasText: /^Lanzar/ }).first();
+      await click(castButton);
+    } else {
+      // Phase's Manual pill is a per-game override applied to the actual cast.
+      // Exercise the visible mobile drawer and let it dispatch the offered card.
+      if (scenario === 'manual-payment') await click(page.getByRole('button', { name: 'Manual', exact: true }));
+      await click(page.getByRole('button', { name: /ver toda la mano/ }));
+      const drawer = page.locator('dialog.hand-drawer[open]');
+      await click(drawer.locator('[data-card-id]').filter({ hasText: 'Lightning Bolt' }).first());
+    }
     // Objetivos/pago reales si el motor los pide tras el lanzamiento.
     for (let step = 0; step < 6; step += 1) {
       const waiting = await page.locator('.app').getAttribute('data-waiting');

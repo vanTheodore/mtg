@@ -180,6 +180,7 @@ export interface KeywordBadge {
   key: string;
   glyph: string;
   label: string;
+  iconClass: string;
 }
 
 const KEYWORD_CATALOG: Record<string, { glyph: string; label: string }> = {
@@ -200,9 +201,9 @@ const KEYWORD_CATALOG: Record<string, { glyph: string; label: string }> = {
   Flash: { glyph: '✦', label: 'Destello' }
 };
 
-export function extractKeywordBadges(obj: GameObject): KeywordBadge[] {
+export function extractKeywordBadges(obj: GameObject, published?: unknown[]): KeywordBadge[] {
   if (isHidden(obj)) return [];
-  const raw = obj.keywords ?? obj.token_art?.keywords ?? [];
+  const raw = published ?? obj.keywords ?? obj.token_art?.keywords ?? [];
   const badges: KeywordBadge[] = [];
   const seen = new Set<string>();
   for (const item of raw) {
@@ -212,7 +213,7 @@ export function extractKeywordBadges(obj: GameObject): KeywordBadge[] {
     if (!name || seen.has(name)) continue;
     seen.add(name);
     const known = KEYWORD_CATALOG[name];
-    if (known) badges.push({ key: name, ...known });
+    if (known) badges.push({ key: name, ...known, iconClass: `ms-ability-${name.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase()}` });
   }
   return badges.slice(0, 5);
 }
@@ -267,4 +268,38 @@ export function attachmentGlyph(attachment: GameObject): { glyph: string; kindLa
   if (sub.includes('Equipment')) return { glyph: '⚒', kindLabel: 'Equipo' };
   if (sub.includes('Fortification')) return { glyph: '▣', kindLabel: 'Fortificación' };
   return { glyph: '✧', kindLabel: 'Aura' };
+}
+
+/** Phase cardFrame.ts display-color algorithm (default art-crop presentation). */
+export function phaseTileFrame(obj: GameObject, commanderIdentity: string[] = []): { background: string; lightText: boolean } {
+  const hex: Record<string, string> = { White: '#F5E6C8', Blue: '#0E68AB', Black: '#2B2B2B', Red: '#D32029', Green: '#00733E', Colorless: '#A8A29E' };
+  const landSubtypes: Record<string, string> = { Plains: 'White', Island: 'Blue', Swamp: 'Black', Mountain: 'Red', Forest: 'Green' };
+  const land = obj.card_types?.core_types?.includes('Land') ?? false;
+  const colors = [...(obj.color ?? [])];
+  const pips = obj.available_mana_pips;
+  if (land && Array.isArray(pips) && pips.length) {
+    const fromPips: string[] = [];
+    for (const raw of pips) {
+      if (!raw || typeof raw !== 'object') continue;
+      const pip = raw as { type?: string; data?: unknown };
+      const values = pip.type === 'Color' ? [pip.data] : pip.type === 'Colorless' ? ['Colorless']
+        : pip.type === 'OneOfColors' || pip.type === 'CombinationOfColors' ? (Array.isArray(pip.data) ? pip.data : [])
+        : pip.type === 'AnyInCommandersIdentity' ? commanderIdentity : [];
+      for (const value of values) if (typeof value === 'string' && !fromPips.includes(value)) fromPips.push(value);
+    }
+    if (fromPips.length) colors.splice(0, colors.length, ...fromPips);
+  }
+  if (land && !colors.length) colors.push(...(obj.card_types?.subtypes ?? []).flatMap(s => landSubtypes[s] ? [landSubtypes[s]] : []));
+  const hexes = colors.map(c => hex[c] ?? '#8E8E8E');
+  const background = !hexes.length ? '#8E8E8E' : hexes.length === 1 ? hexes[0]! : `linear-gradient(to right, ${hexes.join(', ')})`;
+  let lightText = false;
+  if (colors.length === 1 && hex[colors[0]!]) {
+    const value = hex[colors[0]!]!.slice(1);
+    const [r, g, b] = [0, 2, 4].map(i => {
+      const s = parseInt(value.slice(i, i + 2), 16) / 255;
+      return s <= .04045 ? s / 12.92 : ((s + .055) / 1.055) ** 2.4;
+    });
+    lightText = .2126 * r! + .7152 * g! + .0722 * b! < .35;
+  }
+  return { background, lightText };
 }

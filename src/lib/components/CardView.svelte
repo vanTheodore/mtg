@@ -1,4 +1,5 @@
 <script lang="ts">
+  import 'mana-font/css/mana.css';
   import { cardImageLookup, isHidden, manaText, typeLine } from '#lib/game/cards.ts';
   import { actionsForObject } from '#lib/game/actions.ts';
   import { resolveCardImage, type ImageFailureReason } from '#lib/game/scryfall.ts';
@@ -11,7 +12,8 @@
     extractCounterBadges,
     extractKeywordBadges,
     formatGameMagnitude,
-    resolveFramePalette
+    resolveFramePalette,
+    phaseTileFrame
   } from '#lib/ui/card-frame.ts';
   import { hoverPreview } from '#lib/ui/hover-preview.svelte.ts';
 
@@ -75,7 +77,8 @@
   const hidden = $derived(isHidden(object));
   const palette = $derived(resolveFramePalette(object, meta));
   const counterBadges = $derived(extractCounterBadges(object));
-  const keywordBadges = $derived(extractKeywordBadges(object));
+  const keywordBadges = $derived(extractKeywordBadges(object, keywords));
+  const tileFrame = $derived(phaseTileFrame(object));
   const isCreature = $derived(Boolean(object.card_types?.core_types?.includes('Creature') || meta?.card_type?.core_types?.includes('Creature')));
   const hasStats = $derived(object.power != null && object.toughness != null);
   const damageMarked = $derived(typeof object.damage_marked === 'number' ? object.damage_marked : 0);
@@ -173,6 +176,7 @@
   style:--frame-head={palette.headerBg}
   style:--frame-body={palette.bodyBg}
   style:--frame-accent={palette.accent}
+  style:--phase-tile-frame={tileFrame.background}
 >
   <div
     class="card"
@@ -210,8 +214,11 @@
         <span class="back-crest">✦</span>
       </div>
     {:else if variant === 'tile'}
-      <div class="tile-frame fallback">
-        <div class="tile-art fallback-art">
+      <div class="tile-frame">
+        <div class="tile-title-bar" class:light-text={tileFrame.lightText}>
+          <span class="fallback-name tile-name">{object.name || meta?.name || 'Carta'}</span>
+        </div>
+        <div class="tile-art">
           {#if imageUrl}
             <img
               src={imageUrl}
@@ -225,9 +232,6 @@
           {/if}
           <div class="tile-fallback" class:covered={imageState === 'ready'} aria-hidden={imageState === 'ready'}>
             <span class="tile-type">{object.name || meta?.name || 'Carta'}</span>
-          </div>
-          <div class="tile-title-bar">
-            <span class="fallback-name tile-name">{object.name || meta?.name || 'Carta'}</span>
           </div>
         </div>
 
@@ -243,7 +247,7 @@
         {#if keywordBadges.length > 0}
           <div class="keyword-strip" aria-hidden="true">
             {#each keywordBadges as kw (kw.key)}
-              <span class="kw-chip" title={kw.label}>{kw.glyph}</span>
+              <span class="kw-chip" title={kw.label}><i class={`ms ${kw.iconClass}`} aria-hidden="true"></i></span>
             {/each}
           </div>
         {/if}
@@ -393,8 +397,10 @@
   .card.tile {
     aspect-ratio: auto;
     height: 100%;
-    border-radius: 8px;
-    padding: 2px;
+    border-radius: 6px;
+    padding: 3px;
+    border: 1px solid #000;
+    background: #151515;
   }
 
   .ability-choice-ring {
@@ -460,13 +466,17 @@
     position: relative;
     width: 100%;
     height: 100%;
-    border-radius: 6px;
+    border-radius: 3px;
     overflow: hidden;
-    background: var(--frame-body);
+    background: var(--phase-tile-frame);
+    box-shadow: inset 0 1px 1px rgb(255 255 255 / 30%);
   }
   .tile-art {
     position: absolute;
-    inset: 0;
+    top: clamp(8px, calc(var(--tile-h, 96px) * .18), 20px);
+    left: 2px; right: 2px; bottom: 2px;
+    border: 1px solid rgb(0 0 0 / 80%);
+    border-radius: 2px; overflow: hidden;
   }
   .tile-art img {
     position: absolute;
@@ -528,21 +538,25 @@
     top: 0;
     left: 0;
     right: 0;
-    padding: 2px 5px 3px;
-    background: linear-gradient(#ddd, #999);
+    height: clamp(8px, calc(var(--tile-h, 96px) * .18), 20px);
+    padding: 0 clamp(3px, calc(var(--tile-w, 108px) * .045), 6px);
+    background: linear-gradient(to bottom, rgb(255 255 255 / 40%), transparent);
+    border-bottom: 1px solid rgb(0 0 0 / 40%);
     display: flex;
     align-items: center;
   }
   .tile-title-bar .tile-name {
-    font-size: 0.66rem;
-    font-weight: 700;
-    line-height: 1.15;
-    color: #111827;
+    font-size: clamp(6.5px, calc(var(--tile-h, 96px) * .105), 11.5px);
+    font-weight: 800;
+    line-height: 1;
+    color: #111;
     text-shadow: none;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
+
+  .tile-title-bar.light-text .tile-name { color: white; text-shadow: 0 1px 1px rgb(0 0 0 / 80%); }
 
   .counter-stack {
     position: absolute;
@@ -572,8 +586,9 @@
 
   .keyword-strip {
     position: absolute;
-    left: 3px;
-    bottom: 3px;
+    left: 0;
+    top: 25%;
+    bottom: auto;
     display: inline-flex;
     gap: 2px;
     z-index: 3;

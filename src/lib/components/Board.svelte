@@ -1346,9 +1346,11 @@
     }
     .right-floating-dock {
       right: 6px;
-      bottom: 84px;
+      /* Phase docks the action rail at the viewport edge, overlapping the
+         hand rather than covering the player HUD and its Manual control. */
+      bottom: 6px;
       width: min(160px, calc(100vw - 12px));
-      max-height: calc(100dvh - 142px);
+      max-height: calc(100dvh - 64px);
     }
     /* Board-choice alternatives belong by the top instruction, not on the hand. */
   .right-floating-dock:has(:global(.board-choice-panel)):not(:has(:global(.stack[data-empty='false']))) {

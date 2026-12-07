@@ -2,7 +2,7 @@
 
 Capturas tomadas con el código Svelte modificado sobre `98f2ea1`, antes de publicar estos cambios. El estado es una partida Limited sintética generada por el WASM original de Phase `4aafdda3…`: turno 35, 35 permanentes, siete cartas en la mano local y declaración de atacantes, tras 569 acciones aceptadas. El estado completo y su traza permanecen fuera del repositorio porque contienen las zonas ocultas. `generate-developed.mjs` puede generar otra partida; la semilla del sobre de escenario Mesa es metadato de prueba, no la semilla aleatoria interna de Phase. La posición se carga en ambos motores, no se fabrica un campo de batalla.
 
-`report.json` identifica el navegador, hash del estado y binario; las proyecciones públicas comparadas en ambos tamaños coinciden. **Esto no demuestra paridad visual ni igualdad de todas las reglas.** El WASM E2E Mesa es el de CI verificado contra el árbol limpio `98f2ea1`, por lo que no contiene los cambios Rust locales del companion. Arte remoto bloqueado; solo asiento 0. Se muestran las mismas identidades públicas y la propia mano sintética.
+`report.json` identifica el navegador, hash del estado y binario; las proyecciones públicas comparadas en ambos tamaños coinciden. **Esto no demuestra paridad visual ni igualdad de todas las reglas.** El WASM E2E Mesa es el de CI verificado contra el árbol limpio `98f2ea1`, por lo que no contiene los cambios Rust locales del companion. Arte remoto bloqueado; solo asiento 0. Se oculta la mano sintética en estas copias para no publicar información privada. Las versiones anteriores de estas capturas permanecen en el historial Git.
 
 ## Comparación revisada
 

@@ -113,6 +113,13 @@
     <ManaPool pool={player.mana_pool} />
   </div>
   </details>
+  {#if isViewer}
+    <div class="hud-side-controls" data-player-hud-side-controls>
+      <button type="button" class="manual-toggle" class:enabled={session.manualManaOverride}
+        aria-pressed={session.manualManaOverride} title="Maná manual: solo en esta partida. Gira tus propias tierras y elige el maná para pagar."
+        onclick={() => { session.manualManaOverride = !session.manualManaOverride; }}>Manual</button>
+    </div>
+  {/if}
 </section>
 
 <style>
@@ -126,6 +133,10 @@
      battlefield rows; a z-index on the nested details alone cannot escape the
      seat's parent stacking context. */
   .seat-hud:has(.seat-zones[open]) { z-index: var(--z-action-rail, 56); }
+  .hud-side-controls { position: absolute; left: calc(100% + 4px); top: 50%; transform: translateY(-50%); z-index: 20; }
+  .manual-toggle { position: relative; border: 0; border-radius: 999px; padding: 2px 8px; background: rgb(31 41 55 / 80%); color: #9ca3af; font-size: 10px; cursor: pointer; }
+  .manual-toggle::before { content: ''; position: absolute; inset: -8px; }
+  .manual-toggle.enabled { background: rgb(6 182 212 / 20%); color: #a5f3fc; box-shadow: 0 0 0 1px rgb(34 211 238 / 40%); }
   .identity { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px;
     border-radius: 8px; background: rgb(2 6 23 / 90%); border: 1px solid rgb(255 255 255 / 12%);
     box-shadow: 0 1px 0 rgb(255 255 255 / 5%); transition: border-color 150ms, background-color 150ms, box-shadow 150ms; }

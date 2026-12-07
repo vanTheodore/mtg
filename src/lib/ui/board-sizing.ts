@@ -6,8 +6,6 @@
  * use Phase's compact `4:3` `ArtCropCard` ratio so two players' front and back
  * rows fit inside `100dvh` with zero document scroll and zero horizontal clip.
  */
-import type { GameObject } from '#lib/engine/types.ts';
-import { isHidden } from '#lib/game/cards.ts';
 
 /**
  * Phase's battlefield permanent card (`PermanentCard.tsx` + `boardSizing.ts`)
@@ -104,90 +102,6 @@ export function computeBattlefieldRowSizing(input: RowSizingInput): RowSizingRes
     rows: 1,
     attachmentPeekPx: peek
   };
-}
-
-export interface PermanentGroupItem {
-  key: string;
-  primary: GameObject;
-  members: GameObject[];
-  collapsed: boolean;
-  /** Signature on the first member of an expanded group, for its collapse control. */
-  expandedGroupKey?: string;
-}
-
-export function permanentGroupSignature(obj: GameObject): string {
-  if (isHidden(obj)) return `hidden:${obj.id}`;
-  const isToken = obj.is_token || obj.display_source === 'Token' || Boolean(obj.card_types?.core_types?.includes('Token'));
-  const counters = Array.isArray(obj.counters) ? obj.counters : Object.entries(obj.counters ?? {});
-  const stableList = (values: unknown[] | undefined) => (values ?? []).map(value => JSON.stringify(value)).sort();
-  // A representative must not hide another permanent's visible properties.
-  // Include Phase's public grouping dimensions and additional card-face data;
-  // JSON avoids collisions from names or rules containing separators.
-  return JSON.stringify([
-    isToken, obj.controller, obj.name, obj.printed_ref, obj.tapped, obj.face_down,
-    obj.flipped, obj.transformed, obj.modal_back_face, obj.is_copy, obj.is_commander,
-    obj.power, obj.toughness, obj.loyalty, obj.damage_marked, obj.has_summoning_sickness,
-    obj.class_level, stableList(obj.color), stableList(obj.keywords), stableList(obj.abilities),
-    counters.filter(([, value]) => value !== 0).sort(([a], [b]) => a.localeCompare(b)),
-    obj.card_types, obj.oracle_text, obj.token_rules_text, obj.token_image_ref, obj.token_art
-  ]);
-}
-
-/**
- * Collapses identical tokens (2+) and identical non-token swarms (4+) unless
- * expanded by the user, carrying attachments, or participating in active
- * combat/selection where individual permanent identity matters.
- */
-export function groupBattlefieldItems(
-  items: GameObject[],
-  options: {
-    expandedKeys: ReadonlySet<string>;
-    uncollapsibleIds: ReadonlySet<number>;
-  }
-): PermanentGroupItem[] {
-  const buckets = new Map<string, GameObject[]>();
-  const order: Array<{ kind: 'single'; obj: GameObject } | { kind: 'bucket'; sig: string }> = [];
-
-  for (const obj of items) {
-    const hasAttachments = (obj.attachments?.length ?? 0) > 0;
-    if (isHidden(obj) || hasAttachments || options.uncollapsibleIds.has(obj.id)) {
-      order.push({ kind: 'single', obj });
-      continue;
-    }
-    const sig = permanentGroupSignature(obj);
-    let bucket = buckets.get(sig);
-    if (!bucket) {
-      bucket = [];
-      buckets.set(sig, bucket);
-      order.push({ kind: 'bucket', sig });
-    }
-    bucket.push(obj);
-  }
-
-  const out: PermanentGroupItem[] = [];
-  for (const slot of order) {
-    if (slot.kind === 'single') {
-      out.push({ key: `obj:${slot.obj.id}`, primary: slot.obj, members: [slot.obj], collapsed: false });
-      continue;
-    }
-    const members = buckets.get(slot.sig) ?? [];
-    if (members.length === 0) continue;
-    const isToken = members[0].is_token || members[0].display_source === 'Token' || Boolean(members[0].card_types?.core_types?.includes('Token'));
-    const threshold = isToken ? 2 : 4;
-    const canCollapse = members.length >= threshold;
-    if (!canCollapse) {
-      for (const m of members) {
-        out.push({ key: `obj:${m.id}`, primary: m, members: [m], collapsed: false });
-      }
-    } else if (options.expandedKeys.has(slot.sig)) {
-      for (const [index, m] of members.entries()) {
-        out.push({ key: `${slot.sig}:${m.id}`, primary: m, members: [m], collapsed: false, expandedGroupKey: index === 0 ? slot.sig : undefined });
-      }
-    } else {
-      out.push({ key: slot.sig, primary: members[0], members, collapsed: true });
-    }
-  }
-  return out;
 }
 
 /**

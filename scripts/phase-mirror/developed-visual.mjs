@@ -33,7 +33,7 @@ await mkdir(output,{recursive:true});
 const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']});
 const report = {pin, mesaCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(), mesaDirty:Boolean(execFileSync('git',['status','--porcelain'],{encoding:'utf8'}).trim()), fixtureSha256:createHash('sha256').update(bytes).digest('hex'), mesaWasmSha256:wasmHash, wasmBaseline:baseline === process.cwd() ? 'working tree' : 'external verified baseline', browser:browser.version(), limitations:'Synthetic game created with accepted Phase actions; seat 0 only. Remote artwork blocked. Mesa uses the CI E2E WASM, which may not include local Rust changes. This is not a parity assertion.', rows:[]};
 try {
- for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
+ for (const viewport of [{width:1440,height:900},{width:390,height:844},{width:320,height:844}]) {
   const row={viewport,status:'error'}; report.rows.push(row);
   const context=await browser.newContext({viewport,locale:'es-419',colorScheme:'dark',reducedMotion:'reduce',serviceWorkers:'block',hasTouch:viewport.width<640});
   try {
@@ -55,6 +55,49 @@ try {
    const po=await phase.evaluate(async()=>{const s=(await import('/src/stores/gameStore.ts')).useGameStore.getState();return JSON.parse(JSON.stringify({state:s.gameState,viewer:0,legalActions:s.legalActions,byObject:s.legalActionsByObject}));});
    const mo=await mesa.evaluate(async()=>{const s=(await import('/src/lib/game/session.svelte.ts')).session.snapshot;return JSON.parse(JSON.stringify({state:s.state,viewer:s.viewer,legalActions:s.legal.actions,byObject:s.legal.by_object}));});
    row.publicDifferences=differences(observe(po),observe(mo));
+   row.phaseGroups = await phase.evaluate(async () => {
+    const s=(await import('/src/stores/gameStore.ts')).useGameStore.getState();
+    const {buildPlayerBattlefieldView}=await import('/src/viewmodel/gameStateView.ts');
+    const {usePreferencesStore}=await import('/src/stores/preferencesStore.ts');
+    const showOwnerPrintings=usePreferencesStore.getState().showOwnerPrintings;
+    return [0,1].map(p => {const view=buildPlayerBattlefieldView(s.gameState,p,showOwnerPrintings); return Object.fromEntries(['creatures','lands','support','planeswalkers','other'].map(k=>[k,view[k].map(g=>g.ids)]));});
+   });
+   row.mesaGroups = await mesa.evaluate(() => [0,1].map(p => {
+    const side = p === 0 ? 'player' : 'opponent';
+    const area=document.querySelector(`section.battlefield[data-side="${side}"]`);
+    return Object.fromEntries(['creatures','lands','support'].map(k=>[k,[...(area?.querySelectorAll(`[data-zone="${k}"] [data-group-ids]`) ?? [])].map(g=>g.getAttribute('data-group-ids').split(' ').map(Number))]));
+   }));
+   // Measure public permanent identity, not DOM index or a representative's
+   // legality. Collapsed Phase/Mesa cards can cover several public IDs.
+   const geometry = async (page, kind) => page.evaluate(kind => {
+    const output={};
+    const rectOf=el=>{const r=el.getBoundingClientRect(), x=r.x+r.width/2, y=r.y+r.height/2;
+     const hit=document.elementFromPoint(x,y); return {cx:x/innerWidth,cy:y/innerHeight,w:r.width/innerWidth,h:r.height/innerHeight,
+      visible:r.width>0 && r.height>0 && r.right>0 && r.bottom>0 && r.left<innerWidth && r.top<innerHeight,
+      centerHittable:Boolean(hit && (el===hit || el.contains(hit)))};};
+    if(kind==='phase') {
+     for(const el of document.querySelectorAll('[data-testid^="player-area-"] [data-object-id]')) {
+      const ids=(el.getAttribute('data-grouped-ids') ?? el.getAttribute('data-object-id') ?? '').split(' ').filter(Boolean);
+      for(const id of ids) output[id]=rectOf(el);
+     }
+    } else {
+     for(const group of document.querySelectorAll('section.battlefield [data-group-ids]')) {
+      const ids=(group.getAttribute('data-group-ids') ?? '').split(' ').filter(Boolean);
+      for(const id of ids) {const el=group.querySelector(`[data-card-id="${id}"]`) ?? group.querySelector('[data-card-id]'); if(el) output[id]=rectOf(el);}
+     }
+    }
+    return output;
+   },kind);
+   const phaseGeometry=await geometry(phase,'phase'), mesaGeometry=await geometry(mesa,'mesa');
+   const publicIds=po.state.battlefield.map(String);
+   const matched=publicIds.filter(id=>phaseGeometry[id] && mesaGeometry[id]);
+   const delta=matched.map(id=>({id, ...Object.fromEntries(['cx','cy','w','h'].map(k=>[k,Math.abs(phaseGeometry[id][k]-mesaGeometry[id][k])])),
+    visibilityMismatch:phaseGeometry[id].visible!==mesaGeometry[id].visible,
+    centerHitMismatch:phaseGeometry[id].centerHittable!==mesaGeometry[id].centerHittable}));
+   row.geometry={phase:phaseGeometry,mesa:mesaGeometry,matched:matched.length,total:publicIds.length,
+    missing:publicIds.filter(id=>!phaseGeometry[id] || !mesaGeometry[id]),
+    meanAbsolute:matched.length ? Object.fromEntries(['cx','cy','w','h'].map(k=>[k,delta.reduce((sum,d)=>sum+d[k],0)/matched.length])) : null,
+    visibilityMismatches:delta.filter(d=>d.visibilityMismatch).length,centerHitMismatches:delta.filter(d=>d.centerHitMismatch).length};
    const prefix=`${viewport.width}x${viewport.height}`;
    await phase.mouse.move(0,0); await mesa.mouse.move(0,0);
    await phase.screenshot({path:join(output,`${prefix}-phase.png`),animations:'disabled'});

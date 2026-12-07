@@ -14,15 +14,14 @@
    */
   import { onMount, type Snippet } from 'svelte';
   import BoardCard from './BoardCard.svelte';
+  import PhaseCollapsedPermanent from './PhaseCollapsedPermanent.svelte';
   import { session } from '#lib/game/session.svelte.ts';
-  import { canSelectObject, combatRole } from '#lib/game/interaction.ts';
   import {
     computeBattlefieldRowSizing,
-    phaseCreatureSizing,
-    groupBattlefieldItems,
-    type PermanentGroupItem
+    phaseCreatureSizing
   } from '#lib/ui/board-sizing.ts';
   import type { CardMeta, GameObject } from '#lib/engine/types.ts';
+  import { phaseGroupByName, phaseGroupMode, phaseGroupStagger, phasePartitionByType, type BattlefieldRow, type CounterDisplays, type PhaseGroup } from '#lib/ui/phase-battlefield.ts';
 
   let {
     objects,
@@ -88,7 +87,8 @@
   const attachmentsByHost = $derived.by(() => {
     const map = new Map<number, GameObject[]>();
     for (const o of allById.values()) {
-      if (o.zone === 'Battlefield' && typeof o.attached_to === 'number' && allById.has(o.attached_to)) {
+      if (o.zone === 'Battlefield' && typeof o.attached_to === 'number' && allById.has(o.attached_to) &&
+        o.card_types?.subtypes?.some(t => ['Aura', 'Equipment', 'Fortification'].includes(t))) {
         const list = map.get(o.attached_to) ?? [];
         list.push(o);
         map.set(o.attached_to, list);
@@ -102,65 +102,42 @@
     objects.filter(
       (o) =>
         o.controller === owner &&
-        !(typeof o.attached_to === 'number' && allById.has(o.attached_to))
+        !(typeof o.attached_to === 'number' && allById.has(o.attached_to) &&
+          o.card_types?.subtypes?.some(t => ['Aura', 'Equipment', 'Fortification'].includes(t)))
     )
   );
 
-  const uncollapsibleIds = $derived.by(() => {
-    const ids = new Set<number>();
+  // Phase groups by engine-published characteristics first; render mode is a
+  // separate decision and never removes an engine identity from the group.
+  const groupOptions = $derived.by(() => {
     const s = session.snapshot;
-    if (focusId !== null) ids.add(focusId);
-    if (session.selected !== null) ids.add(session.selected);
-    for (const id of session.choosing) ids.add(id);
-    // Phase offers individual identities in board-choice windows. Never hide
-    // an eligible member behind a representative of a collapsed stack.
-    for (const id of session.boardChoice?.eligible ?? []) ids.add(id);
-    for (const k of Object.keys(session.attacks)) ids.add(Number(k));
-    for (const [blk, targets] of Object.entries(session.blocks)) {
-      ids.add(Number(blk));
-      for (const t of targets) ids.add(t);
-    }
-    const badgeMap = s?.derived.battlefield_keyword_badges as Record<string, unknown[]> | undefined;
-    for (const o of mine) {
-      // Attachment links and rendered engine badges can differ even when the
-      // base objects look alike. Never conceal them in a representative.
-      if (attachmentsByHost.has(o.id) || (badgeMap?.[String(o.id)]?.length ?? 0) > 0) ids.add(o.id);
-      if (s && (canSelectObject(s, o.id) || combatRole(s, o.id))) ids.add(o.id);
-    }
-    return ids;
+    const ring = s?.state.ring_bearer ?? {};
+    return {
+      ringBearers: new Set(Object.values(ring).filter((id): id is number => typeof id === 'number')),
+      unbounded: new Set((s?.derived.unbounded_pile ?? []) as number[]),
+      counterDisplay: s?.derived.counter_display as CounterDisplays | undefined
+    };
   });
+  const partition = $derived(phasePartitionByType(mine));
+  const creatureGroups = $derived(phaseGroupByName(partition.creatures, groupOptions));
+  const landGroups = $derived(phaseGroupByName(partition.lands, groupOptions));
+  // Phase builds each partition independently, then appends planeswalkers to
+  // the support cluster. Keep other permanents in their own outer row.
+  const supportGroups = $derived([...phaseGroupByName(partition.support, groupOptions), ...phaseGroupByName(partition.planeswalkers, groupOptions)]);
+  const otherGroups = $derived(phaseGroupByName(partition.other, groupOptions));
 
-  const expandedSet = $derived(
-    new Set(Object.entries(expandedKeys).filter(([, v]) => v).map(([k]) => k))
-  );
-
-  const rawCreatures = $derived(
-    mine.filter((o) => o.card_types?.core_types?.includes('Creature'))
-  );
-  const rawLands = $derived(
-    mine.filter(
-      (o) =>
-        o.card_types?.core_types?.includes('Land') &&
-        !o.card_types?.core_types?.includes('Creature')
-    )
-  );
-  const rawSupport = $derived(
-    mine.filter(
-      (o) =>
-        !o.card_types?.core_types?.includes('Creature') &&
-        !o.card_types?.core_types?.includes('Land')
-    )
-  );
-
-  const creatureGroups = $derived(
-    groupBattlefieldItems(rawCreatures, { expandedKeys: expandedSet, uncollapsibleIds })
-  );
-  const landGroups = $derived(
-    groupBattlefieldItems(rawLands, { expandedKeys: expandedSet, uncollapsibleIds })
-  );
-  const supportGroups = $derived(
-    groupBattlefieldItems(rawSupport, { expandedKeys: expandedSet, uncollapsibleIds })
-  );
+  function mode(group: PhaseGroup, row: BattlefieldRow) {
+    const waiting = session.snapshot?.state.waiting_for;
+    const targets = waiting?.type === 'DeclareBlockers' ? Object.values(waiting.data?.valid_block_targets ?? {}).flat() : [];
+    const blockable = row === 'creatures' && group.members.some(o => targets.includes(o.id));
+    return phaseGroupMode(group.members.length, Boolean(expandedKeys[group.key]), blockable);
+  }
+  function slots(groups: PhaseGroup[], row: BattlefieldRow) {
+    return groups.reduce((n, g) => n + (mode(g, row) === 'expanded' ? g.members.length : 1), 0);
+  }
+  function staggerWidth(groups: PhaseGroup[], row: BattlefieldRow) {
+    return groups.reduce((n, g) => n + (mode(g, row) === 'staggered' ? (g.members.length - 1) * phaseGroupStagger(row) : 0), 0);
+  }
 
   const compactViewport = $derived(boxW <= 680 || boxH <= 155);
   const activeLaneCount = $derived(
@@ -190,7 +167,7 @@
       // A tapped slot reserves 5px on each side for its rotated frame.
       // Account for that space in sizing; otherwise a nominal single row
       // wraps on mobile and can collide with the player HUD.
-      slots: creatureGroups.length, attachmentWidth: creatureAttachmentTotal * 20 + creatureGroups.filter(g => g.primary.tapped).length * 10,
+      slots: slots(creatureGroups, 'creatures'), attachmentWidth: creatureAttachmentTotal * 20 + creatureGroups.filter(g => g.primary.tapped).length * 10 + staggerWidth(creatureGroups, 'creatures'),
       viewportWidth: viewportW, viewportHeight: viewportH, userScale: session.cardScale,
       preferSingleRow: Boolean(session.boardChoice)
     })
@@ -219,9 +196,9 @@
     let cap = base.tileWidth;
     for (const groups of [landGroups, supportGroups]) {
       if (!groups.length) continue;
-      const extraFor = (g: PermanentGroupItem) => (g.primary.tapped ? 10 + Math.ceil(base.tileHeight * .16) : 0)
+      const extraFor = (g: PhaseGroup) => (g.primary.tapped ? 10 + Math.ceil(base.tileHeight * .16) : 0)
         + (attachmentsByHost.get(g.primary.id)?.length ?? 0) * base.attachmentPeekPx
-        + (g.collapsed || g.expandedGroupKey ? 48 : 0);
+        + (mode(g, groups === landGroups ? 'lands' : 'support') === 'staggered' ? (g.members.length - 1) * phaseGroupStagger(groups === landGroups ? 'lands' : 'support') : 0);
       const extra = groups.reduce((sum, g) => sum + extraFor(g), 0);
       const fit = (trackWidth - extra - Math.max(0, groups.length - 1) * base.gap) / groups.length;
       // A multi-row group still has to fit its widest swept slot in its track.
@@ -253,33 +230,35 @@
 >
   <h2 class="sr-only">{label} ({mine.length})</h2>
 
-  {#snippet renderGroupList(groups: PermanentGroupItem[], peekPx: number)}
+  {#snippet renderGroupList(groups: PhaseGroup[], peekPx: number, row: BattlefieldRow)}
     {#each groups as group (group.primary.id)}
-      <div class="group-cell">
-        <BoardCard
-          object={group.primary}
-          meta={metaFor(group.primary)}
-          attachments={attachmentsByHost.get(group.primary.id) ?? []}
-          {metas}
-          variant="tile"
-          stackCount={group.collapsed ? group.members.length : 1}
-          attachmentPeekPx={peekPx}
-          highlight={focusId === group.primary.id}
-          {onselect}
-        />
-        {#if group.collapsed || group.expandedGroupKey}
-          <button
-            type="button"
-            class="group-toggle"
-            aria-expanded={!group.collapsed}
-            onclick={() => toggleGroup(group.expandedGroupKey ?? group.key)}
-          >
-            {#if group.collapsed}
-              <span class="sr-only">Expandir grupo {group.primary.name} </span>× {group.members.length} <span aria-hidden="true">▸</span>
-            {:else}
-              <span class="sr-only">Agrupar {group.primary.name}</span><span aria-hidden="true">◂</span>
-            {/if}
+      {@const renderMode = mode(group, row)}
+      <div class="group-cell" class:staggered={renderMode === 'staggered'} class:expanded={renderMode === 'expanded'}
+        data-phase-group-mode={renderMode} data-group-ids={group.members.map(o => o.id).join(' ')}
+        style:--stagger={`${phaseGroupStagger(row)}px`}
+        style:--extra={`${renderMode === 'staggered' ? (group.members.length - 1) * phaseGroupStagger(row) : 0}px`}>
+        {#if renderMode === 'staggered' || renderMode === 'expanded'}
+          {#each group.members as member, i (member.id)}
+            <div class="group-member" style:--member-index={i} style:z-index={i + 1}>
+              <BoardCard object={member} meta={metaFor(member)} attachments={attachmentsByHost.get(member.id) ?? []}
+                {metas} variant="tile" attachmentPeekPx={peekPx} highlight={focusId === member.id} {onselect} />
+            </div>
+          {/each}
+        {:else if renderMode === 'collapsed'}
+          <PhaseCollapsedPermanent {group} {metas} meta={metaFor(group.primary)} attachments={attachmentsByHost.get(group.primary.id) ?? []}
+            {peekPx} highlight={focusId === group.primary.id} onexpand={() => toggleGroup(group.key)} {onselect} />
+        {:else}
+          <BoardCard object={group.primary} meta={metaFor(group.primary)} attachments={attachmentsByHost.get(group.primary.id) ?? []}
+            {metas} variant="tile" attachmentPeekPx={peekPx} highlight={focusId === group.primary.id} {onselect} />
+        {/if}
+        {#if group.members.length > 1 && renderMode !== 'collapsed'}
+          <button type="button" class="group-toggle"
+            aria-expanded={renderMode === 'expanded'} aria-label={`${renderMode === 'expanded' ? 'Agrupar' : 'Expandir grupo'} ${group.primary.name}`}
+            onclick={() => toggleGroup(group.key)}>
+            {group.unbounded ? '∞' : group.members.length}
           </button>
+        {:else if group.unbounded && renderMode === 'single'}
+          <span class="group-toggle" aria-label="Cantidad ilimitada">∞</span>
         {/if}
       </div>
     {/each}
@@ -295,7 +274,7 @@
         style:--tile-h={`${frontSizing.tileHeight}px`}
         style:--row-gap={`${frontSizing.gap}px`}
       >
-        {@render renderGroupList(creatureGroups, frontSizing.attachmentPeekPx)}
+        {@render renderGroupList(creatureGroups, frontSizing.attachmentPeekPx, 'creatures')}
       </div>
     {:else}
       <div class="row front-row is-empty" data-zone="creatures" aria-hidden="true"></div>
@@ -314,12 +293,12 @@
       >
         {#if landGroups.length > 0}
           <div class="row back-cluster" aria-label="Tierras" data-zone="lands">
-            {@render renderGroupList(landGroups, backSizing.attachmentPeekPx)}
+            {@render renderGroupList(landGroups, backSizing.attachmentPeekPx, 'lands')}
           </div>
         {/if}
         {#if supportGroups.length > 0}
           <div class="row back-cluster" aria-label="Otros permanentes" data-zone="support">
-            {@render renderGroupList(supportGroups, backSizing.attachmentPeekPx)}
+            {@render renderGroupList(supportGroups, backSizing.attachmentPeekPx, 'support')}
           </div>
         {/if}
         {#if hud}<div class="hud-band" bind:this={hudEl}>{@render hud()}</div>{/if}
@@ -330,11 +309,21 @@
   {/snippet}
 
   {#if side === 'opponent'}
+    {#if otherGroups.length}
+      <div class="row other-row" aria-label="Otros permanentes" data-zone="other" style:--tile-w={`${backSizing.tileWidth}px`} style:--tile-h={`${backSizing.tileHeight}px`} style:--row-gap={`${backSizing.gap}px`}>
+        {@render renderGroupList(otherGroups, backSizing.attachmentPeekPx, 'other')}
+      </div>
+    {/if}
     {@render backRow()}
     {@render frontRow()}
   {:else}
     {@render frontRow()}
     {@render backRow()}
+    {#if otherGroups.length}
+      <div class="row other-row" aria-label="Otros permanentes" data-zone="other" style:--tile-w={`${backSizing.tileWidth}px`} style:--tile-h={`${backSizing.tileHeight}px`} style:--row-gap={`${backSizing.gap}px`}>
+        {@render renderGroupList(otherGroups, backSizing.attachmentPeekPx, 'other')}
+      </div>
+    {/if}
   {/if}
 </section>
 
@@ -407,28 +396,11 @@
   .with-hud .back-cluster[data-zone='support'] { grid-column: 3; grid-row: 1; }
   .hud-band { grid-column: 2; grid-row: 1; justify-self: center; z-index: var(--z-hud, 24); }
 
-  .group-cell {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-  }
-
-  .group-toggle {
-    /* A 44px overlay on a 44px dense tile swallowed the representative's
-     * entire hit target. Keep the disclosure beside the card instead. */
-    position: relative;
-    flex: none;
-    margin-left: 4px;
-    z-index: 10;
-    padding: 0 5px;
-    min-width: 44px;
-    min-height: 44px;
-    border-radius: 999px;
-    border: 1px solid rgb(255 255 255 / 32%);
-    background: rgb(9 13 22 / 92%);
-    color: #fef3c7;
-    font-size: 0.56rem;
-    font-weight: 800;
-    line-height: 1.2;
-  }
+  .group-cell { position: relative; display: inline-flex; align-items: end; flex: 0 0 auto; }
+  .group-cell.staggered { width: calc(var(--tile-w, 108px) + var(--extra)); height: var(--tile-h, 96px); }
+  .staggered .group-member { position: absolute; top: 0; left: calc(var(--member-index) * var(--stagger)); }
+  .group-cell.expanded { flex-wrap: wrap; gap: 4px; }
+  .group-toggle { position: absolute; left: 4px; top: 4px; z-index: 30; display: grid; place-items: center;
+    width: 20px; height: 20px; padding: 0; border-radius: 50%; background: rgb(0 0 0 / 80%);
+    color: white; border: 1px solid #6b7280; font-size: 10px; font-weight: 800; }
 </style>
