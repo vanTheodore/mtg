@@ -57,7 +57,7 @@
     disabled={!canInteract}
     aria-haspopup={canOpen ? 'dialog' : undefined}
     aria-expanded={canOpen ? open : undefined}
-    aria-label={`${ZONE_LABELS[zone]} ${count} · ${label}${canOpen ? '. Abrir' : ''}`}
+    aria-label={`${top ? `${top.name} ${count} · ` : ''}${ZONE_LABELS[zone]} ${count} · ${label}${canOpen ? '. Abrir' : ''}`}
     title={top ? `${label}: ${top.name}` : label}
     onclick={activate}
   >

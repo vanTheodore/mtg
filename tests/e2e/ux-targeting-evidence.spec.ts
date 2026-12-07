@@ -341,17 +341,9 @@ async function measure(page: Page, spec: ScenarioSpec, viewport: string): Promis
   let answerDispatched = false;
   if (spec.id === 'target-graveyard' || spec.id === 'target-exile') {
     const zone = spec.id === 'target-graveyard' ? 'graveyard' : 'exile';
-    const pile = page.locator(`.player-bar[data-player-id="0"] [data-zone-pile="${zone}"]`);
+    const pile = page.locator(`[data-zone-owner="0"][data-zone-pile="${zone}"]`);
     // On a narrow board the target panel may cover the seat. The real peek
     // control temporarily clears it before opening the native zone dialog.
-    const zoneSummary = page.locator('.player-bar[data-player-id="0"] .seat-zones summary');
-    const directlyReachable = await zoneSummary.evaluate((node) => {
-      const rect = node.getBoundingClientRect();
-      const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-      return hit === node || node.contains(hit);
-    });
-    if (!directlyReachable) await page.locator('[data-peek-toggle]').click();
-    await zoneSummary.click();
     const pileReachable = await pile.evaluate((node) => {
       const rect = node.getBoundingClientRect();
       const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);

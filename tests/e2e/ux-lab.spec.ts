@@ -98,9 +98,7 @@ test('sin decisiones de Phase no se inventa ninguna línea', async ({ page }) =>
 test('una pila de zona abre su visor, se lee con teclado y devuelve el foco', async ({ page }) => {
   await page.goto('/ux?scene=combat');
 
-  // Zone piles are inside the seat's collapsed menu; open the real control
-  // before exercising the pile and its keyboard focus contract.
-  await page.locator('.seat-hud[data-player-id="0"] .seat-zones summary').click();
+  // The pile is a separate surface beside the HUD, as on the game board.
   const pile = page.getByRole('button', { name: /Cementerio 2 · Cementerio de Jugador 1/ });
   await expect(pile).toBeVisible();
   await pile.focus();
@@ -115,14 +113,10 @@ test('una pila de zona abre su visor, se lee con teclado y devuelve el foco', as
   await expect(dialog).toHaveCount(0);
   await expect(pile).toBeFocused();
 
-  // The library is a count, never a reconstructed order.
-  await page.getByRole('button', { name: /Biblioteca 33 · Biblioteca de Jugador 1/ }).click();
-  const library = page.getByRole('dialog', { name: /Biblioteca · Jugador 1/ });
-  await expect(library).toBeVisible();
-  await expect(library.locator('[data-card-id]')).toHaveCount(0);
-  await expect(library).toContainText('Phase no envía el orden de la biblioteca');
-  await page.keyboard.press('Escape');
-  await expect(library).toHaveCount(0);
+  // The hidden library has a public count but Phase does not open it.
+  const library = page.getByRole('button', { name: /Biblioteca 33 · Biblioteca de Jugador 1/ });
+  await expect(library).toBeDisabled();
+  await expect(page.getByRole('dialog', { name: /Biblioteca · Jugador 1/ })).toHaveCount(0);
 });
 
 test('el laboratorio y su visor no tienen violaciones axe críticas o serias', async ({ page }) => {
@@ -138,7 +132,6 @@ test('el laboratorio y su visor no tienen violaciones axe críticas o serias', a
   }
   expect(seriousBoard).toEqual([]);
 
-  await page.locator('.seat-hud[data-player-id="1"] .seat-zones summary').click();
   await page.getByRole('button', { name: /Cementerio 1 · Cementerio de Jugador 2/ }).click();
   const dialog = page.getByRole('dialog', { name: /Cementerio · Jugador 2/ });
   await expect(dialog).toBeVisible();
@@ -3479,8 +3472,7 @@ test('el menú también se abre con el botón derecho y respeta un diálogo abie
   await page.keyboard.press('Escape');
 
   // With a modal open the background menu must not open over it.
-  await page.locator('.seat-hud[data-player-id="0"] .seat-zones summary').click();
-  await page.getByRole('button', { name: /Biblioteca 33 · Biblioteca de Jugador 1/ }).click();
+  await page.getByRole('button', { name: /Cementerio 2 · Cementerio de Jugador 1/ }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);

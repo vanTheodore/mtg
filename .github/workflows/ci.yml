@@ -312,6 +312,23 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  bridge-projection:
+    name: Bridge projection and privacy regressions
+    needs: [scope]
+    if: needs.scope.outputs.heavy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - name: Execute bridge unit tests against this checkout
+        env:
+          CARGO_BUILD_JOBS: "2"
+          RUSTFLAGS: "-Zcrate-attr=feature(if_let_guard) -Zcrate-attr=feature(let_chains) -Zcrate-attr=feature(slice_as_chunks) -Zthreads=1 -Zshare-generics -Zmir-opt-level=0"
+        run: cargo test --locked -p mtg-engine-wasm --lib
+
   native-integration:
     name: Native parity and explicit mechanics scenarios
     needs: [scope]
@@ -952,6 +969,7 @@ jobs:
       - wasm
       - wasm-e2e
       - scenario-fixtures
+      - bridge-projection
       - native-integration
       - browser
       - browser-gate
@@ -969,6 +987,7 @@ jobs:
       WASM: ${{ needs.wasm.result }}
       WASM_E2E: ${{ needs.wasm-e2e.result }}
       FIXTURES: ${{ needs.scenario-fixtures.result }}
+      BRIDGE_PROJECTION: ${{ needs.bridge-projection.result }}
       NATIVE: ${{ needs.native-integration.result }}
       BROWSER: ${{ needs.browser.result }}
       BROWSER_GATE: ${{ needs.browser-gate.result }}
@@ -1018,6 +1037,7 @@ jobs:
               "wasm:$WASM" \
               "wasm-e2e:$WASM_E2E" \
               "scenario-fixtures:$FIXTURES" \
+              "bridge-projection:$BRIDGE_PROJECTION" \
               "native-integration:$NATIVE" \
               "browser:$BROWSER" \
               "browser-gate:$BROWSER_GATE" \
@@ -1036,6 +1056,7 @@ jobs:
               "wasm:$WASM" \
               "wasm-e2e:$WASM_E2E" \
               "scenario-fixtures:$FIXTURES" \
+              "bridge-projection:$BRIDGE_PROJECTION" \
               "native-integration:$NATIVE" \
               "browser:$BROWSER" \
               "browser-gate:$BROWSER_GATE" \

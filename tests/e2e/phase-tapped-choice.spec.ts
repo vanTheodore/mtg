@@ -25,6 +25,6 @@ test('la criatura girada genuina se sacrifica con un toque real en móvil', asyn
     expect((sent.payload as {action: {data: unknown}}).action.data).toEqual({ cards: [tapped] });
     await expect(page.locator('.app')).not.toHaveAttribute('data-waiting', 'EffectZoneChoice');
     await expect(card).toHaveCount(0);
-    await expect(page.locator('.player-bar[data-player-id="0"] [data-zone-pile="graveyard"]')).toHaveAttribute('data-count', '1');
+    await expect(page.locator('[data-zone-owner="0"][data-zone-pile="graveyard"]')).toHaveAttribute('data-count', '1');
   } finally { await context.close(); }
 });

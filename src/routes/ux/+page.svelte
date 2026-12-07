@@ -12,6 +12,7 @@
   import Battlefield from '#lib/components/Battlefield.svelte';
   import Hand from '#lib/components/Hand.svelte';
   import PlayerPanel from '#lib/components/PlayerPanel.svelte';
+  import ZonePile from '#lib/components/ZonePile.svelte';
   import StackPanel from '#lib/components/StackPanel.svelte';
   import PhaseStopBar from '#lib/components/PhaseStopBar.svelte';
   import MobilePhaseChip from '#lib/components/MobilePhaseChip.svelte';
@@ -3513,6 +3514,9 @@
       </div>
     {/if}
     <PlayerPanel player={seats[1]} showHand />
+    <div class="ux-zone-piles" aria-label="Zonas de Jugador 2">
+      <ZonePile zone="exile" playerId={1} /><ZonePile zone="library" playerId={1} /><ZonePile zone="graveyard" playerId={1} />
+    </div>
     <Battlefield objects={rivalField} metas={{}} owner={1} side="opponent" label="Campo de batalla · Jugador 2" />
 
     <!-- Same rail as the real table: arena.css places `.middle` in the sticky
@@ -3617,6 +3621,9 @@
 
     <Battlefield objects={viewerField} metas={{}} owner={0} side="player" label="Tu campo de batalla · Jugador 1" />
     <PlayerPanel player={seats[0]} isViewer />
+    <div class="ux-zone-piles" aria-label="Zonas de Jugador 1">
+      <ZonePile zone="exile" playerId={0} /><ZonePile zone="graveyard" playerId={0} /><ZonePile zone="library" playerId={0} />
+    </div>
   </main>
 
   <BoardOverlay />
@@ -3641,6 +3648,7 @@
 </div>
 
 <style>
+  .ux-zone-piles { display:flex; align-items:flex-end; gap:8px; }
   /* The lab is a scrollable document; the actual game owns its viewport. */
   #mesa-ux { height: auto; overflow: visible; }
   #mesa-ux > .layout { flex: 0 0 auto; }

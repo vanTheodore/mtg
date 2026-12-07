@@ -293,7 +293,7 @@ test('pila: una carta en la pila es un objetivo y Phase pregunta cuál', async (
 test('cementerio: una carta del cementerio se elige en su visor y vuelve al motor', async ({ page }) => {
   test.setTimeout(180_000);
   const driver = await openScenario(page, 'target-graveyard');
-  const pile = page.locator('.player-bar[data-player-id="0"] [data-zone-pile="graveyard"]');
+  const pile = page.locator('[data-zone-owner="0"][data-zone-pile="graveyard"]');
   await expect(pile).toHaveAttribute('data-count', '2');
   await castAndReachTargets(page, driver, 'Raise Dead');
 
@@ -303,7 +303,6 @@ test('cementerio: una carta del cementerio se elige en su visor y vuelve al moto
 
   // La superficie del cementerio es su visor: dos cartas marcadas como objetivo.
   checkpoint('targeting: abrir el cementerio');
-  await page.locator('.player-bar[data-player-id="0"] .seat-zones summary').click();
   await pile.click();
   const viewer = page.locator('[data-zone-viewer="graveyard"]');
   await expect(viewer).toBeVisible();
@@ -320,7 +319,7 @@ test('cementerio: una carta del cementerio se elige en su visor y vuelve al moto
 test('exilio: una carta del exilio se elige en su visor y vuelve al motor', async ({ page }) => {
   test.setTimeout(180_000);
   const driver = await openScenario(page, 'target-exile');
-  const pile = page.locator('.player-bar[data-player-id="0"] [data-zone-pile="exile"]');
+  const pile = page.locator('[data-zone-owner="0"][data-zone-pile="exile"]');
   await expect(pile).toHaveAttribute('data-count', '2');
   await castAndReachTargets(page, driver, 'Pull from Eternity');
 
@@ -328,7 +327,6 @@ test('exilio: una carta del exilio se elige en su visor y vuelve al motor', asyn
   await expect(prompt(page).locator('[data-target-choice]')).toHaveCount(2);
 
   checkpoint('targeting: abrir el exilio');
-  await page.locator('.player-bar[data-player-id="0"] .seat-zones summary').click();
   await pile.click();
   const viewer = page.locator('[data-zone-viewer="exile"]');
   await expect(viewer).toBeVisible();
