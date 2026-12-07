@@ -485,13 +485,14 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
       });
     };
 
-    // 1. heavy=true: all 8 heavy jobs succeed -> gate passes
+    // 1. heavy=true: all heavy jobs succeed -> gate passes
     expect(
       runGate({
         HEAVY: 'true',
         WASM: 'success',
         WASM_E2E: 'success',
         FIXTURES: 'success',
+        BRIDGE_PROJECTION: 'success',
         NATIVE: 'success',
         BROWSER: 'success',
         BROWSER_GATE: 'success',
@@ -508,6 +509,7 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
         WASM: 'success',
         WASM_E2E: 'success',
         FIXTURES: 'success',
+        BRIDGE_PROJECTION: 'success',
         NATIVE: 'success',
         BROWSER: 'skipped',
         BROWSER_GATE: 'skipped',
@@ -517,13 +519,14 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
       }).status
     ).toBe(1);
 
-    // 3. heavy=false on docs-only pull_request: all 8 heavy jobs skipped -> gate passes
+    // 3. heavy=false on docs-only pull_request: all heavy jobs skipped -> gate passes
     expect(
       runGate({
         HEAVY: 'false',
         WASM: 'skipped',
         WASM_E2E: 'skipped',
         FIXTURES: 'skipped',
+        BRIDGE_PROJECTION: 'skipped',
         NATIVE: 'skipped',
         BROWSER: 'skipped',
         BROWSER_GATE: 'skipped',
@@ -541,6 +544,7 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
         WASM: 'skipped',
         WASM_E2E: 'skipped',
         FIXTURES: 'skipped',
+        BRIDGE_PROJECTION: 'skipped',
         NATIVE: 'skipped',
         BROWSER: 'skipped',
         BROWSER_GATE: 'skipped',
@@ -559,6 +563,7 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
         WASM: 'success',
         WASM_E2E: 'success',
         FIXTURES: 'success',
+        BRIDGE_PROJECTION: 'success',
         NATIVE: 'success',
         BROWSER: 'success',
         BROWSER_GATE: 'success',
@@ -573,6 +578,7 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
         WASM: 'success',
         WASM_E2E: 'success',
         FIXTURES: 'success',
+        BRIDGE_PROJECTION: 'success',
         NATIVE: 'success',
         BROWSER: 'success',
         BROWSER_GATE: 'success',
@@ -581,6 +587,13 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
         UX_PRIORITY: 'success'
       }).status
     ).toBe(1);
+
+    // The bridge regression is mandatory, not an optional side job.
+    expect(runGate({
+      HEAVY: 'true', WASM: 'success', WASM_E2E: 'success', FIXTURES: 'success',
+      BRIDGE_PROJECTION: 'failure', NATIVE: 'success', BROWSER: 'success',
+      BROWSER_GATE: 'success', RETAINED_TREE: 'success', UX_DECISION: 'success', UX_PRIORITY: 'success'
+    }).status).toBe(1);
 
     // 5. e2e-diagnose.yml is a read-only cache consumer with zero inline ${{ ... }} inside run: blocks
     const diagRaw = readFileSync(resolve('.github/workflows/e2e-diagnose.yml'), 'utf8');

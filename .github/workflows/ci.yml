@@ -320,6 +320,9 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
@@ -327,7 +330,14 @@ jobs:
         env:
           CARGO_BUILD_JOBS: "2"
           RUSTFLAGS: "-Zcrate-attr=feature(if_let_guard) -Zcrate-attr=feature(let_chains) -Zcrate-attr=feature(slice_as_chunks) -Zthreads=1 -Zshare-generics -Zmir-opt-level=0"
-        run: cargo test --locked -p mtg-engine-wasm --lib
+        run: |
+          set -o pipefail
+          cargo test --locked -p mtg-engine-wasm --lib 2>&1 | tee bridge-test.log
+      - name: Annotate bridge failures for restricted clients
+        if: failure()
+        run: |
+          bun scripts/rust-annotations.ts bridge-test.log
+          node -e 'const s=require("fs").readFileSync("bridge-test.log","utf8").replace(/\u001b\[[0-9;]*[A-Za-z]/g,"").split("\n").slice(-45).join("\n").replace(/%/g,"%25").replace(/\r/g,"%0D").replace(/\n/g,"%0A"); console.log("::error title=Bridge test tail::"+s)'
 
   native-integration:
     name: Native parity and explicit mechanics scenarios

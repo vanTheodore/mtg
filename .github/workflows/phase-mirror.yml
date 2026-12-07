@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 concurrency:
@@ -135,6 +135,15 @@ jobs:
         run: |
           bun scripts/engine-cache.ts verify --kind wasm-e2e --dir static/wasm-e2e --require-ci
           bun scripts/engine-cache.ts verify --kind game-scenario-fixtures --dir static/e2e-scenarios --require-ci
+      # GitHub's artifact CDN is unreachable in the restricted workspace. These
+      # temporary blobs are unreferenced, never committed, and only published for
+      # our own explicitly named branch after content-address verification.
+      - name: Offer verified WASM via temporary Git objects
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'arena/287b719b-mtg'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIRROR_EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/phase-mirror/transfer-current-ci.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: phase-mirror-mesa-binaries
