@@ -5,9 +5,11 @@ set -euo pipefail
 export CARGO_BUILD_JOBS=1 CARGO_INCREMENTAL=0
 export RUSTFLAGS='-Zcrate-attr=feature(if_let_guard) -Zcrate-attr=feature(let_chains) -Zcrate-attr=feature(slice_as_chunks) -Zthreads=1 -Zshare-generics -Zmir-opt-level=0'
 old_version=$(node -p "require('./static/data/catalog/index.json').version")
-bun run catalog:build
+# build-catalog.ts adds these same Rust flags itself; don't repeat feature
+# attributes when invoking it. The direct packcheck invocation still needs them.
+env -u RUSTFLAGS bun run catalog:build
 bun scripts/import-set.ts --set-file data/mtgjson/10E.es.json --out "$RUNNER_TEMP/10e.atomic.json"
-bun run catalog:build "$RUNNER_TEMP/10e.atomic.json" "$RUNNER_TEMP/10e"
+env -u RUSTFLAGS bun run catalog:build "$RUNNER_TEMP/10e.atomic.json" "$RUNNER_TEMP/10e"
 mkdir -p "$RUNNER_TEMP/new-catalog"
 bun scripts/catalog-packs.ts --input static/data/cards.json --out "$RUNNER_TEMP/new-catalog" --pack-id fixture --pack-label 'Catálogo de demostración' --core 'Plains,Island,Swamp,Mountain,Forest' --source 'Fixture de Phase (data/mtgjson/test_fixture.json)'
 bun scripts/catalog-packs.ts --set-file "$RUNNER_TEMP/10e/cards.json" --out "$RUNNER_TEMP/new-catalog" --set-code 10E --pack-id 10e --append --source 'MTGJSON 10E.es.json (v3) → scripts/import-set.ts → bin catalog (Phase export)'

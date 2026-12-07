@@ -32,4 +32,12 @@ jobs:
       - name: Parse from source and run genuine certification games
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash scripts/phase-mirror/rebuild-catalog-ci.sh
+        run: |
+          set -o pipefail
+          bash scripts/phase-mirror/rebuild-catalog-ci.sh 2>&1 | tee "$RUNNER_TEMP/catalog-rebuild.log"
+      - name: Annotate catalog failure
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/catalog-rebuild.log" ]; then
+            node -e 'const s=require("fs").readFileSync(process.env.RUNNER_TEMP+"/catalog-rebuild.log","utf8").split("\n").slice(-45).join("\n").replace(/%/g,"%25").replace(/\r/g,"%0D").replace(/\n/g,"%0A"); console.log("::error title=Catalog rebuild tail::"+s)'
+          fi
