@@ -333,6 +333,9 @@ jobs:
         run: |
           set -o pipefail
           cargo test --locked -p mtg-engine-wasm --lib 2>&1 | tee bridge-test.log
+      - name: Confirm named bridge regressions executed
+        run: |
+          node -e 'const s=require("fs").readFileSync("bridge-test.log","utf8").replace(/\u001b\[[0-9;]*[A-Za-z]/g,""); const names=["library_projection_preserves_only_phase_viewer_filtered_order_and_faces","revealed_companion_projection_is_small_and_does_not_fabricate_an_object"]; for(const n of names){if(!s.includes("test projection_tests::"+n+" ... ok")) throw Error("Bridge regression did not pass: "+n)} if(!s.includes("test result: ok.")) throw Error("Missing successful test result"); console.log("::notice title=Bridge projection tests::"+names.join(", ")+" passed on "+process.env.GITHUB_SHA)'
       - name: Annotate bridge failures for restricted clients
         if: failure()
         run: |
@@ -959,7 +962,15 @@ jobs:
           PLAYWRIGHT_CACHE_HIT: ${{ steps.pw_cache.outputs.cache-hit }}
         run: bun scripts/install-playwright-ci.ts
       - name: Play a complete game through the UI
-        run: bun --bun playwright test --config tests/campaign/playwright.config.ts --workers=1
+        run: |
+          set -o pipefail
+          bun --bun playwright test --config tests/campaign/playwright.config.ts --workers=1 2>&1 | tee "$RUNNER_TEMP/campaign-test.log"
+      - name: Annotate campaign failure for restricted clients
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/campaign-test.log" ]; then
+            node -e 'const s=require("fs").readFileSync(process.env.RUNNER_TEMP+"/campaign-test.log","utf8").split("\n").slice(-35).join("\n").replace(/%/g,"%25").replace(/\r/g,"%0D").replace(/\n/g,"%0A"); console.log("::error title=Gameplay campaign tail::"+s)'
+          fi
       - name: Save observed campaign and failures
         if: always()
         uses: actions/upload-artifact@v4

@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { observe, differences } from './compare.mjs';
+import { openPhaseLocal } from './phase-local.mjs';
 
 const phaseDir = resolve(process.env.PHASE_CHECKOUT ?? '../phase');
 const phaseUrl = process.env.PHASE_ORIGINAL_URL ?? 'http://127.0.0.1:4173';
@@ -32,7 +33,7 @@ const mutants = [
   { id:'wrong-actor', module:'/src/lib/engine/client.ts', from:'\t\t\tactor,\n\t\t\taction,\n\t\t\texpected_revision:', to:'\t\t\tactor: action.type === "SelectCards" ? 1 : actor,\n\t\t\taction,\n\t\t\texpected_revision:', kind:'actor and acceptance' },
   { id:'missing-dispatch', module:'/src/lib/game/session.svelte.ts', from:'if (action && s) void this.dispatch(action, {', to:'if (false && action && s) void this.dispatch(action, {', kind:'gesture and missing transition' },
   { id:'missing-feedback', module:'/src/lib/components/BoardCard.svelte', from:'<span class="choice-badge ', to:'<span style="display:none" class="choice-badge ', kind:'visual feedback' },
-  { id:'displaced-lands', module:'/src/lib/components/Battlefield.svelte', style:true, from:'grid-column: 1; grid-row: 1;', to:'grid-column: 3; grid-row: 1;', kind:'geometry' }
+  { id:'displaced-lands', module:'/src/lib/components/Battlefield.svelte', style:true, from:'justify-content: flex-start; padding-left: 8px;', to:'justify-content: flex-end; padding-left: 8px;', kind:'geometry' }
 ];
 await mkdir(out, { recursive:true });
 const browser = await chromium.launch({ executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH, args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu'] });
@@ -53,8 +54,7 @@ try {
   const phase=await context.newPage(); await installTrace(phase);
   await phase.route('**/card-data.json',r=>r.fulfill({json:db}));await phase.route('**/scryfall-data.json',r=>r.fulfill({json:{}}));await phase.route('**/scryfall-sets.json',r=>r.fulfill({json:{}}));
   await phase.addInitScript(()=>localStorage.setItem('phase-preferences',JSON.stringify({version:42,state:{language:'es',logPanelLastChoice:'closed',boardBackground:'air_angelic_sky',animationSpeedMultiplier:0,nativeEngineEnabled:false,priorityPassingMode:'FullControl'}})));
-  await phase.goto(phaseUrl,{waitUntil:'domcontentloaded'});await phase.getByRole('button',{name:'Cargar estado de la partida',exact:true}).click({timeout:60000});await phase.getByRole('textbox').fill(JSON.stringify(fixture.state));await phase.getByRole('button',{name:'Cargar',exact:true}).click();await phase.getByTestId('player-area-0').waitFor({timeout:90000});
-  const local=new URL(phase.url());if(local.searchParams.get('mode')!=='ai')throw Error('Phase import mode');local.searchParams.set('mode','local');await phase.goto(local.href,{waitUntil:'domcontentloaded'});await phase.getByTestId('player-area-0').waitFor({timeout:90000});
+  await openPhaseLocal(phase, phaseUrl, fixture.state);
   const reference=observe(await phaseSnapshot(phase));
   for(const candidate of candidates) if(!await phase.locator(`[data-permanent-card="${candidate}"]`).count())throw Error('Phase candidate missing');
   const landId=fixture.state.battlefield.find(x=>fixture.state.objects[x].controller===0 && fixture.state.objects[x].name==='Swamp');
@@ -69,13 +69,13 @@ try {
   for(const mutant of [{id:'baseline',kind:'control'},...mutants]) {
     const row={id:mutant.id,kind:mutant.kind,status:'error'};report.results.push(row);
     const page=await context.newPage(); const errors=[];page.on('pageerror',e=>errors.push(e.message)); await installTrace(page);
+    let applied=0, mutationError=null;
     try {
-      let applied=0;
       if(mutant.module) await page.route('**/src/lib/**',async(route,request)=>{
         const u=new URL(request.url());
         if(u.pathname!==mutant.module || Boolean(u.searchParams.has('type') && u.searchParams.get('type')==='style')!==Boolean(mutant.style))return route.continue();
         const response=await route.fetch(), body=await response.text(), parts=body.split(mutant.from);
-        if(parts.length!==2)throw Error(`Mutation ${mutant.id} matched ${parts.length-1} times`);
+        if(parts.length!==2){mutationError=`Mutation ${mutant.id} matched ${parts.length-1} times`; await route.abort(); return;}
         applied++;await route.fulfill({response,body:parts.join(mutant.to)});
       });
       await page.addInitScript(()=>{localStorage.setItem('mesa:autoPass','off');localStorage.setItem('mesa:theme','dark');localStorage.setItem('mesa:handoffMode','turn');});
@@ -115,7 +115,7 @@ try {
       if(errors.length)throw Error(errors.join('; '));
       if(!detected)throw Error('Control/mutation was not detected by the stated observable');
       row.status=mutant.id==='baseline'?'control-passed':'mutation-detected';
-    }catch(e){row.error=String(e)}finally{await page.close()}
+    }catch(e){row.error=mutationError ?? String(e)}finally{await page.close()}
   }
   await context.close();
 } finally {await browser.close();await writeFile(join(out,'manifest.json'),JSON.stringify(report,null,2))}

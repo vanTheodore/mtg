@@ -9,6 +9,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { observe, differences } from './compare.mjs';
 import { compareObservedDecision } from './experience.mjs';
+import { openPhaseLocal } from './phase-local.mjs';
 
 const phaseDir = resolve(process.env.PHASE_CHECKOUT ?? '../phase');
 const phaseUrl = process.env.PHASE_ORIGINAL_URL ?? 'http://127.0.0.1:4173';
@@ -97,20 +98,7 @@ try {
       await phase.addInitScript(() => localStorage.setItem('phase-preferences', JSON.stringify({ version: 42, state: { language: 'es', logPanelLastChoice: 'closed', boardBackground: 'air_angelic_sky', animationSpeedMultiplier: 0, nativeEngineEnabled: false, priorityPassingMode: 'FullControl' } })));
       await mesa.addInitScript(() => { localStorage.setItem('mesa:autoPass', 'off'); localStorage.setItem('mesa:theme', 'dark'); localStorage.setItem('mesa:handoffMode', 'turn'); });
       await mesa.route('**/e2e-scenarios/mirror-sacrifice.json', r => r.fulfill({ json: { ...fixture, id: 'mirror-sacrifice' } }));
-      await phase.goto(phaseUrl, { waitUntil: 'domcontentloaded' });
-      await phase.getByRole('button', { name: 'Cargar estado de la partida', exact: true }).click({ timeout: 60000 });
-      await phase.getByRole('textbox').fill(JSON.stringify(fixture.state));
-      await phase.getByRole('button', { name: 'Cargar', exact: true }).click();
-      await phase.getByTestId('player-area-0').waitFor({ timeout: 90000 });
-      // Import UI opens in vs-AI mode. Reload the same persisted game in
-      // Phase's local mode so the opponent is not driven by an AI controller.
-      // The state was already saved by Phase's own import, not rewritten here.
-      const localUrl = new URL(phase.url());
-      if (localUrl.searchParams.get('mode') !== 'ai') throw new Error('Unexpected import mode');
-      localUrl.searchParams.set('mode', 'local');
-      await phase.goto(localUrl.href, { waitUntil: 'domcontentloaded' });
-      await phase.getByTestId('player-area-0').waitFor({ timeout: 90000 });
-      if (await phase.evaluate(async () => (await import('/src/stores/gameStore.ts')).useGameStore.getState().gameMode) !== 'local') throw new Error('Phase is not in local mode');
+      await openPhaseLocal(phase, phaseUrl, fixture.state);
       await mesa.goto(`${mesaUrl}/?e2e-scenario=mirror-sacrifice`, { waitUntil: 'domcontentloaded' });
       await mesa.locator('.app[data-waiting="EffectZoneChoice"][data-busy="false"]').waitFor({ timeout: 90000 });
       await mesa.waitForFunction(() => document.querySelector('.app')?.getAttribute('data-priority-sync-pending') === 'false', null, { timeout: 30000 });

@@ -13,6 +13,10 @@ import {
 const SUMMARY_SCRIPT = resolve('scripts/e2e-summary.ts');
 const DIAGNOSE_SCRIPT = resolve('scripts/e2e-diagnose-summary.ts');
 const DURATIONS_PATH = resolve('docs/ci-e2e-durations.json');
+const parseYaml = (relPath: string) =>
+  (Bun as unknown as { YAML: { parse: (s: string) => Record<string, unknown> } }).YAML.parse(
+    readFileSync(resolve(relPath), 'utf8')
+  );
 
 const tmp = mkdtempSync(join(tmpdir(), 'mesa-e2e-parallel-'));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -426,10 +430,6 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
   });
 
   test('TECH-CI 1.0.1 (A & C): workflows declare direct needs for every needs.* reference, enable genuine heavy=false & heavy=true gating, and avoid shell template injection', () => {
-    const parseYaml = (relPath: string) =>
-      (Bun as unknown as { YAML: { parse: (s: string) => Record<string, unknown> } }).YAML.parse(
-        readFileSync(resolve(relPath), 'utf8')
-      );
 
     for (const wfPath of [
       '.github/workflows/ci.yml',
@@ -732,5 +732,42 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
         t.fullTitle === 'Scryfall real: cartas por nombre/oracle y ficha cargan ilustración'
     );
     expect(scryfallTest).toBeDefined();
+  });
+
+  test('optional recovery channels cannot block the exact Phase campaign', () => {
+    const workflow = parseYaml('.github/workflows/phase-mirror.yml');
+    const jobs = workflow.jobs as Record<string, Record<string, unknown>>;
+    const mesa = jobs.mesa!;
+    const campaign = jobs['convergence-captures']!;
+    expect(mesa.permissions).toBeUndefined();
+    expect(campaign.permissions).toBeUndefined();
+    expect(campaign.needs).toEqual(['original', 'mesa']);
+    expect(jobs['recover-wasm']!.needs).toEqual(['mesa']);
+    expect(jobs['recover-campaign']!.needs).toEqual(['convergence-captures']);
+    const steps = (job: Record<string, unknown>) => job.steps as Array<Record<string, unknown>>;
+    expect(steps(mesa).some(s => String(s.run ?? '').includes('transfer-current-ci.mjs'))).toBe(false);
+    expect(steps(campaign).some(s => String(s.run ?? '').includes('transfer-campaign-ci.mjs'))).toBe(false);
+    expect(steps(jobs['recover-wasm']!).some(s => String(s.run ?? '').includes('transfer-current-ci.mjs'))).toBe(true);
+    expect(steps(jobs['recover-campaign']!).some(s => String(s.run ?? '').includes('transfer-campaign-ci.mjs'))).toBe(true);
+  });
+
+  test('bridge CI proves the named Rust tests ran instead of accepting zero tests', () => {
+    const workflow = parseYaml('.github/workflows/ci.yml');
+    const jobs = workflow.jobs as Record<string, Record<string, unknown>>;
+    const steps = jobs['bridge-projection']!.steps as Array<Record<string, unknown>>;
+    const assertion = steps.find(s => s.name === 'Confirm named bridge regressions executed');
+    expect(assertion).toBeDefined();
+    const dir = mkdtempSync(join(tmp, 'bridge-test-'));
+    const run = () => spawnSync('bash', ['-c', String(assertion!.run)], { cwd: dir, encoding: 'utf8', env: { ...process.env, GITHUB_SHA: 'candidate' } });
+    writeFileSync(join(dir, 'bridge-test.log'), 'running 0 tests\ntest result: ok. 0 passed\n');
+    expect(run().status).not.toBe(0);
+    writeFileSync(join(dir, 'bridge-test.log'), [
+      'test projection_tests::library_projection_preserves_only_phase_viewer_filtered_order_and_faces ... ok',
+      'test projection_tests::revealed_companion_projection_is_small_and_does_not_fabricate_an_object ... ok',
+      'test result: ok. 2 passed; 0 failed'
+    ].join('\n'));
+    const passed = run();
+    expect(passed.status).toBe(0);
+    expect(passed.stdout).toContain('candidate');
   });
 });

@@ -1080,7 +1080,9 @@
     overflow: hidden;
   }
   .phase-game-board { z-index: 30; display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; overflow: visible; }
-  .player-hand-row { position: relative; z-index: 0; min-width: 0; height: var(--game-player-row-height, min(18dvh, 150px)); align-self: end; overflow: visible; }
+  /* The row is a stacking context: the lifted hand must sit above the board's
+     otherwise transparent surface, or it intercepts all pointer hits. */
+  .player-hand-row { position: relative; z-index: 31; min-width: 0; height: var(--game-player-row-height, min(18dvh, 150px)); align-self: end; overflow: visible; pointer-events: none; }
   @media (max-height: 499px) {
     .phase-tabletop { grid-template-rows: minmax(0, 12%) 1fr minmax(0, 18%); }
   }
