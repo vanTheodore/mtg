@@ -506,7 +506,10 @@ mod projection_tests {
             for id in [lower, higher] {
                 let obj = &wire["objects"][id.0.to_string()];
                 assert_eq!(obj["name"], "Hidden Card");
-                assert_eq!(obj["display_visible_to_viewer"], false);
+                // Phase omits false on the wire (`skip_serializing_if`), but
+                // the filtered object must still explicitly deny visibility.
+                assert!(!filtered.objects[&id].display_visible_to_viewer);
+                assert!(obj.get("display_visible_to_viewer").is_none());
                 assert!(!obj.to_string().contains("Secret"));
             }
         }
