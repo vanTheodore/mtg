@@ -483,7 +483,7 @@ mod projection_tests {
 
     #[test]
     fn library_projection_preserves_only_phase_viewer_filtered_order_and_faces() {
-        use engine::game::zones::create_object;
+        use engine::game::create_object;
         use engine::types::identifiers::CardId;
         use engine::types::zones::Zone;
 
