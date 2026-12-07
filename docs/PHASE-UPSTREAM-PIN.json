@@ -1,8 +1,8 @@
 {
   "origin": "https://github.com/phase-rs/phase",
-  "commit": "4aafdda3b33db2d34685cfcd9cb644b54f57f8d2",
-  "version": "0.140.0",
-  "sourceSha256": "e62ae636352fe6b8817c847851299fc9833c24486b49f18f9143a41d475c8e0f",
+  "commit": "ed241e9a2f79e0483a4bd0963d1d3a247ce59d69",
+  "version": "0.141.0",
+  "sourceSha256": "0dd51f7b05d1afbaecc95f7cf87edb214ca1232b50297f566882598db6d256d2",
   "crates": [
     "phase-engine",
     "phase-ast",
@@ -13,25 +13,25 @@
       "local": "crates/phase-engine/src",
       "upstream": "crates/engine/src",
       "files": 509,
-      "sha256": "e62ae636352fe6b8817c847851299fc9833c24486b49f18f9143a41d475c8e0f"
+      "sha256": "0dd51f7b05d1afbaecc95f7cf87edb214ca1232b50297f566882598db6d256d2"
     },
     {
       "local": "crates/phase-ast/src",
       "upstream": "crates/phase-ast/src",
       "files": 34,
-      "sha256": "afd32f0ef3aa5b24ce046e9eddfa3c7198f286b4dba129b4e0637fb147800cf8"
+      "sha256": "bcdc846dcfbce5a30efa330a3518c0553d2acbefcb3d58b01411552e6fac1fd3"
     },
     {
       "local": "crates/phase-ast/data",
       "upstream": "crates/phase-ast/data",
       "files": 5,
-      "sha256": "d7bc146a517d2158acc8d674be93f3001cb31c50038cb83f7b1bac403aee7962"
+      "sha256": "fe18acbbd888b8b4ff64b6467bfd9d433b585cb0fd9ae8cf082b0e2ec3d364e8"
     },
     {
       "local": "crates/phase-parser/src",
       "upstream": "crates/phase-parser/src",
       "files": 406,
-      "sha256": "85eb57e32fcf065d0fc758415e9b9cec3f75a2d2faa6b41d6c0ae49e802d97eb"
+      "sha256": "f4c0740a4a3f78101db2881e74bb7b5993f926064318dc59514eaa7dfa989c74"
     },
     {
       "local": "crates/phase-engine/data",
@@ -40,7 +40,7 @@
       "sha256": "86b8a76846990d24538ebbfd51cac4a9cb65953feb882b9307415d4812703bd8"
     }
   ],
-  "tarballSha256": "2b431b38e944a76d02bd2b959aa417d5813aeab0863df467f22b1cec36b4d975",
-  "commitDate": "2026-12-05T16:03:35Z",
+  "tarballSha256": "872c4dde3775d27e3c2f05f3e8c8c14244a8212772d6f089d89314f9b9c7d693",
+  "commitDate": "2026-12-07T19:12:42Z",
   "importedAt": "2026-12-04"
 }

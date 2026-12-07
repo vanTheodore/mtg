@@ -1,0 +1,2364 @@
+{
+  "old": "4aafdda3b33db2d34685cfcd9cb644b54f57f8d2",
+  "new": "ed241e9a2f79e0483a4bd0963d1d3a247ce59d69",
+  "oldTree": "57741fb4794f5f6da189f866ef32c4cd6f784ddf",
+  "newTree": "95f428203f0300a879cbd52baa49b8a22a5b20c2",
+  "commits": [
+    {
+      "commit": "064a52081793ded906278ee51ffecb4c02e35818",
+      "subject": "release: v0.141.0"
+    },
+    {
+      "commit": "f55f6277211ea556b359d83d97b883ad557bbc71",
+      "subject": "fix(serde): remove the v0.140 legacy wire shims whose tripwires break the v0.141 build (#11831)"
+    },
+    {
+      "commit": "2020e296ca5f4246bd40b639cb8f9b9144abfc9f",
+      "subject": "fix(client): draw the stack controller name as a flat pill again (#11803)"
+    },
+    {
+      "commit": "cb390f65ef3183039e7b6dd7ace878ec64561996",
+      "subject": "fix(parser): read \"with {X} in its mana cost\" as an object filter (Frontline Medic, Paradox Surveyor, Rosheen) (#11811)"
+    },
+    {
+      "commit": "761529587a224d4768cc641d7df2109ecda299af",
+      "subject": "Fix Toph, Hardheaded Teacher: add the extra counter only for a Lesson (#11815)"
+    },
+    {
+      "commit": "3da57b93e1771f946c09cef7833ee9194c083a5a",
+      "subject": "Fix Stuffy Doll tap self-damage (#11685) (#11726)"
+    },
+    {
+      "commit": "2e04b708f755645be491741cceef4ea1b528dfbb",
+      "subject": "fix(client): confirm before a lone Foretell exiles the card (#11675) (#11829)"
+    },
+    {
+      "commit": "f2a03da8c2f9622370e145f63a7c4da392183b3d",
+      "subject": "feat(llm): add Opper as a default AI opponent provider (#11711)"
+    },
+    {
+      "commit": "be061a6604bfe9e43d686ca39e2da49d2cfdf8b6",
+      "subject": "Fix Extort manual-mana payment so the payer can tap lands at the optional \"may pay {cost}\" prompt (#11749)"
+    },
+    {
+      "commit": "92372478fdd1b153d904412c70fdb5f8c8d49ec1",
+      "subject": "feat(client): dispatch outcomes describe the snapshot actually committed (#11823)"
+    },
+    {
+      "commit": "21faf60e216b8f25533b88d5b4e6436d9b346392",
+      "subject": "fix(parser): bind Light-Paws' \"that Aura\" to the entering Aura and keep \"each Aura you control\" (#11822)"
+    },
+    {
+      "commit": "e2fc51fb10d4735d72e22bc9e673af31e58f6bf1",
+      "subject": "feat(engine): publish the whole winning side of a team game (#11648) (#11843)"
+    },
+    {
+      "commit": "eebc987992dc4bda4b7d15b7b078e66b85eb8d27",
+      "subject": "fix(engine): offer the trample-over-planeswalkers controller split when no blocker stands (#11644) (#11841)"
+    },
+    {
+      "commit": "e85b63d98022f227ddf70dfd8ab992d8c39c04d1",
+      "subject": "fix(engine): let an exiled land-front Adventure be played as a land (#11816) (#11844)"
+    },
+    {
+      "commit": "bd91697d6637c194321db71c117b8b1927756579",
+      "subject": "Fix Age of Ultron \"each of them\" counters (and Knights of Round V); pin chapter I on the per-opponent fanout (#11520)"
+    },
+    {
+      "commit": "f7ec927f3078681f65bb82017ab3a903e26a1eb8",
+      "subject": "fix(engine): give lore counters only to Sagas with chapter abilities (CR 714.3c) (#11667) (#11839)"
+    },
+    {
+      "commit": "134a7cd9a4e16383e7238909528807bf9d15ffcb",
+      "subject": "fix(engine): make saved fixed-direction pump and shrink target prompts restorable (#10763) (#11838)"
+    },
+    {
+      "commit": "de16b6c4f4287931180ec97e511e8c520cb6b81c",
+      "subject": "Fix Glorious Purpose's +1/+1 counter after a connive (#11788)"
+    },
+    {
+      "commit": "769bdd661c9cb472eb7f74e1be996e6f0c555d1d",
+      "subject": "fix(engine): bound the capped cast trial walk when target payment can't be shared (#11833)"
+    },
+    {
+      "commit": "893f48fc3947e64f17a95cc6ec3919fda7fff0bc",
+      "subject": "fix(engine): let the caster choose which top-of-library permission a cast uses (#11717) (#11847)"
+    },
+    {
+      "commit": "309c1acbc0998b1c93a580afd6316e6a1e2bcaf4",
+      "subject": "fix(parser): gate \"if that land was <quality>\" follow-ups on the targeted land (#11657) (#11842)"
+    },
+    {
+      "commit": "8432ce30767027131077dff073277cbc8f72ddb4",
+      "subject": "feat(engine): add PlayerFilter::TriggeringSourceController, the triggering object's controller (#11673 phase 1) (#11840)"
+    },
+    {
+      "commit": "d35a0dd3d22ba321f36e63041cc5bdce0c34a66f",
+      "subject": "fix(parser): Thunderwave's 10–19 roll spares the creature you choose (#11819)"
+    },
+    {
+      "commit": "c54476b45168e26d2ae37bc6840c8b629b2920f2",
+      "subject": "fix(parser,engine): Typhoid Mary, Fractured — conditional random-to-chosen modal selection (#11521)"
+    },
+    {
+      "commit": "3cff314cd6fbcde03c9c1be64959d7f3778348b0",
+      "subject": "test(engine): cover The Theorist's opponent draw-step trigger (#11854)"
+    },
+    {
+      "commit": "d8119c9bfef20a767804273388da589f4f639373",
+      "subject": "fix(parser): declare the target a quantity names (Soul's Majesty, Wall of Reverence, Soul's Grace) (#11825)"
+    },
+    {
+      "commit": "9192aa0025270443ec07edda64f1aa53dc58ff43",
+      "subject": "fix(engine): fire 'is dealt damage' triggers once per combat damage step (Boros Reckoner, Wrathful Raptors, Enrage) (#11820)"
+    },
+    {
+      "commit": "e4aa894c7bbb38a441fbd524714542b50c4b3eb5",
+      "subject": "fix(engine): resolve Grist’s −6 creature copies (#11830)"
+    },
+    {
+      "commit": "ca1762488e12b85c3e2d8e12e23e96d44522803f",
+      "subject": "fix(parser): keep \"put there from <zone> this turn\" on targeted and hand-return graveyard phrases (Captain N'ghathrod, Night Nurse, Garna, Gleancrawler) (#11850)"
+    },
+    {
+      "commit": "c6f21588f81dfeaea5d2b3006df26e5efa147394",
+      "subject": "Fix Esper Origins coverage (#11860)"
+    },
+    {
+      "commit": "0c387cbea00794d6105441c990b5c1f36501af8e",
+      "subject": "fix(parser): where-X 'they' / 'that player's' counts the targeted player (Inscription of Abundance, Pact of the Serpent, The Mouth of Sauron) (#11853)"
+    },
+    {
+      "commit": "c09181dd8b60f2a7ca97746478a016443a1645d7",
+      "subject": "feat(draft): server-hosted Draft and Sealed launch with the exact foil copies (#11828)"
+    },
+    {
+      "commit": "1d7233685e661b4438de505e8b6b28142eda8770",
+      "subject": "fix(engine,parser): bind Kefka's \"each player who owns a spell you cast this way\" to the cast window's spells (#11859)"
+    },
+    {
+      "commit": "046b1af437707a91a20e292423056984f2ad1fdf",
+      "subject": "feat(client): one priority-mode control, with the table wash and pause on one model (#11824)"
+    },
+    {
+      "commit": "1457fed2aa28873ff9148521cf4f845f1f19b6af",
+      "subject": "test(engine): pin Black Market first-main mana for each charge counter (#9096) (#11871)"
+    },
+    {
+      "commit": "7744caddb0402fa5484abab2a02f38f240e36beb",
+      "subject": "feat(client): priority mode tiles show glyphs on tablet portrait (#11877)"
+    },
+    {
+      "commit": "cce8142dea1fe70b7d6d0f24929101d58ee2d095",
+      "subject": "Add Bitter Work (#11849)"
+    },
+    {
+      "commit": "a873172eec2ee6c4e70486f950fdeb0fb1a283a8",
+      "subject": "test(engine): pin Deep Space 9 putting the permanent cards it exiles onto the battlefield (#11582) (#11864)"
+    },
+    {
+      "commit": "9f27139cc82309d8e1a665c0217f59efa774e725",
+      "subject": "fix(parser): exile the picked target and put the counters on \"the other\" (Cannibalize) (#11867)"
+    },
+    {
+      "commit": "12fcc93e35bdb4aaff73f3fb3ac0ce69e8b7e5a6",
+      "subject": "fix(engine,parser): bind \"each player who discarded a card this way\" (Mog, Moogle Warrior; Borderland Explorer) (#11855)"
+    },
+    {
+      "commit": "bcfea3314e0e302e51ba9bf01b51f930f9f592c3",
+      "subject": "fix(client): finish F1 from #11824 and remove the edge line that crosses the hand (#11875)"
+    },
+    {
+      "commit": "ccba7fd8068485296caca31a6add4375cea672b1",
+      "subject": "fix(engine): never strand a face or half election at a prompt the engine refuses (#10306) (#11848)"
+    },
+    {
+      "commit": "15081e2cf8330cee618da6da21c38df43ab69aa5",
+      "subject": "fix(engine): pay a one-card discard cost without a prompt when that card is the whole discardable hand (#11684) (#11846)"
+    },
+    {
+      "commit": "69c8ee9241adc2ae0d89a3a8e6814606350c8b65",
+      "subject": "fix(parser): send revealed cards that weren't put onto the battlefield to the stated zone (#11793) (#11845)"
+    },
+    {
+      "commit": "7e3b6207f08ecc8b51a75d4cd3d3d8fab89228f1",
+      "subject": "fix(engine): a resolution-time tap cost never offers a permanent that can't become tapped (#11635 phase 1) (#11837)"
+    },
+    {
+      "commit": "15990a0db0a3ef083fe557b8b4560095c118bc39",
+      "subject": "ci: drop cache janitor's pull_request_target trigger (#11893)"
+    },
+    {
+      "commit": "ed241e9a2f79e0483a4bd0963d1d3a247ce59d69",
+      "subject": "test(engine): keep the slow mandatory-loop-draw tests inside CI's timeout (#11894)"
+    }
+  ],
+  "files": [
+    {
+      "status": "M",
+      "path": ".config/nextest.toml"
+    },
+    {
+      "status": "M",
+      "path": ".github/workflows/cache-janitor.yml"
+    },
+    {
+      "status": "M",
+      "path": "Cargo.lock"
+    },
+    {
+      "status": "M",
+      "path": "Cargo.toml"
+    },
+    {
+      "status": "M",
+      "path": "client/e2e/gameChromeScale.spec.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/e2e/libraryOrderFocus.spec.ts"
+    },
+    {
+      "status": "A",
+      "path": "client/e2e/nativeDraftFoil.spec.ts"
+    },
+    {
+      "status": "A",
+      "path": "client/e2e/priorityControlTargets.spec.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/e2e/stackReview.spec.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/package.json"
+    },
+    {
+      "status": "M",
+      "path": "client/src-tauri/Cargo.lock"
+    },
+    {
+      "status": "M",
+      "path": "client/src-tauri/Cargo.toml"
+    },
+    {
+      "status": "M",
+      "path": "client/src-tauri/tauri.conf.json"
+    },
+    {
+      "status": "M",
+      "path": "client/src/adapter/__tests__/p2p-adapter-multiplayer.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/adapter/__tests__/server-draft-adapter.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/adapter/__tests__/ws-adapter.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/adapter/p2p-adapter.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/adapter/server-draft-adapter.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/adapter/types.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/adapter/ws-adapter.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/board/ActionButton.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/board/ActionRailStatusRow.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/board/BattlefieldRow.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/board/BattlefieldZoneOverflow.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/board/GameBoard.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/board/GroupedPermanent.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/board/PlayerArea.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/board/__tests__/ActionRailStatusRow.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/board/__tests__/GameBoard.test.tsx"
+    },
+    {
+      "status": "A",
+      "path": "client/src/components/board/__tests__/GameBoard.undoableTaps.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/board/__tests__/ResolutionProgressOverlay.keyboardBoundary.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/card/CardArtFallback.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/combat/__tests__/DamageAssignmentModal.test.tsx"
+    },
+    {
+      "status": "D",
+      "path": "client/src/components/controls/FullControlToggle.tsx"
+    },
+    {
+      "status": "D",
+      "path": "client/src/components/controls/PassButton.tsx"
+    },
+    {
+      "status": "A",
+      "path": "client/src/components/controls/PriorityControl.tsx"
+    },
+    {
+      "status": "A",
+      "path": "client/src/components/controls/__tests__/PriorityControl.test.tsx"
+    },
+    {
+      "status": "A",
+      "path": "client/src/components/controls/priorityModeIcons.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/hand/__tests__/PlayerHand.abilityChoiceRing.test.tsx"
+    },
+    {
+      "status": "A",
+      "path": "client/src/components/hand/__tests__/PlayerHand.teamPriority.integration.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/hand/__tests__/VisualPackHandSurfaces.test.tsx"
+    },
+    {
+      "status": "A",
+      "path": "client/src/components/hand/__tests__/priorityPause.integration.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/help/FlowHelpNudge.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/help/ReportCardNudge.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/help/SandboxToolsNudge.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/menu/__tests__/PopoverMenu.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/modal/CastingVariantModal.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/modal/__tests__/CastingVariantModal.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/settings/__tests__/PreferencesModal.keyboardBoundary.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/stack/StackDisplay.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/stack/StackEntry.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/stack/__tests__/StackDisplayGeometry.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/stack/__tests__/StackUiPolish.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/stack/stackLayout.ts"
+    },
+    {
+      "status": "A",
+      "path": "client/src/components/state/StateLight.tsx"
+    },
+    {
+      "status": "A",
+      "path": "client/src/components/state/__tests__/StateLight.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/components/zone/__tests__/ZoneViewer.keyboardModifiers.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/game/__tests__/bo3Undo.integration.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/game/__tests__/dispatchBoundPass.test.ts"
+    },
+    {
+      "status": "A",
+      "path": "client/src/game/__tests__/dispatchOutcome.test.ts"
+    },
+    {
+      "status": "A",
+      "path": "client/src/game/__tests__/dispatchOutcomeLocal.integration.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/game/__tests__/dispatchSplitEpochSoftlock.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/game/__tests__/engineRecoveryOwnership.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/game/__tests__/engineRecoveryPreferences.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/game/__tests__/priorityAttention.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/game/__tests__/undoCheckpoints.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/game/__tests__/undoInFlightWork.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/game/controllers/__tests__/aiController.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/game/controllers/__tests__/aiControllerPrioritySync.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/game/controllers/__tests__/gameLoopController.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/game/controllers/aiController.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/game/controllers/gameLoopController.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/game/dispatch.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/game/priorityAttention.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/game/waitingForRegistry.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/hooks/__tests__/useGameDispatch.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/hooks/__tests__/useGameplayPreferencesSync.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/hooks/__tests__/useKeyboardShortcuts.test.tsx"
+    },
+    {
+      "status": "A",
+      "path": "client/src/hooks/__tests__/useNudgeYieldsToOpponentRows.hook.test.ts"
+    },
+    {
+      "status": "A",
+      "path": "client/src/hooks/__tests__/useNudgeYieldsToOpponentRows.test.ts"
+    },
+    {
+      "status": "A",
+      "path": "client/src/hooks/__tests__/usePlayerId.priorityBindings.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/hooks/__tests__/usePriorityAttention.test.tsx"
+    },
+    {
+      "status": "A",
+      "path": "client/src/hooks/__tests__/useStateDisplay.rosePriority.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/hooks/useGameplayPreferencesSync.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/hooks/useKeyboardShortcuts.ts"
+    },
+    {
+      "status": "A",
+      "path": "client/src/hooks/useNudgeYieldsToOpponentRows.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/hooks/usePlayerId.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/hooks/usePriorityAttention.ts"
+    },
+    {
+      "status": "A",
+      "path": "client/src/hooks/useRosePriorityLight.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/hooks/useSpectatorMode.ts"
+    },
+    {
+      "status": "A",
+      "path": "client/src/hooks/useStateDisplay.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/i18n/locales/de/game.json"
+    },
+    {
+      "status": "M",
+      "path": "client/src/i18n/locales/en/game.json"
+    },
+    {
+      "status": "M",
+      "path": "client/src/i18n/locales/es/game.json"
+    },
+    {
+      "status": "M",
+      "path": "client/src/i18n/locales/fr/game.json"
+    },
+    {
+      "status": "M",
+      "path": "client/src/i18n/locales/it/game.json"
+    },
+    {
+      "status": "M",
+      "path": "client/src/i18n/locales/ja/game.json"
+    },
+    {
+      "status": "M",
+      "path": "client/src/i18n/locales/pl/game.json"
+    },
+    {
+      "status": "M",
+      "path": "client/src/i18n/locales/pt/game.json"
+    },
+    {
+      "status": "M",
+      "path": "client/src/i18n/locales/zh/game.json"
+    },
+    {
+      "status": "M",
+      "path": "client/src/index.css"
+    },
+    {
+      "status": "M",
+      "path": "client/src/pages/GamePage.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/pages/__tests__/GamePage.bracketViolation.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/providers/__tests__/GameProvider.localResumePersistence.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "client/src/services/llm/types.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/stores/__tests__/llmStore.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/stores/__tests__/llmStoreHydration.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/stores/__tests__/multiplayerDraftStore.nativeOwner.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/stores/__tests__/preferencesStore.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/stores/__tests__/uiStore.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/stores/effectivePriorityPassingMode.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/stores/gameStore.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/stores/llmStore.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/stores/multiplayerDraftStore.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/stores/preferencesStore.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/stores/uiStore.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/test/browser/p2pSettlementProof.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/test/factories/gameObjectFactory.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/viewmodel/__tests__/cardActionChoice.test.ts"
+    },
+    {
+      "status": "A",
+      "path": "client/src/viewmodel/__tests__/stateDisplay.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "client/src/viewmodel/cardActionChoice.ts"
+    },
+    {
+      "status": "A",
+      "path": "client/src/viewmodel/stateDisplay.ts"
+    },
+    {
+      "status": "M",
+      "path": "crates/draft-core/src/pack_generator.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/draft-core/src/session.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/draft-core/src/session_fifo_tests.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/draft-core/src/types.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/ai_support/candidates.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/ai_support/mod.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/ai_support/payment_continuation.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/analysis/ability_graph.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/analysis/loop_check.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/analysis/resource.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/database/synthesis.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/ability_rw.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/ability_scan.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/ability_utils.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/ante.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/archenemy_tests.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/casting.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/casting_costs.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/casting_tests.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/cipher.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/combat.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/combat_damage.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/companion.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/cost_payability.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/costs.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/coverage.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/deck_loading.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/derived_views.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/add_target_replacement.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/animate.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/become_copy.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/bounce.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/cast_from_zone.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/change_zone.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/copy_exception.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/copy_spell.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/counter.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/counters.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/deal_damage.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/discard.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/flip_coin.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/free_cast_from_zones.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/life.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/mana.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/mod.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/opponent_guess.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/pay.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/phase_out.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/reveal_until.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/roll_die.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/scoped_discard.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/scoped_library_search.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/speed_effects.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/stack_reach.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/token.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/token_copy.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/transform_effect.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/effects/venture.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/elimination.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/engine.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/engine_auto_pass_decision_tests.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/engine_combat.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/engine_exile_return_tests.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/engine_keyword_action_stack_tests.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/engine_modes.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/engine_payment_choices.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/engine_phase_trigger_regression_tests.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/engine_replacement.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/engine_resolution_choices.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/engine_resolve_batch.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/engine_stack.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/engine_tests.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/engine_trigger_target_tests.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/exile_links.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/filter.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/interaction.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/layers.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/log.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/mana_abilities.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/mana_sources.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/match_flow.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/mod.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/payment_transaction.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/period_confirm.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/planechase.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/planechase_tests.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/play_trace.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/players.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/priority.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/public_state.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/quantity.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/replacement.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/sba.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/sba_choice_batch_isolation_tests.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/scenario.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/stack.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/static_abilities.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/takeback.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/targeting.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/topology.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/trigger_matchers.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/triggers.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/triggers_dedup_regression_tests.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/triggers_ordering_parity_tests.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/triggers_pr7_order_template_tests.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/triggers_push_first_contract_tests.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/turns.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/visibility.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/game/zone_pipeline.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/types/ability.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/types/actions.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/types/card_printing.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/types/events.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/types/game_state.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/types/game_state_size.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/types/mod.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/types/proposed_event.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/src/types/resolution.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/basalt_power_artifact_infinite_colorless.json.gz"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/combo_infinite_pile_4p_untapped_precast.json.gz"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/cr733/authority_matrix.json.gz"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/dina_conqueror_4p.json.gz"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/f4_user_mode1_no_offer_4p.json.gz"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/f4_user_mode2_accept_commits_nothing_4p.json.gz"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/fantastic_four_bounded_loop_4p.json.gz"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/fixtures/grist_graveyard_copies_atomic.json"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/integration_cards/a.jsonl"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/integration_cards/b.jsonl"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/integration_cards/c.jsonl"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/integration_cards/d.jsonl"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/integration_cards/e.jsonl"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/integration_cards/f.jsonl"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/integration_cards/g.jsonl"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/integration_cards/h.jsonl"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/integration_cards/i.jsonl"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/integration_cards/j.jsonl"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/integration_cards/k.jsonl"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/integration_cards/l.jsonl"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/integration_cards/m.jsonl"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/integration_cards/n.jsonl"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/integration_cards/o.jsonl"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/integration_cards/p.jsonl"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/integration_cards/r.jsonl"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/integration_cards/s.jsonl"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/integration_cards/t.jsonl"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/integration_cards/v.jsonl"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/integration_cards/w.jsonl"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/kilo_freed_relic_pentad_4p.json.gz"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/kilo_freed_relic_pentad_max_of_one_4p.json.gz"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/lethal_lifegain_loss_4p.json.gz"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/magda_treasure_turn21_4p.json.gz"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/mass_library_order_turn15.json.gz"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/smaug_devil_bats_4p.json.gz"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/tenacity_exquisite_blood_4p.json.gz"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/weird_drain_4p.json.gz"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/who_horde_cards.json"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/fixtures/witherbloom_sprout_lumaret_simple_4p.json.gz"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/activation_cost_reduction_election.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/activation_cost_target_settlement.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/additional_cost_declaration_tail.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/age_of_ultron.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/and_joined_additional_cost.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/announcement_trigger_collection.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/awe_strike_prevention.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/bitter_work_attack_trigger.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/black_market_first_main_mana.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/blitz_em_dash_graveyard_cast.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/borderland_explorer_relative_discard.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/cannibalize_the_other.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/coin_flip_branch_targets.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/combat_damage_stack_object.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/combat_damage_suggestion.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/composite_cost_shared_resources.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/conformer_shuriken.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/connive_payoff_event_subject_referent.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/cost_zone_pipeline.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/cr733_resolved_commands_p0.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/cr733_resolved_frame_transition.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/dealt_damage_once_per_combat_step.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/declared_group_identity.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/declared_player_binders.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/declared_player_reference.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/deep_space_9_exile_top_put_permanents.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/derived_target_carriers.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/deterministic_game_state_serde.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/devour_completion_rest_recovery.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/dragon_man_reformed_robot_graveyard_discard_cost.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/draw_cost_payment_authority.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/dynamic_x_cost_reduction.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/each_opponent_after_elimination_cost_rider.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/esper_origins_flashback_transform.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/exert_cost_bookkeeping.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/exile_one_card_from_each_graveyard_9213.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/fantastic_four_bounded_loop.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/fathom_seer_morph.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/fixtures/issue_8024_spell_rest_turn26.json.gz"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/fixtures/mycoloth_devour_wedge_turn15.json.gz"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/fizzle_resolution_outcome.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/fling.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/foil_alternative_cost.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/galion_elvenkings_butler_attack_pt_set.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/game_state_boxed_ability_serde.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/generated_target_slot_ownership.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/granted_ability_self_binding.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/greater_good_activation.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/grist_graveyard_copies.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/if_you_do_declined_gate_later_instruction_p7.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/integration_adventure.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/integration_bending.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/issue_10306_face_election_castable_faces.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/issue_10442_dusk_mangler_additional_cost.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/issue_10763_pump_target_prompt_restore.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/issue_11132_where_x_pt_adjustment.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/issue_11594_theorist_jace_draw_step.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/issue_11684_forced_discard_cost.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/issue_11685_stuffy_doll_tap_self_damage.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/issue_11696_extort_manual_mana_choice.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/issue_1963_lotleth_troll.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/issue_2881_infamous_cruelclaw.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/issue_3282_consign_to_memory_counter.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/issue_4831_bloodthorn_flail_equip.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/issue_583_vivi_ornitier_mana_source.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/issue_5983_sothera_dies_edict.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/issue_7352_same_quality_counter_gate.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/issue_8024_terminal_rest_captures.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/issue_8163_was_cast_event_subject.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/kamigawa_flip_cards.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/l02_bb4_intervening_if.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/limited_companion_match_launch.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/lolth_emblem_recipient.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/louisoix_sacrifice_counter.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/machine_gods_effigy_copy_exception.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/madame_null_integration.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/main.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/mana_ability_mana_payment_window.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/mandatory_loop_draws.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/mauhur_swarming_of_moria.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/mindblade_render_warrior_intervening_if_2867.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/mog_moogle_warrior_relative_discard.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/multi_source_each_power_damage.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/mycoloth_devour_drain_strand.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/natural_balance.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/optional_effect_remember_legal_actions.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/owner_printing_carriers.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/owner_printing_projection.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/owner_printing_rules_identity.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/p3_referent_predicates/mod.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/p3_referent_predicates/oracle.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/p3_referent_predicates/past_noun_quality.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/pay_cost_tap_eligibility_cant_become_tapped.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/pelt_collector_intervening_if.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/phyrexian_fleshgorger_ward.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/priority_window_identity.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/pump_glow_boundary.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/put_there_this_turn_targets.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/quantity_named_target.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/random_result_source_identity.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/resolved_restriction_ability_removal.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/retarget_group_restriction_kept_illegal_target.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/retarget_prompt_softlock.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/revealed_not_put_remainder.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/rite_of_consumption_damage.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/rules/battle.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/s01_object_property_conditions.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/saga_chapterless_lore_turn_based_action.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/scholarship_sponsor.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/screaming_nemesis_combat_damage_multi_trigger.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/selfless_squire_damage_prevented_trigger.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/shard_2.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/shard_3.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/shard_4.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/shard_5.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/song_of_inspiration_target_set_aggregate.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/specialize_runtime.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/spell_being_cast_cost_fodder.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/spell_controller_is_derived.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/spell_copula_gate.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/spell_resolution_final_part_after_paused_instruction.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/stack_ability_kind_axis.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/stack_bulk_token_executor.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/stack_entry_node_reach.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/suspend_begin_to_cast.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/swans_prevention_followup.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/syr_vondam_power_gate.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/team_game_winners.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/throw_instead_tail_class.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/thundermane_dragon_cast_this_way_haste.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/thunderwave_spare_chosen.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/top_of_library_permission_announcement.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/trigger_batch_after_sba.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/twinflame_paused_copy_referent.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/typhoid_mary_conditional_random_modal.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/tyvar_the_bellicose_mana_counters.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/unpreventable_damage_prevention_effects.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/engine/tests/integration/vivien_invocation_reflexive_power.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/where_x_target_player.rs"
+    },
+    {
+      "status": "A",
+      "path": "crates/engine/tests/integration/x_in_mana_cost_filter.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/manabrew-compat/src/lib.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-ai/fixtures/scenarios/invisible-woman-cosmic-crucible-mana.json.gz"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-ai/fixtures/scenarios/judged-cryptbreaker-draw-step.json.gz"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-ai/fixtures/scenarios/judged-karns-bastion-upkeep.json.gz"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-ai/src/auto_play.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-ai/src/features/poison.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-ai/src/planner/mod.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-ai/src/policies/activation_patience.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-ai/src/policies/anti_self_harm.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-ai/src/policies/evasion_removal_priority.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-ai/src/policies/removal_lethality.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-ai/src/policies/sacrifice_value.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-ai/src/policies/self_cost_value.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-ai/src/policies/tests/draw_payoff.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-ai/src/policies/tests/poison.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-ai/src/policies/tests/removal_lethality.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-ai/src/tactical_gate.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-ai/src/test_support.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-ast/data/confirmed-misparses.toml"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-ast/src/types/ability.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-ast/src/types/event_kinds.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-ast/src/types/game_state_kinds.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-ast/src/types/keywords.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-ast/src/types/statics.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-llm/src/catalog.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-llm/src/provider.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-llm/src/wire.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_cost.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_effect/animation.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_effect/assembly.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_effect/become_copy_except.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_effect/conditions.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_effect/counter.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_effect/imperative.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_effect/lower.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_effect/mod.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_effect/search.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_effect/sequence.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_effect/subject.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_effect/tests.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_effect/text_change.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_effect/token.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_ir/ast.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_ir/context.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_keyword.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_modal.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_nom/condition.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_nom/filter.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_nom/quantity.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_quantity.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_replacement.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_saga.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_static/dispatch.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_static/keyword_grant.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_static/shared.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_static/tests.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_target.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_tests.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_trigger.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_trigger_snapshot_tests.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_trigger_tests.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/oracle_util.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-parser/src/parser/swallow_check.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-server/src/draft_pools.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/phase-server/src/main.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/server-core/src/deck_resolve.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/server-core/src/draft_action_payload_guard.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/server-core/src/draft_session.rs"
+    },
+    {
+      "status": "M",
+      "path": "crates/server-core/src/filter.rs"
+    },
+    {
+      "status": "M",
+      "path": "docs/LEGACY-COMPAT.md"
+    },
+    {
+      "status": "M",
+      "path": "docs/parser-misparse-backlog.md"
+    },
+    {
+      "status": "M",
+      "path": "fixtures/full-terminal-final-view.template.json"
+    },
+    {
+      "status": "M",
+      "path": "lobby-worker/broker-wasm/Cargo.lock"
+    },
+    {
+      "status": "A",
+      "path": "protocol/changes/04ba0e7a-1d60-45d2-b336-d4c44250404f.json"
+    },
+    {
+      "status": "A",
+      "path": "protocol/changes/08c672fa-8e31-465c-88da-d48498403211.json"
+    },
+    {
+      "status": "A",
+      "path": "protocol/changes/16ed624f-4dbb-4fcd-83cb-40870e62b4ab.json"
+    },
+    {
+      "status": "A",
+      "path": "protocol/changes/29966a17-7c06-4dc6-997f-fe827a2c6dbb.json"
+    },
+    {
+      "status": "A",
+      "path": "protocol/changes/2d5f5354-9c3e-4472-9e80-24fa23c78565.json"
+    },
+    {
+      "status": "A",
+      "path": "protocol/changes/3dbbcbc1-ffbc-4a8f-93c9-c32439b3a8d0.json"
+    },
+    {
+      "status": "A",
+      "path": "protocol/changes/483eb747-8a5b-4bed-87a8-cdad3aed3b33.json"
+    },
+    {
+      "status": "A",
+      "path": "protocol/changes/4fb138d5-dcd2-4d23-98af-23be9dace16b.json"
+    },
+    {
+      "status": "A",
+      "path": "protocol/changes/5061b95f-bb1c-4730-9e16-4d4618cd6fb2.json"
+    },
+    {
+      "status": "A",
+      "path": "protocol/changes/579314c5-c6ba-4fbf-9b4a-5c12ca3b3540.json"
+    },
+    {
+      "status": "A",
+      "path": "protocol/changes/838e66d4-0aef-4d38-87dd-61d2060c8169.json"
+    },
+    {
+      "status": "A",
+      "path": "protocol/changes/a12b6ca5-b388-484b-a900-a6efa9a5e549.json"
+    },
+    {
+      "status": "A",
+      "path": "protocol/changes/b79cd325-7496-4031-9552-e89701ccdba7.json"
+    },
+    {
+      "status": "A",
+      "path": "protocol/changes/dc59aef8-5a05-428b-a45a-bd38dfd0cd91.json"
+    },
+    {
+      "status": "A",
+      "path": "protocol/changes/fd27a22c-f6df-46df-b2d4-834b8892370d.json"
+    },
+    {
+      "status": "A",
+      "path": "protocol/changes/fe8b397f-ed85-480c-bf01-034b4d58ea5b.json"
+    }
+  ],
+  "protocolChanges": [
+    {
+      "path": "protocol/changes/04ba0e7a-1d60-45d2-b336-d4c44250404f.json",
+      "surfaces": [
+        "full",
+        "wire"
+      ],
+      "reason": "DerivedViews gains undoable_mana_taps: the engine publishes which manual mana taps the viewer can undo (UntapLandForMana) and the board renders that list instead of its own WaitingFor allowlist (#11696); a new client facing a previous-version peer, which omits the field, silently loses the land-tap undo affordance"
+    },
+    {
+      "path": "protocol/changes/08c672fa-8e31-465c-88da-d48498403211.json",
+      "surfaces": [
+        "full",
+        "wire"
+      ],
+      "reason": "PlayerFilter gains TriggeringSourceController; an older peer cannot decode it"
+    },
+    {
+      "path": "protocol/changes/16ed624f-4dbb-4fcd-83cb-40870e62b4ab.json",
+      "surfaces": [
+        "full",
+        "wire"
+      ],
+      "reason": "DamageReceivedGrouping::PerPlayerRecipient serializes as PerRecipient and now covers object recipients"
+    },
+    {
+      "path": "protocol/changes/29966a17-7c06-4dc6-997f-fe827a2c6dbb.json",
+      "surfaces": [
+        "full",
+        "wire"
+      ],
+      "reason": "ManaAbilityResume gains OptionalEffectPayment: a mana ability activated at an OptionalEffectChoice optional-pay prompt (Extort, #11696) is a new serialized resume tag a previous-version peer cannot decode"
+    },
+    {
+      "path": "protocol/changes/2d5f5354-9c3e-4472-9e80-24fa23c78565.json",
+      "surfaces": [
+        "full",
+        "wire"
+      ],
+      "reason": "Resolution continuations serialize committed cast-window spell IDs as the parent iteration population"
+    },
+    {
+      "path": "protocol/changes/3dbbcbc1-ffbc-4a8f-93c9-c32439b3a8d0.json",
+      "surfaces": [
+        "full"
+      ],
+      "reason": "Server-hosted Draft and Sealed accept an authenticated deck submission that names the exact physical copies, and the pairing launch loads them. A Full server from before this change refuses that submission, so Full peers need the same version."
+    },
+    {
+      "path": "protocol/changes/483eb747-8a5b-4bed-87a8-cdad3aed3b33.json",
+      "surfaces": [
+        "full",
+        "wire"
+      ],
+      "reason": "TargetSelectionConstraint: DifferentObjectControllers replaced by ObjectControllers { relation }"
+    },
+    {
+      "path": "protocol/changes/4fb138d5-dcd2-4d23-98af-23be9dace16b.json",
+      "surfaces": [
+        "full",
+        "wire"
+      ],
+      "reason": "Add PlayerActionKind::Discard (serialized inside PlayerFilter::PerformedActionThisWay in ability definitions), the settled_discards_this_way game-state field, and the projected announced_discarders on PendingPlayerScopeChoice; older readers can't decode the new enum value"
+    },
+    {
+      "path": "protocol/changes/5061b95f-bb1c-4730-9e16-4d4618cd6fb2.json",
+      "surfaces": [
+        "full",
+        "wire"
+      ],
+      "reason": "ModalSelectionConstraint gains ConditionalSelection { condition: StaticCondition, selection } (CR 700.2b + CR 603.3c: 'choose one at random. If <cond>, you choose one instead' — Typhoid Mary, Fractured); serialized in GameState card/ability definitions, card data and WaitingFor::AbilityModeChoice.modal; older full-game and P2P peers cannot deserialize the new tagged variant."
+    },
+    {
+      "path": "protocol/changes/579314c5-c6ba-4fbf-9b4a-5c12ca3b3540.json",
+      "surfaces": [
+        "full",
+        "wire"
+      ],
+      "reason": "DerivedViews gains priority_window_identity, a viewer-safe count of ordinary Priority windows opened, identical for every viewer and spectator; an older server or peer omits it and the opponent-side pause restart is silently lost."
+    },
+    {
+      "path": "protocol/changes/838e66d4-0aef-4d38-87dd-61d2060c8169.json",
+      "surfaces": [
+        "full",
+        "wire"
+      ],
+      "reason": "CastingVariantChoiceOption gains library_permission: top-of-library casts admitted by two or more permissions the caster must choose between now open CastingVariantChoice, which older clients render as indistinguishable Cast Normally options"
+    },
+    {
+      "path": "protocol/changes/a12b6ca5-b388-484b-a900-a6efa9a5e549.json",
+      "surfaces": [
+        "full",
+        "wire"
+      ],
+      "reason": "TargetEffectDetail::Modification serializes as a struct variant {direction}; the newtype wrapped the internally tagged PtDirection and wrote a duplicate \"type\" key, so pending fixed-direction pump/shrink target prompts (WaitingFor::TargetSelection / TriggerTargetSelection) could not be restored. Older full-game and P2P peers cannot decode the new shape (and could not decode the old one). None and Destination are unchanged. Saves written with the broken shape stay unrestorable; no migration."
+    },
+    {
+      "path": "protocol/changes/b79cd325-7496-4031-9552-e89701ccdba7.json",
+      "surfaces": [
+        "full",
+        "wire"
+      ],
+      "reason": "Admit declared-player controllers in property aggregates and preserve declared player groups in parked resolution payloads"
+    },
+    {
+      "path": "protocol/changes/dc59aef8-5a05-428b-a45a-bd38dfd0cd91.json",
+      "surfaces": [
+        "full",
+        "wire"
+      ],
+      "reason": "OptionalEffectFrame gains prompt_owner (Frame | ManaAbility): while a mana ability activated at an optional \"may pay {cost}\" offer (Extort, #11696) asks its own question, the offer frame is a non-owning AfterChild waiter; a previous-version peer ignores the new field, treats the frame as owning the live offer, and refuses that paused state against the mana ability's own prompt"
+    },
+    {
+      "path": "protocol/changes/fd27a22c-f6df-46df-b2d4-834b8892370d.json",
+      "surfaces": [
+        "full",
+        "wire"
+      ],
+      "reason": "DerivedViews.game_winners publishes every player who won the ended game (CR 104.2c / CR 810.8a: a team wins together, including members who left earlier). The field is #[serde(default)], so this is a capability bump rather than a parse bump (entry-24 class): the game-over screen and stinger are to render the outcome from this projection (#11648 phase 2), so a pre-bump server/host that omits it would leave a winner's teammate seeing Defeat, silently and with no parse error. The bump lands with the serialized field so that pairing is refused from the first build that carries it. Full-game and P2P move in lockstep; no lobby carrier names it."
+    },
+    {
+      "path": "protocol/changes/fe8b397f-ed85-480c-bf01-034b4d58ea5b.json",
+      "surfaces": [
+        "full",
+        "wire"
+      ],
+      "reason": "Power quantities distinguish legacy creature-slot derivation, announcement with a printed target filter, and reading a previously announced target. An older peer would derive a generic creature slot, losing the printed restriction or introducing an extra target."
+    }
+  ],
+  "limits": "Inventory of the complete commit range and source-level triage; not proof of behavior, exhaustive review of all changed lines, compatibility or parity."
+}

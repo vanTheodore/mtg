@@ -25,7 +25,10 @@ if (provenance.phaseCommit !== pin || !provenance.referenceRun) throw new Error(
 const fixturePath = 'tests/e2e/fixtures/genuine-sacrifice.json';
 const bytes = await readFile(fixturePath), fixture = JSON.parse(bytes);
 const source = JSON.parse(await readFile('tests/e2e/fixtures/genuine-sacrifice-provenance.json', 'utf8'));
-if (source.phaseCommit !== pin || fixture.state.waiting_for.type !== 'EffectZoneChoice' || fixture.state.waiting_for.data.player !== 0) throw new Error('Unexpected fixture');
+// Historical fixture provenance is not the current engine provenance. Both
+// clients must independently restore this exact fixture before comparison.
+const fixtureOrigin = '4aafdda3b33db2d34685cfcd9cb644b54f57f8d2';
+if (source.phaseCommit !== fixtureOrigin || source.provenance?.phaseCommit !== fixtureOrigin || source.provenance?.referenceRun !== '47575566943' || createHash('sha256').update(bytes).digest('hex') !== '60bacf8ea2c38bcdab2e5d1b8d8f206f5639921bf13ea4213fb9e62420f6c9df' || fixture.state.waiting_for.type !== 'EffectZoneChoice' || fixture.state.waiting_for.data.player !== 0) throw new Error('Unexpected fixture or provenance');
 const database = { ...JSON.parse(await readFile('static/data/cards.json', 'utf8')), ...JSON.parse(await readFile('static/data/catalog/packs/10e.json', 'utf8')) };
 const viewports = (process.env.PHASE_MIRROR_VIEWPORTS ?? '390x844,1440x900').split(',').map(value => {
   if (!/^\d{3,4}x\d{3,4}$/.test(value)) throw new Error('Bad viewport');
@@ -37,7 +40,7 @@ await mkdir(output, { recursive: true });
 const sha = async file => createHash('sha256').update(await readFile(file)).digest('hex');
 const report = { phaseCommit: pin, phaseProvenance: provenance, mesaCommit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), mesaDirty: Boolean(execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim()),
   hashes: { fixture: createHash('sha256').update(bytes).digest('hex'), phaseEngine: await sha(join(phaseDir, 'client/src/wasm/engine_wasm_bg.wasm')), mesaEngine: await sha('static/wasm-e2e/mtg_engine_wasm_e2e.wasm') },
-  fixture: fixturePath, origin: 'Synthetic Limited game generated from legal Phase engine actions; see fixture provenance',
+  fixture: fixturePath, fixtureOrigin, origin: 'Synthetic Limited game generated from legal Phase engine actions; see fixture provenance',
   limitations: 'Phase local renders seat 0 and Mesa hotseat changes viewer at handoff. After the sacrifice, the seat-1 comparison uses Phase getViewerSnapshot(1) as a read-only engine observation, not a rendered Phase seat-1 screenshot. Mesa seat-1 FullControl is configured by a test-only session preference before the gesture, not by changing game state. The Standard run deliberately uses different automation; it is a negative control, not a parity comparison. Only this single choice, the specified public projection and immediate consequences are compared.', results: [] };
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH, args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] });
 const phaseObserve = (page, viewer) => page.evaluate(async viewer => {

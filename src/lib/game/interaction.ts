@@ -3025,6 +3025,7 @@ export type CastingVariantOption = {
   manaCost: unknown | null;
   additionalCost: unknown | null;
   authority: CastingAuthority | null;
+  libraryPermission: { sourceId: ObjectId | null; frequency: string } | null;
 };
 export type CastingVariantPrompt = {
   player: PlayerId;
@@ -3045,13 +3046,19 @@ export function castingVariantPrompt(snapshot: EngineSnapshot | null): CastingVa
     paymentMode: paymentModeOf(data.payment_mode),
     options: raw.map((entry, index) => {
       const option = entry && typeof entry === 'object' ? entry as Record<string, unknown> : {};
+      const permission = option.library_permission && typeof option.library_permission === 'object'
+        ? option.library_permission as Record<string, unknown> : null;
       return {
         index,
         variant: castingVariantName(option.variant),
         face: faceName(option.face),
         manaCost: option.mana_cost === undefined ? null : option.mana_cost,
         additionalCost: option.additional_cost === undefined || option.additional_cost === null ? null : option.additional_cost,
-        authority: castingAuthority(option.authority)
+        authority: castingAuthority(option.authority),
+        libraryPermission: permission ? {
+          sourceId: typeof permission.source === 'number' ? permission.source as ObjectId : null,
+          frequency: typeof permission.frequency === 'string' ? permission.frequency : ''
+        } : null
       };
     })
   };

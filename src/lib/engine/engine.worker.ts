@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import { OP, decodeResponse, encodeRequest, type WorkerRequest, type WorkerResponse } from './protocol';
 import { buildImports } from './wasm-imports';
+import { verifyWasmIdentity } from './wasm-identity';
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 let wasm: WebAssembly.Instance | null = null;
@@ -26,11 +27,14 @@ async function boot() {
   const filename = scenarioMode ? 'mtg_engine_wasm_e2e.wasm' : 'mtg_engine_wasm.wasm';
   const wasmBase = scenarioMode ? '/wasm-e2e' : '/wasm';
   const url = new URL(`${wasmBase}/${filename}`, scope.location.href);
-  const response = await fetch(url);
+  const manifestUrl = new URL(`${wasmBase}/manifest.json`, scope.location.href);
+  const [response, manifestResponse] = await Promise.all([fetch(url), fetch(manifestUrl, {cache: 'no-cache'})]);
   if (!response.ok) throw new Error(`No se pudo descargar el motor WASM (${response.status}). Ejecuta bun run engine:build.`);
-  const length = Number(response.headers.get('content-length') ?? 0);
-  if (length > 0) wasmTransferBytes = length;
-  const module = await WebAssembly.compileStreaming(response);
+  if (!manifestResponse.ok) throw new Error('Falta el manifiesto del motor WASM. Reconstruye el motor.');
+  const bytes = await response.arrayBuffer();
+  await verifyWasmIdentity(await manifestResponse.json(), scenarioMode ? 'wasm-e2e' : 'wasm-prod', filename, bytes);
+  wasmTransferBytes = bytes.byteLength;
+  const module = await WebAssembly.compile(bytes);
   const imports = buildImports(WebAssembly.Module.imports(module), { now: () => performance.now(), random: hostRandom, memory: getMemory });
   wasm = await WebAssembly.instantiate(module, imports);
   memory = (wasm.exports as unknown as Exports).memory;

@@ -77,6 +77,15 @@
     if (!source || source.display_visible_to_viewer === false) return '';
     return source.name ?? '';
   }
+  function libraryPermissionLine(option: NonNullable<typeof prompt>['options'][number]) {
+    const permission = option.libraryPermission;
+    if (!permission) return '';
+    const parts: string[] = [];
+    const via = sourceName(permission.sourceId);
+    if (via) parts.push(`mediante ${via}`);
+    if (permission.frequency === 'OncePerTurn') parts.push('una vez este turno');
+    return parts.join(' · ');
+  }
   function authorityLine(option: NonNullable<typeof prompt>['options'][number]) {
     const authority = option.authority;
     if (!authority) return '';
@@ -151,6 +160,9 @@
               {/if}
               {#if authorityLine(option)}
                 <span class="type" data-cast-variant-authority>{authorityLine(option)}</span>
+              {/if}
+              {#if libraryPermissionLine(option)}
+                <span class="type" data-cast-variant-library-permission>{libraryPermissionLine(option)}</span>
               {/if}
             </button>
           {/if}
