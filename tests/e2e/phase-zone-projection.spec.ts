@@ -85,4 +85,12 @@ test('las acciones de zona se originan en las ofertas publicadas, sin despachar 
   await expect(page.locator('[data-zone-viewer="graveyard"]')).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as {zoneDispatches: unknown[]}).zoneDispatches)).toHaveLength(1);
   expect(await page.evaluate(async () => {const path='/src/lib/game/session.svelte.ts'; return (await import(/* @vite-ignore */path)).session.selected;})).toBe(9101);
+  const decision = page.locator('#decision-pendiente');
+  await expect(decision.getByRole('button', {name: /Jugar tierra: Zone Action/})).toBeVisible();
+  const activate = decision.getByRole('button', {name: /Activar habilidad: Zone Action/});
+  await expect(activate).toBeVisible();
+  await activate.click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as {zoneDispatches: unknown[]}).zoneDispatches)).toEqual([
+    {type:'PlayLand',data:{object_id:9101}}, {type:'ActivateAbility',data:{object_id:9101,ability_index:0}}
+  ]);
 });
