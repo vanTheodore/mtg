@@ -283,34 +283,10 @@
           onerror={() => { imageState = 'error'; failureReason = 'image-download'; imageUrl = null; }}
         />
       {/if}
-      <div class="fallback" class:covered={imageState === 'ready'} aria-hidden={imageState === 'ready'}>
-        <div class="fallback-head">
-          <span class="fallback-name">{object.name || meta?.name || 'Carta'}</span>
-          <span class="fallback-cost">
-            {#if object.mana_cost ?? meta?.mana_cost}
-              <ManaCost cost={object.mana_cost ?? meta?.mana_cost} size="small" />
-            {:else}
-              {manaText(object.mana_cost ?? meta?.mana_cost)}
-            {/if}
-          </span>
-        </div>
-        <div class="fallback-type">{typeLine(object, meta)}</div>
-        <div class="fallback-art">
-          <span class="art-emblem" aria-hidden="true">✦</span>
-          {#if imageState === 'error' && failureReason}
-            <span class="art-status">{failureLabels[failureReason]}</span>
-          {:else if imageState === 'resolving' || imageState === 'loading-art'}
-            <span class="art-status">Cargando arte…</span>
-          {/if}
-        </div>
-        <p class="fallback-text" lang={rulesLang} aria-hidden="true">{rulesText}</p>
-        {#if hasStats}
-          <span class={`fallback-pt ${ptTone}`}>
-            {formatGameMagnitude(object.power)}/{formatGameMagnitude(object.toughness)}
-          </span>
-        {:else if typeof object.loyalty === 'number' || typeof object.loyalty === 'string'}
-          <span class="fallback-pt normal">✦ {formatGameMagnitude(object.loyalty)}</span>
-        {/if}
+      <div class="full-art-fallback" class:covered={imageState === 'ready'} aria-hidden={imageState === 'ready'}>
+        <span class="full-art-name">{object.name || meta?.name || 'Carta'}</span>
+        <span class="sr-only">{typeLine(object, meta)} {failureReason ? failureLabels[failureReason] : ''} {#if hasStats}{formatGameMagnitude(object.power)}/{formatGameMagnitude(object.toughness)}{/if}</span>
+        {#if rulesText}<span class="full-art-rules" lang={rulesLang}>{rulesText}</span>{/if}
       </div>
 
       {#if imageState === 'ready' && (counterBadges.length > 0 || (hasStats && ptTone !== 'normal'))}
@@ -663,6 +639,11 @@
   }
 
   /* Full 5:7 Card (Hand, HoverPreview, Inspect, Modals) */
+  .full-art-fallback { position: absolute; inset: 0; padding: 8px; display: flex; flex-direction: column;
+    overflow: hidden; background: #1f2937; color: #f3f4f6; }
+  .full-art-fallback.covered { visibility: hidden; }
+  .full-art-name { font-size: 12px; font-weight: 600; line-height: 1rem; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .full-art-rules { font-size: 10px; color: #d1d5db; line-height: 1.25; white-space: pre-wrap; overflow: hidden; }
   .full-scan {
     position: absolute;
     inset: 2px;

@@ -26,6 +26,39 @@
     : choice?.kind === 'keep-power' ? true : session.selectFromListReady);
   const status = $derived(selection?.type === 'power-at-most' ? `${total ?? '?'} / ${selection.cap}`
     : `${count} / ${selection?.max ?? 0}`);
+  /** Preserve Phase's bottom anchor unless it would cover a collapsed-pile
+   * disclosure. In that case slide only the confirmation, not the permanent,
+   * to the nearest free horizontal position. Both controls remain operable. */
+  function avoidPileDisclosure(node: HTMLElement) {
+    let frame = 0, dx = 0;
+    const calculate = () => {
+      frame = 0;
+      const button = node.querySelector<HTMLElement>('button.primary');
+      if (!button) return;
+      const r = button.getBoundingClientRect();
+      const base = {left:r.left-dx, right:r.right-dx, top:r.top, bottom:r.bottom};
+      const obstacles = [...document.querySelectorAll<HTMLElement>('[data-collapsed-pick]')]
+        .map(el => el.getBoundingClientRect())
+        .filter(q => q.width && q.height && q.bottom > base.top && q.top < base.bottom);
+      const intersects = (shift:number) => obstacles.some(q => base.left+shift < q.right+4 && base.right+shift > q.left-4);
+      const candidates = [0, ...obstacles.flatMap(q => [q.left-4-base.right, q.right+4-base.left])]
+        .filter(n => base.left+n >= 8 && base.right+n <= window.innerWidth-8 && !intersects(n))
+        .sort((a,b) => Math.abs(a)-Math.abs(b));
+      const next = candidates[0] ?? 0;
+      if (next !== dx) { dx=next; node.style.transform=dx ? `translateX(${dx}px)` : ''; }
+    };
+    const schedule = () => { if (!frame) frame=requestAnimationFrame(calculate); };
+    const observer = new ResizeObserver(schedule);
+    observer.observe(node);
+    document.querySelectorAll<HTMLElement>('section.battlefield').forEach(el=>observer.observe(el));
+    const mutation = new MutationObserver(schedule);
+    mutation.observe(document.body,{childList:true,subtree:true});
+    window.addEventListener('resize',schedule);
+    window.addEventListener('scroll',schedule,true);
+    schedule();
+    return {destroy() {if(frame) cancelAnimationFrame(frame); observer.disconnect(); mutation.disconnect(); window.removeEventListener('resize',schedule); window.removeEventListener('scroll',schedule,true);}};
+  }
+
   function confirm() {
     if (choice?.kind === 'keep-exact') session.confirmKeepExact();
     else if (choice?.kind === 'keep-power') session.confirmKeepPower();
@@ -61,7 +94,7 @@
       </ul>
     </details>
     </div>
-    <div class="choice-actions">
+    <div class="choice-actions" use:avoidPileDisclosure>
     {#if !immediate}
       <button class="primary" type="button" disabled={session.busy || !ready} data-keep-exact-ready={exact ? ready : undefined} onclick={confirm}>
         {ready ? `Confirmar (${count})` : `Elige ${selection?.type === 'count' ? Math.max(0, selection.min - count) : 0} más`}

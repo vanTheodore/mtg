@@ -21,7 +21,7 @@
   import { sheetActions } from '#lib/game/handSheetActions.ts';
   import { handWingObjects } from '#lib/game/hand-wings.ts';
   import { composeHandFan } from '#lib/game/hand-fan.ts';
-  import { computeHandFanGeometry, fanExceedsBottomInset } from '#lib/ui/fan-geometry.ts';
+  import { computeHandFanGeometry } from '#lib/ui/fan-geometry.ts';
   import type { CardMeta, GameObject } from '#lib/engine/types.ts';
 
   let {
@@ -90,16 +90,6 @@
       userScale: session.cardScale
     })
   );
-  // In a packed fan the exposed strip can be only a few pixels wide. Keep
-  // each card independently targetable rather than forcing precision taps.
-  const scrollHand = $derived(fanCount > 1 && (layout.stepPx < 44 || layout.cardWidth < 44 ||
-    (compactViewport && fanExceedsBottomInset(layout, 12))));
-  const scrollCardWidth = $derived(Math.round((compactViewport ? 72 : 96) * Math.min(1.2, Math.max(0.8, session.cardScale))));
-  const selectedChoices = $derived(s && session.selected !== null ? sheetActions(s, session.selected).choices.length : 0);
-  // Reserve space inside the horizontal scroller for the selected card's
-  // actions; overflow-x establishes vertical clipping too in browsers.
-  const scrollTrayReserve = $derived(Math.max(48, Math.min(200, selectedChoices * 47 + 12)));
-
   function metaFor(obj: GameObject): CardMeta | undefined {
     return metas[obj.printed_ref?.oracle_id ?? ''] ?? metas[obj.name.toLowerCase()];
   }
@@ -126,12 +116,10 @@
     {#if objects.length === 0}<p class="empty-hand">Mano vacía</p>{/if}
     {#if fanCount > 0}
       <div
-        class="hand-scroll"
-        class:fan={!scrollHand}
-        class:scrollable={scrollHand}
-        style:width={scrollHand ? '100%' : `${layout.totalWidth}px`}
-        style:height={`${scrollHand ? Math.round(scrollCardWidth * 7 / 5) + scrollTrayReserve : layout.cardHeight + (compactViewport ? 10 : 18)}px`}
-        style:--card-w={`${scrollHand ? scrollCardWidth : layout.cardWidth}px`}
+        class="hand-scroll fan"
+        style:width={`${layout.totalWidth}px`}
+        style:height={`${layout.cardHeight}px`}
+        style:--card-w={`${layout.cardWidth}px`}
       >
         {#each fan.cards as obj, i (obj.id)}
           {@const pose = layout.poses[i]}
@@ -145,7 +133,7 @@
             data-fan-zone={obj.zone === 'Exile' ? 'exile' : obj.zone === 'Graveyard' ? 'graveyard' : 'hand'}
             role={obj.zone === 'Exile' || obj.zone === 'Graveyard' ? 'group' : 'presentation'}
             aria-label={obj.zone === 'Exile' ? 'Carta jugable desde exilio' : obj.zone === 'Graveyard' ? 'Carta jugable desde cementerio' : undefined}
-            style:left={scrollHand ? undefined : `${(layout.totalWidth - layout.cardWidth) / 2 + (pose?.xPx ?? 0)}px`}
+            style:left={`${(layout.totalWidth - layout.cardWidth) / 2 + (pose?.xPx ?? 0)}px`}
             style:--fan-y={`${pose?.yArcPx ?? 0}px`}
             style:--fan-rot={`${pose?.angleDeg ?? 0}deg`}
             style:z-index={isLifted ? 60 : i + 1}
@@ -198,7 +186,7 @@
         {#if companion}
           {@const pose = layout.poses[fan.cards.length]}
           <div class="hand-card companion-card" data-fan-zone="companion"
-            style:left={scrollHand ? undefined : `${(layout.totalWidth - layout.cardWidth) / 2 + (pose?.xPx ?? 0)}px`}
+            style:left={`${(layout.totalWidth - layout.cardWidth) / 2 + (pose?.xPx ?? 0)}px`}
             style:--fan-y={`${pose?.yArcPx ?? 0}px`}
             style:--fan-rot={`${pose?.angleDeg ?? 0}deg`}
             style:z-index={fanCount}>
@@ -219,7 +207,7 @@
     display: flex;
     justify-content: center;
     align-items: flex-end;
-    padding: 0 8px 2px;
+    padding: 4px 16px;
     overflow-x: clip;
     overflow-y: visible;
     pointer-events: none;
@@ -247,55 +235,26 @@
     pointer-events: none;
   }
 
-  .hand-scroll.scrollable {
-    display: flex;
-    flex: 1 1 auto;
-    align-items: flex-end;
-    gap: 6px;
-    min-width: 0;
-    padding: 0 4px 2px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    overscroll-behavior-x: contain;
-    touch-action: pan-x pan-y;
-    pointer-events: auto;
-  }
-
   .hand-card {
     position: absolute;
-    bottom: -14px;
-    transform: translateY(var(--fan-y, 0px)) rotate(var(--fan-rot, 0deg));
-    transform-origin: 50% 115%;
+    top: 0;
+    transform: translateY(calc(48px + var(--fan-y, 0px))) rotate(var(--fan-rot, 0deg));
+    transform-origin: center;
     transition: transform 140ms cubic-bezier(0.2, 0.85, 0.25, 1);
     pointer-events: auto;
-  }
-
-  .compact-hand .hand-card {
-    /* Keep the bottom of the fanned cards on screen on a phone. */
-    bottom: 10px;
   }
 
   .hand-card:hover,
   .hand-card:focus-within,
   .hand-card.lifted {
-    transform: translateY(-22px) rotate(0deg) scale(1.14);
+    transform: translateY(calc(38px + var(--fan-y, 0px))) rotate(var(--fan-rot, 0deg)) scale(1.08);
     z-index: 60 !important;
   }
 
   .compact-hand .hand-card:hover,
   .compact-hand .hand-card:focus-within,
   .compact-hand .hand-card.lifted {
-    transform: translateY(-16px) rotate(0deg) scale(1.16);
-  }
-
-  .scrollable .hand-card,
-  .scrollable .hand-card:hover,
-  .scrollable .hand-card:focus-within,
-  .scrollable .hand-card.lifted {
-    position: relative;
-    flex: 0 0 var(--card-w);
-    bottom: 0;
-    transform: none;
+    transform: translateY(calc(38px + var(--fan-y, 0px))) rotate(var(--fan-rot, 0deg)) scale(1.08);
   }
 
   .quick-cast-tray {
@@ -320,11 +279,6 @@
     font-weight: 750;
     box-shadow: 0 6px 16px rgb(0 0 0 / 65%);
     white-space: nowrap;
-  }
-  .scrollable .quick-cast-tray {
-    max-height: 194px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
   }
   @media (pointer: coarse) {
     .quick-cast-pill { min-height: 44px; }

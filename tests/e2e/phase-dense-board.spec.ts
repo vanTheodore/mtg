@@ -7,7 +7,7 @@ test.describe('mesa poblada', () => {
     // Presentation fixture: this test exercises layout and hit testing, not rules.
     await page.goto('/stress?hand=7&tokens=60&mirror=1');
     const field = page.locator('.battlefield[data-side="player"]');
-    await field.getByRole('button', { name: /Expandir grupo Soldier Token × 60/ }).tap();
+    await field.getByRole('button', { name: /Expandir grupo Soldier Token ×60/ }).tap();
     const cards = field.locator('[data-card-id]').filter({ hasText: 'Soldier Token' });
     await expect(cards).toHaveCount(60);
     for (let i = 0; i < 60; i++) {
@@ -24,6 +24,16 @@ test.describe('mesa poblada', () => {
     }
     await cards.first().tap();
     await cards.last().tap();
+    const scroller = field.getByRole('region', { name: /Criaturas.*desplazable/ });
+    await expect(scroller).toBeVisible();
+    await scroller.evaluate(el => { el.scrollTop = 0; });
+    await scroller.focus();
+    await page.keyboard.press('PageDown');
+    await expect.poll(() => scroller.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    const collapse = field.getByRole('button', { name: /Agrupar Soldier Token 60/ });
+    await collapse.scrollIntoViewIfNeeded();
+    await collapse.tap();
+    await expect(field.getByRole('button', { name: /Expandir grupo Soldier Token ×60/ })).toBeVisible();
   });
 });
 

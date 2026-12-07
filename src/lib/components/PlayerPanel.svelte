@@ -8,11 +8,11 @@
    * direct click-to-target / click-to-attack ring.
    */
   import ManaPool from './ManaPool.svelte';
-  import ZonePile from './ZonePile.svelte';
-  import HandBadge from './HandBadge.svelte';
+  import PhaseGlyph from './PhaseGlyph.svelte';
   import { session } from '#lib/game/session.svelte.ts';
   import { attackTargets, playerTarget, targetAction } from '#lib/game/interaction.ts';
   import { playerLifeReadout } from '#lib/game/life-readout.ts';
+  import { PHASE_STEPS } from '#lib/ui/phases.ts';
   import type { DerivedViews } from '../../../client/src/adapter/types.ts';
   import type { PlayerView } from '#lib/engine/types.ts';
 
@@ -58,6 +58,14 @@
   data-life={life.value}
   data-player-target={String(isTarget)}
 >
+  {#if isViewer}
+    <div class="phase-indicators left">{#each ['Upkeep','Draw','PreCombatMain'] as phase}
+      {@const step=PHASE_STEPS.find(s => s.value === phase)}
+      <button type="button" class:current={s?.state.phase === phase} aria-pressed={session.isStop(phase)} aria-label={`Cambiar parada en ${step?.label ?? phase}`} title={step?.label ?? phase} onclick={() => session.cycleStop(phase)}>
+        <PhaseGlyph {phase} />{#if session.isStop(phase)}<span class="stop-dot" data-scope={session.stopScope(phase)} aria-hidden="true"></span>{/if}
+      </button>
+    {/each}</div>
+  {/if}
   <div class="identity">
     {#if selectable}
       <button
@@ -81,6 +89,7 @@
       >
         <span class="seat-tag"><span class="seat-dot" aria-hidden="true"></span>{isViewer ? 'Tú' : `J${player.id + 1}`}</span>
         <span class="life-value">{life.value}</span>
+        {#if player.mana_pool?.total}<ManaPool pool={player.mana_pool} />{/if}
         {#if life.shared}<span class="shared-tag" title="Vida compartida de equipo" aria-hidden="true">♟</span>{/if}
         <span class="sr-only">vidas{life.shared ? ' compartidas' : ''}</span>
       </div>
@@ -100,19 +109,14 @@
     {/if}
   </div>
 
-  {#if isViewer && onopenhand}<HandBadge count={player.hand.length} onclick={onopenhand} />{/if}
-  <details class="seat-zones">
-    <summary aria-label={`Zonas de Jugador ${player.id + 1}`} title="Zonas">☷</summary>
-  <div class="zone-counts">
-    {#if showHand}
-      <span class="hand-chip" title="Cartas en mano">✋ <b>{player.hand.length}</b></span>
-    {/if}
-    <ZonePile zone="library" playerId={player.id} />
-    <ZonePile zone="graveyard" playerId={player.id} />
-    <ZonePile zone="exile" playerId={player.id} />
-    <ManaPool pool={player.mana_pool} />
-  </div>
-  </details>
+  {#if isViewer}
+    <div class="phase-indicators right">{#each ['PostCombatMain','End'] as phase}
+      {@const step=PHASE_STEPS.find(s => s.value === phase)}
+      <button type="button" class:current={s?.state.phase === phase} aria-pressed={session.isStop(phase)} aria-label={`Cambiar parada en ${step?.label ?? phase}`} title={step?.label ?? phase} onclick={() => session.cycleStop(phase)}>
+        <PhaseGlyph {phase} />{#if session.isStop(phase)}<span class="stop-dot" data-scope={session.stopScope(phase)} aria-hidden="true"></span>{/if}
+      </button>
+    {/each}</div>
+  {/if}
   {#if isViewer}
     <div class="hud-side-controls" data-player-hud-side-controls>
       <button type="button" class="manual-toggle" class:enabled={session.manualManaOverride}
@@ -129,10 +133,6 @@
   .seat-hud { position: relative; display: inline-flex; width: max-content; max-width: calc(100vw - 16px);
     align-items: center; justify-content: center; gap: 4px; padding: 2px; border: 0;
     background: transparent; box-shadow: none; color: #f1f5f9; }
-  /* The expanded zone menu must paint and receive input above neighboring
-     battlefield rows; a z-index on the nested details alone cannot escape the
-     seat's parent stacking context. */
-  .seat-hud:has(.seat-zones[open]) { z-index: var(--z-action-rail, 56); }
   .hud-side-controls { position: absolute; left: calc(100% + 4px); top: 50%; transform: translateY(-50%); z-index: 20; }
   .manual-toggle { position: relative; border: 0; border-radius: 999px; padding: 2px 8px; background: rgb(31 41 55 / 80%); color: #9ca3af; font-size: 10px; cursor: pointer; }
   .manual-toggle::before { content: ''; position: absolute; inset: -8px; }
@@ -164,16 +164,16 @@
     background: rgb(15 23 42 / 85%); border: 1px solid rgb(255 255 255 / 20%); }
   .counter.poison { border-color: #34d399; color: #6ee7b7; }
   .counter.energy { border-color: #fbbf24; color: #fde68a; }
-  .seat-zones { position: relative; z-index: 40; }
-  .seat-zones summary { list-style: none; width: 36px; height: 44px; display: grid; place-items: center;
-    color: #cbd5e1; background: rgb(2 6 23 / 90%); border: 1px solid #475569; border-radius: 8px; cursor: pointer; }
-  .seat-zones summary::-webkit-details-marker { display: none; }
-  .zone-counts { position: absolute; left: 0; top: calc(100% + 4px); width: max-content;
-    max-width: min(290px, 70vw); padding: 8px; display: inline-flex; align-items: center; flex-wrap: wrap;
-    gap: .25rem; font-size: .72rem; color: #cbd5e1; background: #0b1225; border: 1px solid #475569; border-radius: 8px; }
-  .hand-chip { display: inline-flex; align-items: center; gap: .2rem; padding: .05rem .35rem; color: #cbd5e1; }
-  .hand-chip b, .seat-hud :global(.zone-chip b) { color: #f8fafc; }
-  .seat-hud :global(.zone-chip) { color: #cbd5e1; font-size: .72rem; padding: .05rem .3rem; }
-  .seat-hud :global(.mana-pool .label) { display: none; }
-  .seat-hud :global(.mana-pool .zero) { font-size: .7rem; color: #64748b; }
+  .phase-indicators { display:none; align-items:center; gap:2px; border-radius:10px; padding:4px 6px; background:rgb(2 6 23 / 88%); border:1px solid rgb(255 255 255 / 10%); }
+  .phase-indicators button { position:relative; display:flex; align-items:center; justify-content:center; width:32px; height:32px; padding:0; border:1px solid transparent; border-radius:7px; background:transparent; color:#64748b; cursor:pointer; }
+  .phase-indicators button.current { border-color:rgb(103 232 249 / 45%); color:white; background:rgb(8 51 68 / 82%); }
+  .phase-indicators button.current::before { content:''; position:absolute; top:-4px; left:50%; transform:translateX(-50%); width:12px; height:4px; border-radius:2px; background:#fcd34d; }
+  .stop-dot { position:absolute; bottom:-2px; left:50%; transform:translateX(-50%); width:4px; height:4px; border-radius:50%; background:#fbbf24; }
+  .stop-dot[data-scope='OwnTurn'] { background:#34d399; }
+  .stop-dot[data-scope='OpponentsTurns'] { background:#fb7185; }
+  @media (min-width:1024px) {
+    .phase-indicators { display:flex; }
+    .identity { padding:6px 10px; min-width:76px; min-height:64px; }
+    .life-value { font-size:1.6rem; }
+  }
 </style>

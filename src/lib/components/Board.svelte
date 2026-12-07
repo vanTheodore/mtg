@@ -6,6 +6,8 @@
   import CardActionMenu from './CardActionMenu.svelte';
   import AttackTargetPicker from './AttackTargetPicker.svelte';
   import Hand from './Hand.svelte';
+  import HandBadge from './HandBadge.svelte';
+  import ZonePile from './ZonePile.svelte';
   import Battlefield from './Battlefield.svelte';
   import DecisionPanel from './DecisionPanel.svelte';
   import BoardChoicePrompt from './BoardChoicePrompt.svelte';
@@ -567,6 +569,11 @@
               <span class="fan-count" aria-hidden="true">{rivalHand.length}</span>
             </div>
           {/if}
+          <div class="opponent-piles">
+            <ZonePile zone="exile" playerId={opponent} />
+            <ZonePile zone="library" playerId={opponent} />
+            <ZonePile zone="graveyard" playerId={opponent} />
+          </div>
           <div class="mobile-phase-track">
             <MobilePhaseChip
               phase={snapshot.state.phase ?? ''}
@@ -576,7 +583,8 @@
           </div>
         </div>
 
-        <!-- Row 2: Opponent Battlefield (Lands/Support back row, Creatures front row) -->
+        <!-- Phase GameBoard: both PlayerAreas share one flexible battlefield track. -->
+        <div class="phase-game-board" data-flex-zone="battlefield">
         <div class="lane opponent-lane">
           <Battlefield
             objects={battlefieldObjects}
@@ -589,19 +597,6 @@
           </Battlefield>
         </div>
 
-        <!-- Row 3: Subtle Phase Combat Horizon -->
-        <div
-          class="combat-horizon"
-          class:combat-active={Boolean(
-            waitingKind === 'DeclareAttackers' ||
-              waitingKind === 'DeclareBlockers' ||
-              waitingKind === 'AssignCombatDamage' ||
-              (snapshot.state.combat?.attackers?.length ?? 0) > 0
-          )}
-          aria-hidden="true"
-        ></div>
-
-        <!-- Row 4: Player Battlefield (Creatures front row, Lands/Support back row) -->
         <div class="lane player-lane">
           <Battlefield
             objects={battlefieldObjects}
@@ -614,6 +609,24 @@
           </Battlefield>
         </div>
 
+        </div>
+
+        <!-- Phase player row is a fixed-height, bottom-aligned grid item. -->
+        <div class="player-hand-row" data-flex-zone="player-row">
+          <div class="player-piles">
+            <div class="player-pile-row">
+              <ZonePile zone="exile" playerId={viewer} />
+              <ZonePile zone="graveyard" playerId={viewer} />
+              <ZonePile zone="library" playerId={viewer} />
+            </div>
+          </div>
+          {#if !needsHandoff}
+            <div class="bottom-hand-dock" class:card-selected={session.selected !== null}>
+              <Hand objects={handObjects} {metas} title={`Tu mano · Jugador ${viewer + 1}`} externalBadge bind:drawerOpen={handDrawerOpen} />
+            </div>
+          {/if}
+        </div>
+
         <details class="desktop-phase-track">
           <summary>Fases</summary>
           <PhaseStopBar
@@ -623,8 +636,6 @@
           />
         </details>
 
-        <!-- Reserve slot for Player Hand Fan -->
-        <div class="hand-reserve" aria-hidden="true"></div>
       </main>
 
       <!-- Floating Right Stack + Decision Layers -->
@@ -647,11 +658,11 @@
       {/if}
 
       {#if showDecision && session.boardChoice}<BoardChoicePrompt overlay />{/if}
+      {#if !needsHandoff && player}
+        <div class="hand-badge-dock"><HandBadge count={player.hand.length} onclick={() => { handDrawerOpen = true; }} /></div>
+      {/if}
 
       {#if !needsHandoff}
-        <div class="bottom-hand-dock" class:card-selected={session.selected !== null}>
-          <Hand objects={handObjects} {metas} title={`Tu mano · Jugador ${viewer + 1}`} externalBadge bind:drawerOpen={handDrawerOpen} />
-        </div>
         <BoardOverlay />
         <HoverPreview />
       {/if}
@@ -1056,26 +1067,44 @@
     color: #f1f5f9;
   }
 
-  /* Spatial 6-row Tabletop Grid */
+  /* GamePage's three tracks and GameBoard's two equal flex PlayerAreas.
+     Unlike the old six-row Mesa grid the hand bands do not depend on their
+     content, and both battlefields share exactly the remaining height. */
   .phase-tabletop {
     position: relative;
     z-index: var(--z-battlefield, 10);
-    width: 100dvw;
-    height: 100dvh;
+    width: 100%; height: 100dvh;
     display: grid;
-    grid-template-rows: auto minmax(0, 0.94fr) 2px minmax(0, 1.06fr) 94px;
-    gap: 2px;
-    padding: 4px 10px 0;
+    grid-template-rows: minmax(0, min(12%, calc(100px * var(--screen-scale, 1)))) 1fr minmax(0, min(18%, calc(150px * var(--screen-scale, 1))));
+    grid-template-columns: 1fr;
     overflow: hidden;
+  }
+  .phase-game-board { z-index: 30; display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; overflow: visible; }
+  .player-hand-row { position: relative; z-index: 0; min-width: 0; height: var(--game-player-row-height, min(18dvh, 150px)); align-self: end; overflow: visible; }
+  @media (max-height: 499px) {
+    .phase-tabletop { grid-template-rows: minmax(0, 12%) 1fr minmax(0, 18%); }
+  }
+  @media (width < 64rem) and (orientation: portrait) {
+    .player-hand-row { --game-player-row-height: min(24dvh, 190px); }
   }
 
   .opponent-top-zone {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 2px;
     z-index: var(--z-hud, 24);
   }
+  .opponent-piles { position:absolute; right:4px; top:4px; display:flex; align-items:flex-start; gap:6px; z-index:20; }
+  .player-piles { position:absolute; left:0; top:0; bottom:0; z-index:10; width:max-content;
+    display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-end;
+    gap:2px; padding:4px; pointer-events:none; }
+  .player-pile-row { display:flex; align-items:flex-end; gap:8px; pointer-events:auto; }
+  @media (min-width:64rem) { .player-piles { gap:4px; padding:12px; } }
+  @media (width < 64rem) and (orientation: portrait) { .player-piles { bottom:16rem; } }
+  @media (width < 64rem) and (max-aspect-ratio: 10/11) { .player-piles { bottom:18.5rem; } }
+  @media (width < 64rem) and (orientation: portrait) and (max-height:500px) { .player-piles { bottom:12.5rem; } }
   .rival-hand {
     display: inline-flex;
     align-items: center;
@@ -1119,37 +1148,45 @@
     font-weight: 800;
   }
 
-  .lane {
-    min-height: 0;
-    min-width: 0;
-    overflow: hidden;
-  }
+  .lane { position: relative; flex: 1 1 0%; min-height: 0; min-width: 0; overflow: visible; }
 
   .lane:has(:global(.battlefield.allow-overflow)),
   .lane:has(:global(.seat-zones[open])) { overflow: visible; }
   /* An open zone chooser must remain reachable above a selected hand card. */
-  .phase-tabletop:has(:global(.seat-zones[open])) { z-index: calc(var(--z-action-rail, 56) + 2); }
-  .combat-horizon { visibility: hidden; }
 
   .desktop-phase-track { position: fixed; bottom: 8px; left: 8px; z-index: var(--z-hud, 24); }
   .desktop-phase-track summary { cursor: pointer; color: #e2e8f0; background: #0b1225; border-radius: 8px; padding: 8px; }
   .mobile-phase-track { display: none; }
 
-  .hand-reserve {
-    width: 100%;
-    pointer-events: none;
-  }
-
   /* Bottom Parabolic Hand Dock */
   .bottom-hand-dock {
-    position: fixed;
+    position: absolute;
     left: 0;
     right: 0;
-    bottom: 0;
+    top: 0;
     z-index: var(--z-hand, 30);
     display: flex;
     justify-content: center;
     pointer-events: none;
+  }
+
+  @media (width < 64rem) and (orientation: portrait) {
+    .bottom-hand-dock { transform: translateY(-1rem); }
+  }
+  @media (width < 64rem) and (max-aspect-ratio: 10/11) {
+    .bottom-hand-dock { transform: translateY(-3.25rem); }
+  }
+  @media (width < 64rem) and (orientation: landscape) {
+    .bottom-hand-dock { transform: translateY(calc(-1 * max(env(safe-area-inset-bottom), 1.25rem))); }
+  }
+  @media (width < 64rem) and (orientation: portrait) and (max-height: 500px) {
+    .bottom-hand-dock { transform: translateY(-.75rem); }
+  }
+
+  .hand-badge-dock { display:none; position: fixed; z-index: var(--z-action-rail, 56); }
+  @media (width < 64rem) and (orientation: portrait) {
+    .hand-badge-dock { display:block; left: 12px; right: auto; bottom: 40px; width: min(152px, 40vw); }
+    .hand-badge-dock :global(.hand-badge) { width: 100%; min-height: 28px; }
   }
 
   .bottom-hand-dock.card-selected {
@@ -1334,16 +1371,12 @@
     .corner-right :global(.settings > button) { min-height: 44px; }
     .rival-hand { margin-top: 0; }
     .desktop-phase-track { display: none; }
-    .mobile-phase-track { display: block; position: fixed; left: 8px; bottom: 8px; z-index: 55; width: min(38vw, 160px); }
+    .mobile-phase-track { display: block; position: fixed; left: 12px; bottom: 72px; z-index: 55; width: min(38vw, 160px); }
     .mobile-phase-track :global(.chip) { overflow: hidden; white-space: nowrap; }
     .mobile-phase-track :global(.stops) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     /* The legacy fixed chip covered the seat's zone controls. In this HUD it
        belongs in the flex row, so both priority stops and zones remain tappable. */
     .mobile-phase-track :global(.phase-chip) { position: static; }
-    .phase-tabletop {
-      grid-template-rows: auto minmax(0, 0.92fr) 1px minmax(0, 1.02fr) 78px;
-      padding: 4px 4px 0;
-    }
     .right-floating-dock {
       right: 6px;
       /* Phase docks the action rail at the viewport edge, overlapping the

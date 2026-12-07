@@ -19,10 +19,9 @@ test('selector de pila limita miembros y cantidad a la elección publicada', asy
   await expect(page.locator('.app')).toHaveAttribute('data-waiting','KeepExactPermanentsChoice',{timeout:30_000});
   const group=page.locator('section.battlefield[data-side="player"] [data-phase-group-mode="collapsed"]');
   await expect(group).toHaveCount(1);
-  // The separate Elegir control is overlapped by the floating confirmation
-  // bar in this layout (a known unresolved hit-target defect). The visible
-  // card opens the same picker; exercise it without a forced click.
-  await group.locator('[data-card-id="1"]').click({position:{x:35,y:20},timeout:10_000});
+  // The disclosed pile control itself must be reachable with an ordinary
+  // pointer click, not only via the visible card or a forced event.
+  await group.getByRole('button',{name:'Elegir 1/1 Vanilla'}).click({timeout:10_000});
   const picker=page.locator('[data-phase-collapsed-picker]');
   await expect(picker).toContainText('0 / 2');
   await picker.getByRole('button',{name:'Todos'}).click();
@@ -30,6 +29,9 @@ test('selector de pila limita miembros y cantidad a la elección publicada', asy
   const selected=await page.evaluate(async()=>{const path='/src/lib/game/session.svelte.ts';return (await import(/* @vite-ignore */path)).session.boardChoice.selected;});
   expect(selected).toEqual([1,3]);
   await expect(picker.getByRole('button',{name:'+1',exact:true})).toBeDisabled();
+  await picker.getByRole('button',{name:'Cerrar'}).click();
+  // The now-enabled global confirmation must not obstruct reopening it.
+  await group.getByRole('button',{name:'Elegir 1/1 Vanilla'}).click({timeout:10_000});
   await picker.getByRole('button',{name:'Confirmar'}).click();
   await expect.poll(async()=> (await readEngineWorkerTrace(page)).filter(e=>e.kind==='request' && e.op===ENGINE_ACTION_OP && (e.payload as {action?:{type?:string}})?.action?.type==='ChooseKeptPermanents').length).toBe(1);
   const trace=await readEngineWorkerTrace(page);

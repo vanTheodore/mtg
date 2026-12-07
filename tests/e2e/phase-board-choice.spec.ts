@@ -42,7 +42,7 @@ test.describe('elecciones directas sobre el campo', () => {
       await expect(card(1)).toBeVisible();
       await expect(card(2)).toBeVisible();
       await expect(card(3)).toHaveCount(0);
-      await expect(page.locator('.player-bar[data-player-id="0"] [data-zone-pile="graveyard"]')).toHaveAttribute('data-count', '1');
+      await expect(page.locator('[data-zone-owner="0"][data-zone-pile="graveyard"]')).toHaveAttribute('data-count', '1');
     });
   }
 });
@@ -103,7 +103,7 @@ test('una elección genuina de sacrificio responde directamente una sola vez', a
   await expect(page.locator('.app')).not.toHaveAttribute('data-waiting', 'EffectZoneChoice');
   await expect(card).toHaveCount(0);
   await expect(board.locator(`[data-card-id="${other}"]`)).toBeVisible();
-  await expect(page.locator('.player-bar[data-player-id="0"] [data-zone-pile="graveyard"]')).toHaveAttribute('data-count', '1');
+  await expect(page.locator('[data-zone-owner="0"][data-zone-pile="graveyard"]')).toHaveAttribute('data-count', '1');
 });
 
 

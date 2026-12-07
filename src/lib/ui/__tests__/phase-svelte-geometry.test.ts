@@ -1,7 +1,4 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  computeBattlefieldRowSizing
-} from '../board-sizing.ts';
 import { computeHandFanGeometry } from '../fan-geometry.ts';
 import {
   attachmentGlyph,
@@ -33,29 +30,6 @@ function mockPermanent(overrides: Partial<GameObject> & { id: number; name: stri
     ...overrides
   } as unknown as GameObject;
 }
-
-describe('Phase-Svelte 1.0 battlefield sizing & grouping', () => {
-  test('computes finite bounded tile dimensions across 320px to 1920px viewports', () => {
-    for (const [w, h, n] of [
-      [320, 140, 2],
-      [390, 180, 6],
-      [1440, 310, 8],
-      [1920, 420, 24]
-    ] as const) {
-      const sizing = computeBattlefieldRowSizing({
-        containerWidth: w,
-        containerHeight: h,
-        itemCount: n
-      });
-      expect(sizing.tileWidth).toBeGreaterThanOrEqual(38);
-      expect(sizing.tileHeight).toBeGreaterThanOrEqual(44);
-      expect(sizing.rows).toBeGreaterThanOrEqual(1);
-      expect(sizing.rows).toBeLessThanOrEqual(2);
-    }
-  });
-
-
-});
 
 describe('Phase-Svelte 1.0 parabolic hand fan & card frame helpers', () => {
   test('parabolic hand fan stays symmetrical and bounded within containerWidth', () => {

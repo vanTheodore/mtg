@@ -133,9 +133,9 @@
     {#if directBlockTargetCount}<span class="blocking-badge">{directBlockTargetCount} bloqueados</span>{/if}
     {#if selectedInGroup.length || assignedCount}<span class="selected-badge">{selectedInGroup.length || assignedCount} elegidos</span>{/if}
   </div>
-  <button type="button" class="expand" aria-label={`Expandir grupo ${group.primary.name}`} onclick={onexpand}>{group.unbounded ? '∞' : `×${ids.length}`}</button>
+  <button type="button" class="expand" aria-expanded="false" aria-label={`Expandir grupo ${group.primary.name} ${group.unbounded ? '∞' : `×${ids.length}`}`} aria-describedby={`pile-size-${group.primary.id}`} onclick={onexpand}><span aria-hidden="true">{group.unbounded ? '∞' : `×${ids.length}`}</span><span class="sr-only" id={`pile-size-${group.primary.id}`}>{group.unbounded ? 'Cantidad ilimitada' : `${ids.length} permanentes`}</span></button>
   {#if context}
-    <button type="button" class="pick" aria-label={`Elegir ${group.primary.name}`} aria-expanded={open} onclick={() => { if(open) open=false; else show(); }}>Elegir</button>
+    <button type="button" class="pick" data-collapsed-pick aria-label={`Elegir ${group.primary.name}`} aria-expanded={open} onclick={() => { if(open) open=false; else show(); }}>Elegir</button>
   {/if}
 </div>
 {#if open && context}
@@ -162,7 +162,7 @@
 {/if}
 
 <style>
-  .anchor { position: relative; }
+  .anchor { position: relative; line-height: 0; }
   .aggregate-ring { position:relative; border-radius:8px; }
   .aggregate-ring.eligible { outline:2px solid rgb(0 0 0 / 80%); box-shadow:0 0 0 4px #bef264, 0 0 18px 6px rgb(190 242 100 / 72%), inset 0 0 18px 4px rgb(190 242 100 / 22%); }
   .aggregate-ring.selected { box-shadow:0 0 0 2px #f97316, 0 0 12px 3px rgb(249 115 22 / 70%); }
@@ -171,7 +171,7 @@
   .eligible-badge { background:#f59e0b; color:#000; } .attacking-badge { background:#ea580c; color:#fff; }
   .blocking-badge { background:#0284c7; color:#fff; } .selected-badge { background:#fff; color:#000; }
   .expand { position:absolute; left:-12px; top:-12px; z-index:40; min-width:32px; height:32px; border-radius:999px; border:2px solid rgb(255 255 255 / 80%); background:#000; color:#fff; font-weight:800; cursor:pointer; }
-  .pick { position:absolute; left:50%; bottom:-8px; z-index:40; transform:translateX(-50%); border:1px solid #111; border-radius:999px; padding:2px 8px; background:#fbbf24; color:#000; font-size:10px; font-weight:800; text-transform:uppercase; cursor:pointer; }
+  .pick { position:absolute; left:50%; bottom:-8px; z-index:40; transform:translateX(-50%); border:1px solid #111; border-radius:999px; padding:2px 8px; background:#fbbf24; color:#000; font-size:10px; line-height:1; font-weight:800; text-transform:uppercase; cursor:pointer; }
   .picker { position:fixed; z-index:160; overflow-y:auto; overscroll-behavior:contain; box-sizing:border-box; padding:8px; border:1px solid #64748b; border-radius:4px; background:rgb(2 6 23 / 95%); color:#fff; font-size:12px; box-shadow:0 24px 50px rgb(0 0 0 / 45%); }
   header { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
   header strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

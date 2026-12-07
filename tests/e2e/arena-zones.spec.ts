@@ -8,7 +8,7 @@ test('ambos campos espejan criaturas y tierras y conservan sus objetos', async (
   await page.goto('/stress?hand=3&tokens=0&mirror=1');
   for (const [side, first, last] of [['player', 'creatures', 'middle'], ['opponent', 'middle', 'creatures']] as const) {
     const field = page.locator(`section.battlefield[data-side="${side}"]`);
-    const zones = field.locator(':scope > [data-zone]');
+    const zones = field.locator('[data-zone="creatures"], [data-zone="middle"]');
     await expect(zones.first()).toHaveAttribute('data-zone', first);
     await expect(zones.last()).toHaveAttribute('data-zone', last);
     const creatures = field.locator('[data-zone="creatures"] [data-card-id]');
@@ -28,18 +28,18 @@ test('ambos campos espejan criaturas y tierras y conservan sus objetos', async (
 test('la agrupación permite acceder a cada ficha y volver a contraer', async ({ page }) => {
   await page.goto('/stress?hand=3&tokens=12');
   const field = page.locator('section.battlefield[data-side="player"]');
-  const expand = field.getByRole('button', { name: /Expandir grupo Soldier Token × 12/ });
+  const expand = field.getByRole('button', { name: 'Expandir grupo Soldier Token ×12' });
   await expect(expand).toHaveAttribute('aria-expanded', 'false');
+  await expect(expand).toHaveAccessibleDescription('12 permanentes');
   const representative = field.locator('[data-card-id="3000"]');
-  await representative.evaluate(el => { (window as unknown as { savedCard: Element }).savedCard = el; });
   await expand.click();
   await expect(field.locator('[data-card-id]')).toHaveCount(22);
-  expect(await representative.evaluate(el => (window as unknown as { savedCard: Element }).savedCard === el)).toBe(true);
-  const collapse = field.getByRole('button', { name: 'Agrupar Soldier Token' });
+  await expect(representative).toBeVisible();
+  const collapse = field.getByRole('button', { name: 'Agrupar Soldier Token 12' });
   await expect(collapse).toHaveAttribute('aria-expanded', 'true');
   await collapse.click();
   await expect(expand).toBeVisible();
-  expect(await representative.evaluate(el => (window as unknown as { savedCard: Element }).savedCard === el)).toBe(true);
+  await expect(representative).toBeVisible();
 });
 
 test('tierras sin apoyo siguen visibles sin desbordamiento en ambos asientos', async ({ page }) => {

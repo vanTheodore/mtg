@@ -8,16 +8,14 @@
    * - Player (`side="player"`): Front row (`creatures`) facing the center
    *   combat horizon, Back row (`lands` + `support`) above the HUD/hand.
    *
-   * Uses `ResizeObserver` + `computeBattlefieldRowSizing` so permanents scale
-   * continuously as Phase `4:3` `ArtCropCard` tiles with zero horizontal scroll
-   * and zero overlap, nesting Auras/Equipment into their host's `AttachmentFan`.
+   * PlayerArea's flex bands and measured BattlefieldRow sizing are kept
+   * separate: middle-row paint clearance does not consume a HUD column.
    */
   import { onMount, type Snippet } from 'svelte';
   import BoardCard from './BoardCard.svelte';
   import PhaseCollapsedPermanent from './PhaseCollapsedPermanent.svelte';
   import { session } from '#lib/game/session.svelte.ts';
   import {
-    computeBattlefieldRowSizing,
     phaseCreatureSizing
   } from '#lib/ui/board-sizing.ts';
   import type { CardMeta, GameObject } from '#lib/engine/types.ts';
@@ -44,10 +42,11 @@
   } = $props();
 
   let sectionEl = $state<HTMLElement | undefined>();
-  let hudEl = $state<HTMLElement | undefined>();
-  let hudW = $state(0);
-  let boxW = $state(960);
-  let boxH = $state(210);
+  let frontEl = $state<HTMLElement | undefined>();
+  let frontRowEl = $state<HTMLElement | undefined>();
+  let frontOverflows = $state(false);
+  let frontW = $state(960);
+  let frontH = $state(210);
   let viewportW = $state(1024);
   let viewportH = $state(768);
   let expandedKeys = $state<Record<string, boolean>>({});
@@ -56,20 +55,32 @@
     const sync = () => {
       viewportW = window.innerWidth; viewportH = window.innerHeight;
       if (!sectionEl) return;
-      const r = sectionEl.getBoundingClientRect();
-      if (hudEl) hudW = hudEl.getBoundingClientRect().width;
-      if (r.width > 0) boxW = r.width;
-      if (r.height > 0) boxH = r.height;
+      if (frontEl) {
+        const front = frontEl.getBoundingClientRect();
+        if (front.width > 0) frontW = Math.max(1, front.width - 16);
+        if (front.height > 0) frontH = front.height;
+        if (frontRowEl) frontOverflows = frontRowEl.scrollHeight > frontEl.clientHeight + 1;
+      }
     };
     sync();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sync) : null;
     if (sectionEl) ro?.observe(sectionEl);
-    if (hudEl) ro?.observe(hudEl);
+    if (frontEl) ro?.observe(frontEl);
     window.addEventListener('resize', sync);
     return () => {
       ro?.disconnect();
       window.removeEventListener('resize', sync);
     };
+  });
+
+  $effect(() => {
+    const row = frontRowEl, band = frontEl;
+    if (!row || !band || typeof ResizeObserver === 'undefined') return;
+    const measure = () => { frontOverflows = row.scrollHeight > band.clientHeight + 1; };
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    measure();
+    return () => observer.disconnect();
   });
 
   const allById = $derived.by(() => {
@@ -139,76 +150,60 @@
     return groups.reduce((n, g) => n + (mode(g, row) === 'staggered' ? (g.members.length - 1) * phaseGroupStagger(row) : 0), 0);
   }
 
-  const compactViewport = $derived(boxW <= 680 || boxH <= 155);
-  const activeLaneCount = $derived(
-    (creatureGroups.length > 0 ? 1 : 0) + (landGroups.length > 0 || supportGroups.length > 0 ? 1 : 0)
-  );
-  const rowBudgetH = $derived(
-    activeLaneCount >= 2 ? Math.floor((boxH - 8) * 0.52) : Math.max(54, boxH - 8)
-  );
-  const backBudgetH = $derived(
-    activeLaneCount >= 2 ? Math.floor((boxH - 8) * 0.46) : Math.max(50, boxH - 8)
-  );
+  const compactHeight = $derived(viewportH < 500);
+  // BattlefieldRow measures the full flex creature band, not a guessed half
+  // of PlayerArea. Its card height is derived from that actual available box.
+  const frontSizing = $derived(phaseCreatureSizing({
+    width: frontW, height: frontH,
+    slots: slots(creatureGroups, 'creatures'),
+    staggerWidth: staggerWidth(creatureGroups, 'creatures'),
+    slotWidth: creatureGroups.reduce((n, g) => n + (mode(g, 'creatures') === 'expanded' ? g.members.length : 1) * (g.primary.merge_kind === 'Meld' ? 1.4 : 1), 0),
+    tallestScale: creatureGroups.some(g => g.primary.merge_kind === 'Meld') ? 1.4 : 1,
+    viewportWidth: viewportW, viewportHeight: viewportH
+  }));
 
-  const creatureAttachmentTotal = $derived(
-    creatureGroups.reduce((acc, g) => acc + (attachmentsByHost.get(g.primary.id)?.length ?? 0), 0)
-  );
-  const backItemCount = $derived(landGroups.length + supportGroups.length);
-  const backAttachmentTotal = $derived(
-    [...landGroups, ...supportGroups].reduce(
-      (acc, g) => acc + (attachmentsByHost.get(g.primary.id)?.length ?? 0),
-      0
-    )
-  );
+  // A tilted creature's painted bounds exceed its unrotated flex slot. Reserve
+  // that exact 17-degree envelope at both edges so it cannot cross the seat
+  // boundary, without shifting rows with no tilted members.
+  const frontTapClearance = $derived(creatureGroups.some(g => g.members.some(o => o.tapped))
+    ? Math.max(0, (frontSizing.tileWidth * Math.sin(17 * Math.PI / 180) + frontSizing.tileHeight * Math.cos(17 * Math.PI / 180) - frontSizing.tileHeight) / 2)
+    : 0);
 
-  const frontSizing = $derived(
-    phaseCreatureSizing({
-      width: Math.max(1, boxW - 16), height: rowBudgetH,
-      // A tapped slot reserves 5px on each side for its rotated frame.
-      // Account for that space in sizing; otherwise a nominal single row
-      // wraps on mobile and can collide with the player HUD.
-      slots: slots(creatureGroups, 'creatures'), attachmentWidth: creatureAttachmentTotal * 20 + creatureGroups.filter(g => g.primary.tapped).length * 10 + staggerWidth(creatureGroups, 'creatures'),
-      viewportWidth: viewportW, viewportHeight: viewportH, userScale: session.cardScale,
-      preferSingleRow: Boolean(session.boardChoice)
-    })
-  );
-
-  const backSizing = $derived.by(() => {
-    const base = computeBattlefieldRowSizing({
-      containerWidth: boxW,
-      containerHeight: backBudgetH,
-      itemCount: backItemCount,
-      attachmentCount: backAttachmentTotal,
-      // In Phase's default desktop layout the land/support art crop is much
-      // smaller than a creature (0.82 × the responsive base). The previous
-      // 0.88 × our 140px cap produced 138px-wide lands against Phase's ~110px.
-      // Retain the compact floor on phones until a separate responsive fit is
-      // available; shrinking both axes below touch size would hide identities.
-      zoneScale: compactViewport ? 0.88 : 0.68,
-      userScale: session.cardScale,
-      compactViewport
-    });
-    if (!hud || hudW <= 0) return base;
-    // Fit sparse middle tracks around the measured HUD, including tapped-slot
-    // margins, attachments and group disclosures. If one row would create
-    // targets under 44px, keep the normal wrapping/scrolling path instead.
-    const trackWidth = Math.max(0, (boxW - 16 - hudW - 8) / 2);
-    let cap = base.tileWidth;
-    for (const groups of [landGroups, supportGroups]) {
-      if (!groups.length) continue;
-      const extraFor = (g: PhaseGroup) => (g.primary.tapped ? 10 + Math.ceil(base.tileHeight * .16) : 0)
-        + (attachmentsByHost.get(g.primary.id)?.length ?? 0) * base.attachmentPeekPx
-        + (mode(g, groups === landGroups ? 'lands' : 'support') === 'staggered' ? (g.members.length - 1) * phaseGroupStagger(groups === landGroups ? 'lands' : 'support') : 0);
-      const extra = groups.reduce((sum, g) => sum + extraFor(g), 0);
-      const fit = (trackWidth - extra - Math.max(0, groups.length - 1) * base.gap) / groups.length;
-      // A multi-row group still has to fit its widest swept slot in its track.
-      const singleFit = trackWidth - Math.max(...groups.map(extraFor));
-      if (singleFit >= 44) cap = Math.min(cap, Math.floor(singleFit));
-      if (fit >= 44) cap = Math.min(cap, Math.floor(fit));
-    }
-    if (cap >= base.tileWidth) return base;
-    return { ...base, tileWidth: cap, tileHeight: Math.round(cap / (base.tileWidth / base.tileHeight)) };
+  // PlayerArea.zoneStyle: separate counts/scales for land and support tracks,
+  // using the same responsive --art-crop-base as Phase, not a lane budget.
+  const artBase = $derived.by(() => {
+    const w = viewportW, h = viewportH;
+    const clamp = (min:number, value:number, max:number) => Math.max(min, Math.min(value,max));
+    if (w / h <= 10 / 11) return w >= 900 ? clamp(84, .0775*w, 116) : clamp(84, .11*w, 120);
+    if (w >= 1200) return Math.max(clamp(104, (.082*w+.155*h)/2, 160), Math.min(.1482*h,.0833*w));
+    if (w >= 768) return clamp(100, (.088*w+.15*h)/2, 156);
+    return clamp(96, (.10*w+.14*h)/2, 152);
   });
+  function middleSizing(count:number, base:number) {
+    const scale = count <= 3 ? base : Math.max(.35, base / Math.sqrt(1 + (count - 3)*.2));
+    const width = artBase * session.cardScale * scale;
+    return {tileWidth: width, tileHeight: width * .85, gap: 8, attachmentPeekPx: 20};
+  }
+  const landSizing = $derived(middleSizing(landGroups.length, compactHeight ? .42 : .82));
+  const supportSizing = $derived(middleSizing(supportGroups.length, compactHeight ? .42 : .92));
+  const otherSizing = $derived(middleSizing(otherGroups.length, compactHeight ? .42 : .92));
+
+  // OpponentPaintRow reserves the full swept MTGA tap envelope and badge
+  // outsets, before the row wraps within its half of the middle band.
+  function paintPadding(groups: PhaseGroup[], width: number, height: number) {
+    if (!groups.length || side !== 'opponent') return {block: 0, inline: 0};
+    const springOvershoot = 1 + Math.exp(-Math.PI * 20 / Math.sqrt(4 * 300 - 20 ** 2));
+    const sweep = Math.min(Math.PI / 2, (compactHeight ? 12 : 17) * Math.PI / 180 * springOvershoot);
+    const blockAngle = Math.min(sweep, Math.atan2(width, height));
+    const inlineAngle = Math.min(sweep, Math.atan2(height, width));
+    const badge = groups.some(g => g.members.length >= 5) ? 20 : 0;
+    return {
+      block: Math.max(0, (width*Math.sin(blockAngle) + height*Math.cos(blockAngle) - height)/2) + badge,
+      inline: Math.max(8, Math.max(0, (height*Math.sin(inlineAngle) + width*Math.cos(inlineAngle) - width)/2) + badge)
+    };
+  }
+  const landPaint = $derived(paintPadding(landGroups,landSizing.tileWidth,landSizing.tileHeight));
+  const supportPaint = $derived(paintPadding(supportGroups,supportSizing.tileWidth,supportSizing.tileHeight));
 
   function metaFor(obj: GameObject): CardMeta | undefined {
     return metas[obj.printed_ref?.oracle_id ?? ''] ?? metas[obj.name.toLowerCase()];
@@ -224,7 +219,9 @@
   class="battlefield"
   class:opponent-side={side === 'opponent'}
   class:player-side={side === 'player'}
-  class:allow-overflow={frontSizing.rows === 1 && backItemCount <= 2}
+  class:front-overflows={frontOverflows}
+  style:--front-readable-height={`${frontSizing.tileHeight + 8 + 2 * frontTapClearance}px`}
+  style:--front-tap-clearance={`${frontTapClearance}px`}
   aria-label={label}
   data-side={side}
 >
@@ -253,9 +250,11 @@
         {/if}
         {#if group.members.length > 1 && renderMode !== 'collapsed'}
           <button type="button" class="group-toggle"
-            aria-expanded={renderMode === 'expanded'} aria-label={`${renderMode === 'expanded' ? 'Agrupar' : 'Expandir grupo'} ${group.primary.name}`}
+            aria-expanded={renderMode === 'expanded'} aria-label={`${renderMode === 'expanded' ? 'Agrupar' : 'Expandir grupo'} ${group.primary.name} ${group.unbounded ? '∞' : group.members.length}`}
+            aria-describedby={`pile-size-${group.primary.id}`}
             onclick={() => toggleGroup(group.key)}>
-            {group.unbounded ? '∞' : group.members.length}
+            <span aria-hidden="true">{group.unbounded ? '∞' : group.members.length}</span>
+            <span class="sr-only" id={`pile-size-${group.primary.id}`}>{group.unbounded ? 'Cantidad ilimitada' : `${group.members.length} permanentes`}</span>
           </button>
         {:else if group.unbounded && renderMode === 'single'}
           <span class="group-toggle" aria-label="Cantidad ilimitada">∞</span>
@@ -265,9 +264,12 @@
   {/snippet}
 
   {#snippet frontRow()}
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex: keyboard users must be able to scroll an overflowing region. -->
+    <div class="front-band" bind:this={frontEl} tabindex={frontOverflows ? 0 : undefined}
+      role={frontOverflows ? 'region' : undefined} aria-label={frontOverflows ? `Criaturas de ${label}, desplazable` : undefined}>
     {#if creatureGroups.length > 0}
       <div
-        class="row front-row"
+        class="row front-row" class:multi-row={frontSizing.wrap} bind:this={frontRowEl}
         aria-label="Criaturas"
         data-zone="creatures"
         style:--tile-w={`${frontSizing.tileWidth}px`}
@@ -279,39 +281,44 @@
     {:else}
       <div class="row front-row is-empty" data-zone="creatures" aria-hidden="true"></div>
     {/if}
+    </div>
   {/snippet}
 
   {#snippet backRow()}
-    {#if landGroups.length > 0 || supportGroups.length > 0 || hud}
-      <div
-        class="back-lanes"
-        class:with-hud={Boolean(hud)}
-        data-zone="middle"
-        style:--tile-w={`${backSizing.tileWidth}px`}
-        style:--tile-h={`${backSizing.tileHeight}px`}
-        style:--row-gap={`${backSizing.gap}px`}
-      >
-        {#if landGroups.length > 0}
-          <div class="row back-cluster" aria-label="Tierras" data-zone="lands">
-            {@render renderGroupList(landGroups, backSizing.attachmentPeekPx, 'lands')}
-          </div>
-        {/if}
-        {#if supportGroups.length > 0}
-          <div class="row back-cluster" aria-label="Otros permanentes" data-zone="support">
-            {@render renderGroupList(supportGroups, backSizing.attachmentPeekPx, 'support')}
-          </div>
-        {/if}
-        {#if hud}<div class="hud-band" bind:this={hudEl}>{@render hud()}</div>{/if}
+    <div class="middle-anchor">
+      <div class="middle-scroll">
+      <div class="back-lanes" data-zone="middle">
+        <div class="middle-cell land-cell">
+          {#if landGroups.length}
+            <div class="paint-row" style:padding-block={`${landPaint.block}px`} style:padding-inline={`${landPaint.inline}px`}>
+              <div class="row back-cluster" aria-label="Tierras" data-zone="lands"
+                style:--tile-w={`${landSizing.tileWidth}px`} style:--tile-h={`${landSizing.tileHeight}px`} style:--row-gap="8px">
+                {@render renderGroupList(landGroups, landSizing.attachmentPeekPx, 'lands')}
+              </div>
+            </div>
+          {/if}
+        </div>
+        <div class="middle-cell support-cell">
+          {#if supportGroups.length}
+            <div class="paint-row" style:padding-block={`${supportPaint.block}px`} style:padding-inline={`${supportPaint.inline}px`}>
+              <div class="row back-cluster" aria-label="Otros permanentes" data-zone="support"
+                style:--tile-w={`${supportSizing.tileWidth}px`} style:--tile-h={`${supportSizing.tileHeight}px`} style:--row-gap="8px">
+                {@render renderGroupList(supportGroups, supportSizing.attachmentPeekPx, 'support')}
+              </div>
+            </div>
+          {/if}
+        </div>
+        <div class="command-cell" aria-hidden="true"></div>
       </div>
-    {:else}
-      <div class="back-lanes is-empty" data-zone="middle" aria-hidden="true"></div>
-    {/if}
+      </div>
+      {#if hud}<div class="hud-band">{@render hud()}</div>{/if}
+    </div>
   {/snippet}
 
   {#if side === 'opponent'}
     {#if otherGroups.length}
-      <div class="row other-row" aria-label="Otros permanentes" data-zone="other" style:--tile-w={`${backSizing.tileWidth}px`} style:--tile-h={`${backSizing.tileHeight}px`} style:--row-gap={`${backSizing.gap}px`}>
-        {@render renderGroupList(otherGroups, backSizing.attachmentPeekPx, 'other')}
+      <div class="row other-row" aria-label="Otros permanentes" data-zone="other" style:--tile-w={`${otherSizing.tileWidth}px`} style:--tile-h={`${otherSizing.tileHeight}px`} style:--row-gap={`${otherSizing.gap}px`}>
+        {@render renderGroupList(otherGroups, otherSizing.attachmentPeekPx, 'other')}
       </div>
     {/if}
     {@render backRow()}
@@ -320,86 +327,71 @@
     {@render frontRow()}
     {@render backRow()}
     {#if otherGroups.length}
-      <div class="row other-row" aria-label="Otros permanentes" data-zone="other" style:--tile-w={`${backSizing.tileWidth}px`} style:--tile-h={`${backSizing.tileHeight}px`} style:--row-gap={`${backSizing.gap}px`}>
-        {@render renderGroupList(otherGroups, backSizing.attachmentPeekPx, 'other')}
+      <div class="row other-row" aria-label="Otros permanentes" data-zone="other" style:--tile-w={`${otherSizing.tileWidth}px`} style:--tile-h={`${otherSizing.tileHeight}px`} style:--row-gap={`${otherSizing.gap}px`}>
+        {@render renderGroupList(otherGroups, otherSizing.attachmentPeekPx, 'other')}
       </div>
     {/if}
   {/if}
 </section>
 
 <style>
+  /* PlayerArea: mirrored row order, flex creature band and a zero-footprint
+     HUD anchored to the middle row. The HUD is not a third grid column. */
   .battlefield {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    min-height: 112px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-evenly;
-    gap: 4px;
-    padding: 2px 8px;
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
+    position: relative; width: 100%; height: 100%; min-height: 0; min-width: 0;
+    display: flex; flex-direction: column; gap: 8px; padding: 4px 4px 32px;
+    overflow: visible;
   }
-
-  .battlefield.allow-overflow,
-  .battlefield:has(:global(.seat-zones[open])) { overflow: visible; }
-  .battlefield.player-side:has(.back-lanes.is-empty) { justify-content: flex-start; }
-  .battlefield.opponent-side:has(.back-lanes.is-empty) { justify-content: flex-end; }
-
-  .row {
-    flex-shrink: 0;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: var(--row-gap, 8px);
-    min-height: 0;
+  .battlefield.opponent-side { padding: 4px; justify-content: flex-end; }
+  .battlefield:has(:global(.seat-zones[open])) { z-index: 30; }
+  .front-band { flex: 1 1 0%; min-height: 0; min-width: 0; padding: var(--front-tap-clearance) 8px; }
+  .opponent-side .front-band { display: flex; align-items: flex-end; }
+  /* Phase retains a readable minimum, even if the wrapped rows no longer fit.
+     Keep its sizing and grouping, but make that physical overflow navigable
+     rather than letting it cover the other seat or run beyond the viewport. */
+  .front-overflows .front-band { min-height: min(50%, var(--front-readable-height)); overflow: auto; overscroll-behavior: contain; }
+  .front-overflows.opponent-side .front-band { align-items: flex-start; }
+  .front-overflows .middle-anchor { flex: 0 1 auto; min-height: 0; overflow: hidden; }
+  .front-overflows .middle-scroll { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--row-gap, 8px); min-width: 0; }
+  .front-row { justify-content: center; align-items: flex-end; flex-wrap: nowrap; width: 100%; }
+  .front-row.multi-row { flex-wrap: wrap; row-gap: 12px; }
+  .middle-anchor { position: relative; flex: 0 0 auto; min-height: 0; }
+  .opponent-side .middle-anchor { display: flex; flex-direction: column; max-height: 50%; }
+  .opponent-side .middle-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .paint-row { min-width: 0; }
+  .opponent-side .paint-row { width: 100%; }
+  .command-cell { flex: 0 0 auto; padding-right: 8px; align-self: center; }
+  .back-lanes { display: flex; min-width: 0; min-height: 0; align-items: stretch; justify-content: space-between; gap: 8px; }
+  .middle-cell { flex: 1 1 0%; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 8px; }
+  .land-cell { justify-content: flex-start; padding-left: 8px; }
+  .support-cell { justify-content: flex-end; }
+  .back-cluster { min-width: 0; min-height: calc(var(--tile-h) + 8px); }
+  .support-cell .back-cluster { justify-content: flex-end; }
+  .hud-band { position: absolute; left: 50%; top: 165%; transform: translate(-50%, -100%); z-index: var(--z-hud, 24); }
+  .opponent-side .hud-band { top: auto; bottom: 130%; transform: translate(-50%, 100%); }
+  @media (width < 64rem) and (orientation: portrait) {
+    .player-side .hud-band { transform: translate(calc(-50% + 1.125rem), calc(-100% - .5rem)); }
   }
-
-  .row.is-empty,
-  .back-lanes.is-empty {
-    min-height: 8px;
+  @media (width < 64rem) and (max-aspect-ratio: 10/11) {
+    .player-side .hud-band { transform: translate(calc(-50% + 1.5rem), calc(-100% - 1.25rem)); }
   }
-
-  .back-lanes {
-    flex-shrink: 0;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    gap: calc(var(--row-gap, 8px) * 2.2);
-    min-height: 0;
+  @media (width < 64rem) and (orientation: portrait) and (max-height: 500px) {
+    .player-side .hud-band { transform: translate(calc(-50% + .75rem), calc(-100% - .25rem)); }
   }
-
-  .back-cluster {
-    /* Phase defaults to lands on the left, support on the right, even when
-     * one of those zones is empty. Keep the clusters bounded on small screens. */
-    min-width: 0;
-    max-width: 48%;
+  .other-row { justify-content: flex-end; }
+  @media (max-height: 499px) {
+    .battlefield { gap: 2px; padding: 0 4px 2px; }
+    .battlefield.opponent-side { padding: 0 4px; }
+    .opponent-side .middle-anchor { max-height: 40%; }
+    .middle-cell { flex-wrap: nowrap; }
   }
-  .back-cluster[data-zone='lands'] { justify-content: flex-start; }
-  .back-cluster[data-zone='support'] { justify-content: flex-end; margin-left: auto; }
-
-  /* Phase anchors the seat HUD to the middle row of each PlayerArea, rather
-     than translating an unrelated screen row by a viewport percentage. Give
-     that anchor its own centre track so it cannot paint over permanents. */
-  .back-lanes.with-hud {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    column-gap: 4px;
-  }
-  .with-hud .back-cluster { max-width: 100%; }
-  .with-hud .back-cluster[data-zone='lands'] { grid-column: 1; grid-row: 1; }
-  .with-hud .back-cluster[data-zone='support'] { grid-column: 3; grid-row: 1; }
-  .hud-band { grid-column: 2; grid-row: 1; justify-self: center; z-index: var(--z-hud, 24); }
 
   .group-cell { position: relative; display: inline-flex; align-items: end; flex: 0 0 auto; }
   .group-cell.staggered { width: calc(var(--tile-w, 108px) + var(--extra)); height: var(--tile-h, 96px); }
+  .group-member { display: flex; }
   .staggered .group-member { position: absolute; top: 0; left: calc(var(--member-index) * var(--stagger)); }
-  .group-cell.expanded { flex-wrap: wrap; gap: 4px; }
+  .group-cell.expanded { flex: 0 1 auto; max-width: 100%; flex-wrap: wrap; gap: 4px; }
   .group-toggle { position: absolute; left: 4px; top: 4px; z-index: 30; display: grid; place-items: center;
     width: 20px; height: 20px; padding: 0; border-radius: 50%; background: rgb(0 0 0 / 80%);
     color: white; border: 1px solid #6b7280; font-size: 10px; font-weight: 800; }

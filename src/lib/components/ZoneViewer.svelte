@@ -97,7 +97,7 @@
     </div>
   {:else}
     <p class="empty">
-      {#if zone === 'library'}La biblioteca está vacía.{:else}No hay cartas en {ZONE_LABELS[zone].toLowerCase()}.{/if}
+      {#if zone === 'library' && count > 0}No hay cartas reveladas en esta biblioteca.{:else if zone === 'library'}La biblioteca está vacía.{:else}No hay cartas en {ZONE_LABELS[zone].toLowerCase()}.{/if}
     </p>
   {/if}
 

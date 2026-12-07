@@ -13,6 +13,13 @@ const mesaUrl = process.env.MESA_MIRROR_URL ?? 'http://127.0.0.1:5173';
 const fixturePath = process.env.PHASE_DEVELOPED_FIXTURE;
 if (!fixturePath) throw new Error('PHASE_DEVELOPED_FIXTURE is required');
 const output = resolve(process.env.PHASE_MIRROR_OUTPUT ?? 'test-results/phase-developed-visual');
+const theme = process.env.PHASE_MIRROR_THEME ?? 'dark';
+if (!['dark', 'light'].includes(theme)) throw new Error('PHASE_MIRROR_THEME must be dark or light');
+const viewports = process.env.PHASE_MIRROR_VIEWPORTS
+  ? JSON.parse(process.env.PHASE_MIRROR_VIEWPORTS)
+  : [{width:1440,height:900},{width:390,height:844},{width:320,height:844}];
+if (!Array.isArray(viewports) || !viewports.length || viewports.some(v => !Number.isInteger(v.width) || !Number.isInteger(v.height) || v.width < 200 || v.height < 200)) throw new Error('Invalid viewport list');
+if (new Set(viewports.map(v=>`${v.width}x${v.height}`)).size !== viewports.length) throw new Error('Duplicate viewport');
 const pin = JSON.parse(await readFile('docs/PHASE-UPSTREAM-PIN.json', 'utf8')).commit;
 if (execFileSync('git', ['-C', phaseDir, 'rev-parse', 'HEAD'], {encoding:'utf8'}).trim() !== pin) throw new Error('Wrong Phase checkout');
 execFileSync('git', ['-C', phaseDir, 'diff', '--exit-code'], {stdio:'inherit'});
@@ -27,32 +34,51 @@ if (wasmHash !== await hashFile(join(baseline,'static/wasm-e2e/mtg_engine_wasm_e
 const provenance = JSON.parse(await readFile(join(phaseDir, 'client/src/wasm/mirror-provenance.json'), 'utf8'));
 if (provenance.phaseCommit !== pin || !provenance.referenceRun) throw new Error('Missing Phase provenance');
 const bytes = await readFile(fixturePath), fixture = JSON.parse(bytes);
-if (fixture.state.waiting_for.type !== 'DeclareAttackers' || fixture.state.waiting_for.data.player !== 0) throw new Error('Unexpected position');
+const waitingType = fixture.state.waiting_for.type;
+if ((fixture.state.waiting_for.data?.player ?? fixture.state.priority_player) !== 0) throw new Error('Position must be actionable by seat 0');
 const database = {...JSON.parse(await readFile('static/data/cards.json','utf8')), ...JSON.parse(await readFile('static/data/catalog/packs/10e.json','utf8'))};
 await mkdir(output,{recursive:true});
 const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']});
-const report = {pin, mesaCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(), mesaDirty:Boolean(execFileSync('git',['status','--porcelain'],{encoding:'utf8'}).trim()), fixtureSha256:createHash('sha256').update(bytes).digest('hex'), mesaWasmSha256:wasmHash, wasmBaseline:baseline === process.cwd() ? 'working tree' : 'external verified baseline', browser:browser.version(), limitations:'Synthetic game created with accepted Phase actions; seat 0 only. Remote artwork blocked. Mesa uses the CI E2E WASM, which may not include local Rust changes. This is not a parity assertion.', rows:[]};
+// Include untracked sources (git diff alone omits them). Ignore generated files
+// under Git's ignore rules; the separately verified WASM has its own hash.
+const workspaceHash = async () => {
+  const hash=createHash('sha256');
+  hash.update(execFileSync('git',['diff','--binary','HEAD'],{maxBuffer:64*1024*1024}));
+  const untracked=execFileSync('git',['ls-files','--others','--exclude-standard','-z']).toString().split('\0').filter(Boolean).sort();
+  for(const path of untracked) { hash.update('\0'+path+'\0'); hash.update(await readFile(path)); }
+  return hash.digest('hex');
+};
+const sourceHash = await workspaceHash();
+const report = {pin, waitingType, mesaServerSource: process.env.MESA_SERVER_SOURCE ?? 'working tree (same checkout as runner)', measurement: {theme, phaseTheme: 'upstream-default', artwork:'blocked', locale:'es-419', reducedMotion:true}, workspaceSha256:sourceHash, mesaCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(), mesaDirty:Boolean(execFileSync('git',['status','--porcelain'],{encoding:'utf8'}).trim()), fixtureSha256:createHash('sha256').update(bytes).digest('hex'), mesaWasmSha256:wasmHash, wasmBaseline:baseline === process.cwd() ? 'working tree' : 'external verified baseline', browser:browser.version(), limitations:'Fixture origin must be verified separately; seat 0 only. Remote artwork blocked. Phase uses its upstream default appearance; Mesa theme is recorded. The E2E WASM may not include local Rust changes. Captures may contain private hand data; do not publish without redaction. This is not a parity assertion.', rows:[]};
 try {
- for (const viewport of [{width:1440,height:900},{width:390,height:844},{width:320,height:844}]) {
-  const row={viewport,status:'error'}; report.rows.push(row);
-  const context=await browser.newContext({viewport,locale:'es-419',colorScheme:'dark',reducedMotion:'reduce',serviceWorkers:'block',hasTouch:viewport.width<640});
+ for (const viewport of viewports) {
+  const row={viewport,status:'error',attempts:[]}; report.rows.push(row);
+  for(let attempt=1; attempt<=3; attempt++) {
+  let stage='context';
+  const context=await browser.newContext({viewport,locale:'es-419',colorScheme:theme,reducedMotion:'reduce',serviceWorkers:'block',hasTouch:viewport.width<640});
   try {
    await context.route('**/api.scryfall.com/**',r=>r.abort()); await context.route('**/cards.scryfall.io/**',r=>r.abort());
    const phase=await context.newPage(), mesa=await context.newPage();
+   // Phase's home navigation overlaps its import control on narrow viewports.
+   // Import in a desktop-sized page, then resize the real game before measuring.
+   await phase.setViewportSize({width:1440,height:900});
    await phase.route('**/card-data.json',r=>r.fulfill({json:database})); await phase.route('**/scryfall-data.json',r=>r.fulfill({json:{}})); await phase.route('**/scryfall-sets.json',r=>r.fulfill({json:{}}));
    await phase.addInitScript(()=>localStorage.setItem('phase-preferences',JSON.stringify({version:42,state:{language:'es',logPanelLastChoice:'closed',boardBackground:'air_angelic_sky',animationSpeedMultiplier:0,nativeEngineEnabled:false,priorityPassingMode:'FullControl'}})));
-   await mesa.addInitScript(()=>{localStorage.setItem('mesa:autoPass','off');localStorage.setItem('mesa:theme','dark');localStorage.setItem('mesa:handoffMode','turn');});
+   await mesa.addInitScript((theme)=>{localStorage.setItem('mesa:autoPass','off');localStorage.setItem('mesa:theme',theme);localStorage.setItem('mesa:handoffMode','turn');}, theme);
    await mesa.route('**/e2e-scenarios/mirror-developed.json',r=>r.fulfill({json:{...fixture,id:'mirror-developed'}}));
-   await phase.goto(phaseUrl,{waitUntil:'domcontentloaded'});
+   stage='open Phase'; await phase.goto(phaseUrl,{waitUntil:'domcontentloaded'});
    await phase.getByRole('button',{name:'Cargar estado de la partida',exact:true}).click({timeout:60000});
    await phase.getByRole('textbox').fill(JSON.stringify(fixture.state)); await phase.getByRole('button',{name:'Cargar',exact:true}).click();
-   await phase.getByTestId('player-area-0').waitFor({timeout:90000});
+   stage='import Phase'; await phase.getByTestId('player-area-0').waitFor({timeout:60000});
    const url=new URL(phase.url()); if(url.searchParams.get('mode')!=='ai') throw new Error('Unexpected import mode'); url.searchParams.set('mode','local');
-   await phase.goto(url.href,{waitUntil:'domcontentloaded'}); await phase.getByTestId('player-area-0').waitFor({timeout:90000});
-   await mesa.goto(`${mesaUrl}/?e2e-scenario=mirror-developed`,{waitUntil:'domcontentloaded'});
-   await mesa.locator('.app[data-waiting="DeclareAttackers"][data-busy="false"]').waitFor({timeout:90000});
+   stage='Phase local mode'; await phase.goto(url.href,{waitUntil:'domcontentloaded'}); await phase.getByTestId('player-area-0').waitFor({timeout:60000});
+   await phase.setViewportSize(viewport);
+   await phase.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+   stage='Mesa restore'; await mesa.goto(`${mesaUrl}/?e2e-scenario=mirror-developed`,{waitUntil:'domcontentloaded'});
+   await mesa.locator('.app[data-busy="false"]').waitFor({timeout:90000});
+   await mesa.waitForFunction(expected => document.querySelector('.app')?.getAttribute('data-waiting') === expected, waitingType, {timeout:90000});
    await mesa.waitForFunction(()=>document.querySelector('.app')?.getAttribute('data-priority-sync-pending')==='false',null,{timeout:30000});
-   const po=await phase.evaluate(async()=>{const s=(await import('/src/stores/gameStore.ts')).useGameStore.getState();return JSON.parse(JSON.stringify({state:s.gameState,viewer:0,legalActions:s.legalActions,byObject:s.legalActionsByObject}));});
+   stage='measure'; const po=await phase.evaluate(async()=>{const s=(await import('/src/stores/gameStore.ts')).useGameStore.getState();return JSON.parse(JSON.stringify({state:s.gameState,viewer:0,legalActions:s.legalActions,byObject:s.legalActionsByObject}));});
    const mo=await mesa.evaluate(async()=>{const s=(await import('/src/lib/game/session.svelte.ts')).session.snapshot;return JSON.parse(JSON.stringify({state:s.state,viewer:s.viewer,legalActions:s.legal.actions,byObject:s.legal.by_object}));});
    row.publicDifferences=differences(observe(po),observe(mo));
    row.phaseGroups = await phase.evaluate(async () => {
@@ -94,16 +120,26 @@ try {
    const delta=matched.map(id=>({id, ...Object.fromEntries(['cx','cy','w','h'].map(k=>[k,Math.abs(phaseGeometry[id][k]-mesaGeometry[id][k])])),
     visibilityMismatch:phaseGeometry[id].visible!==mesaGeometry[id].visible,
     centerHitMismatch:phaseGeometry[id].centerHittable!==mesaGeometry[id].centerHittable}));
+   const percentile=(values, p)=>{const v=[...values].sort((a,b)=>a-b);return v.length ? v[Math.ceil(p*v.length)-1] : null;};
    row.geometry={phase:phaseGeometry,mesa:mesaGeometry,matched:matched.length,total:publicIds.length,
     missing:publicIds.filter(id=>!phaseGeometry[id] || !mesaGeometry[id]),
     meanAbsolute:matched.length ? Object.fromEntries(['cx','cy','w','h'].map(k=>[k,delta.reduce((sum,d)=>sum+d[k],0)/matched.length])) : null,
+    p95Absolute:matched.length ? Object.fromEntries(['cx','cy','w','h'].map(k=>[k,percentile(delta.map(d=>d[k]),.95)])) : null,
+    maxAbsolute:matched.length ? Object.fromEntries(['cx','cy','w','h'].map(k=>[k,Math.max(...delta.map(d=>d[k]))])) : null,
     visibilityMismatches:delta.filter(d=>d.visibilityMismatch).length,centerHitMismatches:delta.filter(d=>d.centerHitMismatch).length};
    const prefix=`${viewport.width}x${viewport.height}`;
    await phase.mouse.move(0,0); await mesa.mouse.move(0,0);
    await phase.screenshot({path:join(output,`${prefix}-phase.png`),animations:'disabled'});
    await mesa.screenshot({path:join(output,`${prefix}-mesa.png`),animations:'disabled'});
-   row.images=[`${prefix}-phase.png`,`${prefix}-mesa.png`]; row.status='captured';
-  } catch(e){row.error=String(e); console.error(row.error);} finally {await context.close();}
+   row.images=[`${prefix}-phase.png`,`${prefix}-mesa.png`]; row.status='captured'; delete row.error;
+  } catch(e){row.error=String(e); row.attempts.push({attempt,stage,error:row.error}); console.error(`${viewport.width}x${viewport.height} attempt ${attempt}, ${stage}: ${row.error}`);} finally {await context.close();}
+  if(row.status==='captured') break;
+  }
  }
-} finally {await browser.close(); await writeFile(join(output,'report.json'),JSON.stringify(report,null,2));}
-if(report.rows.some(r=>r.status!=='captured')) process.exitCode=1;
+} finally {
+ await browser.close();
+ report.workspaceSha256After=await workspaceHash();
+ report.sourceChanged=report.workspaceSha256After!==sourceHash;
+ await writeFile(join(output,'report.json'),JSON.stringify(report,null,2));
+}
+if(report.sourceChanged || report.rows.some(r=>r.status!=='captured')) process.exitCode=1;

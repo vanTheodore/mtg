@@ -30,7 +30,7 @@ for (const width of [390, 1440]) {
     expect(Object.keys(state.attacks)).toEqual([String(ids[1])]);
     expect(state.valid).toContain(ids[1]);
     // Expand control reveals all the same individual IDs, with no dispatch.
-    await group.getByRole('button', {name:'Expandir grupo Raging Goblin'}).click();
+    await group.getByRole('button', {name:/Expandir grupo Raging Goblin/}).click();
     const expanded = page.locator('section.battlefield[data-side="player"] [data-zone="creatures"] [data-phase-group-mode="expanded"]');
     await expect(expanded).toHaveCount(1);
     for (const id of ids) await expect(expanded.locator(`[data-card-id="${id}"]`)).toHaveCount(1);
