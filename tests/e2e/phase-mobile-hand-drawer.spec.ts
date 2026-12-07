@@ -1,0 +1,100 @@
+import { expect, test, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+// Scripted presentation fixture: these assertions do not prove engine parity.
+async function setup(page: Page) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('**/api.scryfall.com/**', route => route.abort());
+  await page.goto('/stress?hand=6&tokens=0&actions=1');
+  await expect.poll(() => page.evaluate(async () => {
+    const path = '/src/lib/game/session.svelte.ts';
+    const { session } = await import(/* @vite-ignore */ path);
+    return session.snapshot !== null;
+  })).toBe(true);
+  await page.evaluate(async () => {
+    const path = '/src/lib/game/session.svelte.ts';
+    const { session } = await import(/* @vite-ignore */ path);
+    const client = session.client;
+    const dispatch = client.action.bind(client);
+    (window as unknown as {handActions: unknown[]}).handActions = [];
+    client.action = async (...args: Parameters<typeof client.action>) => {
+      const request = args[1] as {type?: string};
+      if (request.type !== 'SetPriorityPassingMode' && request.type !== 'SetPhaseStops')
+        (window as unknown as {handActions: unknown[]}).handActions.push(request);
+      return dispatch(...args);
+    };
+  });
+  await page.getByRole('button', {name: 'Ver toda la mano (6)'}).click();
+  await expect(page.getByRole('dialog', {name: 'Mano (6)'})).toBeVisible();
+}
+
+test.describe('drawer de mano de Phase', () => {
+  test.use({hasTouch: true, isMobile: true});
+  test('el diálogo no introduce infracciones automáticas graves', async ({page}) => {
+    await setup(page);
+    const result = await new AxeBuilder({page}).include('dialog.hand-drawer').analyze();
+    expect(result.violations.filter(v => v.impact === 'critical' || v.impact === 'serious')).toEqual([]);
+  });
+  test('organización, foco, Escape y retorno al disparador', async ({page}) => {
+    await setup(page);
+    const dialog = page.getByRole('dialog', {name:'Mano (6)'});
+    await expect(dialog.getByRole('button', {name:'Cerrar'})).toBeFocused();
+    await expect(dialog.locator('.drawer-card')).toHaveCount(6);
+    await dialog.getByLabel('Solo jugables').check();
+    await expect(dialog.locator('.drawer-card')).toHaveCount(5);
+    await dialog.getByLabel('Orden').selectOption('name');
+    const names = await dialog.locator('.drawer-card [data-card-id]').evaluateAll(cards => cards.map(c => c.getAttribute('data-card-id')));
+    expect(names).toEqual(['1000','1001','1002','1004','1003']);
+    await page.keyboard.press('Escape');
+    await expect(dialog).not.toBeVisible();
+    await expect(page.getByRole('button',{name:'Ver toda la mano (6)'})).toBeFocused();
+  });
+  test('acción única se despacha una vez; una que consume la fuente exige elección', async ({page}) => {
+    await setup(page);
+    const dialog = page.getByRole('dialog', {name:'Mano (6)'});
+    await dialog.locator('[data-card-id="1004"]').click();
+    const chooser = dialog.getByRole('region',{name:'Acciones de Insectile Aberration'});
+    await expect(chooser).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as {handActions: unknown[]}).handActions)).toEqual([]);
+    await chooser.getByRole('button',{name:'Cancelar'}).click();
+    await expect(chooser).not.toBeVisible();
+    await dialog.locator('[data-card-id="1000"]').click();
+    await expect(dialog).not.toBeVisible();
+    await expect.poll(() => page.evaluate(() => (window as unknown as {handActions: unknown[]}).handActions)).toEqual([
+      {type:'PlayLand',data:{object_id:1000,card_id:1000}}
+    ]);
+  });
+  test('múltiples ofertas permanecen explícitas e inspección sin oferta es accesible', async ({page}) => {
+    await setup(page);
+    const dialog = page.getByRole('dialog', {name:'Mano (6)'});
+    await dialog.locator('[data-card-id="1002"]').click();
+    const chooser = dialog.getByRole('region',{name:'Acciones de Insectile Aberration'});
+    await expect(chooser.locator('button')).toHaveCount(4);
+    await chooser.getByRole('button',{name:'Cancelar'}).click();
+    await dialog.locator('[data-card-id="1005"]').click();
+    await expect(dialog).not.toBeVisible();
+    await expect(page.getByRole('dialog',{name:'Carta ampliada'})).toBeVisible();
+  });
+  test('una oferta desaparecida o un cambio de prioridad invalida el selector', async ({page}) => {
+    await setup(page);
+    const dialog = page.getByRole('dialog',{name:'Mano (6)'});
+    await dialog.locator('[data-card-id="1004"]').click();
+    await expect(dialog.getByRole('region',{name:'Acciones de Insectile Aberration'})).toBeVisible();
+    await page.evaluate(async () => {
+      const path = '/src/lib/game/session.svelte.ts';
+      const { session } = await import(/* @vite-ignore */ path);
+      if (session.snapshot) session.snapshot = {...session.snapshot, state:{...session.snapshot.state, priority_player:1}};
+    });
+    await expect(dialog.getByRole('region',{name:'Acciones de Insectile Aberration'})).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as {handActions: unknown[]}).handActions)).toEqual([]);
+  });
+  test('un cambio a objetivos cierra el drawer antes de actuar en la mesa', async ({page}) => {
+    await setup(page);
+    await page.evaluate(async () => {
+      const path = '/src/lib/game/session.svelte.ts';
+    const { session } = await import(/* @vite-ignore */ path);
+      if (session.snapshot) session.snapshot = {...session.snapshot, state:{...session.snapshot.state, waiting_for:{type:'TargetSelection',data:{player:0}}}} as typeof session.snapshot;
+    });
+    await expect(page.getByRole('dialog',{name:'Mano (6)'})).not.toBeVisible();
+  });
+});

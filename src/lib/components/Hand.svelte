@@ -13,6 +13,7 @@
    */
   import { onMount } from 'svelte';
   import CardView from './CardView.svelte';
+  import MobileHandDrawer from './MobileHandDrawer.svelte';
   import { session } from '#lib/game/session.svelte.ts';
   import { canSelectObject, objectSelectLabel } from '#lib/game/interaction.ts';
   import { sheetActions } from '#lib/game/handSheetActions.ts';
@@ -41,6 +42,7 @@
   let viewportWidth = $state(typeof window === 'undefined' ? 320 : window.innerWidth);
   let viewportHeight = $state(typeof window === 'undefined' ? 860 : window.innerHeight);
   let hoveredId = $state<number | null>(null);
+  let drawerOpen = $state(false);
 
   onMount(() => {
     const sync = () => {
@@ -107,6 +109,10 @@
   aria-label={title}
 >
   <h2 class="sr-only">{title} ({objects.length})</h2>
+  {#if objects.length && !onselect}
+    <button class="hand-badge" type="button" aria-label={`Ver toda la mano (${objects.length})`} onclick={() => { drawerOpen = true; }}>✋ {objects.length}</button>
+  {/if}
+  <MobileHandDrawer {objects} {metas} bind:open={drawerOpen} />
 
   <div class="hand-stage">
     {#if objects.length === 0}<p class="empty-hand">Mano vacía</p>{/if}
@@ -178,6 +184,7 @@
 </section>
 
 <style>
+  .hand-badge { position: absolute; z-index: 80; top: -48px; left: 50%; transform: translateX(-50%); min-width: 44px; min-height: 44px; padding: 4px 12px; border: 1px solid #164e63; border-radius: 999px; background: rgb(2 6 23 / 90%); color: #cbd5e1; font: inherit; font-size: .75rem; pointer-events: auto; cursor: pointer; }
   .hand-zone {
     position: relative;
     width: 100%;

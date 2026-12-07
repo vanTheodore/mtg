@@ -493,7 +493,10 @@ jobs:
     needs: [scope, static, wasm, wasm-e2e, scenario-fixtures]
     if: needs.scope.outputs.heavy == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The full balanced suites exceeded 20 minutes on hosted runners (shards
+    # 1 and 4 timed out in run 47713763140). Keep every test and its own timeout;
+    # allow time for the slow shard and failure artifacts instead of cancelling it.
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:

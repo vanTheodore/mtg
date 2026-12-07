@@ -1,0 +1,26 @@
+import { expect, test } from '@playwright/test';
+
+// target-cast is an engine fixture, not a naturally reached twin-game state.
+// The cast and resulting target selection are sent to the actual Phase WASM.
+for (const width of [390, 1440]) {
+  test(`drawer despacha un lanzamiento y libera la selección de objetivo a ${width}`, async ({page}) => {
+    await page.setViewportSize({width, height: width === 390 ? 844 : 900});
+    await page.addInitScript(() => localStorage.setItem('mesa:autoPass','off'));
+    await page.route('**/api.scryfall.com/**', route => route.abort());
+    await page.goto('/?e2e-scenario=target-cast');
+    await expect(page.locator('.app')).toHaveAttribute('data-waiting','Priority',{timeout:30000});
+    const badge = page.getByRole('button',{name:/Ver toda la mano/});
+    await expect(badge).toBeVisible();
+    await badge.click();
+    const drawer = page.getByRole('dialog',{name:/Mano \(/});
+    await expect(drawer).toBeVisible();
+    await drawer.locator('[data-card-id]').filter({hasText:'Lightning Bolt'}).click();
+    await expect(drawer).not.toBeVisible();
+    await expect(page.locator('.app')).toHaveAttribute('data-waiting','TargetSelection',{timeout:30000});
+    const target = page.locator('section[aria-label="Jugador 2"] [data-player-target-button="true"]');
+    await expect(target).toBeVisible();
+    const before = Number(await page.locator('.app').getAttribute('data-actions-applied'));
+    await target.click();
+    await expect.poll(async () => Number(await page.locator('.app').getAttribute('data-actions-applied'))).toBeGreaterThan(before);
+  });
+}
