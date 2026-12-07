@@ -10,6 +10,8 @@ test.describe('volver a la mesa durante decisiones', () => {
         await page.route('**/api.scryfall.com/**', route => route.abort());
         await page.goto(`/?e2e-scenario=${scenario}`);
         await expect(page.locator('.app')).toHaveAttribute('data-waiting', scenario === 'optional-decision' ? 'OptionalEffectChoice' : 'KeepExactPermanentsChoice', { timeout: 30000 });
+        const tracks = await page.locator('.phase-tabletop').evaluate(el => getComputedStyle(el).gridTemplateRows.split(' ').filter(Boolean));
+        expect(tracks, 'el tablero conserva los tres tracks de Phase también en pantallas bajas').toHaveLength(3);
         if (scenario === 'obligatory-decision') {
           // Phase presents this choice directly on the field; there is no
           // obscuring modal to peek through. Verify the real candidates can be
@@ -17,13 +19,22 @@ test.describe('volver a la mesa durante decisiones', () => {
           await expect(page.locator('[data-peek-toggle]')).toHaveCount(0);
           const cards = page.locator('section.battlefield [data-card-id][data-targetable="true"]');
           await expect(cards).toHaveCount(3);
-          const card = cards.first();
-          await expect(card).toBeVisible();
+          // As in Phase, a small group initially overlaps. Expand it through
+          // its real group control before reaching each individual candidate.
+          const group = cards.first().locator('xpath=ancestor::*[@data-group-ids][1]');
+          if (await group.getAttribute('data-phase-group-mode') === 'staggered') {
+            await group.getByRole('button', {name:/Expandir grupo/}).tap();
+            await expect(group).toHaveAttribute('data-phase-group-mode', 'expanded');
+          }
           const before = await page.locator('.app').getAttribute('data-actions-applied');
-          await card.tap();
-          await expect(card).toHaveAttribute('aria-pressed', 'true');
-          await card.tap();
-          await expect(card).toHaveAttribute('aria-pressed', 'false');
+          for (const card of await cards.all()) {
+            await card.scrollIntoViewIfNeeded();
+            await expect(card).toBeVisible();
+            await card.tap({timeout: 10000});
+            await expect(card).toHaveAttribute('aria-pressed', 'true');
+            await card.tap({timeout: 10000});
+            await expect(card).toHaveAttribute('aria-pressed', 'false');
+          }
           expect(await page.locator('.app').getAttribute('data-actions-applied')).toBe(before);
           await expect(page.locator('[data-board-choice] button.primary')).toBeDisabled();
           return;

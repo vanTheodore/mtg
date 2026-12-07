@@ -1,11 +1,30 @@
 import { describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, chmodSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, chmodSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 describe('Phase Mirror capture campaign accounting', () => {
+  test('fixed synthetic game is pinned and altered fixture bytes fail closed', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mesa-fixed-game-'));
+    mkdirSync(join(dir, 'tests/e2e/fixtures'), { recursive: true });
+    mkdirSync(join(dir, 'docs'), { recursive: true });
+    for (const name of ['mirror-developed.json', 'mirror-developed-provenance.json']) {
+      copyFileSync(resolve('tests/e2e/fixtures', name), join(dir, 'tests/e2e/fixtures', name));
+    }
+    copyFileSync(resolve('docs/PHASE-UPSTREAM-PIN.json'), join(dir, 'docs/PHASE-UPSTREAM-PIN.json'));
+    const run = () => spawnSync('node', [resolve('scripts/phase-mirror/verify-fixed-fixture.mjs')], { cwd: dir, encoding: 'utf8' });
+    expect(run().status).toBe(0);
+    const file = join(dir, 'tests/e2e/fixtures/mirror-developed.json');
+    writeFileSync(file, readFileSync(file, 'utf8') + ' ');
+    expect(run().status).not.toBe(0);
+    const campaign = readFileSync(resolve('scripts/phase-mirror/campaign-ci.sh'), 'utf8');
+    expect(campaign).toContain('node scripts/phase-mirror/generate-developed.mjs');
+    expect(campaign).toContain('node scripts/phase-mirror/verify-fixed-fixture.mjs');
+    expect(campaign).toContain('export PHASE_DEVELOPED_FIXTURE="$PWD/tests/e2e/fixtures/mirror-developed.json"');
+  });
+
   test('requires all captures and rejects mixed candidates and altered pixels', () => {
     const dir = mkdtempSync(join(tmpdir(), 'mesa-campaign-'));
     const bin = join(dir, 'bin'); mkdirSync(bin);

@@ -4,8 +4,8 @@ import { createBoardDriver } from './support/board-driver.ts';
 
 test.afterEach(async ({ page }, info) => logBoardFailureDiagnostics(page, info));
 
-/** La mano en línea permite jugar con dedo y teclado sin la antigua hoja.
- * Cada camino parte de una partida real y comprueba que Phase aplica la acción. */
+/** La mano móvil usa el drawer de Phase. Dedo y teclado parten de una
+ * partida real y comprueban que la misma carta llega al motor. */
 
 /**
  * A real finger, no autoscroll: the coordinates are taken once, the viewport is
@@ -91,15 +91,20 @@ async function playFromHand(page: Page, input: 'touch' | 'keyboard' = 'touch') {
     field: await page.locator('section.battlefield[data-side="player"] [data-card-id]').count()
   };
 
-  // Select an engine-marked playable card, then use its own quick action.
+  // The Phase mobile fan opens a drawer; choose the same engine-published
+  // object inside it, rather than demanding the retired inline quick tray.
   const card = page.locator('.hand-zone .hand-card [data-card-id].playable').first();
   await expect(card).toBeVisible({ timeout: 30_000 });
+  const id = await card.getAttribute('data-card-id');
+  expect(id).toMatch(/^\d+$/);
   await card.scrollIntoViewIfNeeded();
   if (input === 'touch') await fingerTap(page, card);
   else await card.press('Enter');
-  const action = card.locator('xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " hand-card ")]')
-    .locator('.quick-cast-tray button:visible:not([disabled])').first();
+  const drawer = page.getByRole('dialog', { name: /Mano \(/ });
+  await expect(drawer).toBeVisible();
+  const action = drawer.locator(`[data-card-id="${id}"]`);
   await expect(action).toBeVisible();
+  await action.scrollIntoViewIfNeeded();
   const box = await action.boundingBox();
   expect(box).not.toBeNull();
   expect(box!.height).toBeGreaterThanOrEqual(44);
@@ -107,12 +112,14 @@ async function playFromHand(page: Page, input: 'touch' | 'keyboard' = 'touch') {
     const r = el.getBoundingClientRect();
     const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
     return hit === el || el.contains(hit);
-  }), 'la acción está tapada').toBe(true);
+  }), 'la carta está tapada').toBe(true);
   if (input === 'touch') await fingerTap(page, action);
   else await action.press('Enter');
+  await expect(drawer).not.toBeVisible();
   await expect.poll(() => revision(page), { timeout: 20_000 }).toBeGreaterThan(before.revision);
   await expect.poll(() => page.locator('.hand-zone [data-card-id]').count()).toBe(before.hand - 1);
   await expect.poll(() => page.locator('section.battlefield[data-side="player"] [data-card-id]').count()).toBeGreaterThan(before.field);
+  await expect(page.locator(`section.battlefield[data-side="player"] [data-card-id="${id}"]`)).toBeVisible();
   await passSeat(page);
   expect(await tapDecisionButton(page, /^Pasar/), 'la prioridad no se pudo pasar con el dedo').toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);

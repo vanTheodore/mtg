@@ -1,9 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Phase's current hand is inline: the fan becomes a horizontal scrollport for
-// large hands. Keep the original guarantees (real game, all cards reachable,
-// keyboard/inspection, readable dense hand, bounded battlefield), without
-// requiring the retired HandSheet implementation.
+// Phase uses a fanned hand and a full-screen mobile drawer. Check both the
+// inline keyboard path and the original dense-hand drawer guarantees.
 async function openRealGame(page: Page) {
   await page.goto('/?autostart');
   await expect(page.locator('section[aria-label^="Tu mano"] [data-card-id]').first()).toBeVisible({ timeout: 180_000 });
@@ -33,22 +31,41 @@ test.describe('teléfono con puntero táctil', () => {
     await expect(page.getByRole('dialog', { name: 'Carta ampliada' })).toBeHidden();
   });
 
-  test('treinta cartas se recorren horizontalmente y siguen siendo legibles y pulsables', async ({ page }) => {
+  test('treinta cartas del drawer se recorren y siguen siendo legibles y pulsables', async ({ page }) => {
     await page.route('**/api.scryfall.com/**', route => route.abort());
-    await page.goto('/stress?hand=30&tokens=0&mirror=1');
-    const strip = page.locator('.hand-zone .hand-scroll.scrollable');
-    await expect(strip).toBeVisible();
-    const cards = strip.locator('[data-card-id]');
+    // The drawer needs a viewer snapshot; this fixture publishes scripted
+    // legality only and does not claim to execute real game rules.
+    await page.goto('/stress?hand=30&tokens=0&mirror=1&actions=1');
+    const trigger = page.getByRole('button', {name: /ver toda la mano/});
+    await expect(trigger).toBeVisible();
+    await trigger.tap();
+    const drawer = page.getByRole('dialog', {name: /Mano \(/});
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole('button', {name:'Cerrar'})).toBeFocused();
+    // Native modal isolation prevents a click from reaching the covered board.
+    expect(await page.evaluate(() => document.querySelector('dialog.hand-drawer')?.matches(':modal'))).toBe(true);
+    const cards = drawer.locator('[data-card-id]');
     await expect(cards).toHaveCount(30);
-    const geometry = await strip.evaluate(element => ({
+    const geometry = await drawer.locator('.grid').evaluate(element => ({
       overflow: document.documentElement.scrollWidth - innerWidth,
+      documentHeight: document.documentElement.scrollHeight,
+      viewportHeight: innerHeight,
       scrollWidth: element.scrollWidth,
       clientWidth: element.clientWidth,
+      scrollHeight: element.scrollHeight,
+      clientHeight: element.clientHeight,
       widths: [...element.querySelectorAll<HTMLElement>('[data-card-id]')].map(card => card.getBoundingClientRect().width),
     }));
     expect(geometry.overflow).toBeLessThanOrEqual(1);
-    expect(geometry.scrollWidth).toBeGreaterThan(geometry.clientWidth);
-    expect(Math.min(...geometry.widths)).toBeGreaterThanOrEqual(70);
+    expect(geometry.documentHeight).toBeLessThan(geometry.viewportHeight * 2.2);
+    expect(geometry.scrollWidth).toBeLessThanOrEqual(geometry.clientWidth + 1);
+    expect(geometry.scrollHeight).toBeGreaterThan(geometry.clientHeight);
+    expect(Math.min(...geometry.widths)).toBeGreaterThan(147);
+    await page.keyboard.press('Escape');
+    await expect(drawer).not.toBeVisible();
+    await expect(trigger).toBeFocused();
+    await trigger.tap();
+    await expect(drawer).toBeVisible();
     const last = cards.last();
     await last.scrollIntoViewIfNeeded();
     await expect(last).toBeInViewport();
@@ -59,7 +76,8 @@ test.describe('teléfono con puntero táctil', () => {
     });
     expect(hit).toBe(true);
     await last.tap();
-    await expect(last).toBeFocused();
+    await expect(drawer).not.toBeVisible();
+    await expect(page.getByRole('dialog', {name:'Carta ampliada'})).toBeVisible();
   });
 
   test('el campo de batalla conserva cartas legibles sin desbordamiento horizontal', async ({ page }) => {

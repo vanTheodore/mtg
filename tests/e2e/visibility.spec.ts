@@ -41,7 +41,7 @@ for (const width of widths) {
     }
 
     // Token-heavy board: collapsed group exposes an expansion control and all members after expansion.
-    const toggle = page.getByRole('button', { name: /Soldier Token × 20/ });
+    const toggle = page.getByRole('button', { name: /Expandir grupo Soldier Token ×\s*20/ });
     await expect(toggle).toBeVisible();
     await toggle.click();
     await expect(page.locator('.battlefield [data-card-id]')).toHaveCount(30); // 6 lands + 4 bears + 20 tokens

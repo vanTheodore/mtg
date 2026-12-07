@@ -1,4 +1,4 @@
-import { type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { checkpoint } from './e2e-checkpoint';
 
 /**
@@ -262,6 +262,14 @@ export function createBoardDriver(page: Page): BoardDriver {
     for (let attempt = 0; attempt < 5; attempt += 1) {
       if (await settleSeat() === 'game-over') throw new Error('La partida llegó a GameOver antes de seleccionar una carta.');
       try {
+        // Matching permanents can be staggered with only a narrow strip of
+        // earlier cards exposed. Use the real expand control before clicking
+        // an individual ID, rather than clicking through another permanent.
+        const group = card.locator('xpath=ancestor::*[@data-phase-group-mode][1]');
+        if (await group.count() && await group.getAttribute('data-phase-group-mode') === 'staggered') {
+          await group.getByRole('button', { name: /Expandir grupo/ }).click({ timeout: 2_500 });
+          await expect(group).toHaveAttribute('data-phase-group-mode', 'expanded');
+        }
         await card.click({ timeout: 2_500 });
         return;
       } catch {

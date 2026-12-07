@@ -1439,9 +1439,6 @@
       bottom: auto;
       max-height: calc(100dvh - 60px);
     }
-    .phase-tabletop {
-      grid-template-rows: auto minmax(0, 1fr) 1px minmax(0, 1fr) 64px;
-    }
     .rival-hand { display: none; }
   }
 </style>
