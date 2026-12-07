@@ -4,7 +4,7 @@
    * turns its representative into an action for the other members. */
   import BoardCard from './BoardCard.svelte';
   import { session } from '#lib/game/session.svelte.ts';
-  import { attackTargets, blockTargets, objectTarget, targetAction } from '#lib/game/interaction.ts';
+  import { attackTargets, blockTargets, manaActions, objectTarget, targetAction, undoManaAction } from '#lib/game/interaction.ts';
   import { boardChoiceVerb } from '#lib/game/board-choice.ts';
   import { blockCapacity } from '#lib/game/combat.ts';
   import type { CardMeta, GameObject } from '#lib/engine/types.ts';
@@ -52,6 +52,12 @@
       const eligible = ids.filter(id => cost.choices.includes(id));
       if (eligible.length) return {mode:'tap' as const, eligible};
     }
+    if (waiting?.type === 'OptionalEffectChoice') {
+      const sources = ids.filter(id => manaActions(snapshot, id).length > 0 || Boolean(undoManaAction(snapshot, id)));
+      if (sources.length) return {mode:'mana' as const, eligible:sources};
+    }
+    const undoable = ids.filter(id => Boolean(undoManaAction(snapshot, id)));
+    if (undoable.length) return {mode:'undo' as const, eligible:undoable};
     return null;
   });
   const selectedIds = $derived(context?.mode === 'board' ? choice?.selected ?? []

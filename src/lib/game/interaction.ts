@@ -80,11 +80,26 @@ export function actionsForViewer(actions: GameAction[], s: EngineSnapshot | null
   if (actor === null || actor === viewer) return actions;
   return actions.filter((a) => !scoped.includes(a.type));
 }
+/** Phase computes this list using the live reducer and viewer-filtered state.
+ * Never infer undoability from tapped status or mana pool locally. */
+export function undoManaAction(s: EngineSnapshot | null, id: ObjectId): GameAction | undefined {
+  const ids = s?.derived.undoable_mana_taps;
+  if (!s || !Array.isArray(ids) || !ids.includes(id) || !s.state.battlefield.includes(id)) return undefined;
+  return { type: 'UntapLandForMana', data: { object_id: id } };
+}
 export const isManaPrompt = (s: EngineSnapshot | null) => ['ManaPayment', 'ManaAbilityManaPayment', 'ManaSourceSelection', 'UnlessPayment'].includes(s?.state.waiting_for.type ?? '');
 export const isManaAction = (a: GameAction) => ['TapLandForMana', 'ActivateManaSource', 'ActivateAbility'].includes(a.type);
-/** A generic activation is only classified as mana inside a payment prompt. */
-export const isManaActionInWindow = (s: EngineSnapshot | null, a: GameAction) =>
-  isManaAction(a) && (a.type !== 'ActivateAbility' || isManaPrompt(s));
+/** A generic activation is mana in a payment window, or when the engine's
+ * grouped map offers it during an optional effect. At that prompt Phase's
+ * grouped extension is gated by optional_effect_pays_mana; the flat AI list
+ * is intentionally unchanged. Never infer eligibility from card text. */
+export const isManaActionInWindow = (s: EngineSnapshot | null, a: GameAction) => {
+  if (!isManaAction(a)) return false;
+  if (a.type !== 'ActivateAbility' || isManaPrompt(s)) return true;
+  if (s?.state.waiting_for.type !== 'OptionalEffectChoice') return false;
+  const id = actionObjectId(a);
+  return id !== undefined && (s.legal.by_object[String(id)] ?? []).some(offer => JSON.stringify(offer) === JSON.stringify(a));
+};
 export function actionObjectId(a: GameAction): ObjectId | undefined {
   const d = a.data ?? {};
   const selection = d.selection as { source?: { object_id?: ObjectId } } | undefined;
@@ -150,7 +165,7 @@ export function canSelectObject(s: EngineSnapshot | null, id: ObjectId): boolean
   // Face-down battlefield permanents still exist publicly and Phase can offer
   // them as targets, attackers or blockers without revealing their identities.
   if (!object || (isHiddenObject(object) && object.zone !== 'Battlefield')) return false;
-  return !!targetAction(s, objectTarget(id)) || manaActions(s, id).length > 0 || attackTargets(s, id).length > 0 || blockTargets(s, id).length > 0;
+  return !!targetAction(s, objectTarget(id)) || manaActions(s, id).length > 0 || !!undoManaAction(s, id) || attackTargets(s, id).length > 0 || blockTargets(s, id).length > 0;
 }
 export function isHiddenObject(o?: GameObject) { return !!o && isHidden(o); }
 
@@ -5273,6 +5288,7 @@ export function objectSelectLabel(s: EngineSnapshot | null, id: ObjectId): strin
   if (!s) return undefined;
   if (targetAction(s, objectTarget(id))) return 'Elegir como objetivo';
   if (manaActions(s, id).length) return 'Producir maná';
+  if (undoManaAction(s, id)) return 'Deshacer giro para maná';
   if (attackTargets(s, id).length) return 'Seleccionar atacante';
   if (blockTargets(s, id).length) return 'Seleccionar bloqueadora';
   if (s.state.waiting_for.type === 'DeclareBlockers' && s.state.combat?.attackers.some((a) => a.object_id === id)) return 'Elegir atacante para bloquear';

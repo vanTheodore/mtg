@@ -8,7 +8,7 @@ import {
   attackDeclaration, attackTargets, blockDeclaration, blockTargets, canSelectObject, cancelCastAction, chooseXAction,
   decideOptionalEffect, decideTribute, defaultOrder, defaultX, digPrompt as readDigPrompt, digReady as isDigReady,
   discardSelection,
-  discardPrompt as readDiscardPrompt, manaActions,
+  discardPrompt as readDiscardPrompt, manaActions, undoManaAction,
   modeChoicePrompt as readModeChoice, modeConfirmable, modeSelectAction, modeSingleChoice,
   modeToggle, moveInOrder, nextBlockAssignment, objectTarget, orderTriggersAction, parseX,
   optionalEffectPrompt as readOptionalEffect, playerTarget, rememberOptionalEffect,
@@ -1201,6 +1201,10 @@ class GameSession {
     // mana option is not an unambiguous click when another option exists.
     const offers = s.legal.by_object[String(id)] ?? [];
     if (mana.length === 1 && (w.type !== 'Priority' || offers.length <= 1)) { void this.dispatch(mana[0]); return; }
+    // Like Phase, a live object activation wins over undo. Only its derived,
+    // viewer-filtered list authorizes an undo when no activation is offered.
+    const undo = undoManaAction(s, id);
+    if (undo && mana.length === 0 && !offers.some(action => action.type !== 'UntapLandForMana')) { void this.dispatch(undo); return; }
     // A second activation on the same card commits the single obvious action
     // (play the land, cast the only option). Ambiguity keeps it a selection.
     if (this.selected === id) {

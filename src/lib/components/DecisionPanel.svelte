@@ -520,6 +520,11 @@
       <PayAmountPrompt />
     {:else if optional && optional.player === s.viewer}
       <OptionalEffectPrompt />
+      {#if selected && selectedMana.length > 1}
+        <div class="actions" aria-label={`Opciones de maná de ${selected.name}`}>
+          {#each selectedMana as action, i (i)}<button type="button" disabled={session.busy} onclick={() => play(action)}>{manaLabel(action)}</button>{/each}
+        </div>
+      {/if}
     {:else if dig && dig.player === s.viewer}
       <DigPrompt />
     {:else if search && search.player === s.viewer}

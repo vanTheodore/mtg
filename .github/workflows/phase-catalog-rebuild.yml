@@ -1,0 +1,30 @@
+name: Phase catalog rebuild
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  catalog:
+    name: Regenerate and validate Phase catalogs
+    if: github.repository == 'vanTheodore/mtg' && github.ref == 'refs/heads/arena/287b719b-mtg'
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2025-03-02
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: '. -> target'
+          shared-key: mesa-catalog-ed241e9
+      - name: Parse from source and run genuine certification games
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/phase-mirror/rebuild-catalog-ci.sh

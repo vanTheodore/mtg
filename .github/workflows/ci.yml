@@ -181,6 +181,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           MIRROR_EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          MESA_HEAD_REPO_FULL_NAME: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
         run: node scripts/phase-mirror/transfer-production-ci.mjs
 
   wasm-e2e:

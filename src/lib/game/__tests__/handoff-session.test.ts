@@ -129,6 +129,35 @@ describe('§6 · relevo automático y progreso de la partida', () => {
     } finally { session.dispatch = dispatch; }
   });
 
+  test('deshacer maná sólo usa la lista autoritativa del asiento y cede ante una activación', () => {
+    begin(3);
+    session.busy = false;
+    session.snapshot.state.waiting_for = { type: 'OptionalEffectChoice', data: { player: 0 } };
+    session.snapshot.state.battlefield = [40, 41];
+    session.snapshot.state.objects = {
+      '40': { id: 40, zone: 'Battlefield', name: 'Land', tapped: true },
+      '41': { id: 41, zone: 'Battlefield', name: 'Land', tapped: true }
+    };
+    session.snapshot.derived.undoable_mana_taps = [40];
+    const dispatch = session.dispatch;
+    const sent: unknown[] = [];
+    session.dispatch = (action: unknown) => { sent.push(action); return Promise.resolve(); };
+    try {
+      session.selectObject(41);
+      expect(sent).toEqual([]);
+      session.selectObject(40);
+      expect(sent).toEqual([{ type: 'UntapLandForMana', data: { object_id: 40 } }]);
+      sent.length = 0;
+      session.snapshot.derived.undoable_mana_taps = [];
+      session.selectObject(40);
+      expect(sent).toEqual([]);
+      session.snapshot.derived.undoable_mana_taps = [40];
+      session.snapshot.legal.by_object['40'] = [{ type: 'TapLandForMana', data: { object_id: 40 } }];
+      session.selectObject(40);
+      expect(sent).toEqual([{ type: 'TapLandForMana', data: { object_id: 40 } }]);
+    } finally { session.dispatch = dispatch; }
+  });
+
   test('el primer cambio de asiento automático pide el dispositivo', () => {
     begin(3);
     session.automaticHandoffViewer = 1;

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { attackTargets, blockedAttackerIds, blockTargets, canSelectObject, combatRole, isHiddenObject, manaActions, manualCast, nextBlockAssignment, permanentStates, sameTarget, targetAction } from '../interaction';
+import { attackTargets, blockedAttackerIds, blockTargets, canSelectObject, combatRole, isHiddenObject, manaActions, manualCast, nextBlockAssignment, permanentStates, sameTarget, targetAction, undoManaAction, objectSelectLabel } from '../interaction';
 import type { EngineSnapshot } from '../../engine/types';
 
 const object = { id: 10, card_id: 10, owner: 0, controller: 0, zone: 'Battlefield', name: 'Savannah Lions' };
@@ -12,6 +12,26 @@ const snapshot = {
   },
   derived: {}, legal: { actions: [{ type: 'DeclareAttackers', data: { attacks: [[10, { type: 'Player', data: 1 }]] } }], spell_costs: {}, by_object: {} }
 } as unknown as EngineSnapshot;
+
+test('undo de maná sigue únicamente la proyección filtrada, incluso en un efecto opcional', () => {
+  const state = { ...snapshot, state: { ...snapshot.state, waiting_for: { type: 'OptionalEffectChoice', data: { player: 0 } } }, derived: { undoable_mana_taps: [10, 99] }, legal: { actions: [], spell_costs: {}, by_object: {} } } as unknown as EngineSnapshot;
+  expect(undoManaAction(state, 10)).toEqual({ type: 'UntapLandForMana', data: { object_id: 10 } });
+  expect(canSelectObject(state, 10)).toBe(true);
+  expect(objectSelectLabel(state, 10)).toBe('Deshacer giro para maná');
+  expect(undoManaAction(state, 99)).toBeUndefined(); // no está en el campo
+  expect(undoManaAction({ ...state, derived: {} }, 10)).toBeUndefined();
+  expect(undoManaAction({ ...state, derived: { undoable_mana_taps: '10' } }, 10)).toBeUndefined();
+});
+
+test('efecto opcional ofrece sólo maná publicado en el mapa agrupado', () => {
+  const activation = { type: 'ActivateAbility', data: { source_id: 10, ability_index: 0 } };
+  const optional = { ...snapshot, state: { ...snapshot.state, waiting_for: { type: 'OptionalEffectChoice', data: { player: 0 } } }, legal: { actions: [], spell_costs: {}, by_object: { '10': [activation] } } } as unknown as EngineSnapshot;
+  expect(manaActions(optional, 10)).toEqual([activation]);
+  expect(canSelectObject(optional, 10)).toBe(true);
+  const noMana = { ...optional, legal: { ...optional.legal, by_object: {} } };
+  expect(manaActions(noMana, 10)).toEqual([]);
+  expect(canSelectObject(noMana, 10)).toBe(false);
+});
 
 test('attack destinations come from the engine prompt', () => {
   expect(attackTargets(snapshot, 10)).toEqual([{ type: 'Player', data: 1 }]);
