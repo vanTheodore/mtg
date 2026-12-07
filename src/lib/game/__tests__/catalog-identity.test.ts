@@ -36,7 +36,8 @@ describe('the shipped index is disjoint', () => {
         seen.add(name);
       }
     }
-    expect(seen.size).toBe(444);
+    // The pinned Phase fixture now exports 98 faces, alongside 354 unique 10E faces.
+    expect(seen.size).toBe(452);
   });
 
   test('the real-set pack records the 9 names the fixture already owned', () => {

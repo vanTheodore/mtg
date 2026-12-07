@@ -18,7 +18,9 @@ const files=JSON.parse(indexBytes).packs.map(p=>`coverage/${p.id}.${p.sha256.sli
 const expected=['engine-coverage.json','coverage/',...files].sort();
 const names=execFileSync('tar',['-tzf',`${dir}/coverage.tar.gz`],{encoding:'utf8'}).trim().split('\n').sort();
 if(JSON.stringify(names)!==JSON.stringify(expected)) throw Error('Unexpected archive members');
-execFileSync('tar',['-xzf',`${dir}/coverage.tar.gz`,'-C',dir]);
+const verbose=execFileSync('tar',['-tvzf',`${dir}/coverage.tar.gz`],{encoding:'utf8'}).trim().split('\n');
+if(verbose.some(line=>!['-','d'].includes(line[0]))) throw Error('Unsafe archive entry');
+execFileSync('tar',['-xzf',`${dir}/coverage.tar.gz`,'-C',dir,'--no-same-owner','--no-same-permissions']);
 const record=JSON.parse(readFileSync(`${dir}/engine-coverage.json`));
 if(record.engine_source!==`phase ${phase}`) throw Error('Wrong coverage engine');
 for(const pack of JSON.parse(indexBytes).packs){const report=JSON.parse(readFileSync(`${dir}/coverage/${pack.id}.${pack.sha256.slice(0,8)}.json`));if(report.pack_sha256!==pack.sha256||report.engine_source!==`phase ${phase}`||report.faces!==pack.faces) throw Error('Wrong pack coverage');}

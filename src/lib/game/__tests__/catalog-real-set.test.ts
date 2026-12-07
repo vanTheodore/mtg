@@ -69,7 +69,7 @@ describe('the shipped catalog carries a second real set', () => {
     // Searching is index-only: the test never fetches a pack to assert this.
     // 9 names exist in both packs (the core pack has demo staples from 10E), so
     // the union is smaller than the sum and the index must not double-count them.
-    expect(names.length).toBe(444);
+    expect(names.length).toBe(452); // 98 fixture + 354 unique 10E faces
     expect(new Set(names).size).toBe(names.length);
   });
 

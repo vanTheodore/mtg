@@ -97,7 +97,7 @@ describe('pasted 10E deck → engine boundary', () => {
     // 13 distinct names: 12 admitted + the one limitation. Copies are 40.
     expect(assessment.admitted.length).toBe(12);
     expect(assessment.limited.map((card) => card.name)).toEqual(['Arcane Teachings']);
-    expect(assessment.limited[0]!.gaps).toEqual(['SilentDrop:1_of_2']);
+    expect(assessment.limited[0]!.gaps).toEqual(['SilentDrop:1_of_2: Enchant creature']);
     expect(assessment.missing).toEqual([]);
   });
 
