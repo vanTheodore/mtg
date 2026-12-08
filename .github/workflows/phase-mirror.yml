@@ -71,6 +71,20 @@ jobs:
               echo "Original artifact unavailable; build exact source instead."
               echo "restored=false" >> "$GITHUB_OUTPUT"
             fi
+          elif [ "${{ steps.pin.outputs.sha }}" = "7799bb6fca248b98a1ae7812edbf4e9d77c203aa" ]; then
+            # Reuse the successful original job, not the Mesa bridge artifact.
+            run=48007995496
+            test "$(gh run view "$run" --repo "$GITHUB_REPOSITORY" --json headSha --jq .headSha)" = "1ea954fdfbadb4370b09a311818cdbfd800f1cf5"
+            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '[.jobs[] | select(.name == "Original 7799 WASM and client" and .conclusion == "success")] | length')" = 1
+            if gh run download "$run" --repo "$GITHUB_REPOSITORY" --name phase-7799-original-wasm --dir phase/client/src/wasm; then
+              test "$(node -p "require('./phase/client/src/wasm/mirror-provenance.json').phaseCommit")" = "${{ steps.pin.outputs.sha }}"
+              test "$(node -p "require('./phase/client/src/wasm/mirror-provenance.json').referenceRun")" = "$run"
+              echo "restored=true" >> "$GITHUB_OUTPUT"
+              echo "reference_run=$run" >> "$GITHUB_OUTPUT"
+            else
+              echo "Original artifact unavailable; build exact source instead."
+              echo "restored=false" >> "$GITHUB_OUTPUT"
+            fi
           else
             echo "restored=false" >> "$GITHUB_OUTPUT"
           fi

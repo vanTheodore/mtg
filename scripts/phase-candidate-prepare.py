@@ -33,8 +33,18 @@ def main():
         raise SystemExit('Candidate checkout must be exact and pristine')
     pin_file = mesa / 'docs/PHASE-UPSTREAM-PIN.json'
     pin = json.loads(pin_file.read_text())
-    if pin['commit'] != BASE or git(mesa, 'status', '--porcelain'):
-        raise SystemExit('Disposable Mesa must be clean and based on the expected productive pin')
+    if git(mesa, 'status', '--porcelain'):
+        raise SystemExit('Disposable Mesa must be clean')
+    if pin['commit'] == CANDIDATE:
+        # The probe can still be dispatched after adoption: never rewrite the
+        # imported tree or its audited manifest in this case.
+        for upstream, local in TREES:
+            if subprocess.run(['diff', '-qr', str(phase / upstream), str(mesa / local)], stdout=subprocess.DEVNULL).returncode:
+                raise SystemExit(f'Adopted tree differs: {upstream} vs {local}')
+        print(f'Candidate already adopted and trees match: {CANDIDATE}')
+        return
+    if pin['commit'] != BASE:
+        raise SystemExit('Disposable Mesa must use the expected base or candidate pin')
     for upstream, local in TREES:
         source, target = phase / upstream, mesa / local
         if not source.is_dir() or not target.is_dir():

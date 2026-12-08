@@ -2,15 +2,9 @@ name: Recover verified 7799 browser scenarios
 
 # Reuse scenarios already recorded by Playwright, avoiding a second native Rust
 # build when iterating on the Svelte bridge. This is not production provenance.
+# Historical pre-adoption probe. Its inputs were deliberately tied to the old
+# pin; after adoption use the normal CI engine and regenerate fixtures there.
 on:
-  push:
-    branches: [arena/287b719b-mtg]
-    paths:
-      - .github/workflows/phase-7799-fixture-reuse.yml
-      - 'src/**'
-      - 'tests/e2e/phase-7799-*.spec.ts'
-      - bun.lock
-      - package.json
   workflow_dispatch:
 permissions:
   contents: read

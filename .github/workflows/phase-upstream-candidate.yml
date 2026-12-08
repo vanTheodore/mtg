@@ -2,12 +2,9 @@ name: Phase 7799 upstream candidate (unmodified)
 
 # An experiment, NOT an adopted production pin or a parity gate. The Mesa
 # compatibility probe runs only in an ephemeral checkout.
+# The candidate has been exercised and is now the pinned engine. Do not
+# rebuild a second copy on every PR update; normal Mesa CI validates the pin.
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/phase-upstream-candidate.yml'
-      - 'scripts/phase-candidate-prepare.py'
-      - 'docs/PHASE-UPSTREAM-PIN.json'
   workflow_dispatch:
 
 permissions:
