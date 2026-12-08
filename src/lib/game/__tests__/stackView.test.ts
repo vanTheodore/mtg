@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { EngineSnapshot } from '#lib/engine/types.ts';
-import { stackRowLabel, stackRowVisibleText, stackRows, visibleStackRows } from '../stackView.ts';
+import { groupStackRows, stackRowLabel, stackRowVisibleText, stackRows, visibleStackRows } from '../stackView.ts';
 
 function fixture(count = 1): EngineSnapshot {
   const stack = Array.from({ length: count }, (_, index) => ({
@@ -56,6 +56,37 @@ describe('Phase stack display projection', () => {
     const rows = stackRows(snapshot);
     expect(rows.map(row => row.id)).toEqual([102,101,100]);
     expect(rows.map(stackRowVisibleText).every(text => !text.includes('×3'))).toBe(true);
+  });
+
+  test('folds only engine groups, preserves a sole legal target and splits distinct choices', () => {
+    const rows = stackRows(fixture(3));
+    const groups = [{ representative: 102, count: 3, member_ids: [100, 101, 102] }];
+    const folded = groupStackRows(rows, groups, (id) => id === 100);
+    expect(folded).toHaveLength(1);
+    expect(folded[0]).toMatchObject({ id: 102, memberIds: [102, 101, 100], groupCount: 3, choiceId: 100, isTop: true });
+    const split = groupStackRows(rows, groups, (id) => id !== 101);
+    expect(split.map((row) => [row.id, row.choiceId, row.groupCount])).toEqual([[102, 102, 1], [101, null, 1], [100, 100, 1]]);
+  });
+
+  test('does not lose cards on invalid groups, differing printing or disclosures', () => {
+    const rows = stackRows(fixture(3));
+    expect(groupStackRows(rows, [{ representative: 102, count: 2, member_ids: [100, 102] }], () => false).map(row => row.id)).toEqual([102, 101, 100]);
+    const groups = [{ representative: 102, count: 3, member_ids: [100, 101, 102] }];
+    rows[1]!.artIdentity = JSON.stringify(['different', null]);
+    expect(groupStackRows(rows, groups, () => false)).toHaveLength(3);
+    rows[1]!.artIdentity = rows[0]!.artIdentity;
+    rows[1]!.revealed = ['Only viewer-visible'];
+    expect(groupStackRows(rows, groups, () => false)).toHaveLength(3);
+  });
+
+  test('reads revealed names only from the viewer-filtered engine projection', () => {
+    const snapshot = fixture(2);
+    (snapshot.derived as Record<string, unknown>).stack_revealed_cards = { '101': ['Forest', 'Mountain'], '100': [] };
+    const rows = stackRows(snapshot);
+    expect(rows[0]!.revealed).toEqual(['Forest', 'Mountain']);
+    expect(rows[1]!.revealed).toEqual([]);
+    (snapshot.derived as Record<string, unknown>).stack_revealed_cards = {};
+    expect(stackRows(snapshot)[0]!.revealed).toEqual([]);
   });
 
   test('a long stack exposes every Phase id for compact, expandable UI without positional identities', () => {

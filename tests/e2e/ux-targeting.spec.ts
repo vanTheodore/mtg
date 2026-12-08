@@ -271,8 +271,9 @@ test('teclado: Tab y Enter eligen un objetivo real', async ({ page }) => {
 test('pila: una carta en la pila es un objetivo y Phase pregunta cuál', async ({ page }) => {
   test.setTimeout(180_000);
   const driver = await openScenario(page, 'target-counter-spell');
-  // El objetivo existe antes del anuncio: dos hechizos del rival en la pila.
-  await expect(page.locator('section[aria-label="Pila"] [data-stack-entry-id]')).toHaveCount(2);
+  // Son dos objetos, aunque Phase pueda agruparlos visualmente hasta que
+  // ambos sean opciones distintas de objetivo.
+  await expect(page.locator('section[aria-label="Pila"]')).toHaveAttribute('data-count', '2');
   await castAndReachTargets(page, driver, 'Counterspell');
 
   await expect(prompt(page)).toHaveAttribute('data-target-slot', '1/1');
@@ -285,8 +286,8 @@ test('pila: una carta en la pila es un objetivo y Phase pregunta cuál', async (
   await expect(choices).toHaveCount(2);
 
   const before = await appliedNumber(page);
-  checkpoint('targeting: contrarrestar desde la lista');
-  await answerWith(page, choices.first(), 'pila');
+  checkpoint('targeting: contrarrestar desde la pila');
+  await answerWith(page, page.locator('[data-stack-target-id]').first(), 'pila');
   await expectEngineTookTarget(page, before);
 });
 

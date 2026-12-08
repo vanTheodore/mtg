@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
 
-// The eleven entries come from Phase's scenario generator. Only the display
-// grouping below is synthetic: it tests that separate rows never each claim to
-// represent the entire group. It is not a test of Phase's grouping algorithm.
+// Eleven entries come from Phase's scenario generator. This grouping is
+// injected synthetically: it exercises the client's projection, not Phase's
+// own grouping rule. A single representative must retain all member IDs.
 for (const viewport of [{width:390,height:844},{width:1440,height:900}]) {
-  test(`la pila no multiplica un grupo mientras muestra sus miembros (${viewport.width})`, async ({page}) => {
+  test(`la pila agrupa sin perder identidades ni multiplicar el contador (${viewport.width})`, async ({page}) => {
     await page.setViewportSize(viewport);
     await page.addInitScript(()=>{localStorage.setItem('mesa:autoPass','off');localStorage.setItem('mesa:handoffMode','turn');});
     await page.route('**/api.scryfall.com/**', route=>route.abort());
@@ -23,11 +23,11 @@ for (const viewport of [{width:390,height:844},{width:1440,height:900}]) {
     expect(ids).toHaveLength(11);
     const stack=page.locator('section[aria-label="Pila"]');
     await expect(stack).toHaveAttribute('data-count','11');
-    await stack.getByRole('button',{name:'Ver los 11 objetos'}).click();
     const rows=stack.locator('ol li > button[data-stack-entry-id]');
-    await expect(rows).toHaveCount(11);
-    expect(await rows.evaluateAll(elements=>elements.map(el=>Number(el.getAttribute('data-stack-entry-id'))))).toEqual([...ids].reverse());
-    await expect(stack.locator('ol')).not.toContainText('×11');
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toHaveAttribute('data-stack-group-count', '11');
+    expect((await rows.first().getAttribute('data-stack-member-ids'))!.split(' ').map(Number)).toEqual([...ids].reverse());
+    await expect(stack.locator('ol')).toContainText('×11');
     const actionsBefore=await app.getAttribute('data-actions-applied');
     await rows.first().click();
     await expect(rows.first()).toHaveAttribute('aria-pressed','true');

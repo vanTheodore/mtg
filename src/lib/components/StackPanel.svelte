@@ -11,7 +11,7 @@
   import { parseTarget } from '#lib/game/interaction.ts';
   import { targetActionFor } from '#lib/game/targeting.ts';
   import { seatStatus } from '#lib/ui/phases.ts';
-  import { stackRows, visibleStackRows } from '#lib/game/stackView.ts';
+  import { groupStackRows, stackRows, visibleStackRows } from '#lib/game/stackView.ts';
   import { isHidden } from '#lib/game/cards.ts';
   import type { GameObject, ObjectId } from '#lib/engine/types.ts';
 
@@ -21,7 +21,8 @@
   const count = $derived(rows.length);
   let expanded = $state(false);
 
-  const visibleRows = $derived(visibleStackRows(rows, expanded));
+  const displayRows = $derived(groupStackRows(rows, snapshot?.derived.stack_display_groups, (id) => !!targetFor(id)));
+  const visibleRows = $derived(visibleStackRows(displayRows, expanded));
   const selectedRow = $derived(rows.find((row) => row.id === session.selectedStackEntryId) ?? null);
   const status = $derived(snapshot ? seatStatus(snapshot.state.waiting_for, snapshot.viewer) : null);
   const waitingForDecision = $derived(!!snapshot && snapshot.state.waiting_for.type !== 'Priority');
@@ -92,7 +93,7 @@
 
     <ol class="stack-list" aria-label="Objetos pendientes, de resolución más próxima a más lejana">
       {#each visibleRows as row, index (row.id)}
-        {@const stackTarget = targetFor(row.id)}
+        {@const stackTarget = row.choiceId === null ? null : targetFor(row.choiceId)}
         <li class:top={row.isTop} class:selected={session.selectedStackEntryId === row.id} class:targetable={!!stackTarget}>
           <button
             class="stack-object"
@@ -100,39 +101,41 @@
             type="button"
             aria-pressed={!stackTarget && session.selectedStackEntryId === row.id}
             data-stack-entry-id={row.id}
-            data-stack-target-id={stackTarget ? row.id : undefined}
-            onclick={() => (stackTarget ? chooseTarget(row.id) : select(row.id))}
+            data-stack-target-id={stackTarget ? row.choiceId : undefined}
+            data-stack-group-count={row.groupCount}
+            data-stack-member-ids={row.memberIds.join(' ')}
+            onclick={() => (stackTarget && row.choiceId !== null ? chooseTarget(row.choiceId) : select(row.id))}
           >
             <span class="sr-only">{stackTarget ? 'Elegir como objetivo: ' : row.isTop ? 'Se resolverá primero: ' : `Posición ${index + 1}: `}</span>
             <span class="rank" aria-hidden="true">{row.isTop ? '1º' : `#${index + 1}`}</span>
             <span class="object-copy">
-              <strong>{row.name}</strong>
+              <strong>{row.name}{#if row.groupCount > 1} <span class="group-count">×{row.groupCount}</span>{/if}</strong>
               <span class="object-meta">{row.kind} · Jugador {row.controller + 1}</span>
             </span>
             <span class="inspect-mark" aria-hidden="true">{stackTarget ? '◎' : session.selectedStackEntryId === row.id ? '−' : 'i'}</span>
           </button>
-          {#if stackTarget}
+          {#if stackTarget || row.type !== 'Spell'}
             <button
               class="details-toggle"
               type="button"
               data-stack-details={row.id}
               aria-label={`Ver detalles de ${row.name}`}
-              aria-pressed={session.selectedStackEntryId === row.id}
+              aria-expanded={session.selectedStackEntryId === row.id}
               onclick={() => select(row.id)}
-            >⋯</button>
+            >{row.type !== 'Spell' ? 'ϟ' : '⋯'}</button>
           {/if}
         </li>
       {/each}
     </ol>
 
-    {#if rows.length > 3}
+    {#if displayRows.length > 3}
       <button class="expand" type="button" aria-expanded={expanded} onclick={() => expanded = !expanded}>
-        {expanded ? 'Mostrar pila compacta' : `Ver los ${rows.length} objetos`}
+        {expanded ? 'Mostrar pila compacta' : `Ver los ${displayRows.length} objetos`}
       </button>
     {/if}
 
     {#if selectedRow}
-      <section class="inspection" aria-label={`Detalles de ${selectedRow.name}`} data-stack-entry-id={selectedRow.id}>
+      <section class="inspection" aria-label={`Detalles de ${selectedRow.name}`} data-stack-entry-id={selectedRow.id} data-stack-callout>
         <div class="inspection-title">
           <strong>{selectedRow.name}</strong>
           {#if selectedRow.isPending}<span class="pending">En anuncio</span>{/if}
@@ -140,6 +143,9 @@
         <p>Fuente: {selectedRow.source?.name ?? selectedRow.name} · {selectedRow.kind} · Controla Jugador {selectedRow.controller + 1}{selectedRow.paid ? ` · ${selectedRow.paid} dato(s) de pago` : ''}</p>
         {#if selectedRow.description}<p class="description">{selectedRow.description}</p>{/if}
         {#if selectedRow.modes.length}<p>Modalidad elegida: {selectedRow.modes.join(', ')}</p>{/if}
+        {#if selectedRow.revealed.length}
+          <p class="revealed" data-stack-revealed>Reveladas: {selectedRow.revealed.join(', ')}</p>
+        {/if}
         {#if selectedRow.targets.length}
           <div class="targets" aria-label="Objetivos publicados por Phase">
             <span class="target-label">Objetivos:</span>
@@ -181,6 +187,7 @@
   }
 
   .stack:not([data-empty='true']) {
+    position: relative;
     width: min(290px, calc(100vw - 16px));
     border-radius: 14px;
     padding: 0.5rem 0.6rem;
@@ -326,6 +333,26 @@
     font-size: 0.71rem;
     max-height: min(34vh, 220px);
     overflow: auto;
+  }
+  @media (min-width: 700px) {
+    .inspection {
+      position: absolute;
+      z-index: 4;
+      inset-block-start: 1.8rem;
+      inset-inline-end: calc(100% + 10px);
+      width: min(260px, calc(100vw - 320px));
+      margin: 0;
+      box-shadow: 0 10px 24px rgb(0 0 0 / 50%);
+      transform-origin: right center;
+      animation: callout-arrive 150ms ease-out;
+    }
+  }
+  @keyframes callout-arrive {
+    from { opacity: 0; transform: scale(.94); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .inspection { animation: none; }
   }
   .inspection p {
     margin: 0;
