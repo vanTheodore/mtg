@@ -21,6 +21,7 @@
     object,
     meta,
     selected = false,
+    choiceActive = false,
     compact = false,
     variant = 'full',
     playable = false,
@@ -40,6 +41,8 @@
     object: GameObject;
     meta?: CardMeta;
     selected?: boolean;
+    /** The source is in an explicit action chooser outside the fan. */
+    choiceActive?: boolean;
     compact?: boolean;
     /** `'tile'` renders Phase's compact 4:3 battlefield ArtCropCard; `'full'` renders 5:7 full card. */
     variant?: 'tile' | 'full';
@@ -63,6 +66,7 @@
   // engine offers, so cancellation, handoff and stale-source removal clear it
   // without a second UI store. This is not a combat/target selection ring.
   const abilityChoice = $derived.by(() => {
+    if (choiceActive) return true;
     const snapshot = session.snapshot;
     if (!snapshot || snapshot.state.waiting_for.type !== 'Priority' || session.selected !== object.id) return false;
     const actions = actionsForObject(snapshot.legal.by_object ?? {}, object.id);

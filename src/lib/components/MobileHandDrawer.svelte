@@ -25,6 +25,11 @@
   const forbidden = $derived(['TargetSelection', 'TriggerTargetSelection', 'ChooseXValue', 'PayAmountChoice'].includes(waiting ?? ''));
   const hasPriority = $derived(!!snapshot && waiting === 'Priority' &&
     snapshot.state.priority_player === snapshot.viewer && !session.needsHandoff && !snapshot.outcome);
+  // Unlike Phase's separate discard grid, Mesa's discard prompt selects from
+  // the hand. The mobile drawer must offer the exact same engine-published
+  // candidates; merely opening an inspector would strand the decision.
+  const discard = $derived(session.discardPrompt);
+  const canDiscard = $derived(!!snapshot && !!discard && discard.player === snapshot.viewer && !session.needsHandoff);
   const visible = $derived.by(() => {
     const pending = waiting === 'TargetSelection' ? snapshot?.state.waiting_for.data?.pending_cast?.object_id : undefined;
     const cards = objects.filter(o => o.id !== pending && (!playableOnly || (hasPriority && sheetActions(snapshot, o.id).choices.length > 0)));
@@ -48,6 +53,9 @@
   });
   // A chooser must never survive a changed offer or an object leaving the hand.
   $effect(() => { if (chosen !== null && (!hasPriority || !chosenObject || choices.length === 0)) chosen = null; });
+  // A priority-only filter must not hide candidates when a mandatory decision
+  // takes over the hand while the drawer is open.
+  $effect(() => { if (!hasPriority && playableOnly) playableOnly = false; });
 
   function cancelHold() { if (hold) clearTimeout(hold.timer); hold = null; }
   function beginHold(e: PointerEvent, id: number) {
@@ -66,7 +74,12 @@
   function select(id: number) {
     const current = session.snapshot;
     const obj = objects.find(o => o.id === id);
-    if (!current || !obj) return;
+    if (!current || !obj || session.busy) return;
+    if (canDiscard && discard) {
+      // Never submit or toggle a card not offered to this viewer by Phase.
+      if (discard.cards.includes(id)) session.selectObject(id);
+      return;
+    }
     const actions = sheetActions(current, id).choices;
     if (!hasPriority || actions.length === 0) { close(); session.inspect = id; return; }
     if (actions.length === 1 && !cardConsumesSource(actions[0].action, current.state.objects)) {
@@ -116,6 +129,14 @@
       <label><input type="checkbox" bind:checked={playableOnly} /> Solo jugables</label>
     </div>
   </header>
+  {#if canDiscard && discard}
+    <section class="choices" aria-label="Seleccionar cartas para descartar" data-drawer-discard>
+      <strong aria-live="polite">Descartar {session.choosing.length}/{discard.count}</strong>
+      <button type="button" disabled={session.busy || !session.discardReady} onclick={() => { close(); session.confirmDiscard(); }}>
+        {discard.upTo && !session.choosing.length ? 'No descartar' : 'Confirmar descarte'}
+      </button>
+    </section>
+  {/if}
   {#if chosenObject}
     <section class="choices" aria-label={`Acciones de ${chosenObject.name}`}>
       <h3>{chosenObject.name}</h3>
@@ -128,7 +149,10 @@
       <div class="drawer-card" class:playable={hasPriority && sheetActions(snapshot, obj.id).choices.length > 0} style:--card-w="100%"
         role="presentation" onpointerdown={(e) => beginHold(e, obj.id)} onpointermove={moveHold}
         onpointerup={cancelHold} onpointercancel={cancelHold}>
-        <CardView object={obj} meta={metaFor(obj)} variant="full" playable={hasPriority && sheetActions(snapshot, obj.id).choices.length > 0}
+        <CardView object={obj} meta={metaFor(obj)} variant="full"
+          playable={hasPriority && sheetActions(snapshot, obj.id).choices.length > 0}
+          targetable={canDiscard && !!discard?.cards.includes(obj.id)}
+          selected={canDiscard && session.choosing.includes(obj.id)} choiceActive={chosen === obj.id}
           onselect={() => select(obj.id)} oninspect={() => { close(); session.inspect = obj.id; }} />
         {#if manualCast(obj.id)}
           <button type="button" class="manual-cast" disabled={session.busy} onclick={() => castManually(obj.id)}

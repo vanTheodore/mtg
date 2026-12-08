@@ -31,7 +31,7 @@ const UX_HAND_TITLES: [string, string][] = [
   ['legalidad explícita (fixture con acciones)', 'una carta con lanzamiento y activación no se ejecuta de un toque'],
   ['legalidad explícita (fixture con acciones)', 'las alternativas del mismo lanzamiento se identifican'],
   ['legalidad explícita (fixture con acciones)', 'una habilidad activada sigue visible y accionable'],
-  ['navegación por teclado de la mano en línea', 'Tab y Shift+Tab alcanzan la carta y sus controles, sin duplicar la mano']
+  ['navegación por teclado del drawer de mano', 'Tab y Shift+Tab alcanzan la carta y sus controles, sin duplicar la mano']
 ];
 
 const UX_DECISION_TITLES = [

@@ -34,3 +34,58 @@ for (const width of [390, 1440]) {
     await expect.poll(async () => Number(await page.locator('.app').getAttribute('data-actions-applied'))).toBeGreaterThan(before);
   });
 }
+
+// Reach cleanup by playing an actual deterministic game with Phase's offered
+// actions. Only setup is automated; the discard itself is performed on the
+// rendered mobile drawer and reaches the same live worker.
+test('descarte de limpieza real selecciona y confirma cartas en el drawer móvil', async ({page}, testInfo) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({width:390,height:844});
+  await page.addInitScript(() => {localStorage.setItem('mesa:autoPass','off'); localStorage.setItem('mesa:handoffMode','turn');});
+  await page.route('**/api.scryfall.com/**', route=>route.abort());
+  await page.goto('/?autostart');
+  await expect(page.locator('.app')).toHaveAttribute('data-waiting',/MulliganDecision|Priority/,{timeout:90_000});
+  const setup = await page.evaluate(async () => {
+    const path='/src/lib/game/session.svelte.ts';
+    const {session}=await import(/* @vite-ignore */ path);
+    const trace:unknown[]=[];
+    for (let i=0;i<100;i++) {
+      const s=session.snapshot;
+      if(!s) throw Error('Game not initialized');
+      if(s.state.waiting_for.type==='DiscardToHandSize') return {trace,player:s.viewer,cards:session.discardPrompt?.cards,count:session.discardPrompt?.count};
+      if(s.outcome) throw Error('Game ended before cleanup');
+      if(session.needsHandoff) session.confirmHandoff();
+      const actions=s.legal.actions;
+      const pick=actions.find((a:any)=>a.type==='MulliganDecision' && JSON.stringify(a.data?.choice).includes('Keep'))
+        ?? actions.find((a:any)=>a.type==='DeclareAttackers' && a.data?.attacks?.length===0)
+        ?? actions.find((a:any)=>a.type==='DeclareBlockers' && a.data?.assignments?.length===0)
+        ?? actions.find((a:any)=>a.type==='PassPriority');
+      if(!pick) throw Error(`No setup action: ${JSON.stringify({waiting:s.state.waiting_for,actions})}`);
+      const result=await session.dispatch(pick);
+      trace.push({viewer:s.viewer,waiting:s.state.waiting_for.type,action:pick.type,result:result.kind});
+      if(result.kind!=='accepted') throw Error(`Setup rejected: ${JSON.stringify(trace.at(-1))}`);
+    }
+    throw Error(`No cleanup reached: ${JSON.stringify(trace)}`);
+  });
+  await testInfo.attach('real-cleanup-setup.json',{body:JSON.stringify(setup,null,2),contentType:'application/json'});
+  expect(setup.count).toBeGreaterThan(0);
+  expect(setup.cards?.length).toBeGreaterThanOrEqual(setup.count!);
+  if(await page.locator('.handoff').isVisible()) await page.locator('.handoff button').click();
+  await page.getByRole('button',{name:/ver toda la mano/}).filter({visible:true}).click();
+  const drawer=page.getByRole('dialog',{name:/Mano \(/});
+  const confirm=drawer.locator('[data-drawer-discard]').getByRole('button',{name:'Confirmar descarte'});
+  await expect(confirm).toBeDisabled();
+  for(const id of setup.cards!.slice(0,setup.count)) {
+    const card=drawer.locator(`[data-card-id="${id}"]`);
+    await card.scrollIntoViewIfNeeded();
+    await card.click();
+    await expect(card).toHaveAttribute('aria-pressed','true');
+  }
+  await expect(confirm).toBeEnabled();
+  const before=Number(await page.locator('.app').getAttribute('data-actions-applied'));
+  await confirm.click();
+  await expect(drawer).not.toBeVisible();
+  await expect.poll(async()=>Number(await page.locator('.app').getAttribute('data-actions-applied'))).toBeGreaterThan(before);
+  await expect(page.locator('.app')).not.toHaveAttribute('data-waiting','DiscardToHandSize');
+  await expect(page.locator('.floating-alert.error')).toHaveCount(0);
+});

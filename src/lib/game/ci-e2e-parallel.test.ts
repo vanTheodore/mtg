@@ -35,7 +35,7 @@ const REQUIRED_SUITES = [
       'escenarios deterministas (Phase GameScenario, motor real) › 5 · cambio de asiento',
       'legalidad explícita (fixture con acciones) › una carta con lanzamiento y activación no se ejecuta de un toque',
       'legalidad explícita (fixture con acciones) › las alternativas del mismo lanzamiento se identifican',
-      'navegación por teclado de la mano en línea › Tab y Shift+Tab'
+      'navegación por teclado del drawer de mano › Tab y Shift+Tab'
     ]
   },
   {

@@ -88,6 +88,54 @@ test.describe('drawer de mano de Phase', () => {
     await expect(dialog.getByRole('region',{name:'Acciones de Insectile Aberration'})).toHaveCount(0);
     expect(await page.evaluate(() => (window as unknown as {handActions: unknown[]}).handActions)).toEqual([]);
   });
+  test('el descarte múltiple conserva candidatos, selección y confirmación en móvil', async ({page}) => {
+    // Presentation-only fixture; a separate real-engine test is needed to
+    // certify the reducer path. The eligibility and actor are explicit DTOs.
+    await setup(page);
+    const dialog = page.getByRole('dialog',{name:'Mano (6)'});
+    await dialog.getByLabel('Solo jugables').check();
+    await page.evaluate(async () => {
+      const path='/src/lib/game/session.svelte.ts';
+      const {session}=await import(/* @vite-ignore */ path);
+      if (!session.snapshot) throw Error('Missing scripted snapshot');
+      session.snapshot={...session.snapshot,state:{...session.snapshot.state,
+        waiting_for:{type:'DiscardChoice',data:{player:0,count:2,cards:[1000,1002],up_to:false}}}} as typeof session.snapshot;
+    });
+    await expect(dialog.getByLabel('Solo jugables')).not.toBeChecked();
+    const prompt=dialog.locator('[data-drawer-discard]');
+    const confirm=prompt.getByRole('button',{name:'Confirmar descarte'});
+    await expect(confirm).toBeDisabled();
+    const first=dialog.locator('[data-card-id="1000"]');
+    const other=dialog.locator('[data-card-id="1001"]');
+    const second=dialog.locator('[data-card-id="1002"]');
+    await other.click();
+    await expect(other).toHaveAttribute('aria-pressed','false');
+    await first.click();
+    await expect(first).toHaveAttribute('aria-pressed','true');
+    await expect(confirm).toBeDisabled();
+    await second.click();
+    await expect(second).toHaveAttribute('aria-pressed','true');
+    await expect(confirm).toBeEnabled();
+    await confirm.click();
+    await expect(dialog).not.toBeVisible();
+    await expect.poll(() => page.evaluate(() => (window as unknown as {handActions: unknown[]}).handActions)).toEqual([
+      {type:'SelectCards',data:{cards:[1000,1002]}}
+    ]);
+  });
+  test('el descarte de otro asiento no se selecciona ni se despacha', async ({page}) => {
+    await setup(page);
+    await page.evaluate(async () => {
+      const path='/src/lib/game/session.svelte.ts';
+      const {session}=await import(/* @vite-ignore */ path);
+      if (!session.snapshot) throw Error('Missing scripted snapshot');
+      session.snapshot={...session.snapshot,state:{...session.snapshot.state,
+        waiting_for:{type:'DiscardChoice',data:{player:1,count:1,cards:[1000],up_to:false}}}} as typeof session.snapshot;
+    });
+    const dialog=page.getByRole('dialog',{name:'Mano (6)'});
+    await expect(dialog.locator('[data-drawer-discard]')).toHaveCount(0);
+    await dialog.locator('[data-card-id="1000"]').click();
+    expect(await page.evaluate(() => (window as unknown as {handActions: unknown[]}).handActions)).toEqual([]);
+  });
   test('un cambio a objetivos cierra el drawer antes de actuar en la mesa', async ({page}) => {
     await setup(page);
     await page.evaluate(async () => {

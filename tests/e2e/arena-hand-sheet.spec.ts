@@ -42,18 +42,25 @@ for (const size of SIZES) {
   });
 }
 
-test('quince cartas conservan tamaño legible y se puede alcanzar la última', async ({ page }, testInfo) => {
-  await fixture(page, 15, { width: 390, height: 844 });
-  const cards = page.locator('.hand-zone .hand-card [data-card-id]');
+test('quince cartas son legibles y la última es alcanzable en el drawer móvil', async ({ page }, testInfo) => {
+  await scriptedActions(page, 15);
+  const fan = page.locator('.hand-zone .hand-card [data-card-id]');
+  await expect(fan).toHaveCount(15);
+  await page.getByRole('button', { name: /ver toda la mano/ }).click();
+  const drawer = page.getByRole('dialog', { name: 'Mano (15)' });
+  const cards = drawer.locator('[data-card-id]');
   await expect(cards).toHaveCount(15);
+  const ids = await cards.evaluateAll(elements => elements.map(e => e.getAttribute('data-card-id')));
+  expect(new Set(ids).size).toBe(15);
   const widths = await cards.evaluateAll(elements => elements.map(e => e.getBoundingClientRect().width));
   expect(Math.min(...widths)).toBeGreaterThanOrEqual(70);
+  await cards.last().scrollIntoViewIfNeeded();
   await cards.last().focus();
   await expect(cards.last()).toBeFocused();
-  await cards.last().scrollIntoViewIfNeeded();
   await expect(cards.last()).toBeInViewport();
-  await page.screenshot({ path: testInfo.outputPath('inline-hand-15-390.png') });
-  await testInfo.attach('inline-hand-15-390.json', { body: JSON.stringify({ widths }), contentType: 'application/json' });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: testInfo.outputPath('drawer-hand-15-390.png') });
+  await testInfo.attach('drawer-hand-15-390.json', { body: JSON.stringify({ widths, ids }), contentType: 'application/json' });
 });
 
 test('inspeccionar no despacha y Escape cierra el detalle', async ({ page }) => {
@@ -129,62 +136,87 @@ async function scriptedActions(page: Page, cards = 12, query = '') {
 test.describe('legalidad explícita (fixture con acciones)', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
+  async function drawer(page: Page, count = 6) {
+    await scriptedActions(page, count);
+    await page.getByRole('button', {name:/ver toda la mano/}).tap();
+    const panel = page.getByRole('dialog', {name:`Mano (${count})`});
+    await expect(panel).toBeVisible();
+    return panel;
+  }
+
   test('una carta con lanzamiento y activación no se ejecuta de un toque', async ({ page }) => {
-    await scriptedActions(page);
-    const card = page.locator('.hand-zone [data-card-id="1002"]');
-    await card.scrollIntoViewIfNeeded();
-    const before = await page.locator('.app').getAttribute('data-actions-applied');
+    const panel=await drawer(page);
+    const card=panel.locator('[data-card-id="1002"]');
+    const before=await page.locator('.app').getAttribute('data-actions-applied');
     await card.tap();
-    const tray = page.getByRole('group', { name: 'Acciones rápidas de Insectile Aberration' });
-    await expect(tray).toBeVisible();
-    await expect(page.locator('.hand-zone [data-ability-choice-ring]')).toHaveCount(1);
+    const choice=panel.getByRole('region',{name:'Acciones de Insectile Aberration'});
+    await expect(choice).toBeVisible();
     await expect(card.locator('[data-ability-choice-ring]')).toHaveCount(1);
-    const labels = (await tray.locator('button').allInnerTexts()).map((t) => t.trim());
-    expect(labels.filter((text) => /^Lanzar/.test(text))).toHaveLength(1);
-    const activations = labels.filter((text) => /^Activar/.test(text));
-    expect(activations).toEqual(['Activar · Ciclar · {2} y Descartar 1 carta', 'Activar · Girar un permanente']);
+    const labels=(await choice.locator('button').allInnerTexts()).map(t=>t.trim());
+    expect(labels.filter(text=>/^Lanzar/.test(text))).toHaveLength(1);
+    expect(labels.filter(text=>/^Activar/.test(text))).toEqual(['Activar · Ciclar · {2} y Descartar 1 carta','Activar · Girar un permanente']);
     expect(await page.locator('.app').getAttribute('data-actions-applied')).toBe(before);
-    // Tapping an ambiguous source a second time cancels, it does not guess.
-    await card.tap({ position: { x: 10, y: 60 } });
-    await expect(tray).toHaveCount(0);
+    await choice.getByRole('button',{name:'Cancelar'}).tap();
+    await expect(choice).toHaveCount(0);
     await expect(card.locator('[data-ability-choice-ring]')).toHaveCount(0);
     expect(await page.locator('.app').getAttribute('data-actions-applied')).toBe(before);
   });
 
   test('una habilidad activada sigue visible y accionable', async ({ page }) => {
-    await scriptedActions(page);
-    const card = page.locator('.hand-zone [data-card-id="1004"]');
-    await card.scrollIntoViewIfNeeded();
+    const panel=await drawer(page);
+    const card=panel.locator('[data-card-id="1004"]');
     await card.tap();
-    const activation = page.getByRole('group', { name: 'Acciones rápidas de Insectile Aberration' }).getByRole('button', { name: /Activar.*Ciclar/ });
+    const activation=panel.getByRole('region',{name:'Acciones de Insectile Aberration'}).getByRole('button',{name:/Activar.*Ciclar/});
     await expect(activation).toBeVisible();
     await expect(activation).toBeEnabled();
     await expect(card.locator('[data-ability-choice-ring]')).toHaveCount(1);
   });
 
   test('las alternativas del mismo lanzamiento se identifican', async ({ page }) => {
-    await scriptedActions(page);
-    const card = page.locator('.hand-zone [data-card-id="1003"]');
-    await card.scrollIntoViewIfNeeded();
+    const panel=await drawer(page);
+    const card=panel.locator('[data-card-id="1003"]');
     await card.tap();
-    const casts = (await page.getByRole('group', { name: 'Acciones rápidas de Lightning Bolt' }).locator('button[data-action-kind="cast"]').allInnerTexts()).map(t => t.trim());
+    const choice=panel.getByRole('region',{name:'Acciones de Lightning Bolt'});
+    const labels=(await choice.locator('button').allInnerTexts()).map(t=>t.trim()).filter(t=>/^Lanzar/.test(t));
     await expect(card.locator('[data-ability-choice-ring]')).toHaveCount(1);
-    expect(casts).toHaveLength(2);
-    expect(new Set(casts).size).toBe(2);
-    expect(casts.join(' | ')).toContain('Adventure');
-    expect(casts.join(' | ')).toContain('alternativa');
+    expect(labels).toHaveLength(2);
+    expect(new Set(labels).size).toBe(2);
+    expect(labels.join(' | ')).toContain('Adventure');
+    expect(labels.join(' | ')).toContain('alternativa');
   });
 
   test('la proyección no duplica ni pierde acciones publicadas', async ({ page }) => {
-    await scriptedActions(page, 6);
-    // Fixture slots publish respectively 1 land, 1 cast, cast + 2 abilities,
-    // 2 cast faces, 1 ability, and no action. Select each source separately.
-    for (const [id, expected] of [[1000, 1], [1001, 1], [1002, 3], [1003, 2], [1004, 1], [1005, 0]] as const) {
-      const card = page.locator(`.hand-zone [data-card-id="${id}"]`);
-      await card.scrollIntoViewIfNeeded();
-      await card.tap();
-      const tray = card.locator('xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " hand-card ")]').locator('.quick-cast-tray button');
-      await expect(tray, `acciones del objeto ${id}`).toHaveCount(expected);
+    // Unique non-consuming offers dispatch directly like Phase. Ambiguous or
+    // consuming offers require an explicit chooser; an empty offer inspects.
+    for (const [id, expected] of [[1000,1],[1001,1],[1002,3],[1003,2],[1004,1],[1005,0]] as const) {
+      const panel=await drawer(page);
+      await page.evaluate(async () => {
+        const path='/src/lib/game/session.svelte.ts';
+        const {session}=await import(/* @vite-ignore */path);
+        const client=session.client;
+        const original=client.action.bind(client);
+        (window as any).drawerRequests=[];
+        client.action=async (...args:any[])=>{
+          if(!['SetPriorityPassingMode','SetPhaseStops'].includes(args[1]?.type)) (window as any).drawerRequests.push(args[1]);
+          return original(...args);
+        };
+      });
+      await panel.locator(`[data-card-id="${id}"]`).tap();
+      const chooser=panel.locator('section.choices');
+      if(id===1000 || id===1001) {
+        await expect(panel).not.toBeVisible();
+        await expect.poll(()=>page.evaluate(()=>(window as any).drawerRequests.length)).toBe(1);
+        const requests=await page.evaluate(()=>(window as any).drawerRequests);
+        expect(requests[0].data.object_id).toBe(id);
+        expect(requests[0].type).toBe(id===1000?'PlayLand':'CastSpell');
+      } else if(expected) {
+        await expect(chooser.locator('button:not(:text-is("Cancelar"))'),`acciones del objeto ${id}`).toHaveCount(expected);
+        expect(await page.evaluate(()=>(window as any).drawerRequests)).toEqual([]);
+      } else {
+        await expect(panel).not.toBeVisible();
+        await expect(page.getByRole('dialog',{name:'Carta ampliada'})).toBeVisible();
+        expect(await page.evaluate(()=>(window as any).drawerRequests)).toEqual([]);
+      }
     }
   });
 });
@@ -270,6 +302,10 @@ async function startScenarioDeck(page: Page) {
   await page.route('**/api.scryfall.com/**', (route) => route.abort());
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Mesa', exact: true })).toBeVisible();
+  // This control belongs to the lobby; Phase's in-game HUD no longer exposes it.
+  const autoPass = page.getByRole('checkbox', { name: 'Pase recomendado por Phase (se desactiva con Control total)' });
+  await autoPass.uncheck();
+  await expect(autoPass).not.toBeChecked();
   await page.getByRole('button', { name: 'Mis mazos' }).click();
   await page.getByRole('button', { name: 'Importar lista' }).click();
   await page.getByLabel(/Pega una lista/).fill(SCENARIO_DECK);
@@ -293,9 +329,11 @@ async function startScenarioDeck(page: Page) {
   // in, and with it on a test races the engine — the CI run of 45592511329
   // measured exactly that, a control that appeared and was gone before the click
   // landed. Off, every window is answered on purpose by `waitForMain`.
-  const autoPass = page.getByRole('checkbox', { name: 'Pase recomendado por Phase (se desactiva con Control total)' });
-  await autoPass.uncheck();
-  await expect(autoPass).not.toBeChecked();
+  await expect.poll(() => page.evaluate(async () => {
+    const path='/src/lib/game/session.svelte.ts';
+    const {session}=await import(/* @vite-ignore */ path);
+    return session.fullControl;
+  })).toBe(true);
 }
 
 /**
@@ -394,13 +432,19 @@ async function openScenarioHand(page: Page, reachMain = true) {
   await expect.poll(() => page.locator('.hand-zone .hand-card [data-card-id]').count(), { timeout: 30_000 }).toBeGreaterThan(0);
 }
 
+async function openMobileHand(page: Page) {
+  await page.getByRole('button', {name:/ver toda la mano/}).filter({visible:true}).first().tap();
+  const drawer=page.getByRole('dialog',{name:/Mano \(/});
+  await expect(drawer).toBeVisible();
+  return drawer;
+}
+
 async function selectHandCard(page: Page, name: string) {
-  const cell = page.locator('.hand-zone .hand-card').filter({ hasText: name }).first();
-  await expect(cell, `la mano no ofreció ${name}`).toHaveCount(1, { timeout: 30_000 });
-  const card = cell.locator('[data-card-id]').first();
+  const drawer=await openMobileHand(page);
+  const card=drawer.locator('[data-card-id]').filter({hasText:name}).first();
+  await expect(card, `la mano no ofreció ${name}`).toBeVisible();
   await card.scrollIntoViewIfNeeded();
-  await card.tap();
-  return cell;
+  return card;
 }
 
 test.describe('contrato de despacho (motor real, mazo determinista)', () => {
@@ -412,69 +456,49 @@ test.describe('contrato de despacho (motor real, mazo determinista)', () => {
   test('jugar desde la mano ejecuta una acción legal del motor', async ({ page }) => {
     await startScenarioDeck(page);
     await openScenarioHand(page);
-    const applied = () => page.evaluate(() => Number(document.querySelector('.app')?.getAttribute('data-actions-applied') ?? -1));
-    const handSection = page.locator('section[aria-label^="Tu mano"]');
-    // A land is the one card whose play is legal in a main phase with no mana, so
-    // the contract is measured on it: press its own control, and the engine —
-    // not the test — says whether it happened.
-    const cell = await selectHandCard(page, 'Mountain');
-    await expect(cell, 'la mano no ofreció la Mountain del mazo').toHaveCount(1);
-    const playable = cell.locator('.quick-cast-tray button[data-action-kind="land"]');
-    await expect(playable).toHaveCount(1);
-
-    const before = { applied: await applied(), hand: await handSection.locator('[data-card-id]').count() };
-    await playable.scrollIntoViewIfNeeded();
-    await playable.tap();
-
-    await expect.poll(applied, { timeout: 30_000 }).toBe(before.applied + 1);
-    await expect.poll(() => handSection.locator('[data-card-id]').count(), { timeout: 30_000 }).toBe(before.hand - 1);
+    const applied=()=>page.evaluate(()=>Number(document.querySelector('.app')?.getAttribute('data-actions-applied') ?? -1));
+    const hand=page.locator('section[aria-label^="Tu mano"] .hand-card [data-card-id]');
+    const before={applied:await applied(), hand:await hand.count()};
+    const card=await selectHandCard(page,'Mountain');
+    await card.tap(); // Phase dispatches the unique offer immediately.
+    await expect.poll(applied,{timeout:30_000}).toBe(before.applied+1);
+    await expect.poll(()=>hand.count(),{timeout:30_000}).toBe(before.hand-1);
   });
 
   test('doble pulsación produce exactamente un despacho aceptado', async ({ page }) => {
     await installEngineWorkerTrace(page);
     await startScenarioDeck(page);
     await openScenarioHand(page);
-    const applied = () => page.evaluate(() => Number(document.querySelector('.app')?.getAttribute('data-actions-applied') ?? -1));
-    const handSection = page.locator('section[aria-label^="Tu mano"]');
-    const cell = await selectHandCard(page, 'Mountain');
-    const playable = cell.locator('.quick-cast-tray button[data-action-kind="land"]');
-    await expect(playable).toHaveCount(1);
-    const before = { applied: await applied(), hand: await handSection.locator('[data-card-id]').count() };
-    const traceStart = (await readEngineWorkerTrace(page)).length;
-    await playable.dblclick({ delay: 0 });
-    // Exactly one accepted dispatch: the engine's own counter moves by one, and
-    // exactly one card left the hand.
-    await expect.poll(applied, { timeout: 30_000 }).toBe(before.applied + 1);
-    await expect.poll(() => handSection.locator('[data-card-id]').count()).toBe(before.hand - 1);
-    await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
-
-    const trace = (await readEngineWorkerTrace(page)).slice(traceStart);
-    const landRequests = trace.filter((entry): entry is WorkerTraceRequest =>
-      entry.kind === 'request'
-        && entry.op === ENGINE_ACTION_OP
-        && (entry.payload as { action?: { type?: string } } | undefined)?.action?.type === 'PlayLand'
-    );
-    expect(landRequests, 'la doble pulsación no debe enviar una segunda acción al Worker').toHaveLength(1);
-    const landReplies = trace.filter((entry): entry is WorkerTraceResponse =>
-      entry.kind === 'response' && landRequests.some((request) => request.id === entry.id)
-    );
-    expect(landReplies, 'el despacho único debe recibir respuesta del Worker').toHaveLength(1);
-    expect(landReplies[0]?.reply?.ok, 'Phase debe aceptar el único lanzamiento de tierra enviado').toBe(true);
+    const applied=()=>page.evaluate(()=>Number(document.querySelector('.app')?.getAttribute('data-actions-applied') ?? -1));
+    const hand=page.locator('section[aria-label^="Tu mano"] .hand-card [data-card-id]');
+    const before={applied:await applied(), hand:await hand.count()};
+    const card=await selectHandCard(page,'Mountain');
+    const traceStart=(await readEngineWorkerTrace(page)).length;
+    await card.dblclick({delay:0});
+    await expect.poll(applied,{timeout:30_000}).toBe(before.applied+1);
+    await expect.poll(()=>hand.count()).toBe(before.hand-1);
+    await expect(page.locator('.app')).toHaveAttribute('data-busy','false');
+    const trace=(await readEngineWorkerTrace(page)).slice(traceStart);
+    const requests=trace.filter((entry): entry is WorkerTraceRequest => entry.kind==='request' && entry.op===ENGINE_ACTION_OP &&
+      (entry.payload as {action?:{type?:string}} | undefined)?.action?.type==='PlayLand');
+    expect(requests,'la doble pulsación no debe enviar una segunda acción al Worker').toHaveLength(1);
+    const replies=trace.filter((entry): entry is WorkerTraceResponse => entry.kind==='response' && requests.some(r=>r.id===entry.id));
+    expect(replies).toHaveLength(1);
+    expect(replies[0]?.reply?.ok).toBe(true);
   });
 
   test('el contador que se mide es el del motor, no uno inventado por la prueba', async ({ page }) => {
     await startScenarioDeck(page);
-    const marker = page.locator('.app[data-actions-applied]');
+    const marker=page.locator('.app[data-actions-applied]');
     await expect(marker).toHaveCount(1);
-    const applied = Number(await marker.getAttribute('data-actions-applied'));
+    const applied=Number(await marker.getAttribute('data-actions-applied'));
     expect(Number.isInteger(applied)).toBe(true);
     await openScenarioHand(page);
-    const cell = await selectHandCard(page, 'Mountain');
-    await cell.locator('.quick-cast-tray button[data-action-kind="land"]').tap();
-    await expect
-      .poll(() => page.evaluate(() => Number(document.querySelector('.app')?.getAttribute('data-actions-applied') ?? -1)), { timeout: 30_000 })
-      .toBeGreaterThan(applied);
+    const card=await selectHandCard(page,'Mountain');
+    await card.tap();
+    await expect.poll(()=>page.evaluate(()=>Number(document.querySelector('.app')?.getAttribute('data-actions-applied') ?? -1)),{timeout:30_000}).toBeGreaterThan(applied);
   });
+
 });
 
 /**
@@ -491,15 +515,14 @@ test.describe('escenarios deterministas (Phase GameScenario, motor real)', () =>
     await startGameScenario(page, 'target-cast');
     await openScenarioHand(page);
     const bolt = await selectHandCard(page, 'Lightning Bolt');
-    await expect(bolt.locator('.quick-cast-tray button[data-action-kind="cast"]'), 'Phase no publicó el lanzamiento en el estado preparado').toHaveCount(1);
     const before = Number(await page.locator('[data-player-id="1"]').getAttribute('data-life'));
-    await bolt.locator('.quick-cast-tray button[data-action-kind="cast"]').tap();
+    await bolt.tap();
 
     const app = page.locator('.app');
     await expect(app).toHaveAttribute('data-waiting', 'TargetSelection');
     await choosePlayerTarget(page, 2);
     await expect(app).toHaveAttribute('data-waiting', 'Priority');
-    await expect(page.locator('[data-player-id="0"] .mana-pool')).toHaveAttribute('aria-label', 'Maná disponible: 0');
+    await expect(page.locator('[data-player-id="0"]')).toHaveAttribute('data-mana-total', '0');
 
     // Auto-pass is deliberately off in GameScenario tests. Let both players
     // receive and pass the real priority window so Phase resolves the stack.
@@ -517,7 +540,7 @@ test.describe('escenarios deterministas (Phase GameScenario, motor real)', () =>
     await openScenarioHand(page);
     const bolt = await selectHandCard(page, 'Lightning Bolt');
     await expect(bolt).toHaveCount(1);
-    const manual = page.getByRole('button', { name: 'Lanzar eligiendo el maná manualmente' });
+    const manual = page.getByRole('dialog',{name:/Mano \(/}).getByRole('button', { name: 'Lanzar Lightning Bolt con maná manual' });
     await expect(manual, 'la prueba requiere y no sustituye el modo de pago manual').toHaveCount(1);
     await manual.tap();
 
@@ -543,7 +566,7 @@ test.describe('escenarios deterministas (Phase GameScenario, motor real)', () =>
     await expect(confirm).toBeVisible();
     await confirm.tap();
     await expect(app).toHaveAttribute('data-waiting', 'Priority');
-    await expect(page.locator('[data-player-id="0"] .mana-pool')).toHaveAttribute('aria-label', 'Maná disponible: 0');
+    await expect(page.locator('[data-player-id="0"]')).toHaveAttribute('data-mana-total', '0');
     await expect.poll(() => page.locator('.hand-zone [data-card-id]').count()).toBe(handBefore - 1);
     await expect(page.locator('.floating-alert.error')).toHaveCount(0);
   });
@@ -553,8 +576,8 @@ test.describe('escenarios deterministas (Phase GameScenario, motor real)', () =>
     const handBefore = await page.locator('.hand-zone [data-card-id]').count();
     const appliedBefore = Number(await page.locator('.app').getAttribute('data-actions-applied'));
     await openScenarioHand(page);
-    const bolt = await selectHandCard(page, 'Lightning Bolt');
-    const manual = page.getByRole('button', { name: 'Lanzar eligiendo el maná manualmente' });
+    await selectHandCard(page, 'Lightning Bolt');
+    const manual = page.getByRole('dialog',{name:/Mano \(/}).getByRole('button', { name: 'Lanzar Lightning Bolt con maná manual' });
     await expect(manual).toHaveCount(1);
     await manual.tap();
     const app = page.locator('.app');
@@ -571,7 +594,7 @@ test.describe('escenarios deterministas (Phase GameScenario, motor real)', () =>
     await expect(panel).not.toContainText(/Cancelar lanzamiento/);
     const mountain = page.locator('section.battlefield[data-side="player"] [data-card-id]').filter({ hasText: 'Mountain' }).first();
     await expect(mountain).not.toHaveClass(/tapped/);
-    await expect(page.locator('[data-player-id="0"] .mana-pool')).toHaveAttribute('aria-label', 'Maná disponible: 0');
+    await expect(page.locator('[data-player-id="0"]')).toHaveAttribute('data-mana-total', '0');
   });
 
   test('5 · cambio de asiento durante la inspección: comparar identificadores', async ({ page }) => {
@@ -587,7 +610,7 @@ test.describe('escenarios deterministas (Phase GameScenario, motor real)', () =>
     const oldIds = await page.locator('.hand-zone .hand-card [data-card-id]').evaluateAll(cards => cards.map(card => card.getAttribute('data-card-id')));
     expect(oldIds).toEqual([expect.any(String)]);
     const card = await selectHandCard(page, 'Lightning Bolt');
-    await card.locator('[data-card-id]').focus();
+    await card.focus();
     await page.keyboard.press('Shift+Enter');
     await expect(page.getByRole('dialog', { name: 'Carta ampliada' })).toBeVisible();
     // Real Phase pass during inspection; strict handoff must hide both the old
@@ -614,48 +637,53 @@ test.describe('rechazo explícito (fixture, cliente guionizado)', () => {
   test('4 · rechazo explícito: mensaje, selección y reintento', async ({ page }) => {
     await scriptedActions(page, 12, '&reject=1');
     const applied = () => page.evaluate(() => Number(document.querySelector('.app')?.getAttribute('data-actions-applied') ?? -1));
-    const card = page.locator('.hand-zone [data-card-id="1000"]');
-    await card.scrollIntoViewIfNeeded();
-    await card.tap();
-    const action = page.getByRole('group', { name: 'Acciones rápidas de Forest' }).getByRole('button', { name: /Jugar/ });
-    await action.tap();
+    // Phase closes the mobile drawer on dispatch; reopening must retain the
+    // same published offer after the scripted refusal, not a stale selection.
+    const play = async () => {
+      const panel = await openMobileHand(page);
+      await panel.locator('[data-card-id="1000"]').tap();
+      await expect(panel).not.toBeVisible();
+    };
+    await play();
     await expect.poll(applied).toBeGreaterThan(0);
     await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false');
     const afterFirst = await applied();
-    // The fixture rejects the second user action and keeps the same legal offer.
-    if (!(await action.isVisible().catch(() => false))) await card.tap();
-    await action.tap();
+    await play();
     const error = page.getByRole('alert');
     await expect(error).toContainText(/no acepta/i);
     expect(await applied()).toBe(afterFirst);
-    await expect(action).toBeEnabled();
-    await action.tap();
+    await play();
     await expect.poll(applied).toBe(afterFirst + 1);
     await expect(error).toHaveCount(0);
   });
 });
 
-test.describe('navegación por teclado de la mano en línea', () => {
+test.describe('navegación por teclado del drawer de mano', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   test('Tab y Shift+Tab alcanzan la carta y sus controles, sin duplicar la mano', async ({ page }) => {
     await scriptedActions(page, 6);
-    const cards = page.locator('.hand-zone .hand-card [data-card-id]');
+    const trigger = page.getByRole('button', {name:/ver toda la mano/});
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    const drawer = page.getByRole('dialog', {name:'Mano (6)'});
+    const cards = drawer.locator('[data-card-id]');
     await expect(cards).toHaveCount(6);
     const first = cards.first();
     await first.focus();
     await expect(first).toBeFocused();
-    await page.keyboard.press('Enter');
-    const action = page.getByRole('group', { name: 'Acciones rápidas de Forest' }).getByRole('button', { name: /Jugar/ });
-    await expect(action).toBeVisible();
-    // Reverse traversal reaches the source's offered action, forward traversal
-    // returns to the card and then to its inspect button.
+    await page.keyboard.press('Tab');
+    const inspect = drawer.locator('.drawer-card').first().getByRole('button', {name:/^Ampliar /});
+    await expect(inspect).toBeFocused();
     await page.keyboard.press('Shift+Tab');
-    await expect(action).toBeFocused();
-    await page.keyboard.press('Tab');
     await expect(first).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(page.locator('.hand-zone .hand-card').first().getByRole('button', { name: /^Ampliar / })).toBeFocused();
-    expect(await page.locator('[data-card-id="1000"]').count()).toBe(1);
+    // Each identity occurs once within the modal; the underlying fan remains
+    // in the DOM but the native modal makes it inert while the drawer is open.
+    await expect(drawer.locator('[data-card-id="1000"]')).toHaveCount(1);
+    await page.locator('.hand-zone .hand-card [data-card-id="1000"]').focus();
+    await expect(first).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(drawer).not.toBeVisible();
+    await expect(trigger).toBeFocused();
   });
 });

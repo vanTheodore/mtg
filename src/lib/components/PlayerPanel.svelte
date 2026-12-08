@@ -97,6 +97,7 @@
   aria-label={`Jugador ${player.id + 1}`}
   data-player-id={player.id}
   data-life={life.value}
+  data-mana-total={player.mana_pool?.total ?? 0}
   data-player-target={String(isTarget)}
 >
   {#if isViewer}
