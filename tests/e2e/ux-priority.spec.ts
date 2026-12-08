@@ -245,12 +245,13 @@ async function putCounterspellOnStack(page: Page) {
   await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
   await expect(page.locator('.app')).toHaveAttribute('data-viewer', '1');
   await expect(page.locator('[data-resolve-all]')).toHaveCount(0);
-  await expect(page.locator('section[aria-label="Pila"] ol li')).toHaveCount(1);
   const handoff = page.locator('.handoff');
   await expect(handoff, 'Resolve All Own pasa P0 pero no revela la mano privada de P1').toBeVisible();
   await expect(page.locator('.app main[data-board-region]')).toHaveAttribute('aria-hidden', 'true');
   await expect(page.locator('section[aria-label^="Tu mano"]')).toHaveCount(0);
+  await expect(page.locator('section[aria-label="Pila"]')).toHaveCount(0);
   await handoff.locator('button').click();
+  await expect(page.locator('section[aria-label="Pila"] ol li')).toHaveCount(1);
   const responseCard = driver.hand.locator('[data-card-id]').filter({ hasText: 'Counterspell' }).first();
   await expect(responseCard).toBeVisible();
   await openMoreOptions(page);
@@ -402,7 +403,7 @@ async function capturePriorityContext(page: Page) {
       priorityPassPending: app?.dataset.priorityPassPending ?? null,
       handoff: !!document.querySelector('.handoff'),
       stack: {
-        count: Number(stack?.dataset.count ?? 0),
+        count: stack ? Number(stack.dataset.count) : null,
         objects: Array.from(stack?.querySelectorAll<HTMLElement>('[data-stack-entry-id]') ?? []).map((row) => ({
           id: row.dataset.stackEntryId ?? null,
           label: row.getAttribute('aria-label')
@@ -500,8 +501,10 @@ async function resolveCounterspellAndContinue(page: Page, testInfo?: TestInfo) {
 
   // Resolution is Phase's: the stack drains, then any handoff produced by the
   // seat change is confirmed before the next legal action is offered.
-  await expect.poll(async () => (await capturePriorityContext(page)).stack.count, { timeout: 30_000 })
-    .toBe(0);
+  await expect.poll(async () => {
+    await confirmHandoffs(page);
+    return (await capturePriorityContext(page)).stack.count;
+  }, { timeout: 30_000 }).toBe(0);
   await confirmHandoffs(page);
   await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
   const afterResolution = await capturePriorityContext(page);
@@ -662,6 +665,9 @@ test('pila activa e hit-testing en la matriz responsive 320–1920 px', async ({
   // The next-to-resolve entry is drawn at the bottom of Phase's fan, even
   // though accessible DOM order starts with it.
   const topRow = longRows.first().getByRole('button');
+  // Ungrouping moves the keyed rows; wait for the actual scroll extent rather
+  // than measuring midway through the layout transition.
+  await expect.poll(async () => longStack.locator('.stack-list').evaluate(node => node.scrollHeight > node.clientHeight), { timeout: 3_000 }).toBe(true);
   await expectPointerSurface(page, topRow, 'siguiente entrada de la pila extensa');
   const rail = await longStack.locator('.stack-list').evaluate((node) => ({ client: node.clientHeight, scroll: node.scrollHeight, top: node.scrollTop }));
   expect(rail.scroll).toBeGreaterThan(rail.client);

@@ -139,6 +139,8 @@ class GameSession {
     this.autoPassDispatchPending = pending;
   });
   private gameGeneration = 0;
+  /** Presentation caches must not survive a restore or a new game. */
+  get presentationGameId(): number { return this.gameGeneration; }
   /** Latest engine initialization request; rejects overlapping start replies. */
   private startRequestGeneration = 0;
   /** Generation already reset by Board.prepareStart(); start must not reset it twice. */
@@ -3182,6 +3184,7 @@ class GameSession {
       // Seat-specific controls are private too: do not carry an old viewer's
       // selection, inspector, context menu or attack picker across a handoff.
       this.selected = null;
+      this.selectedStackEntryId = null;
       this.inspect = null;
       this.cardMenu = null;
       this.attackPicker = null;

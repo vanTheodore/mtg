@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
+  import { isHidden } from '#lib/game/cards.ts';
   import { session } from '#lib/game/session.svelte.ts';
   import { targetActionFor } from '#lib/game/targeting.ts';
   import { groupStackRows, stackRowLabel, stackRowVisibleText, stackRows } from '#lib/game/stackView.ts';
@@ -26,6 +27,63 @@
   let dockLeft = $state(false);
   const layout = $derived(stackFanLayout(displayRows.length, width, height));
   const count = $derived(rows.length);
+
+  // Visual-only departures never retain a row, description, image, target or
+  // reveal. Their label is re-read from the *current* filtered snapshot, so
+  // revoking visibility during the animation removes it in the same update.
+  type Footprint = { id: ObjectId; sourceId: ObjectId; memberIds: ObjectId[]; top: number; left: number; z: number; width: number; height: number };
+  type Departure = Footprint & { token: number };
+  let departures = $state<Departure[]>([]);
+  let prior: Footprint[] = [];
+  let priorViewer: number | undefined;
+  let priorGame = -1;
+  let priorRevision = -1;
+  let sequence = 0;
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  onDestroy(() => { for (const timer of timers) clearTimeout(timer); });
+  function departureName(sourceId: ObjectId): string {
+    const object = snapshot?.state.objects[String(sourceId)];
+    return object && !isHidden(object) ? object.name : 'Objeto en la pila';
+  }
+  $effect.pre(() => {
+    const current = displayRows;
+    const viewer = snapshot?.viewer;
+    const revision = snapshot?.revision ?? -1;
+    const game = session.presentationGameId;
+    const geometry = layout;
+    const blocked = session.needsHandoff;
+    const currentFootprints = current.map((row, index) => {
+      const offset = current.length - 1 - index;
+      return { id: row.id, sourceId: row.sourceId, memberIds: [...row.memberIds],
+        top: offset * geometry.step + 10, left: geometry.padding + offset * geometry.stagger, z: offset + 1,
+        width: geometry.cardWidth, height: geometry.cardHeight };
+    });
+    untrack(() => {
+      const reset = blocked || viewer === undefined || viewer !== priorViewer || game !== priorGame || revision < priorRevision;
+      const liveIds = new Set(current.flatMap(row => row.memberIds));
+      if (reset) departures = [];
+      else {
+        // A representative can change while its members remain alive. That is
+        // a regroup, not a resolved card, and must not create a second copy.
+        departures = departures.filter(d => !d.memberIds.some(id => liveIds.has(id)));
+        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!reduce) for (const old of prior) {
+          if (old.memberIds.some(id => liveIds.has(id))) continue;
+          const token = ++sequence;
+          departures = [...departures, { ...old, token }];
+          const timer = setTimeout(() => {
+            timers.delete(timer);
+            departures = departures.filter(item => item.token !== token);
+          }, 260);
+          timers.add(timer);
+        }
+      }
+      prior = blocked ? [] : currentFootprints;
+      priorViewer = viewer;
+      priorGame = game;
+      priorRevision = revision;
+    });
+  });
 
   function select(id: ObjectId) {
     session.selectedStackEntryId = session.selectedStackEntryId === id ? null : id;
@@ -129,13 +187,13 @@
   <span class="sr-only" aria-live="polite" aria-atomic="true">
     {count === 0 ? 'La pila está vacía.' : `${count} objetos pendientes. ${rows[0]?.name} se resolverá primero.`}
   </span>
-  {#if count > 0}
-    {#if collapsed}
+  {#if count > 0 || departures.length > 0}
+    {#if collapsed && count > 0}
       <button bind:this={collapsedTab} class="collapsed-tab" type="button" aria-label={`Expandir pila: ${count} objetos, sigue ${rows[0]?.name}`} onclick={toggleCollapsed}>
         <span>{count}</span> {dockLeft ? '▶' : '◀'}
       </button>
     {:else}
-      <header class="stack-head">
+      <header class="stack-head" inert={count === 0} aria-hidden={count === 0}>
         <h2>Pila <span class="count" aria-label={`${count} objetos pendientes`}>{count}</span></h2>
         <div class="controls">
           <button type="button" aria-label={dockLeft ? 'Mover pila a la derecha' : 'Mover pila a la izquierda'} onclick={switchDock}>⇄</button>
@@ -166,6 +224,13 @@
             {/if}
           </li>
         {/each}
+        {#each departures as departure (departure.token)}
+          <li class="departure" inert aria-hidden="true" data-stack-departure={departure.id}
+            style:top={`${departure.top}px`} style:left={`${departure.left}px`} style:z-index={departure.z}
+            style:width={`${departure.width}px`} style:height={`${departure.height}px`}>
+            <span class="departure-face">{departureName(departure.sourceId)}</span>
+          </li>
+        {/each}
       </ol>
       {#if selectedRow && !floatingCallout}<StackCallout row={selectedRow} />{/if}
     {/if}
@@ -180,7 +245,7 @@
   .stack:not(.dock-left):has([data-stack-target-id]), .stack:not(.dock-left).avoid-rail { right:340px; }
   .stack.above-rail:not(:has([data-stack-target-id])) { top:12px; transform:none; }
   .stack.above-rail:not(:has([data-stack-target-id])) .stack-list { max-height:max(44px, calc(var(--rail-top) - 68px)); }
-  .stack[data-empty='true'] { width:0; height:0; border:0; box-shadow:none; background:transparent; pointer-events:none; }
+  .stack[data-empty='true']:not(:has(.departure)) { width:0; height:0; border:0; box-shadow:none; background:transparent; pointer-events:none; }
   .stack.collapsed { width:44px; background:transparent; border:0; }
   .stack-head { height:44px; display:flex; align-items:center; justify-content:space-between; padding:0 10px; border-bottom:1px solid rgb(255 255 255 / 10%); }
   h2 { display:flex; align-items:center; gap:8px; margin:0; color:#94a3b8; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.22em; }
@@ -190,7 +255,9 @@
   .controls button:hover, .controls button:focus-visible { color:white; background:rgb(255 255 255 / 10%); }
   .collapsed-tab { height:64px; background:#030712; border:1px solid rgb(255 255 255 / 14%); }
   .stack-list { position:relative; display:block; list-style:none; padding:0; margin:0; height:calc(var(--pile-height) + 20px); max-height:min(58dvh, 600px); overflow:auto; overscroll-behavior:contain; }
-  li { position:absolute; width:var(--card-width); height:var(--card-height); animation:arrive 220ms ease-out; }
+  li { position:absolute; width:var(--card-width); height:var(--card-height); animation:arrive 220ms ease-out; transition:top 220ms ease-out, left 220ms ease-out; }
+  li.departure { pointer-events:none; animation:depart 260ms ease-in forwards; transition:none; }
+  .departure-face { display:block; box-sizing:border-box; width:100%; height:100%; overflow:hidden; padding:6px 7px; border:1px solid #475569; border-left:3px solid #22d3ee; border-radius:7px; background:#1e293b; color:#f1f5f9; font-size:var(--stack-name-font, 11px); font-weight:700; white-space:nowrap; text-overflow:ellipsis; box-shadow:0 5px 12px rgb(0 0 0 / 35%); }
   .card-art { position:absolute; inset:0; pointer-events:none; }
   .next-badge, .multiple-badge { position:absolute; z-index:2; top:-7px; right:0; padding:2px 7px; border-radius:999px; background:#f59e0b; color:#1c1000; font-size:10px; font-weight:800; pointer-events:none; }
   .multiple-badge { left:-5px; right:auto; background:#a21caf; color:white; }
@@ -203,8 +270,9 @@
   li.targetable .stack-object { outline:3px solid #22d3ee; }
   .details-toggle { position:absolute; left:-10px; top:12px; z-index:2; width:28px; height:32px; border:1px solid #64748b; border-radius:6px; background:#1e293b; color:#f8fafc; }
   @keyframes arrive { from { opacity:0; transform:translateX(30px) scale(.9); } to { opacity:1; transform:none; } }
+  @keyframes depart { from { opacity:1; transform:none; } to { opacity:0; transform:translateX(30px) scale(.9); } }
   @media (max-width:699px) { .stack:not(.dock-left):has([data-stack-target-id]), .stack:not(.dock-left).avoid-rail { right:auto; left:12px; } }
   @media (max-width:639px) { .stack { right:12px; top:38%; } .stack.dock-left { left:12px; } .stack-list { max-height:48dvh; } }
   @media (max-height:500px) { .stack-list { max-height:42dvh; } }
-  @media (prefers-reduced-motion:reduce) { li { animation:none; } }
+  @media (prefers-reduced-motion:reduce) { li { animation:none; transition:none; } }
 </style>

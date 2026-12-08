@@ -477,7 +477,12 @@ async function castBoltAtP1(page: Page) {
   const opponent = panel(page).locator('[data-target-choice]').filter({ hasText: 'Jugador 2' }).first();
   await expect(opponent).toBeVisible();
   await opponent.click();
-  await expect(page.locator('section[aria-label="Pila"] ol li')).toHaveCount(1);
+  // The privacy barrier now removes the old seat's stack DOM. Either P0 still
+  // sees the entry, or Phase has already moved to the protected P1 handoff.
+  await expect.poll(async () => {
+    const state = await priorityDiagnostic(page);
+    return state.waiting === 'Priority' && (state.stackEntries === 1 || state.handoff);
+  }, { timeout: 30_000 }).toBe(true);
 }
 
 for (const mode of MODES) {
@@ -554,8 +559,10 @@ for (const mode of MODES) {
         hidden: await page.locator('section[aria-label^="Tu mano"]').count() === 0
           && await page.locator('text=Counterspell').count() === 0
       };
+      await expect(page.locator('section[aria-label="Pila"]')).toHaveCount(0);
       await handoff(page).locator('button').click();
       await expect(handoff(page)).toHaveCount(0);
+      await expect(page.locator('section[aria-label="Pila"] ol li')).toHaveCount(1);
       const response = page.locator('section[aria-label^="Tu mano"] [data-card-id]').filter({ hasText: 'Counterspell' }).first();
       await expect(response).toBeVisible();
 

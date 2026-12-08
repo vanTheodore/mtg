@@ -11,12 +11,18 @@
   // before an asynchronous lookup or its cleanup runs.
   const imageKey = $derived(row.source ? JSON.stringify({ ...cardImageLookup(row.source), crop: 'normal', language: session.cardImageLanguage }) : null);
   const image = $derived(imageKey && resolved?.key === imageKey ? resolved.url : null);
+  // Drop the previous presentation key as soon as the filtered identity or
+  // visibility changes; hiding the <img> alone would retain its private name.
+  $effect.pre(() => {
+    const key = imageKey;
+    if (resolved && resolved.key !== key) resolved = null;
+  });
   $effect(() => {
     const key = imageKey;
     if (!key) return;
     let cancelled = false;
     void resolveCardImage(JSON.parse(key) as CardImageLookup).then((result) => {
-      if (!cancelled && result.status === 'ready') resolved = { key, url: result.url };
+      if (!cancelled && imageKey === key && result.status === 'ready') resolved = { key, url: result.url };
     });
     return () => { cancelled = true; };
   });

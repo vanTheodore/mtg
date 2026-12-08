@@ -642,7 +642,11 @@
 
       <!-- Floating Right Stack + Decision Layers -->
       <div class="stack-host" bind:this={stackHost} inert={needsHandoff} aria-hidden={needsHandoff}>
-        <StackPanel {floatingCallout} rail={actionRail} />
+        {#if !needsHandoff}
+          {#key snapshot.viewer}
+            <StackPanel {floatingCallout} rail={actionRail} />
+          {/key}
+        {/if}
       </div>
       <div class="right-floating-dock" bind:this={actionRail} inert={needsHandoff} aria-hidden={needsHandoff}>
         {#if !needsHandoff && !snapshot.outcome}

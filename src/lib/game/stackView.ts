@@ -17,6 +17,8 @@ export type StackEntryDetail = {
 };
 export type StackRow = {
   id: ObjectId;
+  /** Source identity is used only to re-check visibility during a visual exit. */
+  sourceId: ObjectId;
   name: string;
   controller: number;
   kind: string;
@@ -88,6 +90,7 @@ export function stackRows(snapshot: EngineSnapshot | null): StackRow[] {
     const source = rawSource && !isHidden(rawSource) ? rawSource : undefined;
     return [{
       id: entry.id,
+      sourceId: entry.source_id,
       name: detail?.source_name ?? source?.name ?? 'Objeto en la pila',
       controller: detail?.controller ?? entry.controller,
       kind: detail?.kind_label ?? kindLabel(entry.kind?.type),

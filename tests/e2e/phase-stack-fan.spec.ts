@@ -43,6 +43,8 @@ test('la pila se puede contraer y cambiar de lado sin despachar acciones', async
   await page.goto('/?e2e-scenario=priority-long-stack');
   const app = page.locator('.app');
   await expect(app).toHaveAttribute('data-waiting', 'Priority', { timeout: 90_000 });
+  await expect(app).toHaveAttribute('data-priority-sync-pending', 'false', { timeout: 30_000 });
+  await expect(app).toHaveAttribute('data-busy', 'false', { timeout: 30_000 });
   const actions = await app.getAttribute('data-actions-applied');
   const stack = page.locator('section[aria-label="Pila"]');
   await stack.getByRole('button', { name: 'Mover pila a la izquierda' }).click();
