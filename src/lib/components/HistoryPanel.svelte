@@ -8,9 +8,9 @@
 <section class="history" aria-label="Registro de la partida" data-compact={compact}>
   <h2>Resoluciones <span class="count">{recent.length}</span></h2>
   {#if compact}
-    <!-- The latest event remains announced. The full recent log is available
-         through an accessible native disclosure without duplicating actions. -->
-    <p class="latest" aria-live="polite" aria-atomic="true">
+    <!-- Board owns the persistent live region outside its collapsible menu;
+         this is the visible copy, not a second announcement. -->
+    <p class="latest">
       {recent.length ? recent[0].text : 'Sin resoluciones todavía.'}
     </p>
     {#if recent.length}

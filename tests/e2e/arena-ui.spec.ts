@@ -30,9 +30,15 @@ test('el tutorial comparte el fondo de Phase sin desbordar cinco anchos', async 
 });
 
 test('la banda de fases refleja el snapshot de Phase durante una partida', async ({ page }) => {
+  // Freeze the restored window so automatic priority cannot raise a handoff
+  // while the phase disclosure is being opened.
+  await page.addInitScript(() => localStorage.setItem('mesa:autoPass', 'off'));
   await page.goto('/?e2e-scenario=priority-empty');
-  const phases = page.locator('.desktop-phase-track .stop-bar');
-  await expect(phases).toBeVisible({ timeout: 30_000 });
+  const track = page.locator('.desktop-phase-track');
+  await expect(track).toBeVisible({ timeout: 30_000 });
+  await track.locator('summary').click();
+  const phases = track.locator('.stop-bar');
+  await expect(phases).toBeVisible();
   await expect(phases.locator('ol > li')).toHaveCount(12);
   await expect(phases).toContainText('Turno');
   await expect.poll(() => phases.getAttribute('data-current-phase')).not.toBe('');

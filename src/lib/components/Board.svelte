@@ -456,6 +456,13 @@
       </section>
     </div>
   {:else}
+    <!-- The history menu is collapsed by default. Its live region must remain
+         exposed independently, but never announce through a privacy handoff. -->
+    {#if !session.needsHandoff}
+      <p class="sr-only" role="status" aria-live="polite" aria-atomic="true" data-history-announcer>
+        {session.history[0]?.text ?? 'Sin resoluciones todavía.'}
+      </p>
+    {/if}
     <!-- Floating Top-Left Chrome: compact identity, deck load badge & collapsible game log -->
     <header class="floating-topbar">
       <details class="game-menu">
