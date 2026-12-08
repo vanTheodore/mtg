@@ -8,6 +8,13 @@ export function priorityPassOffered(snapshot: EngineSnapshot): boolean {
     || snapshot.derived?.pass_destination !== null;
 }
 
+/** Phase 7799 publishes this refusal separately from the manual pass. Older
+ * engines omit it; neither a missing manual pass nor a null destination is a
+ * substitute for the engine's answer to an end-of-turn auto-pass request. */
+export function endTurnAutoPassRefused(snapshot: EngineSnapshot): boolean {
+  return snapshot.derived?.auto_pass_refusal != null;
+}
+
 /** The engine's persistent, per-seat priority preference. */
 export type PriorityMode = 'Standard' | 'SkipLowUseWindows' | 'AutoPass';
 export type EffectivePriorityMode = PriorityMode | 'FullControl';

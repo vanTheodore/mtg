@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: phase-candidate-${{ github.event.pull_request.number || github.ref }}
+  group: phase-candidate-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 env:
@@ -105,7 +105,20 @@ jobs:
         env:
           RUSTFLAGS: '-Zcrate-attr=feature(if_let_guard) -Zcrate-attr=feature(let_chains) -Zcrate-attr=feature(slice_as_chunks) -Zthreads=1 -Zshare-generics -Zmir-opt-level=0'
           CARGO_BUILD_JOBS: '2'
-        run: cargo check --locked -p mtg-engine-wasm
+        shell: bash
+        run: |
+          set +e
+          set -o pipefail
+          cargo check --locked -p mtg-engine-wasm 2>&1 | tee "$RUNNER_TEMP/phase-candidate-check.log"
+          result=${PIPESTATUS[0]}
+          if (( result != 0 )); then
+            echo '### Candidate bridge compilation errors' >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -120 "$RUNNER_TEMP/phase-candidate-check.log" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            awk '/^error/ {n=12} n>0 {gsub(/%/,"%25"); print "::error::" $0; n--}' "$RUNNER_TEMP/phase-candidate-check.log"
+          fi
+          exit "$result"
       - name: Build candidate production and E2E WASM
         working-directory: mesa
         run: bun run engine:build && bun run engine:build-e2e

@@ -10,7 +10,7 @@
   import { session } from '#lib/game/session.svelte.ts';
   import type { GameAction } from '#lib/engine/types.ts';
   import type { ProjectedAction } from '#lib/game/decisionProjection.ts';
-  import { priorityPassOffered, type PriorityMode, type TurnBoundary } from '#lib/game/priority.ts';
+  import { endTurnAutoPassRefused, priorityPassOffered, type PriorityMode, type TurnBoundary } from '#lib/game/priority.ts';
 
   let {
     modes = [], disabled = false, onplay
@@ -137,7 +137,7 @@
     <section class="session" aria-label="Automatización explícita de Phase">
       <h3>Pasar hasta una frontera</h3>
       <p>Estas opciones pasan ahora y siguen pasando tus ventanas hasta la frontera elegida. Phase aún puede detenerse ante respuestas o paradas aplicables.</p>
-      <button type="button" data-auto-pass-until="EndOfCurrentTurn" disabled={disabled} onclick={() => passUntil('EndOfCurrentTurn')}>
+      <button type="button" data-auto-pass-until="EndOfCurrentTurn" disabled={disabled || (!!snapshot && endTurnAutoPassRefused(snapshot))} onclick={() => passUntil('EndOfCurrentTurn')}>
         Pasar hasta el inicio del siguiente turno
       </button>
       <button type="button" data-auto-pass-until="MyNextTurnStart" disabled={disabled} onclick={() => passUntil('MyNextTurnStart')}>

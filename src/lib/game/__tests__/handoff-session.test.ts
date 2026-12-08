@@ -108,6 +108,34 @@ describe('§6 · relevo automático y progreso de la partida', () => {
     } finally { session.client = original; }
   });
 
+  test('7799: la negativa de auto-pase es independiente del pase manual y protege la cola', async () => {
+    begin(3);
+    session.busy = false;
+    session.queue = Promise.resolve();
+    session.snapshot.derived.auto_pass_refusal = 'ShortenedShortcut';
+    const original = session.client;
+    let sends = 0;
+    session.client = { action: async () => { sends += 1; throw new Error('no debe enviar'); } };
+    try {
+      // Simulates a published candidate DTO; it is not a real 7799 game.
+      const outcome = await session.dispatch({ type:'SetAutoPass', data:{mode:{type:'UntilTurnBoundary',until:'EndOfCurrentTurn'}} });
+      expect(outcome.kind).toBe('unavailable');
+      expect(sends).toBe(0);
+      const dispatch = session.dispatch;
+      const setFullControl = session.setFullControl;
+      let calls = 0;
+      session.dispatch = () => { calls += 1; };
+      session.setFullControl = () => { calls += 1; };
+      try {
+        session.passUntilBoundary('EndOfCurrentTurn');
+        expect(calls).toBe(0);
+        delete session.snapshot.derived.auto_pass_refusal;
+        session.passUntilBoundary('EndOfCurrentTurn');
+        expect(calls).toBeGreaterThan(0); // old writer: unchanged behavior
+      } finally { session.dispatch = dispatch; session.setFullControl = setFullControl; }
+    } finally { session.client = original; }
+  });
+
   test('una fuente con maná y otra habilidad exige elegir sin despachar', () => {
     begin(3);
     session.busy = false;

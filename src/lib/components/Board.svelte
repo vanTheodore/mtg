@@ -285,9 +285,9 @@
     handleTabletopKeydown(event, {
       onPrimaryAction: triggerPrimaryShortcut,
       onPassTurn: () => {
-        if (!session.busy && snapshot.state.waiting_for.type === 'Priority') {
-          session.passUntilBoundary('EndOfCurrentTurn');
-        }
+        if (session.busy) return;
+        if (session.canCancelAutoPass) session.cancelAutoPass();
+        else if (snapshot.state.waiting_for.type === 'Priority') session.passUntilBoundary('EndOfCurrentTurn');
       },
       onToggleFullControl: () => session.setFullControl(!session.fullControl),
       onToggleStops: () => {

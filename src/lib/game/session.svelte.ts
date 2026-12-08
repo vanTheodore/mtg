@@ -51,7 +51,7 @@ import {
   type DamageWindow
 } from './resolution.ts';
 import {
-  autoPassUntilBoundaryAction, cancelAutoPassAction, nextPhaseStopScope, phaseStopApplies, phaseStopsAction, PRIORITY_PHASES,
+  autoPassUntilBoundaryAction, cancelAutoPassAction, endTurnAutoPassRefused, nextPhaseStopScope, phaseStopApplies, phaseStopsAction, PRIORITY_PHASES,
   priorityModeAction, priorityPassOffered, priorityWindowMatches, PriorityPassGate, readSeatPriorityPreferences,
   resolveAllOwnAction, type AutoPassResult, type PhaseStopScope, type PriorityMode,
   type PriorityWindowAnchor, type SeatPriorityPreferences, type TurnBoundary
@@ -495,6 +495,7 @@ class GameSession {
   passUntilBoundary(until: TurnBoundary): void {
     const snapshot = this.snapshot;
     if (!snapshot || snapshot.outcome || snapshot.state.waiting_for.type !== 'Priority'
+      || (until === 'EndOfCurrentTurn' && endTurnAutoPassRefused(snapshot))
       || !snapshot.legal.actions.some((action) => action.type === 'PassPriority')) return;
     // This is an explicit player command, separate from Phase's one-window
     // recommendation. SetAutoPass includes an immediate pass by its owner.
@@ -808,6 +809,12 @@ class GameSession {
       }
       if (action.type === 'PassPriority' && !priorityPassOffered(current)) {
         return { kind: 'unavailable', message: 'Phase no ofrece un pase en esta ventana.' };
+      }
+      const passMode = action.type === 'SetAutoPass' ? action.data?.mode : undefined;
+      if (passMode && typeof passMode === 'object' && 'type' in passMode && 'until' in passMode
+        && passMode.type === 'UntilTurnBoundary' && passMode.until === 'EndOfCurrentTurn'
+        && endTurnAutoPassRefused(current)) {
+        return { kind: 'unavailable', message: 'Phase no permite pasar hasta el final del turno en esta ventana.' };
       }
       const expected = options.expectedSnapshot;
       const boundary = combatBoundaryRefusal({

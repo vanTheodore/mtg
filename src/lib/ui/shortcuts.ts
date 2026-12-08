@@ -16,7 +16,7 @@ export interface ShortcutCallbacks {
 
 export const PHASE_SHORTCUTS_LIST: ReadonlyArray<{ keys: string; description: string }> = [
   { keys: 'Espacio', description: 'Ejecutar acción principal (Pasar / Resolver / Confirmar)' },
-  { keys: 'Intro (⇧+Espacio)', description: 'Saltar hasta el final del turno actual' },
+  { keys: 'Intro (⇧+Espacio)', description: 'Pasar hasta el final del turno o cancelar el pase propio' },
   { keys: 'F', description: 'Alternar Control total del asiento activo' },
   { keys: 'P', description: 'Mostrar u ocultar paradas de fase' },
   { keys: 'L', description: 'Abrir o cerrar el registro de la partida' },
