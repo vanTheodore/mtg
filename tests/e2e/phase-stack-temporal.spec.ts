@@ -44,7 +44,14 @@ test('dos contextos: revelación parcial y privacidad visual para ambos asientos
     const pages=await Promise.all(contexts.map(context=>context.newPage()));
     for(const page of pages) {
       await page.addInitScript(()=>{localStorage.setItem('mesa:autoPass','off');localStorage.setItem('mesa:handoffMode','every');});
-      await page.route('**/api.scryfall.com/**',route=>route.abort());
+      // Deterministic image-service response for the owner's private card;
+      // this makes the real presentation cache exercise the handoff boundary.
+      await page.route('**/api.scryfall.com/**',route=>{
+        const url=new URL(route.request().url());
+        return url.searchParams.get('exact') === 'Private Untold'
+          ? route.fulfill({json:{name:'Private Untold',image_uris:{normal:'https://cards.scryfall.io/normal/private-untold.jpg'}}})
+          : route.abort();
+      });
       await page.goto('/?e2e-scenario=stack-reveal-reflexive');
       await createBoardDriver(page).waitForDecision(90_000);
       await expect(page.locator('.app')).toHaveAttribute('data-viewer','0');
@@ -54,6 +61,7 @@ test('dos contextos: revelación parcial y privacidad visual para ambos asientos
     await p0!.locator('button[data-stack-entry-id="9"]').click();
     await expect(p0!.locator('[data-stack-revealed]')).toContainText('Library Beast');
     await p1!.locator('button[data-stack-entry-id="9"]').click();
+    await expect.poll(()=>p1!.evaluate(()=>localStorage.getItem('mesa:scryfall:v3')?.includes('private untold') ?? false),{timeout:20_000}).toBe(true);
     await p1!.locator('[data-decision-primary]').filter({hasText:'Pasar'}).click();
     const handoff=p1!.locator('.handoff');
     await expect(handoff).toBeVisible({timeout:30_000});
@@ -63,6 +71,7 @@ test('dos contextos: revelación parcial y privacidad visual para ambos asientos
     await expect(p1!.locator('[data-stack-callout]')).toHaveCount(0);
     await expect(p1!.locator('body')).not.toContainText('Private Untold');
     expect(await p1!.evaluate(()=>document.documentElement.outerHTML.includes('Private Untold'))).toBe(false);
+    expect(await p1!.evaluate(()=>localStorage.getItem('mesa:scryfall:v3')?.toLowerCase().includes('private untold') ?? false)).toBe(false);
     const filtered=await p1!.evaluate(async()=>{
       const path='/src/lib/game/session.svelte.ts'; const {session}=await import(/* @vite-ignore */path);
       const reply=await session.client.view(1);

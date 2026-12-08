@@ -1,5 +1,6 @@
 import { boardChoiceView } from './board-choice.ts';
 import { phasePaymentAction } from './phase-payment.ts';
+import { clearImageCache } from './scryfall.ts';
 import { tick } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { EngineClient, isSnapshot } from '#lib/engine/client.ts';
@@ -598,6 +599,7 @@ class GameSession {
 
   /** Advance the local game identity and clear actor-scoped engine sync state. */
   private resetPriorityAutomationForNewGame(): void {
+    clearImageCache();
     const initialFullControl = this.fullControlOnNextStart || this.legacyFullControlOnNextStart;
     this.gameGeneration += 1;
     this.manualManaOverride = false;
@@ -705,6 +707,7 @@ class GameSession {
    * and the next {@link start} builds a fresh one.
    */
   reset() {
+    clearImageCache();
     this.client.terminate();
     this.manualManaOverride = false;
     this.gameGeneration += 1;
@@ -3183,6 +3186,8 @@ class GameSession {
     if (this.snapshot && this.snapshot.viewer !== reply.viewer) {
       // Seat-specific controls are private too: do not carry an old viewer's
       // selection, inspector, context menu or attack picker across a handoff.
+      // The image cache contains name-based lookups from private zones too.
+      clearImageCache();
       this.selected = null;
       this.selectedStackEntryId = null;
       this.inspect = null;

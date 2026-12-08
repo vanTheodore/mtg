@@ -76,6 +76,39 @@ describe('tokens', () => {
 });
 
 describe('cache, deduplication and failures', () => {
+  test('a privacy reset aborts old requests, drops queued work and cannot repopulate storage', async () => {
+    const values = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => { values.set(key, value); },
+      removeItem: (key: string) => { values.delete(key); }
+    } as Storage;
+    let calls = 0, signal: AbortSignal | undefined;
+    let release!: (response: Response) => void;
+    let notify!: () => void;
+    const started = new Promise<void>(resolve => { notify = resolve; });
+    const resolver = new CardImageResolver({ storage, requestGapMs: 0, fetcher: (async (_input: string, init?: RequestInit) => {
+      calls++;
+      if (calls > 1) return response(card('Forest'));
+      signal = init?.signal ?? undefined;
+      notify();
+      return new Promise<Response>(resolve => { release = resolve; });
+    }) as typeof fetch });
+    const old = resolver.resolve(lookup({ name: 'Private Untold' }));
+    await started;
+    const queued = resolver.resolve(lookup({ name: 'Other Secret' }));
+    resolver.clear();
+    expect(signal?.aborted).toBe(true);
+    // Even a transport that ignores AbortSignal cannot revive the old cache.
+    release(response(card('Private Untold')));
+    await Promise.all([old, queued]);
+    expect(calls).toBe(1);
+    expect([...values.values()].join('')).not.toContain('Private Untold');
+    expect([...values.values()].join('')).not.toContain('Other Secret');
+    expect((await resolver.resolve(lookup())).status).toBe('ready');
+    expect(calls).toBe(2);
+  });
+
   test('shares in-flight requests and caches successes; explicit retry bypasses cache', async () => {
     let calls = 0;
     const resolver = new CardImageResolver({ storage: null, requestGapMs: 0, fetcher: (async () => { calls++; return response(card('Forest')); }) as unknown as typeof fetch });
@@ -89,6 +122,7 @@ describe('cache, deduplication and failures', () => {
     let now = 1000; let calls = 0;
     const resolver = new CardImageResolver({ storage: null, requestGapMs: 0, now: () => now, fetcher: (async () => { calls++; return response({}, 429, { 'Retry-After': '10' }); }) as unknown as typeof fetch });
     expect(await resolver.resolve(lookup())).toEqual({ status: 'unavailable', reason: 'rate-limit', retryAfterMs: 10_000 });
+    resolver.clear(); // a seat boundary must not bypass Retry-After
     expect(await resolver.resolve(lookup({ name: 'Grizzly Bears' }))).toMatchObject({ status: 'unavailable', reason: 'rate-limit' });
     expect(calls).toBe(1);
     now += 10_001;

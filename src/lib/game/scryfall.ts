@@ -107,6 +107,8 @@ export class CardImageResolver {
   private queue: Promise<void> = Promise.resolve();
   private nextRequestAt = 0;
   private cooldownUntil = 0;
+  private cacheEpoch = 0;
+  private activeRequests = new Set<AbortController>();
 
   constructor(options: ResolverOptions = {}) {
     this.fetcher = options.fetcher ?? globalThis.fetch.bind(globalThis);
@@ -130,8 +132,11 @@ export class CardImageResolver {
     if (cached && !fresh) return Promise.resolve(cached);
     const existing = this.pending.get(key);
     if (existing && !fresh) return existing;
-    const promise = this.lookup(lookup).then((result) => {
-      this.writeCache(key, result);
+    const epoch = this.cacheEpoch;
+    const promise = this.lookup(lookup, epoch).then((result) => {
+      // A response from a previous viewer must not repopulate either cache
+      // after a privacy boundary, even if the network request finishes later.
+      if (epoch === this.cacheEpoch) this.writeCache(key, result);
       return result;
     }).finally(() => { if (this.pending.get(key) === promise) this.pending.delete(key); });
     this.pending.set(key, promise);
@@ -139,11 +144,15 @@ export class CardImageResolver {
   }
 
   clear() {
-    this.memory.clear(); this.pending.clear(); this.cooldownUntil = 0;
+    this.cacheEpoch += 1;
+    for (const request of this.activeRequests) request.abort();
+    this.activeRequests.clear();
+    // A privacy reset must not evade a server-enforced rate limit.
+    this.memory.clear(); this.pending.clear();
     try { this.storage?.removeItem(CACHE_KEY); } catch { /* storage is optional */ }
   }
 
-  private async lookup(lookup: CardImageLookup): Promise<ImageResult> {
+  private async lookup(lookup: CardImageLookup, epoch: number): Promise<ImageResult> {
     try {
       if (this.now() < this.cooldownUntil) throw new ImageLookupError('rate-limit', this.cooldownUntil - this.now());
       const attempts: Array<{ url: string; source: Extract<ImageResult, { status: 'ready' }>['source']; search?: boolean }> = [];
@@ -167,7 +176,7 @@ export class CardImageResolver {
       }
       if (!attempts.length) return { status: 'unavailable', reason: 'no-identity' };
       for (const attempt of attempts) {
-        const payload = await this.request(attempt.url);
+        const payload = await this.request(attempt.url, epoch);
         const cards: ScryfallCard[] = attempt.search ? ((payload as { data?: ScryfallCard[] } | null)?.data ?? []) : (payload ? [payload as ScryfallCard] : []);
         for (const card of cards) {
           if ((attempt.source === 'oracle' || attempt.source === 'spanish-print') && lookup.oracleId && card.oracle_id !== lookup.oracleId && !card.card_faces?.some((f) => f.oracle_id === lookup.oracleId)) continue;
@@ -188,19 +197,23 @@ export class CardImageResolver {
     }
   }
 
-  private async request(url: string): Promise<unknown | null> {
+  private async request(url: string, epoch: number): Promise<unknown | null> {
     const previous = this.queue;
     let release!: () => void;
     this.queue = new Promise<void>((resolve) => { release = resolve; });
     await previous;
     try {
+      if (epoch !== this.cacheEpoch) throw new ImageLookupError('network');
       const wait = Math.max(0, this.nextRequestAt - this.now());
       if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+      if (epoch !== this.cacheEpoch) throw new ImageLookupError('network');
       this.nextRequestAt = this.now() + this.gap;
       const controller = new AbortController();
+      this.activeRequests.add(controller);
       const timeout = setTimeout(() => controller.abort(), 8_000);
       try {
         const response = await this.fetcher(url, { headers: { Accept: 'application/json' }, signal: controller.signal });
+        if (epoch !== this.cacheEpoch) throw new ImageLookupError('network');
         if (response.status === 404) return null;
         if (response.status === 429) {
           const delay = retryAfterMs(response.headers.get('Retry-After'), this.now());
@@ -211,7 +224,7 @@ export class CardImageResolver {
         const payload: unknown = await response.json();
         if (!payload || typeof payload !== 'object') throw new ImageLookupError('invalid-response');
         return payload;
-      } finally { clearTimeout(timeout); }
+      } finally { clearTimeout(timeout); this.activeRequests.delete(controller); }
     } catch (error) {
       if (error instanceof ImageLookupError) throw error;
       throw new ImageLookupError('network');
