@@ -1,14 +1,13 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 // This scenario is generated only by the disposable 7799 candidate job. It
 // starts with a real delayed block trigger already on the stack, then runs the
 // blink and trigger resolution through the candidate WASM worker/ABI.
 // The production-pin suite has no candidate-only fixture. This is registered
 // only in the explicit candidate run, where a missing fixture is a hard error.
-if (process.env.MESA_PHASE_CANDIDATE === '7799') test('7799: el bloqueo conserva el controlador de la encarnación anterior al blink', async ({page}, testInfo) => {
-  test.setTimeout(180_000);
+async function runBlockerScenario(page: Page, stripStamps: boolean) {
   await page.goto('/?e2e-scenario=candidate-blocker-blink');
-  const result = await page.evaluate(async () => {
+  return page.evaluate(async (stripStamps) => {
     const path='/src/lib/engine/client.ts';
     const {EngineClient}=await import(/* @vite-ignore */path);
     const fixtureResponse=await fetch('/e2e-scenarios/candidate-blocker-blink.json');
@@ -16,6 +15,17 @@ if (process.env.MESA_PHASE_CANDIDATE === '7799') test('7799: el bloqueo conserva
     const bytes=await fixtureResponse.arrayBuffer();
     const fixture=JSON.parse(new TextDecoder().decode(bytes));
     const fixtureHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+    const stamps:unknown[]=[];
+    const inspect=(value:any):void=>{
+      if(!value || typeof value!=='object') return;
+      if(Object.hasOwn(value,'blocker_incarnations')) {
+        stamps.push(value.blocker_incarnations);
+        if(stripStamps) delete value.blocker_incarnations;
+      }
+      for(const child of Object.values(value)) inspect(child);
+    };
+    inspect(fixture.state);
+    if(stamps.length===0 || !stamps.every(stamp=>JSON.stringify(stamp)==='[0]')) throw Error(`Unexpected real blocker stamps: ${JSON.stringify(stamps)}`);
     const manifest=await fetch('/wasm-e2e/manifest.json',{cache:'no-store'}).then(r=>r.json());
     if(manifest.inputs?.phasePinCommit!=='7799bb6fca248b98a1ae7812edbf4e9d77c203aa') throw new Error('Not the candidate WASM');
     const client=new EngineClient();
@@ -57,9 +67,14 @@ if (process.env.MESA_PHASE_CANDIDATE === '7799') test('7799: el bloqueo conserva
         if(!pass) throw Error(`Unexpected decision during resolution: ${JSON.stringify(snap.state.waiting_for)}`);
         await act(pass);
       }
-      return {fixtureHash, wasm:manifest.outputs, initial, returned, final:{life:snap.state.players.map((p:any)=>p.life),stack:snap.state.stack.length,waiting:snap.state.waiting_for.type},trace};
+      return {fixtureHash, stamps, stripStamps, wasm:manifest.outputs, initial, returned, final:{life:snap.state.players.map((p:any)=>p.life),stack:snap.state.stack.length,waiting:snap.state.waiting_for.type},trace};
     } finally {client.terminate();}
-  });
+  }, stripStamps);
+}
+
+if (process.env.MESA_PHASE_CANDIDATE === '7799') test('7799: el bloqueo conserva el controlador de la encarnación anterior al blink', async ({page}, testInfo) => {
+  test.setTimeout(180_000);
+  const result = await runBlockerScenario(page, false);
   await testInfo.attach('candidate-blocker-blink.json',{body:JSON.stringify(result,null,2),contentType:'application/json'});
   expect(result.initial.life).toEqual([20,20]);
   expect(result.returned).not.toBeNull();
@@ -67,4 +82,18 @@ if (process.env.MESA_PHASE_CANDIDATE === '7799') test('7799: el bloqueo conserva
   expect(result.returned!.controller).toBe(0);
   expect(result.final.stack).toBe(0);
   expect(result.final.life).toEqual([20,19]);
+});
+
+// Controlled sensitivity check, not a substitute for the genuine run above:
+// deleting the two recorded incarnation stamps emulates the legacy event and
+// must make its ID-only lookup select the returned blocker's controller.
+if (process.env.MESA_PHASE_CANDIDATE === '7799') test('7799: quitar las encarnaciones cambia el controlador afectado', async ({page}, testInfo) => {
+  test.setTimeout(180_000);
+  const result = await runBlockerScenario(page, true);
+  await testInfo.attach('candidate-blocker-mutation.json',{body:JSON.stringify(result,null,2),contentType:'application/json'});
+  expect(result.stamps).toEqual([[0],[0]]);
+  expect(result.initial.incarnation).toBe(0);
+  expect(result.returned).toEqual({incarnation:2,controller:0});
+  expect(result.final.stack).toBe(0);
+  expect(result.final.life).toEqual([19,20]);
 });
