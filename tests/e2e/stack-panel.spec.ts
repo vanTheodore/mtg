@@ -63,6 +63,9 @@ test('una respuesta real de Phase se inspecciona con teclado sin despachar una a
   await expect(rows).toHaveCount(1);
   const pending = rows.getByRole('button', { name: /Se resolverá primero: Lightning Bolt/ });
   await expect(pending).toBeVisible();
+  const panelBounds = await stack.boundingBox();
+  const dockBounds = await page.locator('.right-floating-dock').boundingBox();
+  expect(panelBounds!.x).toBeGreaterThanOrEqual(dockBounds!.x - 1);
   const before = Number(await driver.app.getAttribute('data-actions-applied'));
   await pending.focus();
   await page.keyboard.press('Enter');

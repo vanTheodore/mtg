@@ -1189,6 +1189,9 @@
   }
   .right-floating-dock:has(:global(.combat-rail)) { width: min(384px, calc(100vw - 24px)); }
   .right-floating-dock:has(:global(.stack[data-empty='false'])) {
+    /* Match the stack's width before enabling overflow: otherwise the rail
+       clips its heading and the leading edge of its controls on desktop. */
+    width: min(290px, calc(100vw - 24px));
     /* A stack and decision can exceed the available height on a phone. Keep
        both within a scrollable rail rather than under the fixed toolbar. */
     overflow-y: auto;

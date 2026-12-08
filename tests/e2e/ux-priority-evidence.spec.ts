@@ -610,7 +610,7 @@ for (const mode of MODES) {
         reportObserverDiagnostics(page, `stack-row-${mode.key}-after-click`);
       }
       await expect(counterspellRow).toHaveAttribute('aria-pressed', 'true');
-      const responseDetails = stackPanel.locator('.inspection[aria-label="Detalles de Counterspell"]');
+      const responseDetails = page.locator('.inspection[aria-label="Detalles de Counterspell"]');
       await expect(responseDetails).toBeVisible();
       await expect(responseDetails.locator('[aria-label="Objetivos publicados por Phase"]')).toBeVisible();
       const targetInspection = responseDetails.getByRole('button', { name: 'Inspeccionar objetivo Lightning Bolt' });

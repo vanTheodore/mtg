@@ -326,7 +326,7 @@ async function inspectStackResponse(page: Page, stackPanel: import('@playwright/
   expect(new Set(entryIdentities).size, 'visible stack rows must keep distinct Phase identities').toBe(entryIdentities.length);
   await expect(responseRow).toHaveAttribute('aria-pressed', 'true');
   await expect(responseRow).toHaveAttribute('data-stack-entry-id', selectedEntryId!);
-  const details = stackPanel.locator('.inspection[aria-label="Detalles de Counterspell"]');
+  const details = page.locator('.inspection[aria-label="Detalles de Counterspell"]');
   await expect(details).toHaveAttribute('data-stack-entry-id', selectedEntryId!);
   await expect(details.locator('[aria-label="Objetivos publicados por Phase"]')).toBeVisible();
   const target = details.getByRole('button', { name: 'Inspeccionar objetivo Lightning Bolt' });
@@ -359,7 +359,7 @@ async function inspectStackResponse(page: Page, stackPanel: import('@playwright/
     expect(box).not.toBeNull();
     await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
   }
-  const closeDetails = stackPanel.getByRole('button', { name: 'Cerrar detalles' });
+  const closeDetails = page.getByRole('button', { name: 'Cerrar detalles' });
   await expectPointerSurface(page, closeDetails, 'cierre de los detalles de Counterspell');
   if (input === 'touch') await closeDetails.scrollIntoViewIfNeeded();
   if (input === 'mouse') {
@@ -548,7 +548,7 @@ test('Resolve All propio no solicita consentimiento compartido', async ({ page }
   checkpoint('stack inspect: Enter activó la inspección de la respuesta');
   await expect(responseEntry).toHaveAttribute('aria-pressed', 'true');
   checkpoint('stack inspect: la selección accesible quedó marcada');
-  const responseDetails = stackPanel.locator('.inspection[aria-label="Detalles de Counterspell"]');
+  const responseDetails = page.locator('.inspection[aria-label="Detalles de Counterspell"]');
   await expect(responseDetails).toBeVisible();
   await expect(responseDetails.locator('[aria-label="Objetivos publicados por Phase"]')).toBeVisible();
   await expect(responseEntry).toHaveAttribute('data-stack-entry-id', /^\d+$/);
@@ -572,7 +572,7 @@ test('Resolve All propio no solicita consentimiento compartido', async ({ page }
   await inspection.getByRole('button', { name: 'Cerrar' }).click();
   expect(await applied(page)).toBe(beforeInspect);
   await expect(responseDetails).toBeVisible();
-  await stackPanel.getByRole('button', { name: 'Cerrar detalles' }).click();
+  await page.getByRole('button', { name: 'Cerrar detalles' }).click();
   expect(await applied(page)).toBe(beforeInspect);
   await expect(responseDetails).toHaveCount(0);
   await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
@@ -641,14 +641,23 @@ test('pila activa e hit-testing en la matriz responsive 320–1920 px', async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   await resolveCounterspellAndContinue(page);
 
-  // The extended view is seeded by Phase GameScenario using eleven accepted
-  // real casts. It stresses the same rail's own scrollport without inventing
-  // stack entries or bypassing the engine's legality checks.
+  // Phase's scenario has eleven real casts, now grouped into four visual rows.
+  // Check that projection first; suppress only the grouping DTO synthetically
+  // afterwards to stress scrolling eleven individually addressable entries.
   const longDriver = await openScenario(page, 'priority-long-stack');
   const longStack = page.locator('section[aria-label="Pila"]');
   await expect(longStack).toHaveAttribute('data-count', '11');
-  await expect(longStack.locator('ol li')).toHaveCount(3);
-  await longStack.getByRole('button', { name: 'Ver los 11 objetos' }).click();
+  await longStack.getByRole('button', { name: 'Ver los 4 objetos' }).click();
+  await expect(longStack.locator('ol li')).toHaveCount(4);
+  const ids = await longStack.locator('ol li > button[data-stack-entry-id]').evaluateAll((buttons) =>
+    buttons.flatMap((button) => (button.getAttribute('data-stack-member-ids') ?? '').split(' ').filter(Boolean)));
+  expect(new Set(ids).size).toBe(11);
+  await page.evaluate(async () => {
+    const path = '/src/lib/game/session.svelte.ts';
+    const { session } = await import(/* @vite-ignore */ path);
+    const snapshot = session.snapshot!;
+    session.snapshot = { ...snapshot, derived: { ...snapshot.derived, stack_display_groups: [] } };
+  });
   const longRows = longStack.locator('ol li');
   await expect(longRows).toHaveCount(11);
   const lastRow = longRows.last().getByRole('button');
@@ -662,9 +671,9 @@ test('pila activa e hit-testing en la matriz responsive 320–1920 px', async ({
   const beforeInspection = await applied(page);
   await longName.click();
   await expect(longName).toHaveAttribute('aria-pressed', 'true');
-  await expect(longStack.locator('.inspection[aria-label="Detalles de Swords to Plowshares"]')).toBeVisible();
+  await expect(page.locator('.inspection[aria-label="Detalles de Swords to Plowshares"]')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('stack-long-names-expanded-1440.png'), animations: 'disabled' });
-  await longStack.getByRole('button', { name: 'Cerrar detalles' }).click();
+  await page.getByRole('button', { name: 'Cerrar detalles' }).click();
   expect(await applied(page)).toBe(beforeInspection);
   expect(await longDriver.app.getAttribute('data-waiting')).toBe('Priority');
 });
