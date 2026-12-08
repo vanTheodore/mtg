@@ -48,8 +48,9 @@ test('la pila se puede contraer y cambiar de lado sin despachar acciones', async
   await stack.getByRole('button', { name: 'Mover pila a la izquierda' }).click();
   expect((await stack.boundingBox())!.x).toBeLessThan(200);
   await stack.getByRole('button', { name: 'Contraer pila' }).click();
-  await expect(stack.getByRole('button', { name: /Expandir pila: 11 objetos/ })).toBeVisible();
+  await expect(stack.getByRole('button', { name: /Expandir pila: 11 objetos/ })).toBeFocused();
   await stack.getByRole('button', { name: /Expandir pila/ }).click();
+  await expect(stack.getByRole('button', { name: 'Contraer pila' })).toBeFocused();
   await expect(stack.locator('ol li')).toHaveCount(4);
   expect(await app.getAttribute('data-actions-applied')).toBe(actions);
 });

@@ -1,0 +1,56 @@
+import { expect, test } from '@playwright/test';
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { createBoardDriver } from './support/board-driver';
+import { ENGINE_ACTION_OP, installEngineWorkerTrace, readEngineWorkerTrace } from './support/engine-worker-trace';
+
+// GameRunner cast Yuna's Whistle, revealed from the library, and selected a
+// reflexive target. The CI-generated fixture keeps the real resolution state;
+// no viewer DTO or derived reveal is injected by this test.
+for (const viewport of [{width:390,height:844},{width:844,height:390},{width:1440,height:900}]) {
+  test(`revelación parcial real persiste durante la reflexiva y no expone la mano rival (${viewport.width}x${viewport.height})`, async ({page}) => {
+    const bytes=await readFile('static/e2e-scenarios/stack-reveal-reflexive.json');
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe('58b3870591ceb17919799a1697585842ec0885c31aaf6e6df637efc1567a8424');
+    await page.setViewportSize(viewport);
+    await page.addInitScript(()=>{localStorage.setItem('mesa:autoPass','off');localStorage.setItem('mesa:handoffMode','turn');});
+    await page.route('**/api.scryfall.com/**',route=>route.abort());
+    await installEngineWorkerTrace(page);
+    await page.goto('/?e2e-scenario=stack-reveal-reflexive');
+    const driver=createBoardDriver(page);
+    await driver.waitForDecision(90_000);
+    await expect(driver.app).toHaveAttribute('data-viewer','0');
+    const entry=page.locator('section[aria-label="Pila"] button[data-stack-entry-id="9"]');
+    await expect(entry).toBeVisible();
+    await entry.click();
+    await expect(page.locator('[data-stack-revealed]')).toContainText('Library Beast');
+    // Ask the real Worker for seat 1's projection while seat 0 is still the
+    // UI actor. This does not switch the UI or claim a P1 handoff was tested.
+    const filtered=await page.evaluate(async()=>{
+      const p='/src/lib/game/session.svelte.ts'; const {session}=await import(/* @vite-ignore */p);
+      const s=await session.client.view(1);
+      return {viewer:s.viewer,secret:s.state.objects['5'].name,visible:s.state.objects['5'].display_visible_to_viewer,revealed:s.derived.stack_revealed_cards,stack:s.state.stack.map((e:{id:number})=>e.id)};
+    });
+    expect(filtered.viewer).toBe(1);
+    expect(filtered.secret).toBe('Hidden Card');
+    expect(filtered.visible).not.toBe(true);
+    expect(filtered.revealed['9']).toContain('Library Beast');
+    expect(filtered.stack).toContain(9);
+    await page.locator('[data-decision-primary]').filter({hasText:'Pasar'}).click();
+    await driver.waitForDecision(30_000);
+    await expect(page.locator('section[aria-label="Pila"] button[data-stack-entry-id="9"]')).toHaveCount(0);
+    await expect(page.locator('[data-stack-revealed]')).toHaveCount(0);
+    const resolved=await page.evaluate(async()=>{
+      const p='/src/lib/game/session.svelte.ts'; const {session}=await import(/* @vite-ignore */p);
+      const s=await session.client.view(1);
+      return {secret:s.state.objects['5'].name,revealed:s.derived.stack_revealed_cards,stack:s.state.stack.map((e:{id:number})=>e.id),counters:s.state.objects['1'].counters};
+    });
+    expect(resolved.secret).toBe('Hidden Card');
+    expect(resolved.revealed?.['9']).toBeUndefined();
+    expect(resolved.stack).not.toContain(9);
+    expect(resolved.counters).toMatchObject({P1P1:4});
+    const trace=await readEngineWorkerTrace(page);
+    const actions=trace.filter(e=>e.kind==='request' && e.op===ENGINE_ACTION_OP && (e.payload as {action?:{type?:string}})?.action?.type==='PassPriority');
+    expect(actions.length).toBeGreaterThanOrEqual(1);
+    for(const action of actions) expect(trace.some(reply=>reply.kind==='response' && reply.workerId===action.workerId && reply.id===action.id && reply.reply?.ok===true)).toBe(true);
+  });
+}

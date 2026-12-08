@@ -305,6 +305,12 @@
         if (shortcutsOpen) { shortcutsOpen = false; return true; }
         if (session.cardMenu !== null) { session.closeCardMenu(); return true; }
         if (session.attackPicker !== null) { session.closeAttackPicker(); return true; }
+        if (session.selectedStackEntryId !== null && event.target instanceof Element && event.target.closest('.stack, [data-stack-callout]')) {
+          const id = session.selectedStackEntryId;
+          session.selectedStackEntryId = null;
+          stackHost?.querySelector<HTMLButtonElement>(`button[data-stack-entry-id="${id}"]`)?.focus({ preventScroll: true });
+          return true;
+        }
         if (session.canCancelAutoPass) { session.cancelAutoPass(); return true; }
         const peekBtn = document.querySelector<HTMLButtonElement>('[data-peek-toggle]');
         if (peekBtn && peekBtn.getClientRects().length > 0) { peekBtn.click(); return true; }

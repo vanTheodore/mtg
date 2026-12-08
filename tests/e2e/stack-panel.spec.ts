@@ -96,5 +96,11 @@ test('una respuesta real de Phase se inspecciona con teclado sin despachar una a
   await pending.focus();
   await page.keyboard.press('Space');
   await expect(pending).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('Enter');
+  await expect(callout).toBeVisible();
+  await page.getByRole('button', { name: 'Cerrar detalles' }).focus();
+  await page.keyboard.press('Escape');
+  await expect(callout).toHaveCount(0);
+  await expect(pending).toBeFocused();
   expect(Number(await driver.app.getAttribute('data-actions-applied'))).toBe(before);
 });

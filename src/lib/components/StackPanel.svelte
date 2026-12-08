@@ -18,6 +18,10 @@
   let list = $state<HTMLOListElement>();
   let panel = $state<HTMLElement>();
   let avoidRail = $state(false);
+  let aboveRail = $state(false);
+  let railTop = $state(0);
+  let collapsedTab = $state<HTMLButtonElement>();
+  let collapseButton = $state<HTMLButtonElement>();
   let collapsed = $state(false);
   let dockLeft = $state(false);
   const layout = $derived(stackFanLayout(displayRows.length, width, height));
@@ -30,6 +34,16 @@
   function chooseTarget(id: ObjectId) {
     const action = targetFor(id);
     if (action && !session.busy) void session.dispatch(action);
+  }
+  async function toggleCollapsed() {
+    collapsed = !collapsed;
+    if (collapsed) session.selectedStackEntryId = null;
+    await tick();
+    (collapsed ? collapsedTab : collapseButton)?.focus({ preventScroll: true });
+  }
+  function switchDock() {
+    dockLeft = !dockLeft;
+    void tick().then(() => window.dispatchEvent(new Event('mesa:stack-layout')));
   }
   $effect.pre(() => {
     const selected = session.selectedStackEntryId;
@@ -53,17 +67,31 @@
   // resize/position feedback loop when it moves out of the rail's way.
   $effect(() => {
     const host = panel, action = rail;
-    const w = width, h = height;
+    const w = width, h = height, geometry = layout;
     if (!host || !action) return;
+    let previousPlacement = '';
     const measure = () => {
       const rect = action.getBoundingClientRect();
-      const panelHeight = host.getBoundingClientRect().height;
+      const maxPile = h < 500 ? h * .42 : w < 640 ? h * .48 : Math.min(h * .58, 600);
+      const panelHeight = 46 + Math.min(geometry.pileHeight + 20, maxPile);
       const offset = w < 640 ? 12 : Math.min(112, Math.max(12, w * .078));
       const right = w - offset;
-      const left = right - host.offsetWidth;
+      const left = right - geometry.panelWidth;
       const centre = h * (w < 640 ? .38 : .5);
-      avoidRail = rect.width > 0 && rect.height > 0 && left < rect.right && right > rect.left &&
+      const overlap = rect.width > 0 && rect.height > 0 && left < rect.right && right > rect.left &&
         centre - panelHeight / 2 < rect.bottom && centre + panelHeight / 2 > rect.top;
+      // On a short wide screen, Phase keeps its header above the action rail
+      // and lets the fan scroll in the remaining height. Otherwise move aside.
+      const above = overlap && w >= 700 && rect.top >= 120;
+      const avoid = overlap && !above;
+      aboveRail = above;
+      avoidRail = avoid;
+      railTop = rect.top;
+      const placement = `${above}:${avoid}:${rect.top}`;
+      if (placement !== previousPlacement) {
+        previousPlacement = placement;
+        void tick().then(() => window.dispatchEvent(new Event('mesa:stack-layout')));
+      }
     };
     const observer = new ResizeObserver(measure);
     observer.observe(host); observer.observe(action);
@@ -85,6 +113,7 @@
   bind:this={panel}
   class="stack"
   class:avoid-rail={avoidRail}
+  class:above-rail={aboveRail && !dockLeft}
   class:dock-left={dockLeft}
   class:collapsed
   aria-label="Pila"
@@ -94,6 +123,7 @@
   style:--card-width={`${layout.cardWidth}px`}
   style:--card-height={`${layout.cardHeight}px`}
   style:--stack-name-font={`${layout.nameFont}px`}
+  style:--rail-top={`${railTop}px`}
   tabindex="-1"
 >
   <span class="sr-only" aria-live="polite" aria-atomic="true">
@@ -101,15 +131,15 @@
   </span>
   {#if count > 0}
     {#if collapsed}
-      <button class="collapsed-tab" type="button" aria-label={`Expandir pila: ${count} objetos, sigue ${rows[0]?.name}`} onclick={() => collapsed = false}>
+      <button bind:this={collapsedTab} class="collapsed-tab" type="button" aria-label={`Expandir pila: ${count} objetos, sigue ${rows[0]?.name}`} onclick={toggleCollapsed}>
         <span>{count}</span> {dockLeft ? '▶' : '◀'}
       </button>
     {:else}
       <header class="stack-head">
         <h2>Pila <span class="count" aria-label={`${count} objetos pendientes`}>{count}</span></h2>
         <div class="controls">
-          <button type="button" aria-label={dockLeft ? 'Mover pila a la derecha' : 'Mover pila a la izquierda'} onclick={() => dockLeft = !dockLeft}>⇄</button>
-          <button type="button" aria-label="Contraer pila" onclick={() => { collapsed = true; session.selectedStackEntryId = null; }}>{dockLeft ? '‹' : '›'}</button>
+          <button type="button" aria-label={dockLeft ? 'Mover pila a la derecha' : 'Mover pila a la izquierda'} onclick={switchDock}>⇄</button>
+          <button bind:this={collapseButton} type="button" aria-label="Contraer pila" onclick={toggleCollapsed}>{dockLeft ? '‹' : '›'}</button>
         </div>
       </header>
       <ol bind:this={list} class="stack-list" aria-label="Objetos pendientes, de resolución más próxima a más lejana" style:--pile-height={`${layout.pileHeight}px`} style:--fan-step={`${layout.step}px`}>
@@ -148,6 +178,8 @@
   /* The decision banner sits above the stack in the z-order. Move the stack
      out of that banner when its cards are legal direct targets. */
   .stack:not(.dock-left):has([data-stack-target-id]), .stack:not(.dock-left).avoid-rail { right:340px; }
+  .stack.above-rail:not(:has([data-stack-target-id])) { top:12px; transform:none; }
+  .stack.above-rail:not(:has([data-stack-target-id])) .stack-list { max-height:max(44px, calc(var(--rail-top) - 68px)); }
   .stack[data-empty='true'] { width:0; height:0; border:0; box-shadow:none; background:transparent; pointer-events:none; }
   .stack.collapsed { width:44px; background:transparent; border:0; }
   .stack-head { height:44px; display:flex; align-items:center; justify-content:space-between; padding:0 10px; border-bottom:1px solid rgb(255 255 255 / 10%); }

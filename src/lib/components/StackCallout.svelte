@@ -52,12 +52,14 @@
     if (node) observer.observe(node);
     window.addEventListener('resize', measure);
     window.addEventListener('scroll', measure, true);
+    window.addEventListener('mesa:stack-layout', measure);
     const frame = requestAnimationFrame(measure);
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measure, true);
+      window.removeEventListener('mesa:stack-layout', measure);
     };
   });
   $effect(() => { void row.id; void rail; if (floating && node) requestAnimationFrame(measure); });
