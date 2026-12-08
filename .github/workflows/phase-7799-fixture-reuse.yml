@@ -199,6 +199,15 @@ jobs:
           PY
           bun run engine:verify-no-e2e-op
       - run: bunx playwright install --with-deps chromium
+      - name: Exercise live mobile hand and discard with candidate WASM
+        shell: bash
+        run: |
+          set +e
+          set -o pipefail
+          bun run test:e2e tests/e2e/arena-hand-sheet.spec.ts tests/e2e/phase-drawer-engine.spec.ts tests/e2e/phase-mobile-hand-drawer.spec.ts --workers=1 --grep 'contrato de despacho \(motor real|descarte de limpieza real|drawer de mano de Phase' --trace on 2>&1 | tee "$RUNNER_TEMP/hand.log"
+          result=${PIPESTATUS[0]}
+          python3 -c 'import os; from pathlib import Path; s="\n".join((Path(os.environ["RUNNER_TEMP"])/"hand.log").read_text().splitlines()[-35:]); print("::notice title=Candidate hand tail::"+s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
+          exit "$result"
       - name: Exercise candidate blocker and priority contracts
         shell: bash
         run: |

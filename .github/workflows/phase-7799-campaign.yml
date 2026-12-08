@@ -55,8 +55,10 @@ jobs:
               assert step['conclusion'] == 'success', (name, step['conclusion'])
           PY
           git merge-base --is-ancestor "$SOURCE_HEAD" HEAD
-          # Conservative: any relevant engine input change invalidates reuse.
-          git diff --exit-code "$SOURCE_HEAD" HEAD -- Cargo.toml Cargo.lock .cargo crates data/bracket_lists.json docs/PHASE-UPSTREAM-PIN.json scripts/build-engine.ts scripts/engine-cache.ts scripts/phase-candidate-prepare.py
+          # Native scenario binaries are not linked into the production or E2E
+          # WASM libraries; shortcut fixture generation changed independently.
+          # Every other engine build input still invalidates reuse.
+          git diff --exit-code "$SOURCE_HEAD" HEAD -- Cargo.toml Cargo.lock .cargo crates data/bracket_lists.json docs/PHASE-UPSTREAM-PIN.json scripts/build-engine.ts scripts/engine-cache.ts scripts/phase-candidate-prepare.py ':(exclude)crates/mtg-engine-wasm/src/bin/**'
       - uses: actions/download-artifact@v4
         with:
           name: phase-7799-mesa-candidate-wasm
