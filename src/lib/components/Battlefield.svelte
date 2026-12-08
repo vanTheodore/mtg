@@ -189,6 +189,7 @@
     const available = frontW - (side === 'player' && viewportW < 1024 && viewportW > viewportH && compactHeight && creatureGroups.some(g => expandedIds.has(g.primary.id)) ? Math.min(272, viewportW - 24) : 0);
     return slotWidth * (compactHeight ? 56 : 80) * 4 / 3 + Math.max(0, count - 1) * 8 + staggerWidth(creatureGroups, 'creatures') > available;
   });
+  const frontScrollable = $derived(frontWidthWrap || creatureGroups.some(g => mode(g, 'creatures') === 'expanded'));
   // BattlefieldRow measures the full flex creature band, not a guessed half
   // of PlayerArea. Its card height is derived from that actual available box.
   const frontSizing = $derived(phaseCreatureSizing({
@@ -265,8 +266,9 @@
   class="battlefield"
   class:opponent-side={side === 'opponent'}
   class:player-side={side === 'player'}
-  class:front-overflows={frontOverflows}
+  class:front-overflows={frontScrollable && frontOverflows}
   class:front-width-wrap={frontWidthWrap}
+  class:front-scrollable={frontScrollable}
   style:--front-readable-height={`${frontSizing.tileHeight + 8 + 2 * frontTapClearance}px`}
   style:--front-tap-clearance={`${frontTapClearance}px`}
   aria-label={label}
@@ -312,8 +314,8 @@
 
   {#snippet frontRow()}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex: keyboard users must be able to scroll an overflowing region. -->
-    <div class="front-band" bind:this={frontEl} tabindex={frontOverflows ? 0 : undefined}
-      role={frontOverflows ? 'region' : undefined} aria-label={frontOverflows ? `Criaturas de ${label}, desplazable` : undefined}>
+    <div class="front-band" bind:this={frontEl} tabindex={frontScrollable && frontOverflows ? 0 : undefined}
+      role={frontScrollable && frontOverflows ? 'region' : undefined} aria-label={frontScrollable && frontOverflows ? `Criaturas de ${label}, desplazable` : undefined}>
     {#if creatureGroups.length > 0}
       <div
         class="row front-row" class:multi-row={frontSizing.wrap} bind:this={frontRowEl}
@@ -395,10 +397,16 @@
   .battlefield:has(:global(.seat-zones[open])) { z-index: 30; }
   /* The scrollport's geometry must not depend on its own overflow flag.
      Otherwise growing the band clears the flag, shrinking it makes it overflow
-     again, and rows oscillate every frame. The measured flag only controls
-     keyboard/region affordances, never the layout budget. */
+     again, and rows oscillate every frame. The measured flag controls
+     keyboard/region affordances and opponent content alignment, not the
+     band's minimum layout budget. */
+  /* Phase's ordinary creature band is overflow-visible: group badges and
+     combat adornments are deliberately painted outside their card bounds.
+     Scrolling is needed for our currently wrapped dense-row fallback only;
+     clipping every ordinary row made even its expansion control inaccessible. */
   .front-band { flex: 1 1 0%; min-height: min(50%, var(--front-readable-height)); min-width: 0;
-    padding: var(--front-tap-clearance) 8px; overflow: auto; overscroll-behavior: contain; }
+    padding: var(--front-tap-clearance) 8px; overflow: visible; }
+  .front-scrollable .front-band { overflow: auto; overscroll-behavior: contain; }
   .opponent-side .front-band { display: flex; align-items: flex-end; }
   /* Phase gives the creature band priority when a row must wrap. Reserve up to
      two readable rows before sharing the remainder with lands/support, then

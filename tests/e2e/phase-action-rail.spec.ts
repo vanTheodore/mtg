@@ -20,6 +20,10 @@ for (const viewport of [{width:390,height:844}, {width:844,height:390}, {width:1
     const control = page.getByTestId('priority-control');
     const normal = control.getByRole('button',{name:'Normal',exact:true});
     const full = control.getByRole('button',{name:'Control total',exact:true});
+    const fieldCard = page.locator('section.battlefield[data-side="player"] [data-zone="creatures"] [data-card-id]').first();
+    const fieldBefore = await fieldCard.boundingBox();
+    expect(fieldBefore).not.toBeNull();
+    await control.evaluate(el => { (window as unknown as {__priorityControl: Element}).__priorityControl = el; });
     const attackersBefore = await page.evaluate(async () => {
       const path='/src/lib/game/session.svelte.ts';
       return (await import(/* @vite-ignore */ path)).session.snapshot?.state.waiting_for.data?.valid_attacker_ids;
@@ -40,6 +44,13 @@ for (const viewport of [{width:390,height:844}, {width:844,height:390}, {width:1
     // increment the action counter. Assert the actual combat prompt and wire
     // actions, not the unrelated revision count.
     await expect(driver.app).toHaveAttribute('data-priority-sync-pending','false');
+    expect(await control.evaluate(el => el === (window as unknown as {__priorityControl: Element}).__priorityControl)).toBe(true);
+    await expect(full).toBeFocused();
+    const fieldAfter = await fieldCard.boundingBox();
+    expect(fieldAfter).not.toBeNull();
+    for (const axis of ['x','y','width','height'] as const) {
+      expect(Math.abs(fieldAfter![axis]-fieldBefore![axis]), `priority modes moved field ${axis}`).toBeLessThanOrEqual(1);
+    }
     const attackersAfter = await page.evaluate(async () => {
       const path='/src/lib/game/session.svelte.ts';
       return (await import(/* @vite-ignore */ path)).session.snapshot?.state.waiting_for.data?.valid_attacker_ids;
@@ -52,5 +63,20 @@ for (const viewport of [{width:390,height:844}, {width:844,height:390}, {width:1
     const gameActions=trace.filter((e): e is WorkerTraceRequest => e.kind==='request' && e.op===ENGINE_ACTION_OP)
       .map(e=>(e.payload as {action?:{type?:string}})?.action?.type);
     expect(gameActions.filter(type=>type==='DeclareAttackers' || type==='PassPriority')).toEqual([]);
+
+    // Challenge these particular observations against independent, reversible
+    // DOM mutations. This does not test engine authority or decision ordering.
+    const shift = await page.addStyleTag({content:'section.battlefield.player-side .front-row { transform: translateX(20px) !important; }'});
+    const shifted = await fieldCard.boundingBox();
+    expect(Math.abs(shifted!.x - fieldAfter!.x)).toBeGreaterThan(1);
+    await shift.evaluate(el => el.parentNode?.removeChild(el));
+    expect(Math.abs((await fieldCard.boundingBox())!.x - fieldAfter!.x)).toBeLessThanOrEqual(1);
+    await control.evaluate(el => { (el as HTMLElement).style.visibility = 'hidden'; });
+    await expect(control).not.toBeVisible();
+    await control.evaluate(el => { (el as HTMLElement).style.removeProperty('visibility'); });
+    await expect(control).toBeVisible();
+    // A visually identical replacement must not count as the original control.
+    await control.evaluate(el => el.replaceWith(el.cloneNode(true)));
+    expect(await control.evaluate(el => el === (window as unknown as {__priorityControl: Element}).__priorityControl)).toBe(false);
   });
 }
