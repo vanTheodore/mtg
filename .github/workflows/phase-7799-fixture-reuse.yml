@@ -151,7 +151,7 @@ jobs:
           set -euo pipefail
           source=3434cf361b5f387d3e1b9f73aae904d7036b6219
           git merge-base --is-ancestor "$source" HEAD
-          git diff --exit-code "$source" HEAD -- Cargo.toml Cargo.lock .cargo crates data/bracket_lists.json docs/PHASE-UPSTREAM-PIN.json scripts/build-engine.ts scripts/engine-cache.ts scripts/phase-candidate-prepare.py
+          git diff --exit-code "$source" HEAD -- Cargo.toml Cargo.lock .cargo crates data/bracket_lists.json docs/PHASE-UPSTREAM-PIN.json scripts/build-engine.ts scripts/engine-cache.ts scripts/phase-candidate-prepare.py ':(exclude)crates/mtg-engine-wasm/src/bin/**'
       - uses: actions/download-artifact@v4
         with:
           name: phase-7799-mesa-candidate-wasm

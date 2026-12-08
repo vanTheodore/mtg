@@ -155,6 +155,47 @@ fn write_candidate_blocker_fixture(out: &Path) {
     write_runner_fixture(out, "candidate-blocker-blink", runner);
 }
 
+/// Candidate-only genuine CR 732.2c refusal, adapted from Phase's
+/// `precast_shorten_publishes_the_end_of_turn_refusal_until_the_holder_diverges`.
+/// Every shortcut action is made by Phase before the fixture is saved; no
+/// internal divergence latch is patched by Mesa.
+fn write_candidate_shortened_shortcut_fixture(out: &Path, db: &CardDatabase) {
+    use engine::types::actions::PrecastCopyShortcutResponse;
+    use engine::types::mana::{ManaColor, ManaCost, ManaCostShard};
+    const CHAIN: &str = "Target player discards two cards. That player may copy this spell and may choose a new target for that copy.";
+    let mut board = scenario();
+    board.add_real_card(P0, "Witherbloom Apprentice", Zone::Battlefield, db);
+    let chain = board.add_spell_to_hand_from_oracle(P0, "Chain of Smog", false, CHAIN)
+        .with_mana_cost(ManaCost::Cost { shards: vec![ManaCostShard::Black], generic: 1 }).id();
+    for _ in 0..2 { board.add_basic_land(P0, ManaColor::Black); }
+    board.add_real_card(P1, "Lightning Bolt", Zone::Hand, db);
+    board.add_basic_land(P1, ManaColor::Red);
+    let mut runner = board.build();
+    let card_id = runner.state().objects[&chain].card_id;
+    runner.act(GameAction::CastSpell {
+        object_id: chain, card_id, targets: Vec::new(), payment_mode: CastPaymentMode::Auto,
+    }).expect("cast Chain through the normal pipeline");
+    let mut offer = None;
+    for _ in 0..8 {
+        match runner.state().waiting_for.clone() {
+            WaitingFor::TargetSelection { .. } => { runner.act(GameAction::ChooseTarget { target: Some(TargetRef::Player(P0)) }).expect("target caster"); }
+            WaitingFor::PrecastCopyShortcutOffer { epoch, .. } => { offer = Some(epoch); break; }
+            other => panic!("expected target selection or shortcut offer, got {other:?}"),
+        }
+    }
+    let epoch = offer.expect("shortcut offer");
+    runner.act(GameAction::PrecastCopyShortcut { epoch, response: PrecastCopyShortcutResponse::Propose { route_id: epoch } }).expect("propose shortcut");
+    let breakpoint = match runner.state().waiting_for.clone() {
+        WaitingFor::RespondToPrecastCopyShortcut { breakpoint_ids, .. } => breakpoint_ids[0],
+        other => panic!("expected shortcut response, got {other:?}"),
+    };
+    runner.act(GameAction::PrecastCopyShortcut { epoch, response: PrecastCopyShortcutResponse::Shorten { breakpoint_id: breakpoint } }).expect("shorten shortcut");
+    assert!(matches!(runner.state().waiting_for, WaitingFor::Priority { player } if player == P1));
+    let view = serde_json::to_value(engine::game::derived_views::derive_views(runner.state(), Some(P1))).expect("serialize candidate view");
+    assert_eq!(view["auto_pass_refusal"], "ShortenedShortcut");
+    write_runner_fixture(out, "candidate-shortened-shortcut", runner);
+}
+
 /// A real two-seat Ward trigger, not a fabricated payment prompt. The printed
 /// Ward cost is in the pin's curated integration fixture, not Mesa's card pack.
 fn write_ward_fixture(out: &Path, db: &CardDatabase) {
@@ -1527,6 +1568,7 @@ fn main() {
 
     if std::env::var("PHASE_CANDIDATE_SCENARIOS").ok().as_deref() == Some("7799") {
         write_candidate_blocker_fixture(out);
+        write_candidate_shortened_shortcut_fixture(out, &db);
     }
     write_ward_fixture(out, &db);
 
