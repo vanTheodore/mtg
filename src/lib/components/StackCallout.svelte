@@ -10,7 +10,11 @@
   let node = $state<HTMLElement>();
   let left = $state(8);
   let top = $state(8);
+  let bubbleWidth = $state(240);
+  let tailAt = $state(24);
+  let tailSide = $state<'left' | 'right'>('right');
   const objects = $derived(session.snapshot?.state.objects ?? {});
+  const ability = $derived(row.type !== 'Spell');
 
   function objectId(target: unknown): number | undefined {
     const parsed = parseTarget(target);
@@ -32,19 +36,27 @@
     if (!floating || !rail || !node) return;
     const panel = rail.querySelector<HTMLElement>('.stack');
     if (!panel) return;
-    const anchor = panel.querySelector<HTMLElement>(`[data-stack-entry-id="${row.id}"]`) ?? panel;
+    const button = panel.querySelector<HTMLElement>(`button[data-stack-entry-id="${row.id}"]`);
+    const anchor = button?.closest<HTMLElement>('li') ?? panel;
     const panelRect = panel.getBoundingClientRect();
     const anchorRect = anchor.getBoundingClientRect();
-    // Layout size is stable while the arrival animation scales the painted box.
-    const width = node.offsetWidth, height = node.offsetHeight;
     const edge = 8, gap = 10;
     const leftRoom = panelRect.left - edge - gap;
     const rightRoom = window.innerWidth - panelRect.right - edge - gap;
-    const x = leftRoom >= width || leftRoom >= rightRoom
-      ? panelRect.left - gap - width
-      : panelRect.right + gap;
+    const onLeft = leftRoom >= 160 || leftRoom >= rightRoom;
+    const cardHeight = anchor.offsetHeight;
+    const font = Math.max(10, Math.min(17, Math.max(11, Math.round(cardHeight * .036))) - 1) + 1;
+    const preferred = Math.max(160, font * 20);
+    const width = Math.max(0, Math.min(preferred, onLeft ? leftRoom : rightRoom, window.innerWidth - 2 * edge));
+    bubbleWidth = width;
+    const height = node.offsetHeight;
+    const x = onLeft ? panelRect.left - gap - width : panelRect.right + gap;
     left = Math.max(edge, Math.min(x, window.innerWidth - edge - width));
-    top = Math.max(edge, Math.min(anchorRect.top, window.innerHeight - edge - height));
+    const step = parseFloat(getComputedStyle(anchor).getPropertyValue('--fan-step')) || 48;
+    const anchorY = anchorRect.top + (row.isTop ? cardHeight / 4 : step / 2);
+    top = Math.max(edge, Math.min(anchorY - 24, window.innerHeight - edge - height));
+    tailAt = Math.max(16, Math.min(anchorY - top, height - 16));
+    tailSide = onLeft ? 'right' : 'left';
   }
   onMount(() => {
     const observer = new ResizeObserver(measure);
@@ -69,24 +81,31 @@
   bind:this={node}
   class="inspection"
   class:floating
+  class:ability
   style:left={floating ? `${left}px` : undefined}
   style:top={floating ? `${top}px` : undefined}
+  style:width={floating ? `${bubbleWidth}px` : undefined}
+  style:--tail-at={`${tailAt}px`}
+  data-tail-side={floating ? tailSide : undefined}
   aria-label={`Detalles de ${row.name}`}
   data-stack-entry-id={row.id}
   data-stack-callout
   data-placement={floating ? 'board' : 'rail'}
 >
+  {#if floating && ability}<span class="tail" aria-hidden="true"></span>{/if}
+  <div class="content">
   <div class="inspection-title">
-    <strong>{row.name}</strong>
+    <strong>{ability ? row.kind : row.name}</strong>
     {#if row.isPending}<span class="pending">En anuncio</span>{/if}
   </div>
-  <p>Fuente: {row.source?.name ?? row.name} · {row.kind} · Controla Jugador {row.controller + 1}{row.paid ? ` · ${row.paid} dato(s) de pago` : ''}</p>
+  {#if !ability}<p>Fuente: {row.source?.name ?? row.name} · {row.kind} · Controla Jugador {row.controller + 1}{row.paid ? ` · ${row.paid} dato(s) de pago` : ''}</p>{/if}
   {#if row.description}<p class="description">{row.description}</p>{/if}
   {#if row.modes.length}<p>Modalidad elegida: {row.modes.join(', ')}</p>{/if}
-  {#if row.revealed.length}<p data-stack-revealed>Reveladas: {row.revealed.join(', ')}</p>{/if}
+  {#if ability && row.paid}<p class="paid">{row.paid} dato(s) de pago</p>{/if}
+  {#if row.revealed.length}<p class:reveal-chip={ability} data-stack-revealed>Reveladas: {row.revealed.join(', ')}</p>{/if}
   {#if row.targets.length}
     <div class="targets" aria-label="Objetivos publicados por Phase">
-      <span class="target-label">Objetivos:</span>
+      {#if !ability}<span class="target-label">Objetivos:</span>{/if}
       {#each row.targets as target, i (`${row.id}:${i}`)}
         {#if canInspect(target.target)}
           <button type="button" class="target" data-target-object-id={objectId(target.target)} onclick={() => inspect(target.target)} aria-label={`Inspeccionar objetivo ${target.label}`}>{target.label}</button>
@@ -98,11 +117,23 @@
     <p class="change-note">Los objetivos pueden cambiar antes de resolver.</p>
   {/if}
   <button class="close-inspection" type="button" onclick={() => session.selectedStackEntryId = null}>Cerrar detalles</button>
+  </div>
 </section>
 
 <style>
   .inspection { display: grid; gap: .2rem; margin-top: .35rem; padding: .45rem .55rem; border-radius: 9px; border: 1px solid rgb(255 255 255 / 16%); background: rgb(12 18 30 / 97%); color: #f8fafc; font-size: .71rem; max-height: min(34dvh, 220px); overflow: auto; transform-origin: right center; animation: arrive 150ms ease-out; }
-  .inspection.floating { position: fixed; z-index: calc(var(--z-action-rail, 56) + 1); box-sizing: border-box; width: min(260px, calc(100vw - 16px)); margin: 0; box-shadow: 0 10px 24px rgb(0 0 0 / 50%); }
+  .inspection.floating { position: fixed; z-index: calc(var(--z-action-rail, 56) + 1); box-sizing: border-box; margin: 0; box-shadow: 0 10px 24px rgb(0 0 0 / 50%); }
+  .content { display:grid; gap:.2rem; }
+  .inspection.ability { gap:.25rem; padding:10px 12px 6px; border-color:rgb(196 181 253 / 55%); background:rgb(15 23 42 / 97%); font-size:12px; max-height:calc(100dvh - 16px); overflow:visible; }
+  .ability .content { gap:.25rem; max-height:calc(100dvh - 32px); overflow:auto; }
+  .ability .inspection-title { color:#d8b4fe; }
+  .ability .reveal-chip, .ability .paid { justify-self:start; max-width:100%; padding:2px 6px; border-radius:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; background:#022c22; color:#d1fae5; font-size:10px; font-weight:700; }
+  .ability .paid { background:#451a03; color:#fef3c7; }
+  .ability .target { border-radius:4px; border-color:rgb(34 211 238 / 55%); background:#082f49; color:#ecfeff; }
+  .ability .change-note { display:none; }
+  .tail { position:absolute; width:12px; height:12px; top:calc(var(--tail-at) - 6px); transform:rotate(45deg); background:#0f172a; border-color:rgb(196 181 253 / 55%); pointer-events:none; }
+  [data-tail-side='right'] .tail { right:-7px; border-top:1px solid; border-right:1px solid; }
+  [data-tail-side='left'] .tail { left:-7px; border-bottom:1px solid; border-left:1px solid; }
   @keyframes arrive { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: scale(1); } }
   @media (prefers-reduced-motion: reduce) { .inspection { animation: none; } }
   p { margin: 0; color: #cbd5e1; line-height: 1.35; }

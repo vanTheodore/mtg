@@ -22,7 +22,12 @@ for (const viewport of [{width:390,height:844},{width:844,height:390},{width:144
     const entry=page.locator('section[aria-label="Pila"] button[data-stack-entry-id="9"]');
     await expect(entry).toBeVisible();
     await entry.click();
-    await expect(page.locator('[data-stack-revealed]')).toContainText('Library Beast');
+    const callout = page.locator('[data-stack-callout]');
+    await expect(callout.locator('.inspection-title')).toContainText(/trigger|disparad/i);
+    await expect(callout.locator('.description')).toContainText('Reveal cards');
+    await expect(callout.locator('[data-stack-revealed]')).toContainText('Library Beast');
+    await expect(callout).not.toContainText('Fuente:');
+    await expect(page.locator('section[aria-label="Pila"] [data-stack-revealed-chip]')).toHaveCount(0);
     // Ask the real Worker for seat 1's projection while seat 0 is still the
     // UI actor. This does not switch the UI or claim a P1 handoff was tested.
     const filtered=await page.evaluate(async()=>{

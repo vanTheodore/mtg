@@ -3,7 +3,7 @@
   import { isHidden } from '#lib/game/cards.ts';
   import { session } from '#lib/game/session.svelte.ts';
   import { targetActionFor } from '#lib/game/targeting.ts';
-  import { groupStackRows, stackRowLabel, stackRowVisibleText, stackRows } from '#lib/game/stackView.ts';
+  import { groupStackRows, stackRowLabel, stackRowVisibleText, stackRows, type DisplayStackRow } from '#lib/game/stackView.ts';
   import { stackFanLayout } from '#lib/ui/stack-layout.ts';
   import type { ObjectId } from '#lib/engine/types.ts';
   import StackCallout from './StackCallout.svelte';
@@ -31,7 +31,7 @@
   // Visual-only departures never retain a row, description, image, target or
   // reveal. Their label is re-read from the *current* filtered snapshot, so
   // revoking visibility during the animation removes it in the same update.
-  type Footprint = { id: ObjectId; sourceId: ObjectId; memberIds: ObjectId[]; top: number; left: number; z: number; width: number; height: number };
+  type Footprint = { id: ObjectId; sourceId: ObjectId; memberIds: ObjectId[]; top: number; left: number; z: number; width: number; height: number; isTop: boolean; groupCount: number };
   type Departure = Footprint & { token: number };
   let departures = $state<Departure[]>([]);
   let prior: Footprint[] = [];
@@ -41,9 +41,16 @@
   let sequence = 0;
   const timers = new Set<ReturnType<typeof setTimeout>>();
   onDestroy(() => { for (const timer of timers) clearTimeout(timer); });
-  function departureName(sourceId: ObjectId): string {
-    const object = snapshot?.state.objects[String(sourceId)];
-    return object && !isHidden(object) ? object.name : 'Objeto en la pila';
+  function departureRow(departure: Departure): DisplayStackRow {
+    const object = snapshot?.state.objects[String(departure.sourceId)];
+    const source = object && !isHidden(object) ? object : undefined;
+    // Only the current filtered source can authorize a face. No prior row,
+    // targets, description, artwork URL or revealed names survive the exit.
+    return { id: departure.id, sourceId: departure.sourceId,
+      name: source?.name ?? 'Objeto en la pila', controller: source?.controller ?? 0,
+      kind: '', type: '', description: '', modes: [], targets: [], paid: 0,
+      isPending: false, source, isTop: departure.isTop, revealed: [], artIdentity: null,
+      memberIds: departure.memberIds, choiceId: null, groupCount: departure.groupCount };
   }
   $effect.pre(() => {
     const current = displayRows;
@@ -56,7 +63,7 @@
       const offset = current.length - 1 - index;
       return { id: row.id, sourceId: row.sourceId, memberIds: [...row.memberIds],
         top: offset * geometry.step + 10, left: geometry.padding + offset * geometry.stagger, z: offset + 1,
-        width: geometry.cardWidth, height: geometry.cardHeight };
+        width: geometry.cardWidth, height: geometry.cardHeight, isTop: row.isTop, groupCount: row.groupCount };
     });
     untrack(() => {
       const reset = blocked || viewer === undefined || viewer !== priorViewer || game !== priorGame || revision < priorRevision;
@@ -228,7 +235,9 @@
           <li class="departure" inert aria-hidden="true" data-stack-departure={departure.id}
             style:top={`${departure.top}px`} style:left={`${departure.left}px`} style:z-index={departure.z}
             style:width={`${departure.width}px`} style:height={`${departure.height}px`}>
-            <span class="departure-face">{departureName(departure.sourceId)}</span>
+            <span class="card-art"><StackFace row={departureRow(departure)} /></span>
+            {#if departure.isTop}<span class="next-badge">Siguiente</span>{/if}
+            {#if departure.groupCount > 1}<span class="multiple-badge">×{departure.groupCount}</span>{/if}
           </li>
         {/each}
       </ol>
@@ -257,7 +266,6 @@
   .stack-list { position:relative; display:block; list-style:none; padding:0; margin:0; height:calc(var(--pile-height) + 20px); max-height:min(58dvh, 600px); overflow:auto; overscroll-behavior:contain; }
   li { position:absolute; width:var(--card-width); height:var(--card-height); animation:arrive 220ms ease-out; transition:top 220ms ease-out, left 220ms ease-out; }
   li.departure { pointer-events:none; animation:depart 260ms ease-in forwards; transition:none; }
-  .departure-face { display:block; box-sizing:border-box; width:100%; height:100%; overflow:hidden; padding:6px 7px; border:1px solid #475569; border-left:3px solid #22d3ee; border-radius:7px; background:#1e293b; color:#f1f5f9; font-size:var(--stack-name-font, 11px); font-weight:700; white-space:nowrap; text-overflow:ellipsis; box-shadow:0 5px 12px rgb(0 0 0 / 35%); }
   .card-art { position:absolute; inset:0; pointer-events:none; }
   .next-badge, .multiple-badge { position:absolute; z-index:2; top:-7px; right:0; padding:2px 7px; border-radius:999px; background:#f59e0b; color:#1c1000; font-size:10px; font-weight:800; pointer-events:none; }
   .multiple-badge { left:-5px; right:auto; background:#a21caf; color:white; }

@@ -18,19 +18,27 @@ test('una salida pierde autoridad, revocaciones y reentrada interrumpen la anima
     session.selectedStackEntryId=id; await tick();
     const hadReveal=document.body.textContent?.includes('Temporal Secret');
     const current=session.snapshot;
-    // The current projection revokes both the entry and the source's face.
+    // Remove the entry but keep the current source visible: the outgoing face
+    // must still use the same artwork component, not a decorative placeholder.
+    session.snapshot={...current,state:{...current.state,stack:current.state.stack.filter((e:{id:number})=>e.id!==id)},derived:{...current.derived,stack_display_groups:[],stack_revealed_cards:{}}};
+    await tick();
+    const visibleDeparture=document.querySelector(`[data-stack-departure="${id}"]`)?.textContent;
+    // Revoke the source while it is already departing; no old face can linger.
     const hidden={...current.state.objects[source],name:'Hidden Card',display_visible_to_viewer:false};
-    session.snapshot={...current,state:{...current.state,stack:current.state.stack.filter((e:{id:number})=>e.id!==id),objects:{...current.state.objects,[source]:hidden}},derived:{...current.derived,stack_display_groups:[],stack_revealed_cards:{}}};
+    session.snapshot={...session.snapshot,state:{...session.snapshot.state,objects:{...session.snapshot.state.objects,[source]:hidden}}};
     await tick();
     const departing=document.querySelector(`[data-stack-departure="${id}"]`);
     const after={exists:!!departing,inert:departing?.hasAttribute('inert'),hidden:departing?.getAttribute('aria-hidden'),buttons:departing?.querySelectorAll('button').length,secret:document.documentElement.outerHTML.includes('Temporal Secret'),selected:session.selectedStackEntryId,face:departing?.textContent};
     // Reappearance cancels the stale exit rather than duplicating an ID.
     session.snapshot=original; await tick();
     const reentry={departures:document.querySelectorAll(`[data-stack-departure="${id}"]`).length,live:document.querySelectorAll(`button[data-stack-entry-id="${id}"]`).length};
-    return {hadReveal,after,reentry};
+    return {hadReveal,visibleDeparture,after,reentry};
   });
   expect(result.hadReveal).toBe(true);
-  expect(result.after).toMatchObject({exists:true,inert:true,hidden:'true',buttons:0,secret:false,selected:null,face:'Objeto en la pila'});
+  expect(result.visibleDeparture).toContain('Go for the Throat');
+  expect(result.after).toMatchObject({exists:true,inert:true,hidden:'true',buttons:0,secret:false,selected:null});
+  expect(result.after.face).toContain('Objeto en la pila');
+  expect(result.after.face).not.toContain('Go for the Throat');
   expect(result.reentry).toEqual({departures:0,live:1});
 });
 

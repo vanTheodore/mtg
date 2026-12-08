@@ -31,9 +31,9 @@
 <span class="face" aria-hidden="true">
   {#if image}<img src={image} alt="" onerror={() => resolved = null} />{/if}
   <span class="face-title">{row.name}</span>
-  <span class="controller">♙ {row.controller === session.snapshot?.viewer ? 'Tú' : `Jugador ${row.controller + 1}`}</span>
-  {#if row.targets.length}<span class="targets">◎ {row.targets.map(t => t.label).join(', ')}</span>{/if}
-  {#if row.revealed.length}<span class="revealed" data-stack-revealed-chip>Reveladas: {row.revealed.join(', ')}</span>{/if}
+  {#if row.source || row.type}<span class="controller">♙ {row.controller === session.snapshot?.viewer ? 'Tú' : `Jugador ${row.controller + 1}`}</span>{/if}
+  {#if row.type === 'Spell' && row.targets.length}<span class="targets">◎ {row.targets.map(t => t.label).join(', ')}</span>{/if}
+  {#if row.type === 'Spell' && row.revealed.length}<span class="revealed" data-stack-revealed-chip>Reveladas: {row.revealed.join(', ')}</span>{/if}
 </span>
 
 <style>
