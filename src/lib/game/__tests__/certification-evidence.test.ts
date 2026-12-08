@@ -10,6 +10,7 @@
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import pin from '../../../../docs/PHASE-UPSTREAM-PIN.json';
 import type { CatalogIndex } from '../catalog.ts';
 
 const root = new URL('../../../../', import.meta.url).pathname;
@@ -44,7 +45,7 @@ describe('play certification is evidence-backed', () => {
   });
 
   test('every certified pack declares the engine build it was proven against', () => {
-    expect(coverage.engine_source).toMatch(/^phase [0-9a-f]{40}$/);
+    expect(coverage.engine_source).toBe(`phase ${pin.commit}`);
   });
 
   test('a coverage record without a pack in the index is a stale claim', () => {

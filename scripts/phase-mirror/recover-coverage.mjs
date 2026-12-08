@@ -26,5 +26,9 @@ if(record.engine_source!==`phase ${phase}`) throw Error('Wrong coverage engine')
 for(const pack of JSON.parse(indexBytes).packs){const report=JSON.parse(readFileSync(`${dir}/coverage/${pack.id}.${pack.sha256.slice(0,8)}.json`));if(report.pack_sha256!==pack.sha256||report.engine_source!==`phase ${phase}`||report.faces!==pack.faces) throw Error('Wrong pack coverage');}
 for(const file of files) copyFileSync(`${dir}/${file}`,`static/data/catalog/${file}`);
 copyFileSync(`${dir}/engine-coverage.json`,'docs/engine-coverage.json');
-writeFileSync('docs/evidence/phase-experience/mirror-4-work-in-progress/catalog-ed241e9/coverage-provenance.json',JSON.stringify({...manifest,tree},null,2)+'\n');
+const evidence=phase==='ed241e9a2f79e0483a4bd0963d1d3a247ce59d69'
+  ? 'docs/evidence/phase-experience/mirror-4-work-in-progress/catalog-ed241e9'
+  : `docs/evidence/phase-experience/mirror-5-upstream/catalog-${phase.slice(0,8)}`;
+mkdirSync(evidence,{recursive:true});
+writeFileSync(`${evidence}/coverage-provenance.json`,JSON.stringify({...manifest,tree},null,2)+'\n');
 console.log(`Recovered coverage from run ${manifest.run}; inspect changes and validate before committing.`);

@@ -1,5 +1,6 @@
 // Import only the exact successful run's output; retain its validation reports.
 import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {mkdirSync,readFileSync,writeFileSync,copyFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {downloadBundle} from './git-object-bundle.mjs';
@@ -15,9 +16,24 @@ const dir=resolve('.cache/phase-catalog-recovery',head); mkdirSync(dir,{recursiv
 const expected=['cards.json','card-meta.json','catalog/index.json','catalog/packs/fixture.json','catalog/packs/10e.json','reports/fixture.json','reports/10e.json'].sort();
 const names=execFileSync('tar',['-tzf',`${dir}/catalog.tar.gz`],{encoding:'utf8'}).trim().split('\n').sort();
 if(JSON.stringify(names)!==JSON.stringify(expected)) throw Error('Unexpected catalog archive');
-execFileSync('tar',['-xzf',`${dir}/catalog.tar.gz`,'-C',dir]);
+const verbose=execFileSync('tar',['-tvzf',`${dir}/catalog.tar.gz`],{encoding:'utf8'}).trim().split('\n');
+if(verbose.some(line=>line[0]!=='-')) throw Error('Unsafe catalog archive entry');
+execFileSync('tar',['-xzf',`${dir}/catalog.tar.gz`,'-C',dir,'--no-same-owner','--no-same-permissions']);
+const index=JSON.parse(readFileSync(`${dir}/catalog/index.json`));
+for(const pack of index.packs) {
+  const bytes=readFileSync(`${dir}/catalog/packs/${pack.id}.json`);
+  if(createHash('sha256').update(bytes).digest('hex')!==pack.sha256 || bytes.length!==pack.bytes || !pack.verified) throw Error(`Invalid certified pack: ${pack.id}`);
+}
+// Never overwrite the historical evidence of a different Phase pin.
+const evidence=phase==='ed241e9a2f79e0483a4bd0963d1d3a247ce59d69'
+  ? 'docs/evidence/phase-experience/mirror-4-work-in-progress/catalog-ed241e9'
+  : `docs/evidence/phase-experience/mirror-5-upstream/catalog-${phase.slice(0,8)}`;
+for(const name of ['fixture.json','10e.json']) {
+  const report=JSON.parse(readFileSync(`${dir}/reports/${name}`));
+  if(report.engine_source!==`phase ${phase}`||!report.loaded||!report.game_over||!Array.isArray(report.unresolved_names)||report.unresolved_names.length) throw Error(`Invalid certification report: ${name}`);
+}
 for(const name of expected.filter(n=>!n.startsWith('reports/'))) {const dest=`static/data/${name}`; mkdirSync(resolve(dest,'..'),{recursive:true}); copyFileSync(`${dir}/${name}`,dest);}
-const evidence='docs/evidence/phase-experience/mirror-4-work-in-progress/catalog-ed241e9'; mkdirSync(evidence,{recursive:true});
+mkdirSync(evidence,{recursive:true});
 for(const name of ['fixture.json','10e.json']) copyFileSync(`${dir}/reports/${name}`,`${evidence}/${name}`);
 writeFileSync(`${evidence}/provenance.json`,JSON.stringify({...manifest,tree},null,2)+'\n');
 console.log(`Recovered catalog from run ${manifest.run} for ${phase}; inspect diff and validate before committing.`);

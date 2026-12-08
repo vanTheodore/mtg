@@ -1,6 +1,6 @@
 {
-  "version": 6,
-  "generated_at": "2026-12-07T22:03:20.803Z",
+  "version": 7,
+  "generated_at": "2026-12-08T08:57:38.453Z",
   "format": "atomic",
   "packs": [
     {
@@ -111,7 +111,7 @@
       "verified": true,
       "faces": 98,
       "bytes": 146213,
-      "sha256": "c32c9c37ef61701ab28ed52e247a9f2b90f38ccca984216fedfc020db1238423",
+      "sha256": "ab95569746c3098ed545c0cf87fc05d1a999cc50270bfa1284f2b264669e2a84",
       "source": "Fixture de Phase (data/mtgjson/test_fixture.json)"
     },
     {
@@ -478,19 +478,19 @@
       "verified": true,
       "faces": 354,
       "bytes": 496185,
-      "sha256": "07b58e164399d6baf24eb35bb21146bfad62520dd13b4fa1c43dd3fc807eb1db",
+      "sha256": "9e324142a5ea19f7cc8a17f90224912ceb9336737737956ae68c130063af88eb",
       "source": "MTGJSON 10E.es.json (v3) → scripts/import-set.ts → bin catalog (Phase export)",
       "overlap": {
         "fixture": [
-          "serra angel",
-          "rampant growth",
-          "wrath of god",
-          "shock",
           "grizzly bears",
-          "unsummon",
+          "wrath of god",
+          "rampant growth",
+          "shock",
+          "cancel",
           "naturalize",
+          "unsummon",
           "giant growth",
-          "cancel"
+          "serra angel"
         ]
       }
     }

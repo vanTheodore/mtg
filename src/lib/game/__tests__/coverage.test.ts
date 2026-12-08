@@ -9,6 +9,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import pin from '../../../../docs/PHASE-UPSTREAM-PIN.json';
 import type { CatalogIndex } from '../catalog.ts';
 import { assessDeck, coverageUrl, describeAssessment, loadCoverage, type CoverageDocument, type Fetcher } from '../coverage.ts';
 
@@ -24,6 +25,7 @@ describe('the shipped coverage describes the shipped packs', () => {
     for (const pack of index.packs) {
       const document = artifact(pack);
       expect({ pack: pack.id, sha: document.pack_sha256 }).toEqual({ pack: pack.id, sha: pack.sha256 });
+      expect(document.engine_source).toBe(`phase ${pin.commit}`);
       expect(document.faces).toBe(pack.faces);
       expect(document.cards).toHaveLength(pack.faces);
     }
@@ -119,12 +121,20 @@ describe('the start policy', () => {
     expect(loaded.get('10e')).toBeNull();
   });
 
+  test('matching pack bytes from another engine are unknown, not current coverage', async () => {
+    const current = { ...artifact(fixture), engine_source: `phase ${pin.commit}` };
+    const stale = { ...artifact(tenE), engine_source: 'phase 0000000000000000000000000000000000000000' };
+    const loaded = await loadCoverage(fetcherWith(new Map([['fixture', current], ['10e', stale]])), [fixture, tenE]);
+    expect(loaded.get('fixture')).not.toBeNull();
+    expect(loaded.get('10e')).toBeNull();
+  });
+
   test('a missing artifact is a 404, not an exception', async () => {
     const loaded = await loadCoverage(fetcherWith(new Map()), [fixture, tenE]);
     expect([...loaded.values()]).toEqual([null, null]);
   });
 
   test('the URL is content-addressed', () => {
-    expect(coverageUrl(tenE)).toBe(`/data/catalog/coverage/10e.${tenE.sha256.slice(0, 8)}.json`);
+    expect(coverageUrl(tenE)).toBe(`/data/catalog/coverage/10e.${tenE.sha256.slice(0, 8)}.json?phase=${pin.commit}`);
   });
 });
