@@ -438,12 +438,13 @@
   .support-cell .back-cluster { justify-content: flex-end; }
   .hud-band { position: absolute; left: 50%; top: 165%; transform: translate(-50%, -100%); z-index: calc(var(--z-hand, 30) + 2); }
   .opponent-side .hud-band { top: auto; bottom: 130%; transform: translate(-50%, 100%); }
+  /* PlayerArea's Tailwind translate utilities and the portrait HUD transform
+     are separate CSS transform properties in Phase; both contribute. */
   @media (width < 64rem) and (orientation: portrait) {
-    .player-side .hud-band { transform: translate(calc(-50% + 1.125rem), calc(-100% - .5rem)); }
+    .player-side .hud-band { translate: -50% -100%; transform: translate(calc(-50% + 1.125rem), calc(-100% - .5rem)); }
   }
-  @media (width < 64rem) and (max-aspect-ratio: 10/11) {
-    /* Reserve the right-hand decision rail while keeping clear of lands. */
-    .player-side .hud-band { left: min(calc(50% + 10px), calc(100% - 185px)); transform: translate(-50%, calc(-100% - 1.25rem)); }
+  @media (width < 64rem) and (orientation: portrait) and (max-aspect-ratio: 10/11) {
+    .player-side .hud-band { transform: translate(calc(-50% + 1.5rem), calc(-100% - 1.25rem)); }
   }
   @media (width < 64rem) and (orientation: portrait) and (max-height: 500px) {
     .player-side .hud-band { transform: translate(calc(-50% + .75rem), calc(-100% - .25rem)); }

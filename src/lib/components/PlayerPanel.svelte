@@ -13,6 +13,7 @@
   import { attackTargets, playerTarget, targetAction } from '#lib/game/interaction.ts';
   import { playerLifeReadout } from '#lib/game/life-readout.ts';
   import { PHASE_STEPS } from '#lib/ui/phases.ts';
+  import { phaseHudControlSide } from '#lib/ui/phase-hud-clearance.ts';
   import type { DerivedViews } from '../../../client/src/adapter/types.ts';
   import type { PlayerView } from '#lib/engine/types.ts';
 
@@ -20,13 +21,43 @@
     player,
     showHand = false,
     isViewer = false,
+    rail,
     onopenhand
   }: {
     player: PlayerView;
     showHand?: boolean;
     isViewer?: boolean;
+    rail?: HTMLElement;
     onopenhand?: () => void;
   } = $props();
+
+  let hud = $state<HTMLElement>();
+  let sideControls = $state<HTMLElement>();
+  let side = $state<'left'|'right'>('right');
+  $effect(() => {
+    const root = hud, controls = sideControls, obstacle = rail;
+    // React to the engine's actual transition, as the middle row can move
+    // without the HUD itself resizing. The chosen edge is out of flow and
+    // therefore never changes the measured HUD or rail boxes.
+    void session.snapshot?.revision;
+    if (!isViewer || !root || !controls) return;
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const h = root.getBoundingClientRect(), c = controls.getBoundingClientRect();
+      const r = obstacle?.getBoundingClientRect();
+      side = phaseHudControlSide(h, {width:c.width,height:c.height}, r ?? null, {width:innerWidth,height:innerHeight});
+    };
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
+    for (const element of [root, controls, obstacle, root.closest('.middle-anchor'), root.closest('.battlefield')]) {
+      if (element) observer?.observe(element);
+    }
+    window.addEventListener('resize', schedule);
+    window.addEventListener('scroll', schedule, true);
+    schedule();
+    return () => { observer?.disconnect(); window.removeEventListener('resize', schedule); window.removeEventListener('scroll', schedule, true); cancelAnimationFrame(frame); };
+  });
 
   const s = $derived(session.snapshot);
   const isActiveTurn = $derived(s?.state.active_player === player.id);
@@ -49,6 +80,7 @@
 
 <section
   class="player-bar seat-hud phase-glass-plate"
+  bind:this={hud}
   class:is-viewer={isViewer}
   class:active-turn={isActiveTurn}
   class:has-priority={hasPriority}
@@ -118,7 +150,7 @@
     {/each}</div>
   {/if}
   {#if isViewer}
-    <div class="hud-side-controls" data-player-hud-side-controls>
+    <div class="hud-side-controls" class:left={side === 'left'} bind:this={sideControls} data-player-hud-side-controls data-anchor-side={side}>
       <button type="button" class="manual-toggle" class:enabled={session.manualManaOverride}
         aria-pressed={session.manualManaOverride} title="Maná manual: solo en esta partida. Gira tus propias tierras y elige el maná para pagar."
         onclick={() => { session.manualManaOverride = !session.manualManaOverride; }}>Manual</button>
@@ -134,6 +166,7 @@
     align-items: center; justify-content: center; gap: 4px; padding: 2px; border: 0;
     background: transparent; box-shadow: none; color: #f1f5f9; }
   .hud-side-controls { position: absolute; left: calc(100% + 4px); top: 50%; transform: translateY(-50%); z-index: 20; }
+  .hud-side-controls.left { left: auto; right: calc(100% + 4px); }
   .manual-toggle { position: relative; border: 0; border-radius: 999px; padding: 2px 8px; background: rgb(31 41 55 / 80%); color: #9ca3af; font-size: 10px; cursor: pointer; }
   .manual-toggle::before { content: ''; position: absolute; inset: -8px; }
   .manual-toggle.enabled { background: rgb(6 182 212 / 20%); color: #a5f3fc; box-shadow: 0 0 0 1px rgb(34 211 238 / 40%); }

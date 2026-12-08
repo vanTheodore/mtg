@@ -55,6 +55,7 @@
   let shortcutsOpen = $state(false);
   let logOpen = $state(false);
   let handDrawerOpen = $state(false);
+  let actionRail = $state<HTMLElement | undefined>();
 
   let coverage = $state<Map<string, CoverageDocument | null>>(new Map());
   const coveragePending = new Set<string>();
@@ -586,7 +587,7 @@
             side="player"
             label={`Tu campo de batalla · Jugador ${viewer + 1}`}
           >
-            {#snippet hud()}<PlayerPanel player={player!} isViewer onopenhand={() => { handDrawerOpen = true; }} />{/snippet}
+            {#snippet hud()}<PlayerPanel player={player!} isViewer rail={actionRail} onopenhand={() => { handDrawerOpen = true; }} />{/snippet}
           </Battlefield>
         </div>
 
@@ -620,7 +621,7 @@
       </main>
 
       <!-- Floating Right Stack + Decision Layers -->
-      <div class="right-floating-dock" inert={needsHandoff} aria-hidden={needsHandoff}>
+      <div class="right-floating-dock" bind:this={actionRail} inert={needsHandoff} aria-hidden={needsHandoff}>
         <StackPanel />
         {#if !needsHandoff && !snapshot.outcome}
           <div class="action-rail-status" data-testid="action-rail-status-row">
