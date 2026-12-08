@@ -165,9 +165,32 @@ jobs:
           } | tee mesa/candidate-evidence/provenance.txt
           cp mesa/static/wasm/manifest.json mesa/candidate-evidence/wasm-prod-manifest.json
           cp mesa/static/wasm-e2e/manifest.json mesa/candidate-evidence/wasm-e2e-manifest.json
+      - name: Save candidate WASM and provenance
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase-7799-mesa-candidate-wasm
+          path: |
+            mesa/static/wasm/mtg_engine_wasm.wasm
+            mesa/static/wasm/manifest.json
+            mesa/static/wasm-e2e/mtg_engine_wasm_e2e.wasm
+            mesa/static/wasm-e2e/manifest.json
+            mesa/candidate-evidence/provenance.txt
+          if-no-files-found: error
+          retention-days: 14
       - name: Generate fresh scenarios using the candidate engine
         working-directory: mesa
-        run: bun run e2e:scenarios static/e2e-scenarios
+        env:
+          PHASE_CANDIDATE_SCENARIOS: '7799'
+        shell: bash
+        run: |
+          set +e
+          set -o pipefail
+          bun run e2e:scenarios static/e2e-scenarios 2>&1 | tee "$RUNNER_TEMP/phase-candidate-scenarios.log"
+          result=${PIPESTATUS[0]}
+          if (( result != 0 )); then
+            tail -80 "$RUNNER_TEMP/phase-candidate-scenarios.log" | sed -E 's/\x1B\[[0-9;]*[mK]//g' | python3 -c 'import sys; s=sys.stdin.read()[-9000:]; print("::error::"+s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
+          fi
+          exit "$result"
       - name: Install browser for candidate gameplay
         working-directory: mesa
         run: bunx playwright install --with-deps chromium
@@ -175,9 +198,10 @@ jobs:
         working-directory: mesa
         env:
           MESA_E2E_WORKERS: '1'
+          MESA_PHASE_CANDIDATE: '7799'
         run: |
           set -o pipefail
-          bun run test:e2e tests/e2e/phase-manual-payment.spec.ts tests/e2e/phase-combat-hit.spec.ts tests/e2e/phase-7799-priority.spec.ts tests/e2e/stack-panel.spec.ts tests/e2e/phase-stack-projection.spec.ts --workers=1 --trace on 2>&1 | tee candidate-evidence/gameplay.log
+          bun run test:e2e tests/e2e/engine-gameplay.spec.ts tests/e2e/phase-7799-blocker.spec.ts tests/e2e/phase-manual-payment.spec.ts tests/e2e/phase-combat-hit.spec.ts tests/e2e/phase-7799-priority.spec.ts tests/e2e/stack-panel.spec.ts tests/e2e/phase-stack-projection.spec.ts --workers=1 --trace on 2>&1 | tee candidate-evidence/gameplay.log
       - name: Save candidate provenance and gameplay traces
         if: always()
         uses: actions/upload-artifact@v4

@@ -99,6 +99,62 @@ fn scenario() -> GameScenario {
     game
 }
 
+/// Candidate-only integration fixture adapted from Phase's
+/// `delayed_trigger_occurrence_fanout::mage_hunters_onslaught_uses_blocker_incarnation_after_blink`.
+/// After setup, casts, attack and block are genuine Phase actions. The browser
+/// continues from the pending trigger through blink and its actual resolution.
+fn write_candidate_blocker_fixture(out: &Path) {
+    use engine::types::card_type::CoreType;
+    use engine::types::mana::ManaCost;
+    const CONTROL: &str = "Enchant creature\nYou control enchanted creature.";
+    const ONSLAUGHT: &str = "Destroy target creature or planeswalker.\nWhenever a creature blocks this turn, its controller loses 1 life.";
+    const FLICKER: &str = "Exile target creature or enchantment, then return it to the battlefield under its owner's control.";
+    let mut board = scenario();
+    let library0: Vec<String> = (0..10).map(|i| format!("P0 Card {i}")).collect();
+    let library1: Vec<String> = (0..10).map(|i| format!("P1 Card {i}")).collect();
+    board.with_library_top(P0, &library0.iter().map(String::as_str).collect::<Vec<_>>());
+    board.with_library_top(P1, &library1.iter().map(String::as_str).collect::<Vec<_>>());
+    let target = board.add_creature(P1, "Glory Seeker", 2, 2).id();
+    let attacker = board.add_creature(P0, "Hill Giant", 3, 3).id();
+    let blocker = board.add_creature(P0, "Grizzly Bears", 2, 2).id();
+    let control = board.add_artifact_to_hand_from_oracle(P1, "Control Magic", CONTROL)
+        .with_subtypes(vec!["Aura"]).with_mana_cost(ManaCost::zero()).id();
+    let onslaught = board.add_spell_to_hand_from_oracle(P0, "Mage Hunters' Onslaught", false, ONSLAUGHT)
+        .with_mana_cost(ManaCost::zero()).id();
+    board.add_spell_to_hand_from_oracle(P0, "Flicker of Fate", true, FLICKER)
+        .with_mana_cost(ManaCost::zero());
+    let mut runner = board.build();
+    {
+        let object = runner.state_mut().objects.get_mut(&control).expect("control aura");
+        object.card_types.core_types = vec![CoreType::Enchantment];
+        object.base_card_types = object.card_types.clone();
+        let enchant = Keyword::Enchant(engine::types::ability::TargetFilter::Typed(
+            engine::types::ability::TypedFilter::creature()));
+        object.keywords.push(enchant.clone());
+        object.base_keywords.push(enchant);
+    }
+    runner.state_mut().active_player = P1;
+    runner.state_mut().priority_player = P1;
+    runner.state_mut().waiting_for = WaitingFor::Priority { player: P1 };
+    runner.cast(control).target_object(blocker).resolve();
+    assert_eq!(runner.state().objects[&blocker].controller, P1);
+    runner.state_mut().active_player = P0;
+    runner.state_mut().priority_player = P0;
+    runner.state_mut().waiting_for = WaitingFor::Priority { player: P0 };
+    runner.cast(onslaught).target_object(target).resolve();
+    assert_eq!(drive_until(&mut runner, "DeclareAttackers", 200), "DeclareAttackers");
+    runner.declare_attackers(&[(attacker, AttackTarget::Player(P1))]).expect("attack");
+    assert_eq!(drive_until(&mut runner, "DeclareBlockers", 200), "DeclareBlockers");
+    runner.act(GameAction::DeclareBlockers { assignments: vec![(blocker, attacker)] }).expect("block");
+    for _ in 0..20 {
+        if matches!(runner.state().waiting_for, WaitingFor::Priority { player: P0 }) { break; }
+        runner.act(GameAction::PassPriority).expect("pass to response");
+    }
+    assert!(matches!(runner.state().waiting_for, WaitingFor::Priority { player: P0 }));
+    assert!(!runner.state().stack.is_empty(), "delayed block trigger must be pending");
+    write_runner_fixture(out, "candidate-blocker-blink", runner);
+}
+
 /// A real two-seat Ward trigger, not a fabricated payment prompt. The printed
 /// Ward cost is in the pin's curated integration fixture, not Mesa's card pack.
 fn write_ward_fixture(out: &Path, db: &CardDatabase) {
@@ -1469,6 +1525,9 @@ fn main() {
     let out = Path::new(&args[2]);
     fs::create_dir_all(out).expect("create fixture output directory");
 
+    if std::env::var("PHASE_CANDIDATE_SCENARIOS").ok().as_deref() == Some("7799") {
+        write_candidate_blocker_fixture(out);
+    }
     write_ward_fixture(out, &db);
 
     // 1 · Targeting / manual payment / cancellation: the real printed spell is
