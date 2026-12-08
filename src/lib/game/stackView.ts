@@ -54,15 +54,6 @@ function kindLabel(type: string | undefined): string {
 }
 
 /**
- * Read-only display projection of Phase stack DTOs. Phase owns the order,
- * stable ids, targets, controller, labels and grouping; the client only reverses
- * the published oldest-first collection so the resolving object is shown first.
- */
-export function visibleStackRows<T extends StackRow>(rows: T[], expanded: boolean): T[] {
-  return expanded || rows.length <= 3 ? rows : rows.slice(0, 3);
-}
-
-/**
  * Text a stack row shows on screen: name, kind and controller. The `rank` badge
  * is decorative (`aria-hidden`), so it is intentionally not part of this run.
  */

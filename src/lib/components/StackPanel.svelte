@@ -1,271 +1,178 @@
 <script lang="ts">
-  /**
-   * Phase-Svelte 1.0 Floating Stack Dock (`StackDisplay.tsx` + `StackEntry.tsx`).
-   *
-   * Zero visual footprint (`height: 0; overflow: hidden`) when `count === 0`.
-   * When `count > 0`, floats on the right rail above the Action Pod, ordered
-   * from next-to-resolve (`PRIMERO`) downward, with direct click-to-target
-   * (`Counterspell`) and click-to-inspect details.
-   */
+  import { tick } from 'svelte';
   import { session } from '#lib/game/session.svelte.ts';
   import { targetActionFor } from '#lib/game/targeting.ts';
-  import { seatStatus } from '#lib/ui/phases.ts';
-  import { groupStackRows, stackRows, visibleStackRows } from '#lib/game/stackView.ts';
+  import { groupStackRows, stackRowLabel, stackRowVisibleText, stackRows } from '#lib/game/stackView.ts';
+  import { stackFanLayout } from '#lib/ui/stack-layout.ts';
   import type { ObjectId } from '#lib/engine/types.ts';
   import StackCallout from './StackCallout.svelte';
+  import StackFace from './StackFace.svelte';
 
-  let { floatingCallout = false }: { floatingCallout?: boolean } = $props();
-
+  let { floatingCallout = false, rail }: { floatingCallout?: boolean; rail?: HTMLElement } = $props();
   const snapshot = $derived(session.snapshot);
   const rows = $derived(stackRows(snapshot));
-  const count = $derived(rows.length);
-  let expanded = $state(false);
-
   const displayRows = $derived(groupStackRows(rows, snapshot?.derived.stack_display_groups, (id) => !!targetFor(id)));
-  const visibleRows = $derived(visibleStackRows(displayRows, expanded));
   const selectedRow = $derived(rows.find((row) => row.id === session.selectedStackEntryId) ?? null);
-  const status = $derived(snapshot ? seatStatus(snapshot.state.waiting_for, snapshot.viewer) : null);
-  const waitingForDecision = $derived(!!snapshot && snapshot.state.waiting_for.type !== 'Priority');
+  let width = $state(1440);
+  let height = $state(900);
+  let list = $state<HTMLOListElement>();
+  let panel = $state<HTMLElement>();
+  let avoidRail = $state(false);
+  let collapsed = $state(false);
+  let dockLeft = $state(false);
+  const layout = $derived(stackFanLayout(displayRows.length, width, height));
+  const count = $derived(rows.length);
 
   function select(id: ObjectId) {
     session.selectedStackEntryId = session.selectedStackEntryId === id ? null : id;
   }
-
-  function targetFor(id: ObjectId) {
-    return targetActionFor(snapshot, { Object: id });
-  }
-
+  function targetFor(id: ObjectId) { return targetActionFor(snapshot, { Object: id }); }
   function chooseTarget(id: ObjectId) {
     const action = targetFor(id);
-    if (!action || session.busy) return;
-    void session.dispatch(action);
+    if (action && !session.busy) void session.dispatch(action);
   }
-
-  $effect(() => {
-    if (session.selectedStackEntryId !== null && !rows.some((row) => row.id === session.selectedStackEntryId)) {
+  $effect.pre(() => {
+    const selected = session.selectedStackEntryId;
+    if (selected !== null && !rows.some((row) => row.id === selected)) {
+      // Hand focus to the live panel before removing the entry/callout. A
+      // departed engine object is never left interactive or selected.
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && (active.closest(`[data-stack-entry-id="${selected}"]`) || active.closest('[data-stack-callout]'))) {
+        if (count && panel) panel.focus({ preventScroll: true });
+        else active.blur();
+      }
       session.selectedStackEntryId = null;
+    } else if (selected !== null) {
+      const representative = displayRows.find((row) => row.memberIds.includes(selected));
+      if (representative && representative.id !== selected) session.selectedStackEntryId = representative.id;
     }
-    if (count === 0) expanded = false;
+    if (!count) collapsed = false;
+  });
+  // The action rail can expand far above its normal anchor. Test the panel's
+  // default right-hand position rather than its current side, avoiding a
+  // resize/position feedback loop when it moves out of the rail's way.
+  $effect(() => {
+    const host = panel, action = rail;
+    const w = width, h = height;
+    if (!host || !action) return;
+    const measure = () => {
+      const rect = action.getBoundingClientRect();
+      const panelHeight = host.getBoundingClientRect().height;
+      const offset = w < 640 ? 12 : Math.min(112, Math.max(12, w * .078));
+      const right = w - offset;
+      const left = right - host.offsetWidth;
+      const centre = h * (w < 640 ? .38 : .5);
+      avoidRail = rect.width > 0 && rect.height > 0 && left < rect.right && right > rect.left &&
+        centre - panelHeight / 2 < rect.bottom && centre + panelHeight / 2 > rect.top;
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(host); observer.observe(action);
+    measure();
+    return () => observer.disconnect();
+  });
+  // Follow the next-to-resolve card only when the live top changes, not when a
+  // user scrolls or changes an unrelated setting.
+  $effect(() => {
+    const topId = rows[0]?.id;
+    const element = list;
+    if (topId === undefined || !element) return;
+    void tick().then(() => { if (element.isConnected) element.scrollTop = element.scrollHeight; });
   });
 </script>
 
+<svelte:window bind:innerWidth={width} bind:innerHeight={height} />
 <section
-  class="stack phase-glass-plate"
+  bind:this={panel}
+  class="stack"
+  class:avoid-rail={avoidRail}
+  class:dock-left={dockLeft}
+  class:collapsed
   aria-label="Pila"
   data-empty={count === 0}
   data-count={count}
+  style:--panel-width={`${layout.panelWidth}px`}
+  style:--card-width={`${layout.cardWidth}px`}
+  style:--card-height={`${layout.cardHeight}px`}
+  style:--stack-name-font={`${layout.nameFont}px`}
+  tabindex="-1"
 >
   <span class="sr-only" aria-live="polite" aria-atomic="true">
     {count === 0 ? 'La pila está vacía.' : `${count} objetos pendientes. ${rows[0]?.name} se resolverá primero.`}
   </span>
-
   {#if count > 0}
-    <header class="stack-head">
-      <h2>Pila <span class="count" aria-label={`${count} objetos pendientes`}>{count}</span></h2>
-      <span class="stack-status" data-tone={status?.tone}>
-        {waitingForDecision
-          ? 'Decisión'
-          : snapshot?.state.priority_player === snapshot?.viewer
-            ? 'Tu respuesta'
-            : 'Rival'}
-      </span>
-    </header>
-
-    <ol class="stack-list" aria-label="Objetos pendientes, de resolución más próxima a más lejana">
-      {#each visibleRows as row, index (row.id)}
-        {@const stackTarget = row.choiceId === null ? null : targetFor(row.choiceId)}
-        <li class:top={row.isTop} class:selected={session.selectedStackEntryId === row.id} class:targetable={!!stackTarget}>
-          <button
-            class="stack-object"
-            class:targetable={!!stackTarget}
-            type="button"
-            aria-pressed={!stackTarget && session.selectedStackEntryId === row.id}
-            data-stack-entry-id={row.id}
-            data-stack-target-id={stackTarget ? row.choiceId : undefined}
-            data-stack-group-count={row.groupCount}
-            data-stack-member-ids={row.memberIds.join(' ')}
-            onclick={() => (stackTarget && row.choiceId !== null ? chooseTarget(row.choiceId) : select(row.id))}
-          >
-            <span class="sr-only">{stackTarget ? 'Elegir como objetivo: ' : row.isTop ? 'Se resolverá primero: ' : `Posición ${index + 1}: `}</span>
-            <span class="rank" aria-hidden="true">{row.isTop ? '1º' : `#${index + 1}`}</span>
-            <span class="object-copy">
-              <strong>{row.name}{#if row.groupCount > 1} <span class="group-count">×{row.groupCount}</span>{/if}</strong>
-              <span class="object-meta">{row.kind} · Jugador {row.controller + 1}</span>
-            </span>
-            <span class="inspect-mark" aria-hidden="true">{stackTarget ? '◎' : session.selectedStackEntryId === row.id ? '−' : 'i'}</span>
-          </button>
-          {#if stackTarget || row.type !== 'Spell'}
-            <button
-              class="details-toggle"
-              type="button"
-              data-stack-details={row.id}
-              aria-label={`Ver detalles de ${row.name}`}
-              aria-expanded={session.selectedStackEntryId === row.id}
-              onclick={() => select(row.id)}
-            >{row.type !== 'Spell' ? 'ϟ' : '⋯'}</button>
-          {/if}
-        </li>
-      {/each}
-    </ol>
-
-    {#if displayRows.length > 3}
-      <button class="expand" type="button" aria-expanded={expanded} onclick={() => expanded = !expanded}>
-        {expanded ? 'Mostrar pila compacta' : `Ver los ${displayRows.length} objetos`}
+    {#if collapsed}
+      <button class="collapsed-tab" type="button" aria-label={`Expandir pila: ${count} objetos, sigue ${rows[0]?.name}`} onclick={() => collapsed = false}>
+        <span>{count}</span> {dockLeft ? '▶' : '◀'}
       </button>
-    {/if}
-
-    {#if selectedRow && !floatingCallout}
-      <StackCallout row={selectedRow} />
+    {:else}
+      <header class="stack-head">
+        <h2>Pila <span class="count" aria-label={`${count} objetos pendientes`}>{count}</span></h2>
+        <div class="controls">
+          <button type="button" aria-label={dockLeft ? 'Mover pila a la derecha' : 'Mover pila a la izquierda'} onclick={() => dockLeft = !dockLeft}>⇄</button>
+          <button type="button" aria-label="Contraer pila" onclick={() => { collapsed = true; session.selectedStackEntryId = null; }}>{dockLeft ? '‹' : '›'}</button>
+        </div>
+      </header>
+      <ol bind:this={list} class="stack-list" aria-label="Objetos pendientes, de resolución más próxima a más lejana" style:--pile-height={`${layout.pileHeight}px`} style:--fan-step={`${layout.step}px`}>
+        {#each displayRows as row, index (row.id)}
+          {@const offset = displayRows.length - 1 - index}
+          {@const stackTarget = row.choiceId === null ? null : targetFor(row.choiceId)}
+          <li class:top={row.isTop} class:selected={session.selectedStackEntryId === row.id} class:targetable={!!stackTarget}
+            style:top={`${offset * layout.step + 10}px`} style:left={`${layout.padding + offset * layout.stagger}px`} style:z-index={offset + 1}>
+            <span class="card-art" aria-hidden="true"><StackFace {row} /></span>
+            {#if row.isTop}<span class="next-badge" aria-hidden="true">Siguiente</span>{/if}
+            {#if row.groupCount > 1}<span class="multiple-badge" aria-hidden="true">×{row.groupCount}</span>{/if}
+            <button class="stack-object" type="button"
+              aria-label={stackTarget ? `Elegir como objetivo: ${stackRowVisibleText(row)}` : stackRowLabel(row, index)}
+              aria-pressed={!stackTarget && session.selectedStackEntryId === row.id}
+              data-stack-entry-id={row.id} data-stack-target-id={stackTarget ? row.choiceId : undefined}
+              data-stack-group-count={row.groupCount} data-stack-member-ids={row.memberIds.join(' ')}
+              onclick={() => (stackTarget && row.choiceId !== null ? chooseTarget(row.choiceId) : select(row.id))}>
+              <span class="sr-only">{row.name}{#if row.groupCount > 1} ×{row.groupCount}{/if}</span>
+            </button>
+            {#if stackTarget || row.type !== 'Spell'}
+              <button class="details-toggle" type="button" data-stack-details={row.id}
+                aria-label={`Ver detalles de ${row.name}`} aria-expanded={session.selectedStackEntryId === row.id}
+                onclick={() => select(row.id)}>{row.type !== 'Spell' ? 'ϟ' : '⋯'}</button>
+            {/if}
+          </li>
+        {/each}
+      </ol>
+      {#if selectedRow && !floatingCallout}<StackCallout row={selectedRow} />{/if}
     {/if}
   {/if}
 </section>
 
 <style>
-  .stack[data-empty='true'] {
-    height: 0;
-    min-height: 0;
-    padding: 0;
-    margin: 0;
-    border: 0;
-    overflow: hidden;
-    box-shadow: none;
-    background: transparent;
-    pointer-events: none;
-  }
-
-  .stack:not([data-empty='true']) {
-    position: relative;
-    width: min(290px, calc(100vw - 16px));
-    border-radius: 14px;
-    padding: 0.5rem 0.6rem;
-    background: var(--phase-glass-strong, rgb(8 12 20 / 92%));
-    border: 1px solid rgb(167 139 250 / 38%);
-    color: var(--phase-ink, #f1f5f9);
-    box-shadow: 0 12px 28px rgb(0 0 0 / 60%);
-  }
-
-  .stack-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.4rem;
-    margin-bottom: 0.35rem;
-  }
-  h2 {
-    margin: 0;
-    font-size: 0.78rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: #e2e8f0;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-  }
-  .count {
-    display: inline-grid;
-    place-items: center;
-    min-width: 1.2rem;
-    height: 1.2rem;
-    padding: 0 0.25rem;
-    border-radius: 999px;
-    background: rgb(167 139 250 / 24%);
-    border: 1px solid rgb(167 139 250 / 50%);
-    color: #ede9fe;
-    font-size: 0.68rem;
-  }
-  .stack-status {
-    font-size: 0.66rem;
-    font-weight: 700;
-    color: #67e8f9;
-  }
-
-  .stack-list {
-    display: grid;
-    gap: 0.25rem;
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    /* Expanded stacks stay inside the viewport while every entry remains
-       reachable by pointer, touch and keyboard. */
-    max-height: min(35dvh, 300px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-  .stack-list li {
-    display: flex;
-    align-items: stretch;
-    gap: 0.25rem;
-    min-width: 0;
-  }
-  .stack-list li > .stack-object {
-    flex: 1;
-    min-width: 0;
-  }
-  .stack-object {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    width: 100%;
-    min-height: 36px;
-    padding: 0.28rem 0.45rem;
-    border-radius: 8px;
-    border: 1px solid rgb(255 255 255 / 14%);
-    background: rgb(19 27 42 / 90%);
-    color: #f8fafc;
-    text-align: left;
-  }
-  .stack-list li.top .stack-object {
-    border-inline-start: 3px solid #a78bfa;
-  }
-  .stack-list li.selected .stack-object {
-    border-color: #c084fc;
-    box-shadow: 0 0 0 1.5px rgb(192 132 252 / 48%);
-  }
-  li.targetable .stack-object {
-    border-color: #22d3ee;
-    box-shadow: 0 0 0 2px rgb(34 211 238 / 45%);
-  }
-  .rank {
-    flex: 0 0 auto;
-    min-width: 1.6rem;
-    font-size: 0.62rem;
-    font-weight: 800;
-    color: #c4b5fd;
-  }
-  .object-copy {
-    display: grid;
-    min-width: 0;
-  }
-  .object-copy strong {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 0.76rem;
-  }
-  .object-meta {
-    font-size: 0.64rem;
-    color: #94a3b8;
-  }
-  .inspect-mark {
-    margin-inline-start: auto;
-    font-size: 0.74rem;
-    color: #94a3b8;
-  }
-  .details-toggle {
-    border: 1px solid rgb(255 255 255 / 18%);
-    background: rgb(19 27 42 / 90%);
-    color: #cbd5e1;
-    border-radius: 8px;
-    padding: 0 0.4rem;
-  }
-  .expand {
-    margin-top: 0.2rem;
-    min-height: 28px;
-    border: 0;
-    background: transparent;
-    color: #67e8f9;
-    font-size: 0.7rem;
-    text-decoration: underline;
-  }
+  .stack { position:fixed; z-index:var(--z-action-rail, 56); right:clamp(12px, 7.8vw, 112px); top:50%; transform:translateY(-50%); width:var(--panel-width); max-width:calc(100vw - 24px); box-sizing:border-box; border-radius:10px; border:1px solid rgb(255 255 255 / 14%); background:rgb(3 7 18 / 68%); color:#f1f5f9; box-shadow:0 16px 36px rgb(0 0 0 / 25%); backdrop-filter:blur(8px); }
+  .stack.dock-left { right:auto; left:clamp(12px, 7.8vw, 112px); }
+  /* The decision banner sits above the stack in the z-order. Move the stack
+     out of that banner when its cards are legal direct targets. */
+  .stack:not(.dock-left):has([data-stack-target-id]), .stack:not(.dock-left).avoid-rail { right:340px; }
+  .stack[data-empty='true'] { width:0; height:0; border:0; box-shadow:none; background:transparent; pointer-events:none; }
+  .stack.collapsed { width:44px; background:transparent; border:0; }
+  .stack-head { height:44px; display:flex; align-items:center; justify-content:space-between; padding:0 10px; border-bottom:1px solid rgb(255 255 255 / 10%); }
+  h2 { display:flex; align-items:center; gap:8px; margin:0; color:#94a3b8; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.22em; }
+  .count, .collapsed-tab span { border-radius:999px; padding:3px 8px; background:rgb(6 182 212 / 20%); color:#a5f3fc; letter-spacing:0; font-size:10px; }
+  .controls { display:flex; }
+  .controls button, .collapsed-tab { display:grid; place-items:center; min-width:44px; min-height:44px; border:0; border-radius:6px; background:transparent; color:#94a3b8; font-size:18px; }
+  .controls button:hover, .controls button:focus-visible { color:white; background:rgb(255 255 255 / 10%); }
+  .collapsed-tab { height:64px; background:#030712; border:1px solid rgb(255 255 255 / 14%); }
+  .stack-list { position:relative; display:block; list-style:none; padding:0; margin:0; height:calc(var(--pile-height) + 20px); max-height:min(58dvh, 600px); overflow:auto; overscroll-behavior:contain; }
+  li { position:absolute; width:var(--card-width); height:var(--card-height); animation:arrive 220ms ease-out; }
+  .card-art { position:absolute; inset:0; pointer-events:none; }
+  .next-badge, .multiple-badge { position:absolute; z-index:2; top:-7px; right:0; padding:2px 7px; border-radius:999px; background:#f59e0b; color:#1c1000; font-size:10px; font-weight:800; pointer-events:none; }
+  .multiple-badge { left:-5px; right:auto; background:#a21caf; color:white; }
+  /* Only the exposed strip is a hit target for a covered card; the top card
+     remains fully clickable. This makes every legal target independently hit. */
+  .stack-object { position:absolute; top:0; left:0; display:block; width:100%; height:var(--fan-step); padding:0; border:0; background:transparent; cursor:pointer; border-radius:7px; }
+  li.top .stack-object { height:100%; }
+  .stack-object:focus-visible { outline:3px solid #fbbf24; outline-offset:2px; }
+  li.selected .stack-object { outline:2px solid #c084fc; }
+  li.targetable .stack-object { outline:3px solid #22d3ee; }
+  .details-toggle { position:absolute; left:-10px; top:12px; z-index:2; width:28px; height:32px; border:1px solid #64748b; border-radius:6px; background:#1e293b; color:#f8fafc; }
+  @keyframes arrive { from { opacity:0; transform:translateX(30px) scale(.9); } to { opacity:1; transform:none; } }
+  @media (max-width:699px) { .stack:not(.dock-left):has([data-stack-target-id]), .stack:not(.dock-left).avoid-rail { right:auto; left:12px; } }
+  @media (max-width:639px) { .stack { right:12px; top:38%; } .stack.dock-left { left:12px; } .stack-list { max-height:48dvh; } }
+  @media (max-height:500px) { .stack-list { max-height:42dvh; } }
+  @media (prefers-reduced-motion:reduce) { li { animation:none; } }
 </style>

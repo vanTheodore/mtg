@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { EngineSnapshot } from '#lib/engine/types.ts';
-import { groupStackRows, stackRowLabel, stackRowVisibleText, stackRows, visibleStackRows } from '../stackView.ts';
+import { groupStackRows, stackRowLabel, stackRowVisibleText, stackRows } from '../stackView.ts';
 
 function fixture(count = 1): EngineSnapshot {
   const stack = Array.from({ length: count }, (_, index) => ({
@@ -89,15 +89,13 @@ describe('Phase stack display projection', () => {
     expect(stackRows(snapshot)[0]!.revealed).toEqual([]);
   });
 
-  test('a long stack exposes every Phase id for compact, expandable UI without positional identities', () => {
+  test('a long stack exposes every Phase id without positional identities', () => {
     const rows = stackRows(fixture(24));
     expect(rows).toHaveLength(24);
     expect(rows[0].id).toBe(123);
     expect(rows[23].id).toBe(100);
     expect(new Set(rows.map((row) => row.id)).size).toBe(24);
     expect(rows.filter((row) => row.isTop)).toHaveLength(1);
-    expect(visibleStackRows(rows, false).map((row) => row.id)).toEqual([123, 122, 121]);
-    expect(visibleStackRows(rows, true)).toHaveLength(24);
   });
 
   test('does not fall back to a hidden face-down source name', () => {

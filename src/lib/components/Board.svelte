@@ -58,6 +58,7 @@
   let logOpen = $state(false);
   let handDrawerOpen = $state(false);
   let actionRail = $state<HTMLElement | undefined>();
+  let stackHost = $state<HTMLElement | undefined>();
   let viewportWidth = $state(0);
 
   let coverage = $state<Map<string, CoverageDocument | null>>(new Map());
@@ -634,8 +635,10 @@
       </main>
 
       <!-- Floating Right Stack + Decision Layers -->
+      <div class="stack-host" bind:this={stackHost} inert={needsHandoff} aria-hidden={needsHandoff}>
+        <StackPanel {floatingCallout} rail={actionRail} />
+      </div>
       <div class="right-floating-dock" bind:this={actionRail} inert={needsHandoff} aria-hidden={needsHandoff}>
-        <StackPanel {floatingCallout} />
         {#if !needsHandoff && !snapshot.outcome}
           <div class="action-rail-status" data-testid="action-rail-status-row">
             <TurnStatusLine />
@@ -649,7 +652,7 @@
       </div>
 
       {#if floatingCallout && stackCalloutRow && !needsHandoff}
-        <StackCallout row={stackCalloutRow} floating rail={actionRail} />
+        <StackCallout row={stackCalloutRow} floating rail={stackHost} />
       {/if}
 
       {#if showDecision && decisionMode !== 'floating-rail'}
@@ -1184,20 +1187,10 @@
     pointer-events: none;
   }
   /* Board-choice alternatives belong by the top instruction, not on the hand. */
-  .right-floating-dock:has(:global(.board-choice-panel)):not(:has(:global(.stack[data-empty='false']))) {
+  .app:not(:has(:global(.stack[data-empty='false']))) .right-floating-dock:has(:global(.board-choice-panel)) {
     top: 72px; bottom: auto; right: 8px; width: min(190px, calc(100vw - 16px));
   }
   .right-floating-dock:has(:global(.combat-rail)) { width: min(384px, calc(100vw - 24px)); }
-  .right-floating-dock:has(:global(.stack[data-empty='false'])) {
-    /* Match the stack's width before enabling overflow: otherwise the rail
-       clips its heading and the leading edge of its controls on desktop. */
-    width: min(290px, calc(100vw - 24px));
-    /* A stack and decision can exceed the available height on a phone. Keep
-       both within a scrollable rail rather than under the fixed toolbar. */
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    pointer-events: auto;
-  }
   .right-floating-dock > :global(*) {
     pointer-events: auto;
     width: 100%;
@@ -1364,14 +1357,12 @@
       max-height: calc(100dvh - 64px);
     }
     /* Board-choice alternatives belong by the top instruction, not on the hand. */
-  .right-floating-dock:has(:global(.board-choice-panel)):not(:has(:global(.stack[data-empty='false']))) {
+  .app:not(:has(:global(.stack[data-empty='false']))) .right-floating-dock:has(:global(.board-choice-panel)) {
     top: 72px; bottom: auto; right: 8px; width: min(190px, calc(100vw - 16px));
   }
   .right-floating-dock:has(:global(.combat-rail)) { width: min(160px, calc(100vw - 12px)); }
     .right-floating-dock:has(:global(.combat-options[open])) { width: min(320px, calc(100vw - 12px)); }
-    /* The stack's own panel is 290px wide. Its scroll rail must not clip
-       the left half of inspection controls on touch-sized viewports. */
-    .right-floating-dock:has(:global(.stack[data-empty='false'])) { width: min(290px, calc(100vw - 12px)); }
+
   }
 
   @media (max-width: 640px) {
@@ -1409,7 +1400,9 @@
     transform: translate(-50%, -50%);
     width: auto;
   }
-  .app:has(.contextual-decision-host.host-banner :global([data-peeking='true'])) .right-floating-dock:not(:has(:global([data-stack-target-id]))),
+  .app:has(.contextual-decision-host.host-banner :global([data-peeking='true'])) .stack-host:not(:has(:global([data-stack-target-id]))),
+  .app:has(.contextual-decision-host.host-banner :global([data-peeking='true'])):not(:has(.stack-host :global([data-stack-target-id]))) :global([data-stack-callout]),
+  .app:has(.contextual-decision-host.host-banner :global([data-peeking='true'])) .right-floating-dock,
   .app:has(.contextual-decision-host.host-banner :global([data-peeking='true'])) .bottom-hand-dock {
     visibility: hidden;
   }

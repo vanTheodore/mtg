@@ -1675,6 +1675,40 @@ fn main() {
     );
     write_fixture(out, "priority-stack", pending);
 
+    // CR 701.20a · a real reflexive trigger retains only its revealed hit
+    // while it is on the stack. Scenario setup is synthetic; the cast, passes
+    // and target choice below are accepted Phase actions, never patched state.
+    // The unrelated private card is a negative disclosure control for P1.
+    {
+        use engine::types::mana::ManaCost;
+        const WHISTLE: &str = "Reveal cards from the top of your library until you reveal a creature card. Put that card into your hand and the rest on the bottom of your library in a random order. When you reveal a creature card this way, put X +1/+1 counters on target creature you control, where X is the mana value of that card.";
+        let mut reveal = scenario();
+        let bear = reveal.add_creature(P0, "Bear", 2, 2).id();
+        reveal.add_creature(P0, "Cub", 1, 1);
+        reveal.add_creature(P1, "Opp Bear", 2, 2);
+        let spell = reveal.add_spell_to_hand_from_oracle(P0, "Yuna's Whistle", true, WHISTLE).id();
+        let secret = reveal.add_spell_to_hand_from_oracle(P0, "Private Untold", true, "Draw a card.").id();
+        reveal.add_spell_to_library_top(P0, "Spare", false).as_land();
+        let hit = reveal.add_spell_to_library_top(P0, "Library Beast", false)
+            .as_creature().with_mana_cost(ManaCost::generic(4)).id();
+        reveal.add_spell_to_library_top(P0, "Forest", false).as_land();
+        let mut reveal = reveal.build();
+        reveal.cast(spell).commit();
+        for _ in 0..8 {
+            if matches!(reveal.state().waiting_for, WaitingFor::TriggerTargetSelection { .. }) { break; }
+            assert!(matches!(reveal.state().waiting_for, WaitingFor::Priority { .. }) && !reveal.state().stack.is_empty(), "whistle must reach the reflexive target prompt");
+            reveal.act(GameAction::PassPriority).expect("pass until reflexive target selection");
+        }
+        assert!(matches!(reveal.state().waiting_for, WaitingFor::TriggerTargetSelection { .. }), "reflexive target prompt reached");
+        reveal.act(GameAction::ChooseTarget { target: Some(TargetRef::Object(bear)) }).expect("choose Bear");
+        let filtered = engine::game::visibility::filter_state_for_viewer(reveal.state(), P1);
+        let views = engine::game::derived_views::derive_filtered_views(reveal.state(), &filtered, Some(P1));
+        assert_eq!(filtered.objects[&hit].name, "Library Beast");
+        assert_eq!(filtered.objects[&secret].name, "Hidden Card");
+        assert!(views.stack_revealed_cards.values().any(|names| names.iter().any(|name| name == "Library Beast")), "reveal is attached to a live stack entry");
+        write_runner_fixture(out, "stack-reveal-reflexive", reveal);
+    }
+
     // UX-STACK · long real stack for layout/scroll verification. Every entry is
     // cast by Phase from a real card in P0's hand through GameRunner's legal
     // cast pipeline; no stack entry or action is fabricated. The mixed long

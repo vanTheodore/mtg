@@ -647,7 +647,6 @@ test('pila activa e hit-testing en la matriz responsive 320–1920 px', async ({
   const longDriver = await openScenario(page, 'priority-long-stack');
   const longStack = page.locator('section[aria-label="Pila"]');
   await expect(longStack).toHaveAttribute('data-count', '11');
-  await longStack.getByRole('button', { name: 'Ver los 4 objetos' }).click();
   await expect(longStack.locator('ol li')).toHaveCount(4);
   const ids = await longStack.locator('ol li > button[data-stack-entry-id]').evaluateAll((buttons) =>
     buttons.flatMap((button) => (button.getAttribute('data-stack-member-ids') ?? '').split(' ').filter(Boolean)));
@@ -660,8 +659,10 @@ test('pila activa e hit-testing en la matriz responsive 320–1920 px', async ({
   });
   const longRows = longStack.locator('ol li');
   await expect(longRows).toHaveCount(11);
-  const lastRow = longRows.last().getByRole('button');
-  await expectPointerSurface(page, lastRow, 'última fila de la pila extensa');
+  // The next-to-resolve entry is drawn at the bottom of Phase's fan, even
+  // though accessible DOM order starts with it.
+  const topRow = longRows.first().getByRole('button');
+  await expectPointerSurface(page, topRow, 'siguiente entrada de la pila extensa');
   const rail = await longStack.locator('.stack-list').evaluate((node) => ({ client: node.clientHeight, scroll: node.scrollHeight, top: node.scrollTop }));
   expect(rail.scroll).toBeGreaterThan(rail.client);
   expect(rail.top).toBeGreaterThan(0);
