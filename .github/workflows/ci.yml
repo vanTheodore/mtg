@@ -658,6 +658,8 @@ jobs:
           bun scripts/engine-cache.ts verify --kind wasm-prod --dir static/wasm --require-ci
           bun scripts/engine-cache.ts verify --kind wasm-e2e --dir static/wasm-e2e --require-ci
           bun scripts/engine-cache.ts verify --kind game-scenario-fixtures --dir static/e2e-scenarios --require-ci
+          node scripts/phase-mirror/verify-fixed-fixture.mjs
+          node scripts/phase-mirror/verify-developed-four.mjs
 
       - name: Cache Playwright browsers
         id: pw_cache

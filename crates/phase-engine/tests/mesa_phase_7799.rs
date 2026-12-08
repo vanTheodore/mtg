@@ -3,6 +3,8 @@
 
 #[path = "integration/support.rs"]
 mod support;
+#[path = "integration/fewer_stops_opponent_windows.rs"]
+mod fewer_stops_opponent_windows;
 #[path = "integration/precast_copy_shortcut.rs"]
 mod precast_copy_shortcut;
 #[path = "integration/turn_control_priority_softlock.rs"]

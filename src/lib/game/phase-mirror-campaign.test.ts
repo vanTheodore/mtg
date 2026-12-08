@@ -32,6 +32,26 @@ describe('Phase Mirror capture campaign accounting', () => {
     expect(campaign).toContain('export PHASE_DEVELOPED_FIXTURE="$PWD/tests/e2e/fixtures/mirror-developed.json"');
   });
 
+  test('four-attacker synthetic game retains its actual origin and rejects tampering', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mesa-four-game-'));
+    mkdirSync(join(dir, 'tests/e2e/fixtures'), { recursive: true });
+    for (const name of ['mirror-developed-four.json', 'mirror-developed-four-provenance.json']) {
+      copyFileSync(resolve('tests/e2e/fixtures', name), join(dir, 'tests/e2e/fixtures', name));
+    }
+    const run = () => spawnSync('node', [resolve('scripts/phase-mirror/verify-developed-four.mjs')], { cwd: dir, encoding: 'utf8' });
+    expect(run().status).toBe(0);
+    const provenanceFile = join(dir, 'tests/e2e/fixtures/mirror-developed-four-provenance.json');
+    const original = readFileSync(provenanceFile, 'utf8');
+    const forged = JSON.parse(original);
+    forged.pin = '0000000000000000000000000000000000000000';
+    writeFileSync(provenanceFile, JSON.stringify(forged));
+    expect(run().status).not.toBe(0);
+    writeFileSync(provenanceFile, original);
+    const file = join(dir, 'tests/e2e/fixtures/mirror-developed-four.json');
+    writeFileSync(file, readFileSync(file, 'utf8') + ' ');
+    expect(run().status).not.toBe(0);
+  });
+
   test('requires all captures and rejects mixed candidates and altered pixels', () => {
     const dir = mkdtempSync(join(tmpdir(), 'mesa-campaign-'));
     const bin = join(dir, 'bin'); mkdirSync(bin);
