@@ -863,6 +863,11 @@ jobs:
             bun scripts/rust-annotations.ts /tmp/up143-exec.log || true
             exit 1
           fi
+      - name: Execute current upstream 7799 shortcut and priority contracts
+        run: |
+          set -euo pipefail
+          bun scripts/phase-source-run.ts mesa_phase_7799 --all \
+            2>&1 | tee /tmp/up7799-exec.log
       - name: Execute the UP-144 original regression modules
         run: |
           set -euo pipefail
@@ -886,7 +891,7 @@ jobs:
         run: |
           # Newest first: the runner caps annotations at ~10 per step, and the
           # step that just failed is the one whose log matters.
-          for log in /tmp/{up143-exec,up143-list,up142-exec,up142-list,up141-exec,up141-list,up140-exec,up140-list,up139-exec,up139-list,up138-exec,up138-list,up137-exec,up137-list,up136-exec,up134-list,up133-list,pin-mechanics,phase-tests}.log; do
+          for log in /tmp/{up7799-exec,up143-exec,up143-list,up142-exec,up142-list,up141-exec,up141-list,up140-exec,up140-list,up139-exec,up139-list,up138-exec,up138-list,up137-exec,up137-list,up136-exec,up134-list,up133-list,pin-mechanics,phase-tests}.log; do
             # No `grep` gate: a failed assertion or an assertion-only failure has
             # no `error[...]` line, and the script's tail fallback is what makes
             # those visible. A non-empty log always yields one annotation.
