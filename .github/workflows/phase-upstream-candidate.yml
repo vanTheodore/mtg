@@ -116,7 +116,7 @@ jobs:
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             tail -120 "$RUNNER_TEMP/phase-candidate-check.log" >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
-            awk '/^error/ {n=12} n>0 {gsub(/%/,"%25"); print "::error::" $0; n--}' "$RUNNER_TEMP/phase-candidate-check.log"
+            tail -100 "$RUNNER_TEMP/phase-candidate-check.log" | sed -E 's/\x1B\[[0-9;]*[mK]//g; s/%/%25/g' | while IFS= read -r line; do echo "::error::$line"; done
           fi
           exit "$result"
       - name: Build candidate production and E2E WASM

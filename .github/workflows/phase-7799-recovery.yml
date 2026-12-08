@@ -24,4 +24,13 @@ jobs:
       - name: Verify provenance and publish unreferenced recovery objects
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/phase-mirror/transfer-7799-ci.mjs
+        shell: bash
+        run: |
+          set +e
+          set -o pipefail
+          node scripts/phase-mirror/transfer-7799-ci.mjs 2>&1 | tee "$RUNNER_TEMP/recovery.log"
+          result=${PIPESTATUS[0]}
+          if (( result != 0 )); then
+            tail -30 "$RUNNER_TEMP/recovery.log" | while IFS= read -r line; do echo "::error::$line"; done
+          fi
+          exit "$result"

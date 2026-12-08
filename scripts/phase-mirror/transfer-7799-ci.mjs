@@ -8,9 +8,10 @@ const sourceRun='47969142322';
 const sourceHead='291ca8b59112b7732cf79c4f82d9a979cec28975';
 const phase='7799bb6fca248b98a1ae7812edbf4e9d77c203aa';
 if(process.env.GITHUB_REPOSITORY!=='vanTheodore/mtg'||!process.env.GITHUB_RUN_ID||!process.env.RUNNER_TEMP) throw Error('Unexpected recovery runner');
-const run=JSON.parse(execFileSync('gh',['run','view',sourceRun,'--json','headSha,workflowName,jobs'],{encoding:'utf8'}));
+const run=JSON.parse(execFileSync('gh',['run','view',sourceRun,'--json','headSha,jobs'],{encoding:'utf8'}));
+const identity=JSON.parse(execFileSync('gh',['api',`repos/vanTheodore/mtg/actions/runs/${sourceRun}`],{encoding:'utf8'}));
 const job=run.jobs.find(j=>j.name==='Original 7799 WASM and client');
-if(run.headSha!==sourceHead || run.workflowName!=='Phase 7799 upstream candidate (unmodified)' || !job) throw Error('Unexpected source run');
+if(run.headSha!==sourceHead || identity.path!=='.github/workflows/phase-upstream-candidate.yml' || !job) throw Error('Unexpected source run');
 for(const name of ['Verify original checkout','Build original WASM engines','Record provenance and verify tracked source']) {
   if(job.steps.find(s=>s.name===name)?.conclusion!=='success') throw Error(`Source step not successful: ${name}`);
 }
