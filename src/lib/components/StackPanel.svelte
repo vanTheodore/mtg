@@ -334,18 +334,11 @@
     max-height: min(34vh, 220px);
     overflow: auto;
   }
-  @media (min-width: 700px) {
-    .inspection {
-      position: absolute;
-      z-index: 4;
-      inset-block-start: 1.8rem;
-      inset-inline-end: calc(100% + 10px);
-      width: min(260px, calc(100vw - 320px));
-      margin: 0;
-      box-shadow: 0 10px 24px rgb(0 0 0 / 50%);
-      transform-origin: right center;
-      animation: callout-arrive 150ms ease-out;
-    }
+  /* The current dock scrolls and clips its children. Keep the callout inside
+     it until the board-level callout layer can own viewport placement. */
+  .inspection {
+    transform-origin: top center;
+    animation: callout-arrive 150ms ease-out;
   }
   @keyframes callout-arrive {
     from { opacity: 0; transform: scale(.94); }

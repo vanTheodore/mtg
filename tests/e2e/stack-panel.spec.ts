@@ -74,6 +74,14 @@ test('una respuesta real de Phase se inspecciona con teclado sin despachar una a
   // game log sets player names. The panel shows that label verbatim instead of
   // inventing a translation, so the expectation follows the DTO.
   await expect(publishedTargets.locator('.target')).toHaveText('Player 1');
+  // Visibility alone does not detect an absolutely positioned callout clipped
+  // by the scroll rail. Its center must actually be hit-testable.
+  const callout = stack.locator('[data-stack-callout]');
+  await expect.poll(() => callout.evaluate((node) => {
+    const r = node.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !!hit && (hit === node || node.contains(hit));
+  })).toBe(true);
   await expect(page.locator('.board-overlay .arc[data-kind="stack"]')).toHaveCount(1, { timeout: 10_000 });
   expect(Number(await driver.app.getAttribute('data-actions-applied'))).toBe(before);
 
