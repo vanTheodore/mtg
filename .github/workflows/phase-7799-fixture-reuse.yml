@@ -1,0 +1,105 @@
+name: Recover verified 7799 browser scenarios
+
+# Reuse scenarios already recorded by Playwright, avoiding a second native Rust
+# build when iterating on the Svelte bridge. This is not production provenance.
+on:
+  push:
+    branches: [arena/287b719b-mtg]
+    paths: [.github/workflows/phase-7799-fixture-reuse.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify successful source job and exact source commit
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47985008180" > "$RUNNER_TEMP/run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47985008180/jobs?per_page=100" > "$RUNNER_TEMP/jobs.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          t = Path(os.environ['RUNNER_TEMP'])
+          run = json.loads((t/'run.json').read_text())
+          assert run['head_sha'] == '3434cf361b5f387d3e1b9f73aae904d7036b6219'
+          assert run['path'] == '.github/workflows/phase-upstream-candidate.yml' and run['conclusion'] == 'success'
+          jobs = json.loads((t/'jobs.json').read_text())['jobs']
+          job, = (j for j in jobs if j['name'] == 'Mesa bridge against 7799 (disposable)')
+          assert job['conclusion'] == 'success'
+          for name in ('Verify imported source and record candidate artifact identity', 'Generate fresh scenarios using the candidate engine', 'Exercise candidate WASM through the Svelte client', 'Save candidate provenance and gameplay traces', 'Verify original tracked Phase files were not modified'):
+              step, = (s for s in job['steps'] if s['name'] == name)
+              assert step['conclusion'] == 'success', name
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-7799-mesa-candidate-evidence
+          run-id: 47985008180
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/evidence
+      - name: Extract exact scenarios and verify blocker result
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, re, shutil, zipfile
+          from pathlib import Path
+          from urllib.parse import urlsplit
+          root = Path(os.environ['RUNNER_TEMP'])/'evidence'
+          out = Path(os.environ['RUNNER_TEMP'])/'recovered'
+          out.mkdir()
+          provenance = (root/'candidate-evidence/provenance.txt').read_text()
+          assert 'mesa_head=3434cf361b5f387d3e1b9f73aae904d7036b6219\n' in provenance
+          assert 'phase_commit=7799bb6fca248b98a1ae7812edbf4e9d77c203aa\n' in provenance
+          assert 'phase_tree=e9a2019200258fb5a42854974e788af4e002e20e\n' in provenance
+          shutil.copy(root/'candidate-evidence/provenance.txt', out/'provenance.txt')
+          found = {}
+          for trace in root.rglob('trace.zip'):
+              with zipfile.ZipFile(trace) as z:
+                  for network in (n for n in z.namelist() if n.endswith('.network')):
+                      for line in z.read(network).splitlines():
+                          entry = json.loads(line).get('snapshot', {})
+                          url = urlsplit(entry.get('request', {}).get('url', '')).path
+                          if not re.fullmatch(r'/e2e-scenarios/[a-z0-9-]+\.json', url): continue
+                          response = entry.get('response', {})
+                          if response.get('status') != 200: continue
+                          name = Path(url).name
+                          resource = response.get('content', {}).get('_file')
+                          assert resource and resource in z.namelist(), (name, resource)
+                          data = z.read(resource)
+                          assert json.loads(data)['id'] == name[:-5]
+                          if name in found: assert found[name] == data, name
+                          found[name] = data
+          assert 'candidate-blocker-blink.json' in found
+          for name, data in found.items(): (out/name).write_bytes(data)
+          results = []
+          for path in root.rglob('*candidate-blocker-blink*.json'):
+              obj = json.loads(path.read_text())
+              if 'fixtureHash' in obj: results.append(obj)
+          assert len(results) == 1, len(results)
+          result = results[0]
+          assert result['fixtureHash'] == hashlib.sha256(found['candidate-blocker-blink.json']).hexdigest()
+          assert result['initial']['controller'] == 1 and result['initial']['life'] == [20,20]
+          assert result['returned']['controller'] == 0 and result['returned']['incarnation'] != result['initial']['incarnation']
+          assert result['final']['life'] == [20,19] and result['final']['stack'] == 0
+          wasm = json.loads((root/'candidate-evidence/wasm-e2e-manifest.json').read_text())
+          assert result['wasm'] == wasm['outputs']
+          (out/'blocker-result.json').write_text(json.dumps(result, indent=2)+'\n')
+          hashes = {name: hashlib.sha256(data).hexdigest() for name, data in sorted(found.items())}
+          (out/'fixture-hashes.json').write_text(json.dumps(hashes, indent=2)+'\n')
+          print('::notice title=Candidate blocker result::'+json.dumps({k: result[k] for k in ('fixtureHash','wasm','initial','returned','final')}, separators=(',',':')))
+          print('::notice title=Reusable candidate fixtures::'+json.dumps(hashes, separators=(',',':')))
+          gameplay = (root/'candidate-evidence/gameplay.log').read_text().splitlines()
+          print('::notice title=Candidate gameplay tail::'+('\n'.join(gameplay[-12:])).replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase-7799-recovered-scenarios
+          path: ${{ runner.temp }}/recovered/
+          if-no-files-found: error
+          retention-days: 14
