@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 // Synthetic stress positions exercise layout and input only. They are not
 // evidence that this position was reached in a real game or matches Phase.
-for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
   test(`los permanentes densos se alcanzan sin recorte horizontal ${viewport.width}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.route('**/api.scryfall.com/**', route => route.abort());

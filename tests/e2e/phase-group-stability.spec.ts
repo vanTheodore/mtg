@@ -1,0 +1,28 @@
+import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+
+test('la expansión sigue la identidad al cambiar características del grupo',async({page})=>{
+  const fixture=JSON.parse(await readFile('tests/e2e/fixtures/mirror-developed.json','utf8'));
+  await page.setViewportSize({width:1440,height:900});
+  await page.addInitScript(()=>{localStorage.setItem('mesa:autoPass','off');localStorage.setItem('mesa:handoffMode','turn');});
+  await page.route('**/api.scryfall.com/**',route=>route.abort());
+  await page.route('**/e2e-scenarios/mirror-developed.json',route=>route.fulfill({json:{...fixture,id:'mirror-developed'}}));
+  await page.goto('/?e2e-scenario=mirror-developed');
+  await expect(page.locator('.app')).toHaveAttribute('data-waiting','DeclareAttackers',{timeout:90_000});
+  const group=page.locator('section.battlefield[data-side="player"] [data-zone="creatures"] [data-phase-group-mode]');
+  const ids=(await group.getAttribute('data-group-ids'))!.split(' ').map(Number);
+  await group.getByRole('button',{name:/^Expandir grupo/}).click();
+  await expect(group).toHaveAttribute('data-phase-group-mode','expanded');
+  // Presentation-only update: a later snapshot changes all members' tap and
+  // damage characteristics. The first object identity remains the same.
+  await page.evaluate(async ids=>{
+    const p='/src/lib/game/session.svelte.ts'; const {session}=await import(/* @vite-ignore */p);
+    const s=JSON.parse(JSON.stringify(session.snapshot));
+    for(const id of ids){s.state.objects[String(id)].tapped=true;s.state.objects[String(id)].damage_marked=1;}
+    session.snapshot=s;
+  },ids);
+  await expect(group).toHaveAttribute('data-phase-group-mode','expanded');
+  for(const id of ids) await expect(group.locator(`[data-card-id="${id}"]`)).toHaveCount(1);
+  await group.getByRole('button',{name:/^Agrupar/}).click();
+  await expect(group).toHaveAttribute('data-phase-group-mode','collapsed');
+});

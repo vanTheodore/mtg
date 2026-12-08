@@ -223,22 +223,39 @@ async function verifyPopulatedGame(page: Page, testInfo: TestInfo, sizes: readon
     }
     const fieldResults: unknown[] = [];
     for (const field of await fields.all()) {
-      const cards = field.locator('[data-card-id]');
-      expect(await cards.count()).toBeGreaterThanOrEqual(minPermanents);
+      // Phase staggers groups of 2–4 and collapses larger ones. A center hit
+      // on every overlapped card is physically impossible before expansion.
+      // Preserve the stronger requirement: expand through the real control,
+      // then account for every published group identity and hit-test each one.
+      const groups = field.locator('[data-phase-group-mode]');
+      const ids = (await groups.evaluateAll(nodes => nodes.flatMap(node =>
+        (node.getAttribute('data-group-ids') ?? '').split(' ').filter(Boolean))));
+      expect(new Set(ids).size, `identidades duplicadas a ${where}`).toBe(ids.length);
+      expect(ids.length).toBeGreaterThanOrEqual(minPermanents);
+      for (const group of await groups.all()) {
+        if (['staggered', 'collapsed'].includes(await group.getAttribute('data-phase-group-mode') ?? '')) {
+          const expand = group.getByRole('button', {name: /^Expandir grupo/});
+          await expand.scrollIntoViewIfNeeded();
+          await expand.click();
+          await expect(group).toHaveAttribute('data-phase-group-mode', 'expanded');
+        }
+      }
       let reachable = 0;
-      for (const card of await cards.all()) {
+      for (const id of ids) {
+        const card = field.locator(`[data-card-id="${id}"]`);
+        await expect(card).toHaveCount(1);
+        await card.scrollIntoViewIfNeeded();
         const size = await card.boundingBox();
-        expect(size!.width, `carta ilegible a ${where}`).toBeGreaterThanOrEqual(70);
+        expect(size!.width, `carta ${id} ilegible a ${where}`).toBeGreaterThanOrEqual(70);
         const hit = await card.evaluate(el => {
-          el.scrollIntoView({ block: 'center', inline: 'center' });
           const r = el.getBoundingClientRect();
           const node = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
           return node === el || el.contains(node);
         });
         if (hit) reachable++;
       }
-      expect(reachable, `hay cartas del campo cubiertas o inaccesibles a ${where}`).toBe(await cards.count());
-      fieldResults.push({ side: await field.getAttribute('data-side'), count: await cards.count(), reachable });
+      expect(reachable, `hay cartas del campo cubiertas o inaccesibles a ${where}`).toBe(ids.length);
+      fieldResults.push({ side: await field.getAttribute('data-side'), count: ids.length, reachable });
     }
     evidence.push({ where, fields: fieldResults, panelBox });
   }

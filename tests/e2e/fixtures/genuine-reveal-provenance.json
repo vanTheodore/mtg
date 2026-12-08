@@ -1,0 +1,72 @@
+{
+  "pin": "ed241e9a2f79e0483a4bd0963d1d3a247ce59d69",
+  "provenance": {
+    "phaseCommit": "ed241e9a2f79e0483a4bd0963d1d3a247ce59d69",
+    "referenceRun": "47923580274",
+    "reused": true
+  },
+  "method": "Unmodified original Phase WASM; actions submitted, no state or visibility patched",
+  "hashes": {
+    "before": "25356ddc2ca8cfcf68f4cb720b3dcb31e0c8b9e21915d832a7c26fedde5073bf",
+    "after": "a6cf0becb1d7b8f691f1f945c60eabb34a90d6bbf7f2a600cb0eab233bb48f1d"
+  },
+  "trace": [
+    {
+      "step": 0,
+      "actor": 0,
+      "waiting": "MulliganDecision",
+      "action": "MulliganDecision"
+    },
+    {
+      "step": 1,
+      "actor": 1,
+      "waiting": "MulliganDecision",
+      "action": "MulliganDecision"
+    },
+    {
+      "step": 2,
+      "actor": 0,
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "step": 3,
+      "actor": 1,
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "step": 4,
+      "actor": 0,
+      "waiting": "Priority",
+      "action": "PlayLand"
+    },
+    {
+      "step": 5,
+      "actor": 0,
+      "waiting": "Priority",
+      "action": "CastSpell"
+    },
+    {
+      "step": 6,
+      "actor": 0,
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "step": 7,
+      "actor": 1,
+      "waiting": "Priority",
+      "action": "PassPriority"
+    }
+  ],
+  "shown": [
+    "Telepathy",
+    "Island",
+    "Unsummon",
+    "Island",
+    "Island",
+    "Island",
+    "Island"
+  ]
+}

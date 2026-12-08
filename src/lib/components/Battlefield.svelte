@@ -52,7 +52,9 @@
   let frontH = $state(210);
   let viewportW = $state(1024);
   let viewportH = $state(768);
-  let expandedKeys = $state<Record<string, boolean>>({});
+  // Phase keys expansion by the first object identity, not the changing
+  // characteristics used to group it (tap, counters, damage, and so on).
+  let expandedIds = $state<Set<number>>(new Set());
 
   onMount(() => {
     const sync = () => {
@@ -156,11 +158,19 @@
   const supportGroups = $derived([...phaseGroupByName(partition.support, groupOptions), ...phaseGroupByName(partition.planeswalkers, groupOptions)]);
   const otherGroups = $derived(phaseGroupByName(partition.other, groupOptions));
 
+  // Like BattlefieldRow's Phase cleanup, forget expansion when its leading
+  // permanent is no longer the first identity of any current group.
+  $effect(() => {
+    const current = new Set([...creatureGroups, ...landGroups, ...supportGroups, ...otherGroups].map(g => g.primary.id));
+    const remaining = [...expandedIds].filter(id => current.has(id));
+    if (remaining.length !== expandedIds.size) expandedIds = new Set(remaining);
+  });
+
   function mode(group: PhaseGroup, row: BattlefieldRow) {
     const waiting = session.snapshot?.state.waiting_for;
     const targets = waiting?.type === 'DeclareBlockers' ? Object.values(waiting.data?.valid_block_targets ?? {}).flat() : [];
     const blockable = row === 'creatures' && group.members.some(o => targets.includes(o.id));
-    return phaseGroupMode(group.members.length, Boolean(expandedKeys[group.key]), blockable);
+    return phaseGroupMode(group.members.length, expandedIds.has(group.primary.id), blockable);
   }
   function slots(groups: PhaseGroup[], row: BattlefieldRow) {
     return groups.reduce((n, g) => n + (mode(g, row) === 'expanded' ? g.members.length : 1), 0);
@@ -200,7 +210,10 @@
   });
   function middleSizing(count:number, base:number) {
     const scale = count <= 3 ? base : Math.max(.35, base / Math.sqrt(1 + (count - 3)*.2));
-    const width = artBase * session.cardScale * scale;
+    // Phase shrinks its compact-height middle row to 0.42; on a phone in
+    // landscape that can produce 42–51px cards. Keep a readable 70px floor;
+    // overflow belongs to the row's scrollport rather than to the next band.
+    const width = Math.max(70, artBase * session.cardScale * scale);
     return {tileWidth: width, tileHeight: width * .85, gap: 8, attachmentPeekPx: 20};
   }
   const landSizing = $derived(middleSizing(landGroups.length, compactHeight ? .42 : .82));
@@ -228,8 +241,10 @@
     return metas[obj.printed_ref?.oracle_id ?? ''] ?? metas[obj.name.toLowerCase()];
   }
 
-  function toggleGroup(key: string) {
-    expandedKeys[key] = !expandedKeys[key];
+  function toggleGroup(id: number) {
+    const next = new Set(expandedIds);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    expandedIds = next;
   }
 </script>
 
@@ -262,7 +277,7 @@
           {/each}
         {:else if renderMode === 'collapsed'}
           <PhaseCollapsedPermanent {group} {metas} meta={metaFor(group.primary)} attachments={attachmentsByHost.get(group.primary.id) ?? []}
-            {peekPx} highlight={focusId === group.primary.id} onexpand={() => toggleGroup(group.key)} {onselect} />
+            {peekPx} highlight={focusId === group.primary.id} onexpand={() => toggleGroup(group.primary.id)} {onselect} />
         {:else}
           <BoardCard object={group.primary} meta={metaFor(group.primary)} attachments={attachmentsByHost.get(group.primary.id) ?? []}
             {metas} variant="tile" attachmentPeekPx={peekPx} highlight={focusId === group.primary.id} {onselect} />
@@ -271,7 +286,7 @@
           <button type="button" class="group-toggle"
             aria-expanded={renderMode === 'expanded'} aria-label={`${renderMode === 'expanded' ? 'Agrupar' : 'Expandir grupo'} ${group.primary.name} ${group.unbounded ? '∞' : group.members.length}`}
             aria-describedby={`pile-size-${group.primary.id}`}
-            onclick={() => toggleGroup(group.key)}>
+            onclick={() => toggleGroup(group.primary.id)}>
             <span aria-hidden="true">{group.unbounded ? '∞' : group.members.length}</span>
             <span class="sr-only" id={`pile-size-${group.primary.id}`}>{group.unbounded ? 'Cantidad ilimitada' : `${group.members.length} permanentes`}</span>
           </button>
@@ -371,6 +386,13 @@
      Keep its sizing and grouping, but make that physical overflow navigable
      rather than letting it cover the other seat or run beyond the viewport. */
   .front-overflows .front-band { min-height: min(50%, var(--front-readable-height)); overflow: auto; overscroll-behavior: contain; }
+  /* Phase gives the creature band priority when a row must wrap. Reserve up to
+     two readable rows before sharing the remainder with lands/support, then
+     scroll rather than paint across the other seat. The reservation depends on
+     wrapping, not on the overflow measurement, avoiding resize oscillation. */
+  .battlefield:has(.front-row.multi-row) .front-band {
+    min-height: min(65%, calc(2 * var(--front-readable-height) + 12px));
+  }
   .front-overflows.opponent-side .front-band { align-items: flex-start; }
   /* Clip only the scrollport, never its sibling HUD: the HUD is positioned
      outside the middle band just as in Phase and must remain visible/hittable
