@@ -13,11 +13,13 @@ if (process.env.MESA_PHASE_CANDIDATE === '7799') test('7799: un shortcut acortad
   await page.goto('/?e2e-scenario=candidate-shortened-shortcut');
   await expect(page.locator('.app')).toHaveAttribute('data-waiting','Priority',{timeout:30_000});
   await expect(page.locator('.app')).toHaveAttribute('data-viewer','1');
-  await expect.poll(() => page.evaluate(async () => {
-    const path='/src/lib/game/session.svelte.ts';
-    const {session}=await import(/* @vite-ignore */path);
-    return session.snapshot?.derived?.auto_pass_refusal;
-  })).toBe('ShortenedShortcut');
+  // Read the UI's actual worker reply, not a separately imported Svelte module
+  // (Vite can create a second HMR module instance for a dynamic import).
+  await expect.poll(async () => {
+    const trace=await readEngineWorkerTrace(page);
+    const reply=trace.filter(entry=>entry.kind==='response' && entry.reply?.viewer===1).at(-1);
+    return reply?.kind==='response' ? reply.reply?.auto_pass_refusal : undefined;
+  }).toBe('ShortenedShortcut');
   const options=page.locator('section[aria-label="Decisión pendiente"] details[data-decision-tiers]');
   if(await options.count() && !await options.evaluate((el:HTMLDetailsElement)=>el.open)) await options.locator('summary').click();
   const passTurn=page.locator('button[data-auto-pass-until="EndOfCurrentTurn"]');

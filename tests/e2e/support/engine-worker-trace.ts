@@ -25,6 +25,7 @@ export interface WorkerTraceResponse {
     waiting?: string;
     phase?: string;
     pass_submission?: unknown;
+    auto_pass_refusal?: string | null;
     /** UP-137.1: Phase's own combat attackers (object, defending player, target). */
     attackers?: Array<{
       object_id: number;
@@ -61,6 +62,7 @@ export async function installEngineWorkerTrace(page: Page): Promise<void> {
         waiting?: string;
         phase?: string;
         pass_submission?: unknown;
+        auto_pass_refusal?: string | null;
         attackers?: Array<{
           object_id: number;
           defending_player: number;
@@ -100,6 +102,7 @@ export async function installEngineWorkerTrace(page: Page): Promise<void> {
               waiting: reply.state?.waiting_for?.type,
               phase: reply.state?.phase,
               pass_submission: reply.derived?.pass_submission,
+              auto_pass_refusal: reply.derived?.auto_pass_refusal ?? null,
               attackers: reply.state?.combat?.attackers
             },
             error: message.error
