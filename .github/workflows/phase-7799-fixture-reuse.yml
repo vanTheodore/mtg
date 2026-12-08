@@ -125,3 +125,91 @@ jobs:
           path: ${{ runner.temp }}/recovered/
           if-no-files-found: error
           retention-days: 14
+
+  browser:
+    name: Recheck blocker and priority with existing candidate WASM
+    needs: recover
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MESA_PHASE_CANDIDATE: '7799'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - run: bun install --frozen-lockfile
+      - name: Refuse reuse if engine build inputs changed
+        run: |
+          set -euo pipefail
+          source=3434cf361b5f387d3e1b9f73aae904d7036b6219
+          git merge-base --is-ancestor "$source" HEAD
+          git diff --exit-code "$source" HEAD -- Cargo.toml Cargo.lock .cargo crates data/bracket_lists.json docs/PHASE-UPSTREAM-PIN.json scripts/build-engine.ts scripts/engine-cache.ts scripts/phase-candidate-prepare.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-7799-mesa-candidate-wasm
+          run-id: 47985008180
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/candidate
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-7799-recovered-scenarios
+          path: ${{ runner.temp }}/fixtures
+      - name: Verify hashes and install into disposable checkout
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, shutil
+          from pathlib import Path
+          t=Path(os.environ['RUNNER_TEMP']); c=t/'candidate'; f=t/'fixtures'
+          sha=lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+          provenance=(c/'candidate-evidence/provenance.txt').read_text()
+          assert provenance == (f/'provenance.txt').read_text()
+          assert 'mesa_head=3434cf361b5f387d3e1b9f73aae904d7036b6219\n' in provenance
+          assert 'phase_commit=7799bb6fca248b98a1ae7812edbf4e9d77c203aa\n' in provenance
+          assert 'phase_tree=e9a2019200258fb5a42854974e788af4e002e20e\n' in provenance
+          assert f'{sha(Path("Cargo.lock"))}  mesa/Cargo.lock\n' in provenance
+          for d,kind,name in [('wasm','wasm-prod','mtg_engine_wasm.wasm'),('wasm-e2e','wasm-e2e','mtg_engine_wasm_e2e.wasm')]:
+              src=c/'static'/d; dest=Path('static')/d; dest.mkdir(parents=True,exist_ok=True)
+              for file in (name,'manifest.json'):
+                  assert f'{sha(src/file)}  mesa/static/{d}/{file}\n' in provenance
+                  shutil.copy2(src/file,dest/file)
+              m=json.loads((src/'manifest.json').read_text())
+              assert m['artifactKind']==kind and m['inputs']['phasePinCommit']=='7799bb6fca248b98a1ae7812edbf4e9d77c203aa'
+              output,=(x for x in m['outputs'] if x['path']==name)
+              assert output['sha256']==sha(src/name) and output['bytes']==(src/name).stat().st_size
+          hashes=json.loads((f/'fixture-hashes.json').read_text())
+          assert hashes['candidate-blocker-blink.json']=='c05133c8d0e06900e865d52e67bb870e01325a1cb280a4435180203a5f5892db'
+          assert hashes['priority-resolve-own.json']=='3731f5d1c6c1abbb165485916f49cb416de4503d71ed9657f010a09b438eec36'
+          dest=Path('static/e2e-scenarios'); dest.mkdir(parents=True,exist_ok=True)
+          for name,digest in hashes.items():
+              assert sha(f/name)==digest
+              shutil.copy2(f/name,dest/name)
+          pin=Path('docs/PHASE-UPSTREAM-PIN.json'); p=json.loads(pin.read_text())
+          assert p['commit']=='ed241e9a2f79e0483a4bd0963d1d3a247ce59d69'
+          p['commit']='7799bb6fca248b98a1ae7812edbf4e9d77c203aa'; pin.write_text(json.dumps(p,indent=2)+'\n')
+          print(provenance)
+          PY
+          bun run engine:verify-no-e2e-op
+      - run: bunx playwright install --with-deps chromium
+      - name: Exercise candidate blocker and priority contracts
+        shell: bash
+        run: |
+          set +e
+          set -o pipefail
+          bun run test:e2e tests/e2e/phase-7799-blocker.spec.ts tests/e2e/phase-7799-priority.spec.ts tests/e2e/phase-7799-contracts.spec.ts --workers=1 --trace on 2>&1 | tee "$RUNNER_TEMP/recheck.log"
+          result=${PIPESTATUS[0]}
+          python3 -c 'import os; from pathlib import Path; s="\n".join((Path(os.environ["RUNNER_TEMP"])/"recheck.log").read_text().splitlines()[-45:]); print("::notice title=Candidate recheck tail::"+s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase-7799-rechecked-browser
+          path: |
+            test-results/
+            ${{ runner.temp }}/candidate/candidate-evidence/provenance.txt
+            ${{ runner.temp }}/fixtures/fixture-hashes.json
+          if-no-files-found: warn
+          retention-days: 14
