@@ -45,8 +45,9 @@ jobs:
       - name: Extract exact scenarios and verify blocker result
         shell: bash
         run: |
-          set -euo pipefail
-          python3 - <<'PY'
+          set +e
+          set -o pipefail
+          python3 - <<'PY' 2>&1 | tee "$RUNNER_TEMP/recovery.log"
           import hashlib, json, os, re, shutil, zipfile
           from pathlib import Path
           from urllib.parse import urlsplit
@@ -97,6 +98,11 @@ jobs:
           gameplay = (root/'candidate-evidence/gameplay.log').read_text().splitlines()
           print('::notice title=Candidate gameplay tail::'+('\n'.join(gameplay[-12:])).replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
           PY
+          result=${PIPESTATUS[0]}
+          if (( result != 0 )); then
+            python3 -c 'import os; from pathlib import Path; s=(Path(os.environ["RUNNER_TEMP"])/"recovery.log").read_text()[-5000:]; print("::error title=Scenario recovery::"+s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
+          fi
+          exit "$result"
       - uses: actions/upload-artifact@v4
         with:
           name: phase-7799-recovered-scenarios
