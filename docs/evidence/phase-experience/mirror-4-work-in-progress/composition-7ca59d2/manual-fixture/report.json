@@ -1,0 +1,137 @@
+{
+  "pin": "ed241e9a2f79e0483a4bd0963d1d3a247ce59d69",
+  "phaseWasmSha256": "cc225fe36bced08e6bdbcee3d581ed6ab92292e8b269dff4594c46922322e1cb",
+  "phaseReferenceRun": "47923580274",
+  "runtime": {
+    "node": "v26.3.0",
+    "os": "linux",
+    "arch": "x64",
+    "kernel": "6.1.158+",
+    "runnerImage": null,
+    "mesaLockSha256": "647de25c72d034c62119acde220e7598db8ca07afe20a57605ad6446a5d115ee",
+    "phaseLockSha256": "14fb9a588e48f08d5650fc07e9e53fb0e07c3e9d26aca0e9723f65738b039add"
+  },
+  "waitingType": "Priority",
+  "mesaServerSource": "working tree (same checkout as runner)",
+  "measurement": {
+    "theme": "dark",
+    "phaseTheme": "upstream-default",
+    "artwork": "blocked",
+    "locale": "es-419",
+    "reducedMotion": true
+  },
+  "workspaceSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "mesaCommit": "7ca59d2b909c1c6c37bb80ea98976a2eff6483d1",
+  "mesaTree": "40ee92d8ae42e21334d0fa43a515fab7686bb49e",
+  "mesaDirty": false,
+  "fixtureSha256": "34580b19ccb094d62ed7fa7d5efe57f38daba60a294f927b521eda05b39d94ff",
+  "mesaWasmSha256": "587e7b91f824ebf612c516613a2d0919be7d2fecda20a744f6c59bbae859b2e1",
+  "mesaWasmInputKey": "7bc3e7e39b3239dea22c97bc08d65e520198ca8660dee7e2147cb618a69e6eab",
+  "wasmBaseline": "working tree",
+  "browser": "153.0.8010.0",
+  "limitations": "Fixture origin must be verified separately; seat 0 only. Remote artwork blocked. Phase uses its upstream default appearance; Mesa theme is recorded. An external baseline WASM may not include local Rust changes. Captures may contain private hand data; do not publish without redaction. This is not a parity assertion.",
+  "rows": [
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "status": "captured",
+      "attempts": [],
+      "publicDifferences": [],
+      "phaseGroups": [
+        {
+          "creatures": [],
+          "lands": [
+            [
+              2
+            ]
+          ],
+          "support": [],
+          "planeswalkers": [],
+          "other": []
+        },
+        {
+          "creatures": [],
+          "lands": [],
+          "support": [],
+          "planeswalkers": [],
+          "other": []
+        }
+      ],
+      "mesaGroups": [
+        {
+          "creatures": [],
+          "lands": [
+            [
+              2
+            ]
+          ],
+          "support": []
+        },
+        {
+          "creatures": [],
+          "lands": [],
+          "support": []
+        }
+      ],
+      "geometry": {
+        "phase": {
+          "2": {
+            "cx": 0.11907051282051281,
+            "cy": 0.7496760219194313,
+            "w": 0.1766025641025641,
+            "h": 0.06936833530805687,
+            "visible": true,
+            "centerHittable": false
+          }
+        },
+        "mesa": {
+          "2": {
+            "cx": 0.12051282051282051,
+            "cy": 0.744372037914692,
+            "w": 0.1794871794871795,
+            "h": 0.07049763033175356,
+            "visible": true,
+            "centerHittable": true
+          }
+        },
+        "matched": 1,
+        "total": 1,
+        "missing": [],
+        "meanAbsolute": {
+          "cx": 0.001442307692307701,
+          "cy": 0.005303984004739304,
+          "w": 0.0028846153846153744,
+          "h": 0.0011292950236966859
+        },
+        "p95Absolute": {
+          "cx": 0.001442307692307701,
+          "cy": 0.005303984004739304,
+          "w": 0.0028846153846153744,
+          "h": 0.0011292950236966859
+        },
+        "maxAbsolute": {
+          "cx": 0.001442307692307701,
+          "cy": 0.005303984004739304,
+          "w": 0.0028846153846153744,
+          "h": 0.0011292950236966859
+        },
+        "visibilityMismatches": 0,
+        "centerHitMismatches": 1
+      },
+      "images": [
+        "390x844-phase.png",
+        "390x844-mesa.png"
+      ],
+      "imageSha256": [
+        "fc9a8acd9af4efa09f4300acd1672beec3c676ebc21ed240148a0eeba4b6fca7",
+        "d6185b1e882e02c010065cc889130838436cb63d43df5ccdc7a29fd02a036fd1"
+      ]
+    }
+  ],
+  "workspaceSha256After": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "sourceChanged": false,
+  "fixtureSha256After": "34580b19ccb094d62ed7fa7d5efe57f38daba60a294f927b521eda05b39d94ff",
+  "fixtureChanged": false
+}
