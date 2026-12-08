@@ -76,7 +76,7 @@ jobs:
             echo "phase_tree=$(git -C phase rev-parse HEAD^{tree})"
             echo "mesa_import_diff_sha256=$(git -C mesa diff --binary | sha256sum | cut -d' ' -f1)"
             rustc --version --verbose
-            sha256sum mesa/Cargo.lock mesa/crates/mtg-engine-wasm/src/bin/e2e_scenarios.rs mesa/.cache/mesa-scenario-gen-bin/e2e_scenarios mesa/static/e2e-scenarios/candidate-shortened-shortcut.json
+            sha256sum mesa/Cargo.lock mesa/crates/mtg-engine-wasm/src/bin/e2e_scenarios.rs mesa/.cache/mesa-scenario-gen-bin/e2e_scenarios mesa/static/e2e-scenarios/candidate-shortcut-start.json mesa/static/e2e-scenarios/candidate-shortened-shortcut.json
           } | tee mesa/candidate-scenarios/provenance.txt
       - uses: actions/upload-artifact@v4
         with:

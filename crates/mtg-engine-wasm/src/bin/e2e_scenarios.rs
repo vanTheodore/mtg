@@ -171,6 +171,10 @@ fn write_candidate_shortened_shortcut_fixture(out: &Path, db: &CardDatabase) {
     board.add_real_card(P1, "Lightning Bolt", Zone::Hand, db);
     board.add_basic_land(P1, ManaColor::Red);
     let mut runner = board.build();
+    // Phase intentionally excludes shortcut runtime from raw GameState JSON.
+    // Save the pre-cast state so the WASM can build that runtime through real
+    // actions; a post-shortening raw save cannot preserve the divergence latch.
+    write_runner_fixture(out, "candidate-shortcut-start", GameRunner::from_state(runner.state().clone()));
     let card_id = runner.state().objects[&chain].card_id;
     runner.act(GameAction::CastSpell {
         object_id: chain, card_id, targets: Vec::new(), payment_mode: CastPaymentMode::Auto,
