@@ -85,6 +85,7 @@ jobs:
           for name, data in found.items(): (out/name).write_bytes(data)
           assert len(results) == 1, len(results)
           result = results[0]
+          print('::notice title=Raw blocker observation::'+json.dumps({k: result.get(k) for k in ('fixtureHash','wasm','initial','returned','final')}, separators=(',',':')))
           assert result['fixtureHash'] == hashlib.sha256(found['candidate-blocker-blink.json']).hexdigest()
           assert result['initial']['controller'] == 1 and result['initial']['life'] == [20,20]
           assert result['returned']['controller'] == 0 and result['returned']['incarnation'] != result['initial']['incarnation']
