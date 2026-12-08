@@ -1,0 +1,333 @@
+{
+  "pin": "ed241e9a2f79e0483a4bd0963d1d3a247ce59d69",
+  "phaseWasmSha256": "cc225fe36bced08e6bdbcee3d581ed6ab92292e8b269dff4594c46922322e1cb",
+  "phaseReferenceRun": "47923580274",
+  "runtime": {
+    "node": "v26.3.0",
+    "os": "linux",
+    "arch": "x64",
+    "kernel": "6.1.158+",
+    "runnerImage": null,
+    "mesaLockSha256": "647de25c72d034c62119acde220e7598db8ca07afe20a57605ad6446a5d115ee",
+    "phaseLockSha256": "14fb9a588e48f08d5650fc07e9e53fb0e07c3e9d26aca0e9723f65738b039add"
+  },
+  "waitingType": "Priority",
+  "mesaServerSource": "working tree (same checkout as runner)",
+  "measurement": {
+    "theme": "dark",
+    "phaseTheme": "upstream-default",
+    "artwork": "blocked",
+    "locale": "es-419",
+    "reducedMotion": true
+  },
+  "workspaceSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "mesaCommit": "927f18e6d23d4d17e607bf69b54ff7bd9b6a30ea",
+  "mesaTree": "3b8caa82fa454914a99f49dcd15db82781b904b8",
+  "mesaDirty": false,
+  "fixtureSha256": "34580b19ccb094d62ed7fa7d5efe57f38daba60a294f927b521eda05b39d94ff",
+  "mesaWasmSha256": "587e7b91f824ebf612c516613a2d0919be7d2fecda20a744f6c59bbae859b2e1",
+  "mesaWasmInputKey": "7bc3e7e39b3239dea22c97bc08d65e520198ca8660dee7e2147cb618a69e6eab",
+  "wasmBaseline": "working tree",
+  "browser": "153.0.8010.0",
+  "limitations": "Fixture origin must be verified separately; seat 0 only. Remote artwork blocked. Phase uses its upstream default appearance; Mesa theme is recorded. An external baseline WASM may not include local Rust changes. Captures may contain private hand data; do not publish without redaction. This is not a parity assertion.",
+  "rows": [
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "status": "captured",
+      "attempts": [],
+      "publicDifferences": [],
+      "phaseGroups": [
+        {
+          "creatures": [],
+          "lands": [
+            [
+              2
+            ]
+          ],
+          "support": [],
+          "planeswalkers": [],
+          "other": []
+        },
+        {
+          "creatures": [],
+          "lands": [],
+          "support": [],
+          "planeswalkers": [],
+          "other": []
+        }
+      ],
+      "mesaGroups": [
+        {
+          "creatures": [],
+          "lands": [
+            [
+              2
+            ]
+          ],
+          "support": []
+        },
+        {
+          "creatures": [],
+          "lands": [],
+          "support": []
+        }
+      ],
+      "geometry": {
+        "phase": {
+          "2": {
+            "cx": 0.11907051282051281,
+            "cy": 0.7496760219194313,
+            "w": 0.1766025641025641,
+            "h": 0.06936833530805687,
+            "visible": true,
+            "centerHittable": false
+          }
+        },
+        "mesa": {
+          "2": {
+            "cx": 0.12051282051282051,
+            "cy": 0.744372037914692,
+            "w": 0.1794871794871795,
+            "h": 0.07049763033175356,
+            "visible": true,
+            "centerHittable": true
+          }
+        },
+        "matched": 1,
+        "total": 1,
+        "missing": [],
+        "meanAbsolute": {
+          "cx": 0.001442307692307701,
+          "cy": 0.005303984004739304,
+          "w": 0.0028846153846153744,
+          "h": 0.0011292950236966859
+        },
+        "p95Absolute": {
+          "cx": 0.001442307692307701,
+          "cy": 0.005303984004739304,
+          "w": 0.0028846153846153744,
+          "h": 0.0011292950236966859
+        },
+        "maxAbsolute": {
+          "cx": 0.001442307692307701,
+          "cy": 0.005303984004739304,
+          "w": 0.0028846153846153744,
+          "h": 0.0011292950236966859
+        },
+        "visibilityMismatches": 0,
+        "centerHitMismatches": 1
+      },
+      "images": [
+        "390x844-phase.png",
+        "390x844-mesa.png"
+      ],
+      "imageSha256": [
+        "fc9a8acd9af4efa09f4300acd1672beec3c676ebc21ed240148a0eeba4b6fca7",
+        "bead38d933e2e3f48d64421678bf383870711cb71127445fcd4a9d631d7576e4"
+      ]
+    },
+    {
+      "viewport": {
+        "width": 844,
+        "height": 390
+      },
+      "status": "captured",
+      "attempts": [],
+      "publicDifferences": [],
+      "phaseGroups": [
+        {
+          "creatures": [],
+          "lands": [
+            [
+              2
+            ]
+          ],
+          "support": [],
+          "planeswalkers": [],
+          "other": []
+        },
+        {
+          "creatures": [],
+          "lands": [],
+          "support": [],
+          "planeswalkers": [],
+          "other": []
+        }
+      ],
+      "mesaGroups": [
+        {
+          "creatures": [],
+          "lands": [
+            [
+              2
+            ]
+          ],
+          "support": []
+        },
+        {
+          "creatures": [],
+          "lands": [],
+          "support": []
+        }
+      ],
+      "geometry": {
+        "phase": {
+          "2": {
+            "cx": 0.03909952606635071,
+            "cy": 0.769150641025641,
+            "w": 0.04976303317535545,
+            "h": 0.09150641025641025,
+            "visible": true,
+            "centerHittable": true
+          }
+        },
+        "mesa": {
+          "2": {
+            "cx": 0.05568720379146919,
+            "cy": 0.7340945512820513,
+            "w": 0.08293838862559241,
+            "h": 0.15256410256410258,
+            "visible": true,
+            "centerHittable": true
+          }
+        },
+        "matched": 1,
+        "total": 1,
+        "missing": [],
+        "meanAbsolute": {
+          "cx": 0.01658767772511848,
+          "cy": 0.03505608974358976,
+          "w": 0.03317535545023696,
+          "h": 0.06105769230769233
+        },
+        "p95Absolute": {
+          "cx": 0.01658767772511848,
+          "cy": 0.03505608974358976,
+          "w": 0.03317535545023696,
+          "h": 0.06105769230769233
+        },
+        "maxAbsolute": {
+          "cx": 0.01658767772511848,
+          "cy": 0.03505608974358976,
+          "w": 0.03317535545023696,
+          "h": 0.06105769230769233
+        },
+        "visibilityMismatches": 0,
+        "centerHitMismatches": 0
+      },
+      "images": [
+        "844x390-phase.png",
+        "844x390-mesa.png"
+      ],
+      "imageSha256": [
+        "83ebe47637f64314142d34a48a59dfe0284ce70b8ea5beacfcc2aa45f2f14cbb",
+        "bb91f3100fa3cd099e0cff30070a993f07bd8a8f2ecb1c82385ddbd24b8e837a"
+      ]
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "status": "captured",
+      "attempts": [],
+      "publicDifferences": [],
+      "phaseGroups": [
+        {
+          "creatures": [],
+          "lands": [
+            [
+              2
+            ]
+          ],
+          "support": [],
+          "planeswalkers": [],
+          "other": []
+        },
+        {
+          "creatures": [],
+          "lands": [],
+          "support": [],
+          "planeswalkers": [],
+          "other": []
+        }
+      ],
+      "mesaGroups": [
+        {
+          "creatures": [],
+          "lands": [
+            [
+              2
+            ]
+          ],
+          "support": []
+        },
+        {
+          "creatures": [],
+          "lands": [],
+          "support": []
+        }
+      ],
+      "geometry": {
+        "phase": {
+          "2": {
+            "cx": 0.04499782986111111,
+            "cy": 0.7479079861111111,
+            "w": 0.07332899305555556,
+            "h": 0.09973958333333334,
+            "visible": true,
+            "centerHittable": true
+          }
+        },
+        "mesa": {
+          "2": {
+            "cx": 0.04499782986111111,
+            "cy": 0.7434635416666666,
+            "w": 0.07332899305555556,
+            "h": 0.09973958333333334,
+            "visible": true,
+            "centerHittable": true
+          }
+        },
+        "matched": 1,
+        "total": 1,
+        "missing": [],
+        "meanAbsolute": {
+          "cx": 0,
+          "cy": 0.004444444444444473,
+          "w": 0,
+          "h": 0
+        },
+        "p95Absolute": {
+          "cx": 0,
+          "cy": 0.004444444444444473,
+          "w": 0,
+          "h": 0
+        },
+        "maxAbsolute": {
+          "cx": 0,
+          "cy": 0.004444444444444473,
+          "w": 0,
+          "h": 0
+        },
+        "visibilityMismatches": 0,
+        "centerHitMismatches": 0
+      },
+      "images": [
+        "1440x900-phase.png",
+        "1440x900-mesa.png"
+      ],
+      "imageSha256": [
+        "df8ad4a8946b0633a33bac0dcc9469ceb938c25a637a2f171ef3a6c2e28e51ce",
+        "8aa06dc27c32d85f2baed142f19d0ce942837baab31e08b84587f9deb42c4ed1"
+      ]
+    }
+  ],
+  "workspaceSha256After": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "sourceChanged": false,
+  "fixtureSha256After": "34580b19ccb094d62ed7fa7d5efe57f38daba60a294f927b521eda05b39d94ff",
+  "fixtureChanged": false
+}
