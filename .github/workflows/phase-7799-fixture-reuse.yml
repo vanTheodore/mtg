@@ -60,8 +60,13 @@ jobs:
           assert 'phase_tree=e9a2019200258fb5a42854974e788af4e002e20e\n' in provenance
           shutil.copy(root/'candidate-evidence/provenance.txt', out/'provenance.txt')
           found = {}
+          results = []
           for trace in root.rglob('trace.zip'):
               with zipfile.ZipFile(trace) as z:
+                  for record in z.read('test.trace').splitlines():
+                      for attachment in json.loads(record).get('attachments', []):
+                          if attachment.get('name') == 'candidate-blocker-blink.json':
+                              results.append(json.loads(z.read(attachment['file'])))
                   for network in (n for n in z.namelist() if n.endswith('.network')):
                       for line in z.read(network).splitlines():
                           entry = json.loads(line).get('snapshot', {})
@@ -78,10 +83,6 @@ jobs:
                           found[name] = data
           assert 'candidate-blocker-blink.json' in found
           for name, data in found.items(): (out/name).write_bytes(data)
-          results = []
-          for path in root.rglob('*candidate-blocker-blink*.json'):
-              obj = json.loads(path.read_text())
-              if 'fixtureHash' in obj: results.append(obj)
           assert len(results) == 1, len(results)
           result = results[0]
           assert result['fixtureHash'] == hashlib.sha256(found['candidate-blocker-blink.json']).hexdigest()
