@@ -188,34 +188,27 @@ async function reachAnnouncement(page: Page, spec: ScenarioSpec): Promise<number
     if (!(await page.locator('.handoff').isVisible().catch(() => false))) break;
   }
   checkpoint('evidence: elegir carta de la mano');
-  // Phase's inline hand has a contextual action next to the selected card.
-  // Exercise the real pointer path; a DOM click would hide hit-test failures.
-  const card = driver.hand.locator('[data-card-id]').first();
-  await driver.clickCard(card);
-  let interactions = 1;
-  const quick = page.getByRole('group', { name: `Acciones rápidas de ${spec.card}` })
-    .getByRole('button', { name: 'Lanzar', exact: true });
-  const panelCast = spec.card
-    ? panel(page).locator('button').filter({ hasText: new RegExp(`^Lanzar ${spec.card}`) }).first()
-    : panel(page).locator('button').filter({ hasText: /^Lanzar / }).first();
-  let cast = quick;
-  if (!(await quick.isVisible())) {
-    checkpoint('evidence: abrir acciones legales');
-    const tiers = panel(page).locator('details[data-decision-tiers]');
-    if (!(await tiers.evaluate((element: HTMLDetailsElement) => element.open))) {
-      await tiers.locator('summary').click();
-      interactions += 1;
-    }
-    cast = panelCast;
-  }
-  await expect(cast).toBeVisible({ timeout: 15_000 });
-  // The app's own settle gate: no dispatch in flight and no preference sync
-  // pending, which is when a captured action is still Phase's current one.
+  // Phase's hand badge opens the same drawer on phone and desktop. A unique
+  // published cast is dispatched by the card itself; ambiguous offers require
+  // an explicit choice. Count each genuine pointer interaction and retain all
+  // subsequent target, reachability, axe and engine-acceptance assertions.
   const app = page.locator('.app');
   await expect(app).toHaveAttribute('data-busy', 'false');
   await expect(app).toHaveAttribute('data-priority-sync-pending', 'false');
-  await cast.click({ timeout: 8_000 }).catch(() => {});
+  await page.getByRole('button', {name:/ver toda la mano/}).filter({visible:true}).click();
+  let interactions = 1;
+  const drawer = page.locator('dialog.hand-drawer[open]');
+  const card = drawer.locator('[data-card-id]').filter({hasText:spec.card!}).first();
+  await expect(card).toBeVisible();
+  await card.click();
   interactions += 1;
+  if (await drawer.isVisible()) {
+    checkpoint('evidence: elegir oferta explícita');
+    const cast = drawer.getByRole('region', {name:`Acciones de ${spec.card}`}).getByRole('button', {name:/^Lanzar/}).first();
+    await expect(cast).toBeVisible();
+    await cast.click();
+    interactions += 1;
+  }
   checkpoint('evidence: esperar el anuncio');
 
   let polls = 0;
@@ -236,9 +229,6 @@ async function reachAnnouncement(page: Page, spec: ScenarioSpec): Promise<number
         }
         return 'paying';
       }
-      // Nothing moved: the press did not land. A person presses the same control
-      // again, but not on every poll — a bounded retry, not a click storm.
-      if (polls % 20 === 0) await cast.click({ timeout: 2_000 }).catch(() => {});
       return 'waiting';
     }, { timeout: 45_000 })
     .toBe('prompt');

@@ -2,6 +2,8 @@
   import { onMount } from 'svelte';
   import ArenaSurface from './ArenaSurface.svelte';
   import PhaseStopBar from './PhaseStopBar.svelte';
+  import PriorityControl from './PriorityControl.svelte';
+  import TurnStatusLine from './TurnStatusLine.svelte';
   import MobilePhaseChip from './MobilePhaseChip.svelte';
   import CardActionMenu from './CardActionMenu.svelte';
   import AttackTargetPicker from './AttackTargetPicker.svelte';
@@ -620,6 +622,13 @@
       <!-- Floating Right Stack + Decision Layers -->
       <div class="right-floating-dock" inert={needsHandoff} aria-hidden={needsHandoff}>
         <StackPanel />
+        {#if !needsHandoff && !snapshot.outcome}
+          <div class="action-rail-status" data-testid="action-rail-status-row">
+            <TurnStatusLine />
+            {#if player}<div class="rail-hand-badge"><HandBadge count={player.hand.length} onclick={() => { handDrawerOpen = true; }} /></div>{/if}
+          </div>
+          <PriorityControl />
+        {/if}
         {#if showDecision && decisionMode === 'floating-rail'}
           <DecisionPanel boardChoiceExternal={Boolean(session.boardChoice)} />
         {/if}
@@ -1133,6 +1142,15 @@
     z-index: calc(var(--z-action-rail, 56) + 1);
   }
 
+  /* Phase GamePage: status, preference control and action button share the
+     same right-hand rail; portrait keeps the hand/phase chips on the left. */
+  .action-rail-status { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+  .action-rail-status :global(.hand-badge) { min-height: 28px; }
+  @media (width < 64rem) and (orientation: portrait) {
+    .rail-hand-badge { display: none; }
+    .action-rail-status :global(.turn-status) { width: 100%; }
+  }
+
   /* Right Floating Dock (Stack + Priority/Combat Action Pod) */
   .right-floating-dock {
     position: fixed;
@@ -1353,6 +1371,10 @@
          The explicit peek control still uncovers the board when needed. */
       max-height: min(65dvh, 520px);
     }
+  }
+
+  @media (width < 64rem) and (max-height: 500px) and (orientation: landscape) {
+    .right-floating-dock:has(:global(.combat-rail)) { width: min(272px, calc(100vw - 24px)); }
   }
 
   /* Peeking is an explicit request to uncover the table. Keep the return

@@ -156,6 +156,12 @@
     }
   }
 
+  // A touch immediately after opening a drawer can synthesize a dblclick at
+  // the same screen coordinates, even though the first tap was on the drawer
+  // trigger. Touch inspection has an explicit control/hold; do not let that
+  // synthetic dblclick replace a legal card selection with inspection.
+  let lastPointerWasTouch = false;
+
   function handlePointerEnter(e: PointerEvent) {
     if (disablePreview || hidden || e.pointerType === 'touch') return;
     hoverPreview.show(object, meta, e.clientX);
@@ -203,7 +209,8 @@
     aria-pressed={selected}
     aria-current={highlight ? 'step' : undefined}
     onclick={() => onselect?.(object.id)}
-    ondblclick={() => { if (!attackOptions && !blockOptions && !session.boardChoice?.eligible.includes(object.id)) oninspect?.(object.id); }}
+    ondblclick={() => { if (!lastPointerWasTouch && !attackOptions && !blockOptions && !session.boardChoice?.eligible.includes(object.id)) oninspect?.(object.id); }}
+    onpointerdown={(event) => { lastPointerWasTouch = event.pointerType === 'touch'; }}
     onkeydown={handleKey}
     onpointerenter={handlePointerEnter}
     onpointerleave={handlePointerLeave}

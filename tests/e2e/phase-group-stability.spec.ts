@@ -26,3 +26,23 @@ test('la expansión sigue la identidad al cambiar características del grupo',as
   await group.getByRole('button',{name:/^Agrupar/}).click();
   await expect(group).toHaveAttribute('data-phase-group-mode','collapsed');
 });
+
+test('la medición de las filas no oscila mientras se expanden tierras en vertical', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.route('**/api.scryfall.com/**',r=>r.abort());
+  await page.goto('/stress?hand=3&tokens=0&mirror=1');
+  const group=page.locator('section.battlefield[data-side="player"] [data-zone="lands"] [data-phase-group-mode]').first();
+  await expect(group.getByRole('button',{name:/^Expandir grupo/})).toBeVisible();
+  await group.getByRole('button',{name:/^Expandir grupo/}).click({timeout:10_000});
+  await expect(group).toHaveAttribute('data-phase-group-mode','expanded');
+  const frames=await page.evaluate(async()=>{
+    const row=document.querySelector('section.battlefield[data-side="player"] .front-row')!;
+    const values:string[]=[];
+    for(let i=0;i<30;i++) {
+      await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+      const r=row.getBoundingClientRect(); values.push(`${r.x.toFixed(1)},${r.y.toFixed(1)},${r.width.toFixed(1)},${r.height.toFixed(1)}`);
+    }
+    return values;
+  });
+  expect(new Set(frames).size).toBe(1);
+});

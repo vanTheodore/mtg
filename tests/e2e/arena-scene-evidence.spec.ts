@@ -75,7 +75,14 @@ test('Arena desktop: tools do not steal card rows and remain keyboard-accessible
 
   const scene = page.getByTestId('stress-page');
   await expect(scene).toBeVisible();
-  const card = scene.locator('section.battlefield[data-side="player"] .row[data-zone="creatures"] .host-wrap > .card-shell').first();
+  // Phase staggers identical creatures, so an overlapped card's center is not
+  // a valid hit target until the real group control expands it. Retain the
+  // exact same center hit-test, keyboard inspection and tool assertions below.
+  const group = scene.locator('section.battlefield[data-side="player"] .row[data-zone="creatures"] [data-phase-group-mode]').first();
+  const expand = group.getByRole('button', {name:/^Expandir grupo/});
+  await expand.click();
+  await expect(group).toHaveAttribute('data-phase-group-mode','expanded');
+  const card = group.locator('.host-wrap > .card-shell').first();
   const face = card.locator('.card');
   const tools = card.locator('.card-tools');
   const inspect = card.getByRole('button', { name: /^Ampliar / });

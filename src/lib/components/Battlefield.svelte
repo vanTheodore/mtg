@@ -180,10 +180,22 @@
   }
 
   const compactHeight = $derived(viewportH < 500);
+  // Reserve a second row only when the readable floor cannot fit horizontally.
+  // A height-derived wrap flag would itself change the flex height and can
+  // alternate between one and two rows on every ResizeObserver delivery.
+  const frontWidthWrap = $derived.by(() => {
+    const count = slots(creatureGroups, 'creatures');
+    const slotWidth = creatureGroups.reduce((n, g) => n + (mode(g, 'creatures') === 'expanded' ? g.members.length : 1) * (g.primary.merge_kind === 'Meld' ? 1.4 : 1), 0);
+    const available = frontW - (side === 'player' && viewportW < 1024 && viewportW > viewportH && compactHeight && creatureGroups.some(g => expandedIds.has(g.primary.id)) ? Math.min(272, viewportW - 24) : 0);
+    return slotWidth * (compactHeight ? 56 : 80) * 4 / 3 + Math.max(0, count - 1) * 8 + staggerWidth(creatureGroups, 'creatures') > available;
+  });
   // BattlefieldRow measures the full flex creature band, not a guessed half
   // of PlayerArea. Its card height is derived from that actual available box.
   const frontSizing = $derived(phaseCreatureSizing({
-    width: frontW, height: frontH,
+    // The same compact rail width as the CSS track below. Compute from the
+    // stable parent instead of observing the child: measuring the child made
+    // the row and the flex band's overflow alternate indefinitely.
+    width: Math.max(1, frontW - (side === 'player' && viewportW < 1024 && viewportW > viewportH && compactHeight && creatureGroups.some(g => expandedIds.has(g.primary.id)) ? Math.min(272, viewportW - 24) : 0)), height: frontH,
     slots: slots(creatureGroups, 'creatures'),
     staggerWidth: staggerWidth(creatureGroups, 'creatures'),
     slotWidth: creatureGroups.reduce((n, g) => n + (mode(g, 'creatures') === 'expanded' ? g.members.length : 1) * (g.primary.merge_kind === 'Meld' ? 1.4 : 1), 0),
@@ -254,6 +266,7 @@
   class:opponent-side={side === 'opponent'}
   class:player-side={side === 'player'}
   class:front-overflows={frontOverflows}
+  class:front-width-wrap={frontWidthWrap}
   style:--front-readable-height={`${frontSizing.tileHeight + 8 + 2 * frontTapClearance}px`}
   style:--front-tap-clearance={`${frontTapClearance}px`}
   aria-label={label}
@@ -380,29 +393,30 @@
   }
   .battlefield.opponent-side { padding: 4px; justify-content: flex-end; }
   .battlefield:has(:global(.seat-zones[open])) { z-index: 30; }
-  .front-band { flex: 1 1 0%; min-height: 0; min-width: 0; padding: var(--front-tap-clearance) 8px; }
+  /* The scrollport's geometry must not depend on its own overflow flag.
+     Otherwise growing the band clears the flag, shrinking it makes it overflow
+     again, and rows oscillate every frame. The measured flag only controls
+     keyboard/region affordances, never the layout budget. */
+  .front-band { flex: 1 1 0%; min-height: min(50%, var(--front-readable-height)); min-width: 0;
+    padding: var(--front-tap-clearance) 8px; overflow: auto; overscroll-behavior: contain; }
   .opponent-side .front-band { display: flex; align-items: flex-end; }
-  /* Phase retains a readable minimum, even if the wrapped rows no longer fit.
-     Keep its sizing and grouping, but make that physical overflow navigable
-     rather than letting it cover the other seat or run beyond the viewport. */
-  .front-overflows .front-band { min-height: min(50%, var(--front-readable-height)); overflow: auto; overscroll-behavior: contain; }
   /* Phase gives the creature band priority when a row must wrap. Reserve up to
      two readable rows before sharing the remainder with lands/support, then
      scroll rather than paint across the other seat. The reservation depends on
      wrapping, not on the overflow measurement, avoiding resize oscillation. */
-  .battlefield:has(.front-row.multi-row) .front-band {
+  .battlefield.front-width-wrap .front-band {
     min-height: min(65%, calc(2 * var(--front-readable-height) + 12px));
   }
   .front-overflows.opponent-side .front-band { align-items: flex-start; }
   /* Clip only the scrollport, never its sibling HUD: the HUD is positioned
      outside the middle band just as in Phase and must remain visible/hittable
      when dense creature rows constrain that band. */
-  .front-overflows .middle-anchor { flex: 0 1 auto; min-height: 0; }
-  .front-overflows .middle-scroll { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+  .middle-anchor { flex: 0 1 auto; min-height: 0; }
+  .middle-scroll { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--row-gap, 8px); min-width: 0; }
   .front-row { justify-content: center; align-items: flex-end; flex-wrap: nowrap; width: 100%; }
   .front-row.multi-row { flex-wrap: wrap; row-gap: 12px; }
-  .middle-anchor { position: relative; flex: 0 0 auto; min-height: 0; }
+  .middle-anchor { position: relative; }
   .opponent-side .middle-anchor { display: flex; flex-direction: column; max-height: 50%; }
   .opponent-side .middle-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .paint-row { min-width: 0; }
@@ -427,6 +441,9 @@
     .player-side .hud-band { transform: translate(calc(-50% + .75rem), calc(-100% - .25rem)); }
   }
   .other-row { justify-content: flex-end; }
+  @media (width < 64rem) and (max-height: 499px) and (orientation: landscape) {
+    .player-side .front-row:has(.group-cell.expanded) { width: calc(100% - 272px); }
+  }
   @media (max-height: 499px) {
     .battlefield { gap: 2px; padding: 0 4px 2px; }
     .battlefield.opponent-side { padding: 0 4px; }
