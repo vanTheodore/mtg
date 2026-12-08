@@ -1,73 +1,52 @@
 #!/usr/bin/env python3
-"""Apply the official release-to-candidate delta to a *disposable* Mesa checkout.
+"""Prepare a disposable Mesa checkout for a Phase 7799 compilation probe.
 
-This is a compatibility experiment, not a pin update or a save migration. Refuse
-unexpected input before writing anything; the upstream checkout is read-only.
+This is not an adoption or a migration. The real checkout and upstream remain
+untouched; CI runs the pin audit before this script and never publishes these
+outputs as a production cache. Compile failures remain visible.
 """
+import json
 import os
 from pathlib import Path
-import re
+import shutil
 import subprocess
 import sys
-import tomllib
 
-CANDIDATE = 'f55f6277211ea556b359d83d97b883ad557bbc71'
-RELEASE = '064a52081793ded906278ee51ffecb4c02e35818'
+CANDIDATE = '7799bb6fca248b98a1ae7812edbf4e9d77c203aa'
+BASE = 'ed241e9a2f79e0483a4bd0963d1d3a247ce59d69'
+TREES = [('crates/engine/src', 'crates/phase-engine/src'),
+         ('crates/engine/data', 'crates/phase-engine/data'),
+         ('crates/phase-ast/src', 'crates/phase-ast/src'),
+         ('crates/phase-ast/data', 'crates/phase-ast/data'),
+         ('crates/phase-parser/src', 'crates/phase-parser/src')]
 
-
-def git(phase, *args):
-    return subprocess.check_output(['git', '-C', str(phase), *args])
-
+def git(path, *args):
+    return subprocess.check_output(['git', '-C', str(path), *args]).decode().strip()
 
 def main():
     if os.environ.get('PHASE_CANDIDATE_DISPOSABLE') != '1' or len(sys.argv) != 3:
-        raise SystemExit('Use only on a disposable checkout: PHASE_CANDIDATE_DISPOSABLE=1 script PHASE MESA')
-    phase, mesa = map(lambda p: Path(p).resolve(), sys.argv[1:])
+        raise SystemExit('Requires PHASE_CANDIDATE_DISPOSABLE=1 and separate disposable Mesa and Phase checkouts')
+    phase, mesa = (Path(arg).resolve() for arg in sys.argv[1:])
     if phase == mesa or phase in mesa.parents or mesa in phase.parents:
-        raise SystemExit('Phase and Mesa must be separate checkouts')
-    if git(phase, 'rev-parse', 'HEAD').decode().strip() != CANDIDATE or git(phase, 'rev-parse', 'HEAD^').decode().strip() != RELEASE:
-        raise SystemExit('Unexpected Phase candidate or parent')
-    if git(phase, 'status', '--porcelain'):
-        raise SystemExit('Phase checkout must be pristine')
-    version = tomllib.loads((phase / 'Cargo.toml').read_text())['workspace']['package']['version']
-    if version != '0.141.0':
-        raise SystemExit('Unexpected upstream workspace version')
-    changed = git(phase, 'diff', '--name-only', '-z', RELEASE, CANDIDATE).decode().split('\0')
-    writes = []
-    for upstream in filter(None, changed):
-        if upstream.startswith('crates/engine/tests/'):
-            local = upstream.replace('crates/engine/', 'crates/phase-engine/', 1)
-        elif upstream.startswith('crates/phase-ast/src/'):
-            local = upstream
-        else:
-            continue
-        target = mesa / local
-        if not target.is_file():
-            raise SystemExit(f'Mesa is missing upstream delta file: {local}')
-        baseline = git(phase, 'show', f'{RELEASE}:{upstream}')
-        if target.read_bytes() != baseline:
-            raise SystemExit(f'Mesa file differs from release baseline: {local}')
-        writes.append((target, (phase / upstream).read_bytes()))
-    if len(writes) != 23:
-        raise SystemExit(f'Unexpected retained delta: {len(writes)} files')
-    for crate in ('phase-ast', 'phase-parser', 'phase-engine'):
-        path = mesa / 'crates' / crate / 'Cargo.toml'
-        content, count = re.subn(r'(?m)^version = "0\.140\.0"$', f'version = "{version}"', path.read_text())
-        if count != 1:
-            raise SystemExit(f'Unexpected version in {path}')
-        writes.append((path, content.encode()))
-    lock = mesa / 'Cargo.lock'
-    text = lock.read_text()
-    for crate in ('phase-ast', 'phase-parser', 'phase-engine'):
-        text, count = re.subn(rf'(?m)(^name = "{crate}"\nversion = )"0\.140\.0"$', rf'\g<1>"{version}"', text)
-        if count != 1:
-            raise SystemExit(f'Unexpected lockfile version for {crate}')
-    writes.append((lock, text.encode()))
-    for path, data in writes:
-        path.write_bytes(data)
-        print(path.relative_to(mesa))
-    print(f'Applied {len(writes) - 4} upstream files at real version {version}; candidate experiment only.')
-
+        raise SystemExit('Checkouts must be separate')
+    if git(phase, 'rev-parse', 'HEAD') != CANDIDATE or git(phase, 'status', '--porcelain'):
+        raise SystemExit('Candidate checkout must be exact and pristine')
+    pin_file = mesa / 'docs/PHASE-UPSTREAM-PIN.json'
+    pin = json.loads(pin_file.read_text())
+    if pin['commit'] != BASE or git(mesa, 'status', '--porcelain'):
+        raise SystemExit('Disposable Mesa must be clean and based on the expected productive pin')
+    for upstream, local in TREES:
+        source, target = phase / upstream, mesa / local
+        if not source.is_dir() or not target.is_dir():
+            raise SystemExit(f'Missing tree: {source} or {target}')
+        shutil.rmtree(target)
+        shutil.copytree(source, target)
+        print(f'{upstream} -> {local}')
+    # Mark every build manifest made by the probe as candidate, never as the old pin.
+    # The remaining audit hashes are deliberately NOT used to certify the candidate.
+    pin['commit'] = CANDIDATE
+    pin_file.write_text(json.dumps(pin, indent=2) + '\n')
+    print(f'Disposable candidate only: {BASE} -> {CANDIDATE}; manifests and retained tests are not updated.')
 
 if __name__ == '__main__':
     main()
