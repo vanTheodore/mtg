@@ -238,7 +238,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          gh run watch 47993683712 --exit-status > "$RUNNER_TEMP/scenario-watch.log" 2>&1
+          gh run watch 47996269129 --exit-status > "$RUNNER_TEMP/scenario-watch.log" 2>&1
           result=$?
           if (( result != 0 )); then
             python3 -c 'import os; from pathlib import Path; s=(Path(os.environ["RUNNER_TEMP"])/"scenario-watch.log").read_text()[-7000:]; print("::error title=Native candidate scenario::"+s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
@@ -247,21 +247,21 @@ jobs:
       - name: Verify source identities and unchanged build inputs
         run: |
           set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47993683712" > "$RUNNER_TEMP/scenario-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47996269129" > "$RUNNER_TEMP/scenario-run.json"
           python3 - <<'PY'
           import json, os
           from pathlib import Path
           r=json.loads((Path(os.environ['RUNNER_TEMP'])/'scenario-run.json').read_text())
-          assert r['head_sha']=='80f68a136525e3bb2e28c1fd7221b0cf300e43f8'
+          assert r['head_sha']=='652b1014bdd6caef700834a48731424d0b4de794'
           assert r['path']=='.github/workflows/phase-7799-shortcut-scenario.yml' and r['conclusion']=='success'
           PY
-          git merge-base --is-ancestor 80f68a136525e3bb2e28c1fd7221b0cf300e43f8 HEAD
-          git diff --exit-code 80f68a136525e3bb2e28c1fd7221b0cf300e43f8 HEAD -- Cargo.toml Cargo.lock .cargo crates data/bracket_lists.json docs/PHASE-UPSTREAM-PIN.json scripts/e2e-scenarios.ts scripts/derive-combat-fixtures.ts scripts/build-native-bins.ts scripts/phase-candidate-prepare.py static/data/cards.json
+          git merge-base --is-ancestor 652b1014bdd6caef700834a48731424d0b4de794 HEAD
+          git diff --exit-code 652b1014bdd6caef700834a48731424d0b4de794 HEAD -- Cargo.toml Cargo.lock .cargo crates data/bracket_lists.json docs/PHASE-UPSTREAM-PIN.json scripts/e2e-scenarios.ts scripts/derive-combat-fixtures.ts scripts/build-native-bins.ts scripts/phase-candidate-prepare.py static/data/cards.json
           git diff --exit-code 3434cf361b5f387d3e1b9f73aae904d7036b6219 HEAD -- Cargo.toml Cargo.lock .cargo crates data/bracket_lists.json docs/PHASE-UPSTREAM-PIN.json scripts/build-engine.ts scripts/engine-cache.ts scripts/phase-candidate-prepare.py ':(exclude)crates/mtg-engine-wasm/src/bin/**'
       - uses: actions/download-artifact@v4
         with:
           name: phase-7799-native-scenarios
-          run-id: 47993683712
+          run-id: 47996269129
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/native
       - uses: actions/download-artifact@v4
@@ -283,11 +283,11 @@ jobs:
               assert 'phase_commit=7799bb6fca248b98a1ae7812edbf4e9d77c203aa\n' in p
               assert 'phase_tree=e9a2019200258fb5a42854974e788af4e002e20e\n' in p
               assert f'{sha(Path("Cargo.lock"))}  mesa/Cargo.lock\n' in p
-          assert 'mesa_head=80f68a136525e3bb2e28c1fd7221b0cf300e43f8\n' in np
+          assert 'mesa_head=652b1014bdd6caef700834a48731424d0b4de794\n' in np
           assert 'mesa_head=3434cf361b5f387d3e1b9f73aae904d7036b6219\n' in wp
           generator=Path('crates/mtg-engine-wasm/src/bin/e2e_scenarios.rs')
           assert f'{sha(generator)}  mesa/{generator}\n' in np
-          fixture=n/'static/e2e-scenarios/candidate-shortened-shortcut.json'
+          fixture=n/'static/e2e-scenarios/candidate-shortcut-start.json'
           assert f'{sha(fixture)}  mesa/static/e2e-scenarios/{fixture.name}\n' in np
           dest=Path('static/e2e-scenarios'); dest.mkdir(parents=True,exist_ok=True); shutil.copy2(fixture,dest/fixture.name)
           for d,kind,name in [('wasm','wasm-prod','mtg_engine_wasm.wasm'),('wasm-e2e','wasm-e2e','mtg_engine_wasm_e2e.wasm')]:

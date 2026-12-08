@@ -48,6 +48,13 @@ function actionObjectId(action: GameAction): number | undefined {
 export function describeAction(action: GameAction, objects: Record<string, GameObject> = {}): string {
   const base = LABELS[action.type] ?? 'Elegir opción disponible';
   const data = action.data ?? {};
+  if (action.type === 'PrecastCopyShortcut') {
+    const response = data.response as { type?: string; data?: { breakpoint_id?: number } } | undefined;
+    if (response?.type === 'Propose') return 'Proponer el atajo';
+    if (response?.type === 'Decline') return 'Rechazar el atajo';
+    if (response?.type === 'Accept') return 'Aceptar el atajo';
+    if (response?.type === 'Shorten' && typeof response.data?.breakpoint_id === 'number') return `Acortar en el punto ${response.data.breakpoint_id}`;
+  }
   if (action.type === 'MulliganDecision') {
     const choice = mulliganChoice(action);
     if (choice === 'Keep') return 'Conservar mano';

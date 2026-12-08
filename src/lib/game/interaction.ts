@@ -49,6 +49,8 @@ export function targetWindowPlayer(s: EngineSnapshot | null): PlayerId | null {
 const SEAT_SCOPED_ACTIONS: Record<string, string[]> = {
   LibraryTopArrangement: ['ArrangeLibraryTop'],
   ChooseDrawStepOrder: ['ChooseDrawStepPlayer'],
+  PrecastCopyShortcutOffer: ['PrecastCopyShortcut'],
+  RespondToPrecastCopyShortcut: ['PrecastCopyShortcut'],
   // UX-COMBAT-DECLARATION · P0: las cuatro ventanas de combate pertenecen al
   // asiento que Phase nombra en `data.player`, y sólo a él. Sin esta entrada el
   // asiento contrario recibía un primario habilitado («No atacar», «No
@@ -61,8 +63,8 @@ const SEAT_SCOPED_ACTIONS: Record<string, string[]> = {
 export function promptActor(s: EngineSnapshot | null): PlayerId | null {
   const waiting = s?.state.waiting_for;
   if (!s || !waiting || !(waiting.type in SEAT_SCOPED_ACTIONS)) return null;
-  const data = waiting.data as { chooser?: unknown; player?: unknown } | undefined;
-  const actor = waiting.type === 'LibraryTopArrangement' ? data?.chooser : data?.player;
+  const data = waiting.data as { chooser?: unknown; player?: unknown; proposer?: unknown } | undefined;
+  const actor = waiting.type === 'LibraryTopArrangement' ? data?.chooser : waiting.type === 'PrecastCopyShortcutOffer' ? data?.proposer : data?.player;
   return typeof actor === 'number' ? actor : null;
 }
 /**
