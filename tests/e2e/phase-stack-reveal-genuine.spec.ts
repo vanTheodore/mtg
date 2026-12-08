@@ -7,7 +7,7 @@ import { ENGINE_ACTION_OP, installEngineWorkerTrace, readEngineWorkerTrace } fro
 // GameRunner cast Yuna's Whistle, revealed from the library, and selected a
 // reflexive target. The CI-generated fixture keeps the real resolution state;
 // no viewer DTO or derived reveal is injected by this test.
-for (const viewport of [{width:390,height:844},{width:844,height:390},{width:1440,height:900}]) {
+for (const viewport of [{width:320,height:844},{width:390,height:844},{width:844,height:390},{width:1440,height:900}]) {
   test(`revelación parcial real persiste durante la reflexiva y no expone la mano rival (${viewport.width}x${viewport.height})`, async ({page}) => {
     const bytes=await readFile('static/e2e-scenarios/stack-reveal-reflexive.json');
     expect(createHash('sha256').update(bytes).digest('hex')).toBe('58b3870591ceb17919799a1697585842ec0885c31aaf6e6df637efc1567a8424');
@@ -23,9 +23,23 @@ for (const viewport of [{width:390,height:844},{width:844,height:390},{width:144
     await expect(entry).toBeVisible();
     await entry.click();
     const callout = page.locator('[data-stack-callout]');
+    await expect(callout).toHaveAttribute('data-placement', 'board');
+    await expect.poll(() => callout.evaluate(node => {
+      const rect = node.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight && !!hit && (hit === node || node.contains(hit));
+    })).toBe(true);
     await expect(callout.locator('.inspection-title')).toContainText(/trigger|disparad/i);
     await expect(callout.locator('.description')).toContainText('Reveal cards');
     await expect(callout.locator('[data-stack-revealed]')).toContainText('Library Beast');
+    if (viewport.width === 320) {
+      const content = callout.locator('.content');
+      await expect(content).toHaveAttribute('tabindex', '0');
+      expect(await content.evaluate(node => node.scrollHeight > node.clientHeight)).toBe(true);
+      await content.focus();
+      await page.keyboard.press('End');
+      await expect.poll(() => content.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+    }
     await expect(callout).not.toContainText('Fuente:');
     await expect(page.locator('section[aria-label="Pila"] [data-stack-revealed-chip]')).toHaveCount(0);
     // Ask the real Worker for seat 1's projection while seat 0 is still the

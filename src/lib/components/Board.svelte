@@ -79,8 +79,10 @@
   let handoffButton = $state<HTMLButtonElement | undefined>();
 
   const snapshot = $derived(session.snapshot);
-  const floatingCallout = $derived(viewportWidth >= 700);
   const stackCalloutRow = $derived(stackRows(snapshot).find((row) => row.id === session.selectedStackEntryId) ?? null);
+  // Ability bubbles use the board layer on phones too, as in Phase. Preserve
+  // the existing compact spell inspection in the rail on narrow screens.
+  const floatingCallout = $derived(viewportWidth >= 700 || (!!stackCalloutRow && stackCalloutRow.type !== 'Spell'));
   const objects = $derived(snapshot?.state.objects ?? {});
   const viewer = $derived(snapshot?.viewer ?? 0);
   const opponent = $derived(viewer === 0 ? 1 : 0);

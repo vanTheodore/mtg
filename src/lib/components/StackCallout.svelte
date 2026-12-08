@@ -11,8 +11,9 @@
   let left = $state(8);
   let top = $state(8);
   let bubbleWidth = $state(240);
+  let contentMaxHeight = $state<number | null>(null);
   let tailAt = $state(24);
-  let tailSide = $state<'left' | 'right'>('right');
+  let tailSide = $state<'left' | 'right' | 'top' | 'bottom'>('right');
   const objects = $derived(session.snapshot?.state.objects ?? {});
   const ability = $derived(row.type !== 'Spell');
 
@@ -47,16 +48,47 @@
     const cardHeight = anchor.offsetHeight;
     const font = Math.max(10, Math.min(17, Math.max(11, Math.round(cardHeight * .036))) - 1) + 1;
     const preferred = Math.max(160, font * 20);
-    const width = Math.max(0, Math.min(preferred, onLeft ? leftRoom : rightRoom, window.innerWidth - 2 * edge));
+    const beside = Math.max(leftRoom, rightRoom) >= 160;
+    const width = Math.max(0, Math.min(preferred, beside ? (onLeft ? leftRoom : rightRoom) : window.innerWidth - 2 * edge));
     bubbleWidth = width;
-    const height = node.offsetHeight;
-    const x = onLeft ? panelRect.left - gap - width : panelRect.right + gap;
-    left = Math.max(edge, Math.min(x, window.innerWidth - edge - width));
-    const step = parseFloat(getComputedStyle(anchor).getPropertyValue('--fan-step')) || 48;
-    const anchorY = anchorRect.top + (row.isTop ? cardHeight / 4 : step / 2);
-    top = Math.max(edge, Math.min(anchorY - 24, window.innerHeight - edge - height));
-    tailAt = Math.max(16, Math.min(anchorY - top, height - 16));
-    tailSide = onLeft ? 'right' : 'left';
+    const content = node.querySelector<HTMLElement>('.content');
+    const naturalHeight = (content?.scrollHeight ?? node.offsetHeight) + 16;
+    let height = Math.min(naturalHeight, window.innerHeight - 2 * edge);
+    if (beside) {
+      contentMaxHeight = null;
+      const x = onLeft ? panelRect.left - gap - width : panelRect.right + gap;
+      left = Math.max(edge, Math.min(x, window.innerWidth - edge - width));
+      const step = parseFloat(getComputedStyle(anchor).getPropertyValue('--fan-step')) || 48;
+      const anchorY = anchorRect.top + (row.isTop ? cardHeight / 4 : step / 2);
+      top = Math.max(edge, Math.min(anchorY - 24, window.innerHeight - edge - height));
+      tailAt = Math.max(16, Math.min(anchorY - top, height - 16));
+      tailSide = onLeft ? 'right' : 'left';
+    } else {
+      // Phase falls back above or below the panel (then the card) when neither
+      // side has room for a readable bubble, rather than squeezing the text.
+      const anchorX = anchorRect.left + anchorRect.width / 2;
+      left = Math.max(edge, Math.min(anchorX - width / 2, window.innerWidth - edge - width));
+      const belowPanel = panelRect.bottom + gap;
+      const dock = document.querySelector<HTMLElement>('.right-floating-dock')?.getBoundingClientRect();
+      const bottom = dock && left < dock.right && left + width > dock.left && dock.top > belowPanel
+        ? Math.min(window.innerHeight - edge, dock.top - gap) : window.innerHeight - edge;
+      const belowRoom = Math.max(0, bottom - belowPanel);
+      const aboveRoom = Math.max(0, panelRect.top - gap - edge);
+      // On very narrow screens the action dock may occupy the only free
+      // space below. Cap and scroll the bubble rather than cover the action.
+      const below = belowRoom >= naturalHeight || (aboveRoom < naturalHeight && belowRoom >= aboveRoom);
+      const room = below ? belowRoom : aboveRoom;
+      if (room >= 64) {
+        height = Math.min(height, room);
+        contentMaxHeight = Math.max(48, height - 16);
+        top = below ? belowPanel : panelRect.top - gap - height;
+      } else {
+        contentMaxHeight = null;
+        top = Math.max(edge, Math.min(anchorRect.top - gap - height, window.innerHeight - edge - height));
+      }
+      tailAt = Math.max(16, Math.min(anchorX - left, width - 16));
+      tailSide = below ? 'top' : 'bottom';
+    }
   }
   onMount(() => {
     const observer = new ResizeObserver(measure);
@@ -93,7 +125,8 @@
   data-placement={floating ? 'board' : 'rail'}
 >
   {#if floating && ability}<span class="tail" aria-hidden="true"></span>{/if}
-  <div class="content">
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex: capped content must be keyboard-scrollable -->
+  <div class="content" style:max-height={contentMaxHeight !== null ? `${contentMaxHeight}px` : undefined} tabindex={contentMaxHeight !== null ? 0 : undefined}>
   <div class="inspection-title">
     <strong>{ability ? row.kind : row.name}</strong>
     {#if row.isPending}<span class="pending">En anuncio</span>{/if}
@@ -134,6 +167,8 @@
   .tail { position:absolute; width:12px; height:12px; top:calc(var(--tail-at) - 6px); transform:rotate(45deg); background:#0f172a; border-color:rgb(196 181 253 / 55%); pointer-events:none; }
   [data-tail-side='right'] .tail { right:-7px; border-top:1px solid; border-right:1px solid; }
   [data-tail-side='left'] .tail { left:-7px; border-bottom:1px solid; border-left:1px solid; }
+  [data-tail-side='top'] .tail { top:-7px; left:calc(var(--tail-at) - 6px); border-top:1px solid; border-left:1px solid; }
+  [data-tail-side='bottom'] .tail { top:auto; bottom:-7px; left:calc(var(--tail-at) - 6px); border-bottom:1px solid; border-right:1px solid; }
   @keyframes arrive { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: scale(1); } }
   @media (prefers-reduced-motion: reduce) { .inspection { animation: none; } }
   p { margin: 0; color: #cbd5e1; line-height: 1.35; }
