@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "description": "Contratos seleccionados; las rutas observadas no prueban cobertura exhaustiva. El estado es evidencia, no un gate de paridad.",
+  "contracts": [
+    {
+      "id": "combat-blocker-incarnation",
+      "reference": "7799bb6fca248b98a1ae7812edbf4e9d77c203aa",
+      "upstream": ["crates/engine/src/types/events.rs", "crates/engine/src/game/combat.rs", "crates/engine/src/game/trigger_matchers.rs", "crates/engine/src/game/targeting.rs", "crates/engine/src/game/ability_utils.rs", "crates/engine/tests/integration/delayed_trigger_occurrence_fanout.rs", "crates/engine/tests/integration/possessive_controller_object_anaphor.rs", "crates/engine/tests/integration/target_block_history.rs"],
+      "observable": "Cada bloqueo declarado vincula la asignación con la encarnación de declaración; un blink no convierte el objeto retornado en el bloqueador original.",
+      "mesa": ["crates/mtg-engine-wasm/src/bin/scenarios.rs", "src/lib/game/interaction.ts", "src/lib/game/events.ts"],
+      "evidence": ["src/lib/game/__tests__/events.test.ts", "docs/PHASE-MIRROR-5.1.md"],
+      "divergence": "El bridge candidato compila, pero la prueba WASM de blink y consecuencias de trigger no está aún portada; Mesa productiva conserva el motor anterior.",
+      "status": "open"
+    },
+    {
+      "id": "priority-pass",
+      "reference": "7799bb6fca248b98a1ae7812edbf4e9d77c203aa",
+      "upstream": ["crates/engine/src/game/priority.rs", "crates/engine/src/game/derived_views.rs", "crates/engine/tests/integration/fewer_stops_opponent_windows.rs", "crates/engine/tests/integration/two_headed_giant_teammate_priority.rs", "client/src/game/autoPass.ts", "client/src/components/board/ActionButton.tsx", "client/e2e/passButtons.spec.ts", "client/src/hooks/__tests__/useKeyboardShortcuts.enterAutoPass.test.tsx"],
+      "observable": "El motor es autoridad del pase y su negativa; Intro cancela el auto-pase propio, y los pases manual y de turno son distintos.",
+      "mesa": ["src/lib/game/priority.ts", "src/lib/game/session.svelte.ts", "src/lib/components/AdvancedControls.svelte", "src/lib/ui/shortcuts.ts"],
+      "evidence": ["tests/e2e/phase-7799-priority.spec.ts", "docs/PHASE-MIRROR-5-UPSTREAM.md"],
+      "divergence": "La negativa se comprobó con DTO sintético y la cancelación con motor anterior; no se ha demostrado el caso de compañero ni todas las secuencias con 7799.",
+      "status": "partial"
+    },
+    {
+      "id": "stack-composition",
+      "reference": "7799bb6fca248b98a1ae7812edbf4e9d77c203aa",
+      "upstream": ["client/src/components/stack", "client/e2e/stackReview.spec.ts", "client/src/utils/stackEntryDescription.ts"],
+      "observable": "Abanico uniforme de hechizos y habilidades, callout lateral ligado a la identidad, controles táctiles disjuntos, salida inerte y foco continuo.",
+      "mesa": ["src/lib/components/StackPanel.svelte", "src/lib/game/stackView.ts", "src/lib/ui/board-lines.ts"],
+      "evidence": ["tests/e2e/stack-panel.spec.ts", "docs/PHASE-MIRROR-5-UPSTREAM.md"],
+      "divergence": "Mesa conserva lista e inspector; no implementa el nuevo abanico ni los callouts, ni transición de salida equivalente.",
+      "status": "open"
+    },
+    {
+      "id": "stack-reveal-privacy",
+      "reference": "7799bb6fca248b98a1ae7812edbf4e9d77c203aa",
+      "upstream": ["crates/engine/src/game/visibility.rs", "crates/engine/src/game/derived_views.rs", "crates/engine/tests/integration/reveal_until_simultaneous_kept_delivery.rs", "client/src/components/stack/__tests__/StackDisplayRevealedCards.test.tsx", "client/src/components/stack/StackEntry.tsx"],
+      "observable": "La UI muestra solamente nombres revelados que publica el motor para esa entrada y perspectiva; las demás cartas permanecen privadas.",
+      "mesa": ["src/lib/game/stackView.ts", "src/lib/components/StackPanel.svelte", "src/lib/components/OpponentHand.svelte"],
+      "evidence": ["tests/e2e/phase-reveal-genuine.spec.ts"],
+      "divergence": "Telepathy comprueba una revelación total de mano con motor anterior; no cubre revelación parcial de pila ni candidato.",
+      "status": "open"
+    },
+    {
+      "id": "dispatch-authority",
+      "reference": "7799bb6fca248b98a1ae7812edbf4e9d77c203aa",
+      "upstream": ["client/src/game/dispatch.ts", "client/src/game/__tests__/dispatchOutcome.test.ts", "client/src/game/__tests__/dispatchRecoveryQueue.test.ts", "client/src/game/__tests__/dispatchBoundPass.test.ts"],
+      "observable": "La cola distingue aplicación, rechazo y acciones sustituidas; no despacha decisiones obsoletas ni reemplaza la autoridad del motor.",
+      "mesa": ["src/lib/game/session.svelte.ts", "src/lib/game/decisionProjection.ts"],
+      "evidence": ["docs/PHASE-MIRROR-5-UPSTREAM.md"],
+      "divergence": "Taxonomías de resultados distintas; equivalencia de causas, orden y autoridad incompleta.",
+      "status": "open"
+    },
+    {
+      "id": "hud-accessibility",
+      "reference": "7799bb6fca248b98a1ae7812edbf4e9d77c203aa",
+      "upstream": ["client/src/components/board", "client/e2e/gameChromeScale.spec.ts", "client/e2e/priorityControlTargets.spec.ts"],
+      "observable": "Controles necesarios alcanzables sin que rail o viewport los intercepten; Manual se observó ocluido en Phase portrait.",
+      "mesa": ["src/lib/ui/phase-hud-clearance.ts", "src/lib/components/PlayerPanel.svelte"],
+      "evidence": ["tests/e2e/phase-hud-clearance.spec.ts", "tests/e2e/phase-developed-hud.spec.ts", "docs/evidence/phase-experience/mirror-5-upstream/README.md"],
+      "divergence": "Corrección deliberada de accesibilidad; alcance medido sólo para escenas y obstáculos comprobados, no garantía global.",
+      "status": "partial"
+    },
+    {
+      "id": "battlefield-overflow",
+      "reference": "7799bb6fca248b98a1ae7812edbf4e9d77c203aa",
+      "upstream": ["client/src/components/board/BattlefieldZoneOverflow.tsx", "client/src/components/board/PlayerArea.tsx", "client/e2e/gameChromeScale.spec.ts"],
+      "observable": "Las zonas densas usan agrupación, overview o drawer según zona y tamaño; los controles permanecen alcanzables.",
+      "mesa": ["src/lib/components/Battlefield.svelte"],
+      "evidence": ["tests/e2e/phase-dense-board.spec.ts", "docs/PHASE-MIRROR-5-UPSTREAM.md"],
+      "divergence": "El overflow literal Phase y la alcanzabilidad en todas las configuraciones siguen abiertos.",
+      "status": "open"
+    }
+  ]
+}

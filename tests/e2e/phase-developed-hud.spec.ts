@@ -20,5 +20,25 @@ for (const viewport of [{width:320,height:844}, {width:390,height:844}, {width:1
       const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
       return Boolean(hit && (hit===element || element.contains(hit)));
     })).toBe(true);
+    // The HUD itself and the Manual control must both remain usable after the
+    // rail has settled, not just receive a favorable box for one frame.
+    const hud=page.locator('.seat-hud[data-player-id="0"]');
+    const manual=hud.getByRole('button',{name:'Manual',exact:true});
+    await expect(manual).toBeVisible();
+    await expect.poll(()=>manual.evaluate(element=>{
+      const r=element.getBoundingClientRect();
+      return [[.5,.5],[.15,.15],[.85,.15],[.15,.85],[.85,.85]].every(([x,y])=>{
+        const hit=document.elementFromPoint(r.left+r.width*x,r.top+r.height*y);
+        return Boolean(hit && (hit===element || element.contains(hit)));
+      });
+    })).toBe(true);
+    const positions=await hud.evaluate(async element=>{
+      const samples:number[]=[];
+      for(let i=0;i<12;i++) { await new Promise(requestAnimationFrame); samples.push(element.getBoundingClientRect().left); }
+      return samples;
+    });
+    expect(Math.max(...positions)-Math.min(...positions)).toBeLessThan(1);
+    await manual.click();
+    await expect(manual).toHaveAttribute('aria-pressed','true');
   });
 }

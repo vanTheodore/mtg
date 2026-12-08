@@ -173,6 +173,8 @@ export interface GameObject {
   controller: PlayerId;
   zone: string;
   name: string;
+  /** Phase object incarnation, when the viewer projection supplies it. */
+  incarnation?: number;
   display_visible_to_viewer?: boolean;
   tapped?: boolean;
   face_down?: boolean;

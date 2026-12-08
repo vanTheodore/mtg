@@ -13,7 +13,7 @@
   import { attackTargets, playerTarget, targetAction } from '#lib/game/interaction.ts';
   import { playerLifeReadout } from '#lib/game/life-readout.ts';
   import { PHASE_STEPS } from '#lib/ui/phases.ts';
-  import { phaseHudControlSide } from '#lib/ui/phase-hud-clearance.ts';
+  import { phaseHudControlSide, phaseHudRailShift } from '#lib/ui/phase-hud-clearance.ts';
   import type { DerivedViews } from '../../../client/src/adapter/types.ts';
   import type { PlayerView } from '#lib/engine/types.ts';
 
@@ -34,6 +34,7 @@
   let hud = $state<HTMLElement>();
   let sideControls = $state<HTMLElement>();
   let side = $state<'left'|'right'>('right');
+  let railShift = $state(0);
   $effect(() => {
     const root = hud, controls = sideControls, obstacle = rail;
     // React to the engine's actual transition, as the middle row can move
@@ -46,7 +47,13 @@
       frame = 0;
       const h = root.getBoundingClientRect(), c = controls.getBoundingClientRect();
       const r = obstacle?.getBoundingClientRect();
-      side = phaseHudControlSide(h, {width:c.width,height:c.height}, r ?? null, {width:innerWidth,height:innerHeight});
+      // Transform is paint-only: subtract the last applied shift so repeated
+      // measurements use the same layout anchor and cannot oscillate.
+      const base = {left:h.left - railShift, right:h.right - railShift, top:h.top, bottom:h.bottom};
+      const nextShift = phaseHudRailShift(base, r ?? null, {width:innerWidth,height:innerHeight});
+      const shifted = {...base, left:base.left + nextShift, right:base.right + nextShift};
+      railShift = nextShift;
+      side = phaseHudControlSide(shifted, {width:c.width,height:c.height}, r ?? null, {width:innerWidth,height:innerHeight});
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
@@ -81,6 +88,8 @@
 <section
   class="player-bar seat-hud phase-glass-plate"
   bind:this={hud}
+  style:transform={isViewer && railShift ? `translateX(${railShift}px)` : undefined}
+  data-hud-rail-shift={isViewer ? railShift : undefined}
   class:is-viewer={isViewer}
   class:active-turn={isActiveTurn}
   class:has-priority={hasPriority}

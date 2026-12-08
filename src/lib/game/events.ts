@@ -1,5 +1,6 @@
 import type { GameObject } from '#lib/engine/types.ts';
 import { targetLabel } from './interaction.ts';
+import { isHidden } from './cards.ts';
 
 export interface HistoryEntry { id: number; revision: number; text: string; kind: 'damage' | 'life' | 'stack' | 'cast' | 'combat' }
 /** Summarize public events already filtered by Phase; never infer a rules result. */
@@ -54,10 +55,19 @@ export function summarizeEvents(events: unknown[], objects: Record<string, GameO
     } else if (e.type === 'BlockersDeclared') {
       // CR 509: `assignments` is (blocker, attacker) in Phase's order.
       const pairs = (Array.isArray(d.assignments) ? d.assignments : []) as unknown[];
-      for (const pair of pairs) {
+      const incarnations = Array.isArray(d.blocker_incarnations) ? d.blocker_incarnations : [];
+      for (const [index, pair] of pairs.entries()) {
         if (!Array.isArray(pair) || pair.length < 2) continue;
-        const blocker = objects[String(pair[0])]?.name ?? 'una criatura';
-        const attacker = objects[String(pair[1])]?.name ?? 'una criatura';
+        const blockerObject = objects[String(pair[0])];
+        const attackerObject = objects[String(pair[1])];
+        const stamp = incarnations[index];
+        // Do not turn the object currently at the same storage id into the
+        // blocker from a past declaration. Null/absent stamps are legacy Phase
+        // events; supplied but uncomparable stamps fail closed for this label.
+        const sameBlocker = stamp == null || (Number.isSafeInteger(stamp) &&
+          Number.isSafeInteger(blockerObject?.incarnation) && stamp === blockerObject?.incarnation);
+        const blocker = sameBlocker && blockerObject && !isHidden(blockerObject) ? blockerObject.name : 'una criatura';
+        const attacker = attackerObject && !isHidden(attackerObject) ? attackerObject.name : 'una criatura';
         push({ kind: 'combat', text: `${blocker} bloquea a ${attacker}.` });
       }
     }

@@ -6,6 +6,20 @@
  * decision therefore cannot feed back into the geometry it measures.
  */
 export interface Rect { left:number; top:number; right:number; bottom:number }
+
+/** Move the HUD only when the rail actually covers its body. `hud` is the
+ * unshifted box; callers must not feed the translated box back as the baseline.
+ * Prefer the shortest displacement that keeps the HUD inside the viewport. */
+export function phaseHudRailShift(hud:Rect, rail:Rect | null, viewport:{width:number;height:number}): number {
+  if (!rail || hud.bottom <= rail.top || hud.top >= rail.bottom || hud.right <= rail.left || hud.left >= rail.right) return 0;
+  const gap = 4;
+  const left = rail.left - gap - hud.right;
+  const right = rail.right + gap - hud.left;
+  const candidates = [left, right].filter(dx => hud.left + dx >= 0 && hud.right + dx <= viewport.width);
+  if (!candidates.length) return 0;
+  return candidates.reduce((best, dx) => Math.abs(dx) < Math.abs(best) ? dx : best);
+}
+
 export function phaseHudControlSide(hud:Rect, control:{width:number;height:number}, rail:Rect | null, viewport:{width:number;height:number}): 'left'|'right' {
   const gap = 4; // PlayerHud's ml-1, not a viewport-specific offset.
   const top = (hud.top + hud.bottom - control.height) / 2;
