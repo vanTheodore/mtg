@@ -116,7 +116,7 @@ jobs:
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             tail -120 "$RUNNER_TEMP/phase-candidate-check.log" >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
-            tail -100 "$RUNNER_TEMP/phase-candidate-check.log" | sed -E 's/\x1B\[[0-9;]*[mK]//g; s/%/%25/g' | while IFS= read -r line; do echo "::error::$line"; done
+            tail -80 "$RUNNER_TEMP/phase-candidate-check.log" | sed -E 's/\x1B\[[0-9;]*[mK]//g' | python3 -c 'import sys; s=sys.stdin.read()[-9000:]; print("::error::"+s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
           fi
           exit "$result"
       - name: Build candidate production and E2E WASM
