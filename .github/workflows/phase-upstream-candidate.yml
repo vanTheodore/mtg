@@ -121,7 +121,18 @@ jobs:
           exit "$result"
       - name: Build candidate production and E2E WASM
         working-directory: mesa
-        run: bun run engine:build && bun run engine:build-e2e
+        shell: bash
+        run: |
+          set +e
+          set -o pipefail
+          for build in engine:build engine:build-e2e; do
+            bun run "$build" 2>&1 | tee "$RUNNER_TEMP/phase-candidate-build.log"
+            result=${PIPESTATUS[0]}
+            if (( result != 0 )); then
+              tail -80 "$RUNNER_TEMP/phase-candidate-build.log" | sed -E 's/\x1B\[[0-9;]*[mK]//g' | python3 -c 'import sys; s=sys.stdin.read()[-9000:]; print("::error::"+s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
+              exit "$result"
+            fi
+          done
       - name: Verify original tracked Phase files were not modified
         if: always()
         run: git -C phase diff --exit-code && git -C phase diff --cached --exit-code

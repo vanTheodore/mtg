@@ -22,7 +22,12 @@ const viewports = process.env.PHASE_MIRROR_VIEWPORTS
   : [{width:1440,height:900},{width:390,height:844},{width:320,height:844}];
 if (!Array.isArray(viewports) || !viewports.length || viewports.some(v => !Number.isInteger(v.width) || !Number.isInteger(v.height) || v.width < 200 || v.height < 200)) throw new Error('Invalid viewport list');
 if (new Set(viewports.map(v=>`${v.width}x${v.height}`)).size !== viewports.length) throw new Error('Duplicate viewport');
-const pin = JSON.parse(await readFile('docs/PHASE-UPSTREAM-PIN.json', 'utf8')).commit;
+const productivePin = JSON.parse(await readFile('docs/PHASE-UPSTREAM-PIN.json', 'utf8')).commit;
+// Explicitly opt in to a newer oracle while the product still runs an older
+// engine. The report records both identities; public diffs in this mode are
+// observations across engines, never a semantic-parity assertion.
+const pin = process.env.PHASE_MIRROR_ORACLE_COMMIT ?? productivePin;
+if (!/^[0-9a-f]{40}$/.test(pin)) throw new Error('Invalid Phase oracle commit');
 if (execFileSync('git', ['-C', phaseDir, 'rev-parse', 'HEAD'], {encoding:'utf8'}).trim() !== pin) throw new Error('Wrong Phase checkout');
 execFileSync('git', ['-C', phaseDir, 'diff', '--exit-code'], {stdio:'inherit'});
 execFileSync('bun', ['run', 'phase:audit'], {stdio:'inherit'});
@@ -59,7 +64,7 @@ const workspaceHash = async () => {
   return hash.digest('hex');
 };
 const sourceHash = await workspaceHash();
-const report = {pin, phaseWasmSha256, phaseReferenceRun:provenance.referenceRun, runtime, waitingType, mesaServerSource: process.env.MESA_SERVER_SOURCE ?? 'working tree (same checkout as runner)', measurement: {theme, phaseTheme: 'upstream-default', artwork:'blocked', locale:'es-419', reducedMotion:true}, workspaceSha256:sourceHash, mesaCommit:mesaHead, mesaTree, mesaDirty:Boolean(execFileSync('git',['status','--porcelain'],{encoding:'utf8'}).trim()), fixtureSha256:createHash('sha256').update(bytes).digest('hex'), mesaWasmSha256:wasmHash, mesaWasmInputKey:wasmManifest.inputKey, wasmBaseline:baseline === process.cwd() ? 'working tree' : 'external verified baseline', browser:browser.version(), limitations:'Fixture origin must be verified separately; seat 0 only. Remote artwork blocked. Phase uses its upstream default appearance; Mesa theme is recorded. An external baseline WASM may not include local Rust changes. Captures may contain private hand data; do not publish without redaction. This is not a parity assertion.', rows:[]};
+const report = {pin, productivePin, crossVersion:pin !== productivePin, phaseWasmSha256, phaseReferenceRun:provenance.referenceRun, runtime, waitingType, mesaServerSource: process.env.MESA_SERVER_SOURCE ?? 'working tree (same checkout as runner)', measurement: {theme, phaseTheme: 'upstream-default', artwork:'blocked', locale:'es-419', reducedMotion:true}, workspaceSha256:sourceHash, mesaCommit:mesaHead, mesaTree, mesaDirty:Boolean(execFileSync('git',['status','--porcelain'],{encoding:'utf8'}).trim()), fixtureSha256:createHash('sha256').update(bytes).digest('hex'), mesaWasmSha256:wasmHash, mesaWasmInputKey:wasmManifest.inputKey, wasmBaseline:baseline === process.cwd() ? 'working tree' : 'external verified baseline', browser:browser.version(), limitations:'Fixture origin must be verified separately; seat 0 only. Remote artwork blocked. Phase uses its upstream default appearance; Mesa theme is recorded. An external baseline WASM may not include local Rust changes. When oracle and productive pins differ, state and results cross engine versions and cannot certify semantic parity. Captures may contain private hand data; do not publish without redaction. This is not a parity assertion.', rows:[]};
 try {
  for (const viewport of viewports) {
   const row={viewport,status:'error',attempts:[]}; report.rows.push(row);

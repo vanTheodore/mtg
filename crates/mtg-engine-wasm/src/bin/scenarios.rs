@@ -82,7 +82,7 @@ impl Observed {
                 GameEvent::TokenCreated { .. } => self.add("token"),
                 GameEvent::ReplacementApplied { .. } => self.add("replacement"),
                 GameEvent::AttackersDeclared { attacker_ids, .. } if !attacker_ids.is_empty() => self.add("attackers"),
-                GameEvent::BlockersDeclared { assignments } if !assignments.is_empty() => self.add("blockers"),
+                GameEvent::BlockersDeclared { assignments, .. } if !assignments.is_empty() => self.add("blockers"),
                 GameEvent::DamageDealt { is_combat, .. } => { self.add("damage"); if *is_combat { self.add("combat_damage"); } }
                 GameEvent::LifeChanged { amount, .. } if *amount < 0 => self.add("life_loss"),
                 _ => {}
