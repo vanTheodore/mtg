@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createBoardDriver } from './support/board-driver';
+import { ENGINE_ACTION_OP, installEngineWorkerTrace, readEngineWorkerTrace } from './support/engine-worker-trace';
 
 // The first case mutates the DTO deliberately. It exercises presentation races,
 // not an engine resolution. Names are synthetic and must be scrubbed at once.
@@ -97,4 +98,89 @@ test('dos contextos: revelación parcial y privacidad visual para ambos asientos
     await expect(p1!.locator('[data-stack-revealed]')).toHaveCount(0);
     await expect(p1!.locator('button[data-stack-entry-id="9"]')).toHaveCount(0);
   } finally { await Promise.all(contexts.map(context=>context.close())); }
+});
+
+// A separate genuine run: no Full Control preference or setter. Both passes are
+// automatic and both privacy curtains are exercised while the ability resolves.
+test('autopase genuino cruza dos relevos sin exponer la mano ni conservar la presentación anterior', async ({page}) => {
+  await page.addInitScript(() => localStorage.setItem('mesa:handoffMode','every'));
+  await page.route('**/api.scryfall.com/**', route => route.abort());
+  await installEngineWorkerTrace(page);
+  await page.goto('/?e2e-scenario=stack-reveal-reflexive');
+  const app = page.locator('.app'), curtain = page.locator('.handoff');
+  await expect(curtain).toBeVisible({timeout:90_000});
+  await expect(app).toHaveAttribute('data-viewer','1');
+  await expect(app).toHaveAttribute('data-auto-passes','1');
+  await expect(page.locator('[data-stack-entry-id], [data-stack-callout], [data-stack-departure]')).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText('Private Untold');
+  const before = await page.evaluate(async () => {
+    const path='/src/lib/game/session.svelte.ts'; const {session}=await import(/* @vite-ignore */path);
+    const view=await session.client.view(1);
+    return {full:session.fullControl, secret:view.state.objects['5'].name,
+      revealed:view.derived.stack_revealed_cards?.['9'], stack:view.state.stack.map((e:{id:number})=>e.id)};
+  });
+  expect(before).toEqual({full:false,secret:'Hidden Card',revealed:['Library Beast'],stack:[9]});
+  await curtain.getByRole('button',{name:'Estoy listo'}).click();
+  await expect(app).toHaveAttribute('data-viewer','0',{timeout:30_000});
+  await expect(curtain).toBeVisible();
+  await expect.poll(async () => Number(await app.getAttribute('data-auto-passes'))).toBeGreaterThanOrEqual(2);
+  await expect(page.locator('[data-stack-entry-id], [data-stack-callout], [data-stack-departure]')).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText('Private Untold');
+  const after = await page.evaluate(async () => {
+    const path='/src/lib/game/session.svelte.ts'; const {session}=await import(/* @vite-ignore */path);
+    const view=await session.client.view(1);
+    return {full:session.fullControl,secret:view.state.objects['5'].name,revealed:view.derived.stack_revealed_cards?.['9'],
+      stack:view.state.stack.map((e:{id:number})=>e.id),counters:view.state.objects['1'].counters};
+  });
+  expect(after).toMatchObject({full:false,secret:'Hidden Card',stack:[],counters:{P1P1:4}});
+  expect(after.revealed).toBeUndefined();
+  const trace=await readEngineWorkerTrace(page);
+  const passes=trace.filter(event => event.kind==='request' && event.op===ENGINE_ACTION_OP && (event.payload as {action?:{type?:string}})?.action?.type==='PassPriority');
+  expect(passes.length).toBeGreaterThanOrEqual(2);
+  for (const action of passes) expect(trace.some(reply => reply.kind==='response' && reply.workerId===action.workerId && reply.id===action.id && reply.reply?.ok===true)).toBe(true);
+});
+
+// Real response on top of the reflexive, then Normal mode resolves both with
+// four automatic passes and four private seat changes. Only the initial cast is
+// held in Full Control; all resolution passes happen with it disabled.
+test('una respuesta real y la habilidad revelada se resuelven en autopase a través de cuatro relevos', async ({page}) => {
+  await page.addInitScript(() => { localStorage.setItem('mesa:autoPass','off'); localStorage.setItem('mesa:handoffMode','every'); });
+  await page.route('**/api.scryfall.com/**', route => route.abort());
+  await installEngineWorkerTrace(page);
+  await page.goto('/?e2e-scenario=stack-reveal-reflexive');
+  const app=page.locator('.app'), curtain=page.locator('.handoff');
+  await expect(app).toHaveAttribute('data-waiting','Priority',{timeout:90_000});
+  await page.locator('.bottom-hand-dock [data-card-id="5"]').first().click();
+  await page.getByRole('button',{name:'Lanzar Private Untold',exact:true}).first().click();
+  await expect(page.locator('.stack')).toHaveAttribute('data-count','2');
+  await page.getByRole('button',{name:'Normal',exact:true}).click();
+  for (const [index,expected] of [
+    {viewer:1,stack:[9,5],counters:0}, {viewer:0,stack:[9],counters:0},
+    {viewer:1,stack:[9],counters:0}, {viewer:0,stack:[],counters:4}
+  ].entries()) {
+    await expect(curtain).toBeVisible({timeout:30_000});
+    await expect(app).toHaveAttribute('data-viewer',String(expected.viewer));
+    await expect.poll(async()=>Number(await app.getAttribute('data-auto-passes'))).toBeGreaterThanOrEqual(index+1);
+    await expect(page.locator('[data-stack-entry-id], [data-stack-callout], [data-stack-departure]')).toHaveCount(0);
+    const filtered=await page.evaluate(async()=>{
+      const path='/src/lib/game/session.svelte.ts'; const {session}=await import(/* @vite-ignore */path);
+      const p1=await session.client.view(1);
+      return {full:session.fullControl,stack:p1.state.stack.map((e:{id:number})=>e.id),
+        counters:p1.state.objects['1'].counters?.P1P1 ?? 0, drawn:p1.state.objects['6'].name,
+        revealed:p1.derived.stack_revealed_cards?.['9']};
+    });
+    expect(filtered.full).toBe(false);
+    expect(filtered.stack).toEqual(expected.stack);
+    expect(filtered.counters).toBe(expected.counters);
+    if (index>=1) expect(filtered.drawn).toBe('Hidden Card');
+    if (index<3) expect(filtered.revealed).toEqual(['Library Beast']);
+    else expect(filtered.revealed).toBeUndefined();
+    if (index<3) await curtain.getByRole('button',{name:'Estoy listo'}).click();
+  }
+  const trace=await readEngineWorkerTrace(page);
+  const actions=trace.filter(event=>event.kind==='request' && event.op===ENGINE_ACTION_OP);
+  expect(actions.some(event=>event.kind==='request' && (event.payload as {action?:{type?:string}})?.action?.type==='CastSpell')).toBe(true);
+  const passes=actions.filter(event=>event.kind==='request' && (event.payload as {action?:{type?:string}})?.action?.type==='PassPriority');
+  expect(passes.length).toBeGreaterThanOrEqual(4);
+  for(const action of passes) expect(trace.some(reply=>reply.kind==='response' && reply.workerId===action.workerId && reply.id===action.id && reply.reply?.ok===true)).toBe(true);
 });

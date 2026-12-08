@@ -4,6 +4,7 @@ import { boardLines, combatLines, stackLines, targetingLines, targetingSourceId,
 
 const anchors: Anchors = {
   players: { '0': { x: 100, y: 900 }, '1': { x: 100, y: 100 } },
+  stack: { '7': {point:{x:800,y:500},representative:7}, '8': {point:{x:810,y:550},representative:8} },
   objects: {
     '100': { x: 400, y: 700 }, // attacker, viewer's creature
     '101': { x: 500, y: 700 }, // second attacker
@@ -174,7 +175,7 @@ describe('stack lines', () => {
     const lines = stackLines(withStack, anchors);
     expect(lines).toHaveLength(2);
     expect(lines.every((line) => line.kind === 'stack')).toBe(true);
-    expect(lines[0].from).toEqual({ x: 600, y: 500 });
+    expect(lines[0].from).toEqual({ x: 800, y: 500 });
     expect(lines[0].label).toBe('Objetivo en la pila: Jugador 2');
   });
 
@@ -186,7 +187,7 @@ describe('stack lines', () => {
     expect(stackLines(withStack, anchors)).toEqual([]);
   });
 
-  test('inspection filters arcs to the selected stable Phase object id', () => {
+  test('inspection highlights the active arc but leaves other stack arcs muted', () => {
     const withStack = snapshot({
       state: { ...snapshot().state, stack: [{ id: 7, source_id: 300 }, { id: 8, source_id: 301 }] },
       derived: {
@@ -197,9 +198,25 @@ describe('stack lines', () => {
       }
     });
     const lines = stackLines(withStack, anchors, 8);
+    expect(lines).toHaveLength(2);
+    expect(lines.map(line => [line.key, line.active])).toEqual([['stack:7:0', false], ['stack:8:0', true]]);
+    expect(lines[1].label).toContain('Jugador 1');
+    expect(stackLines(withStack, {...anchors, stack:{}})).toEqual([]);
+  });
+
+  test('folded members share an anchor and only their representative draws an arc', () => {
+    const withStack = snapshot({
+      state: { ...snapshot().state, stack: [{id:7}, {id:8}] },
+      derived: { stack_entry_details: { '7': {targets:[{target:{Object:8}}]}, '8': {targets:[{target:{Player:0}}]} } }
+    });
+    const folded: Anchors = { ...anchors, stack: {
+      '7': { point:{x:800,y:500}, representative:7 },
+      '8': { point:{x:800,y:500}, representative:7 }
+    } };
+    const lines = stackLines(withStack, folded, 7);
     expect(lines).toHaveLength(1);
-    expect(lines[0].key).toBe('stack:8:0');
-    expect(lines[0].label).toContain('Jugador 1');
+    expect(lines[0].to).toEqual({x:800,y:500});
+    expect(lines[0].active).toBe(true);
   });
 
   test('does not synthesize a stack identity from its transient array position', () => {

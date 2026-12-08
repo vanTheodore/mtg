@@ -5,8 +5,9 @@
   import { isHidden } from '#lib/game/cards.ts';
   import type { GameObject } from '#lib/engine/types.ts';
   import type { StackRow } from '#lib/game/stackView.ts';
+  import type { StackCalloutController } from '#lib/ui/stack-callout-controller.svelte.ts';
 
-  let { row, floating = false, rail }: { row: StackRow; floating?: boolean; rail?: HTMLElement } = $props();
+  let { row, floating = false, rail, callouts }: { row: StackRow; floating?: boolean; rail?: HTMLElement; callouts?: StackCalloutController } = $props();
   let node = $state<HTMLElement>();
   let left = $state(8);
   let top = $state(8);
@@ -15,7 +16,8 @@
   let tailAt = $state(24);
   let tailSide = $state<'left' | 'right' | 'top' | 'bottom'>('right');
   const objects = $derived(session.snapshot?.state.objects ?? {});
-  const ability = $derived(row.type !== 'Spell');
+  // A focusout can run while the parent is withdrawing its selected row.
+  const ability = $derived(!!row && row.type !== 'Spell');
 
   function objectId(target: unknown): number | undefined {
     const parsed = parseTarget(target);
@@ -29,6 +31,12 @@
   function inspect(target: unknown) {
     const id = objectId(target);
     if (id !== undefined && canInspect(target)) session.inspect = id;
+  }
+  function close() {
+    if (ability && callouts) {
+      document.querySelector<HTMLButtonElement>(`.stack button[data-stack-entry-id="${row.id}"]`)?.focus({ preventScroll: true });
+      callouts.dismiss(row.id);
+    } else session.selectedStackEntryId = null;
   }
 
   // Fixed board layer escapes the rail's overflow. Measure the real panel,
@@ -123,6 +131,15 @@
   data-stack-entry-id={row.id}
   data-stack-callout
   data-placement={floating ? 'board' : 'rail'}
+  onpointerenter={(event) => { if (ability && event.pointerType === 'mouse') callouts?.enter(row.id, false, false); }}
+  onpointerleave={(event) => { if (ability && event.pointerType === 'mouse') callouts?.leave(row.id); }}
+  onfocusin={() => { if (ability) callouts?.send({ type: 'focus', id: row.id }); }}
+  onfocusout={(event) => {
+    if (!ability) return;
+    const next = event.relatedTarget;
+    if (next instanceof Node && (event.currentTarget.contains(next) || (next instanceof Element && next.closest(`li:has(button[data-stack-entry-id="${row.id}"])`)))) return;
+    callouts?.send({ type: 'blur', id: row.id });
+  }}
 >
   {#if floating && ability}<span class="tail" aria-hidden="true"></span>{/if}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex: capped content must be keyboard-scrollable -->
@@ -149,7 +166,7 @@
     </div>
     <p class="change-note">Los objetivos pueden cambiar antes de resolver.</p>
   {/if}
-  <button class="close-inspection" type="button" onclick={() => session.selectedStackEntryId = null}>Cerrar detalles</button>
+  <button class="close-inspection" type="button" onclick={close}>Cerrar detalles</button>
   </div>
 </section>
 

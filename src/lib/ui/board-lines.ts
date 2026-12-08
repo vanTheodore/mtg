@@ -16,6 +16,8 @@ import type { Point } from './arc.ts';
 export interface Anchors {
   objects: Record<string, Point>;
   players: Record<string, Point>;
+  /** Every visible stack member maps to the center and ID of its drawn representative. */
+  stack?: Record<string, { point: Point; representative: ObjectId }>;
 }
 
 export const EMPTY_ANCHORS: Anchors = { objects: {}, players: {} };
@@ -38,6 +40,8 @@ export interface BoardLine {
   dashed: boolean;
   /** Screen-reader-free tooltip text: the overlay itself is decorative. */
   label: string;
+  /** Only stack arcs use active/inactive Phase styling. */
+  active?: boolean;
 }
 
 const KIND_LABEL: Record<LineKind, string> = {
@@ -55,7 +59,7 @@ export interface BoardLinesOptions {
   attacks?: Record<string, AttackTarget>;
   /** Local block draft: blocker id → attacker ids (`session.blocks`), one entry per pair. */
   blocks?: Record<string, ObjectId[]>;
-  /** Read-only stack inspection selection; filters the shown target arcs. */
+  /** Active stack representative; other declared targets remain visible but muted. */
   selectedStackEntryId?: ObjectId | null;
 }
 
@@ -70,7 +74,7 @@ function playerPoint(anchors: Anchors, id: number): Point | undefined {
 function targetPoint(anchors: Anchors, target: unknown): Point | undefined {
   const parsed = parseTarget(target);
   if (!parsed) return undefined;
-  return parsed.kind === 'player' ? playerPoint(anchors, parsed.id) : objectPoint(anchors, parsed.id);
+  return parsed.kind === 'player' ? playerPoint(anchors, parsed.id) : anchors.stack?.[String(parsed.id)]?.point ?? objectPoint(anchors, parsed.id);
 }
 
 function targetLabel(snapshot: EngineSnapshot, target: unknown): string {
@@ -193,12 +197,13 @@ export function stackLines(snapshot: EngineSnapshot | null, anchors: Anchors, se
     // without it are omitted rather than keyed by their transient array index.
     if (typeof entry.id !== 'number') return;
     const id = entry.id;
-    if (selectedStackEntryId != null && selectedStackEntryId !== id) return;
+    const anchor = anchors.stack?.[String(id)];
+    // Phase draws one set of arcs per displayed representative, from its card;
+    // a collapsed, departing or undrawn entry has no anchor and draws none.
+    if (!anchor || anchor.representative !== id) return;
     const detail = details[String(id)];
     if (!detail?.targets?.length) return;
-    const from = (entry.source_id !== undefined ? objectPoint(anchors, entry.source_id) : undefined)
-      ?? playerPoint(anchors, entry.controller ?? snapshot.viewer);
-    if (!from) return;
+    const from = anchor.point;
     detail.targets.forEach((slot, slotIndex) => {
       const to = targetPoint(anchors, slot.target);
       if (!to) return;
@@ -208,6 +213,7 @@ export function stackLines(snapshot: EngineSnapshot | null, anchors: Anchors, se
         from,
         to,
         dashed: false,
+        active: selectedStackEntryId === id,
         label: `${KIND_LABEL.stack}: ${slot.label || targetLabel(snapshot, slot.target)}`
       });
     });

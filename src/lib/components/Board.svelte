@@ -17,6 +17,7 @@
   import StackPanel from './StackPanel.svelte';
   import StackCallout from './StackCallout.svelte';
   import { stackRows } from '#lib/game/stackView.ts';
+  import { StackCalloutController } from '#lib/ui/stack-callout-controller.svelte.ts';
   import InspectDialog from './InspectDialog.svelte';
   import Settings from './Settings.svelte';
   import PlayerPanel from './PlayerPanel.svelte';
@@ -79,7 +80,13 @@
   let handoffButton = $state<HTMLButtonElement | undefined>();
 
   const snapshot = $derived(session.snapshot);
-  const stackCalloutRow = $derived(stackRows(snapshot).find((row) => row.id === session.selectedStackEntryId) ?? null);
+  const stackCallouts = new StackCalloutController();
+  const stackCalloutRow = $derived.by(() => {
+    const rows = stackRows(snapshot);
+    const ability = rows.find(row => row.id === stackCallouts.selection.visible);
+    const inspected = rows.find(row => row.id === session.selectedStackEntryId && row.type === 'Spell');
+    return ability ? { ...ability, isTop: stackCallouts.state.entries.find(entry => entry.id === ability.id)?.top ?? ability.isTop } : inspected ?? null;
+  });
   // Ability bubbles use the board layer on phones too, as in Phase. Preserve
   // the existing compact spell inspection in the rail on narrow screens.
   const floatingCallout = $derived(viewportWidth >= 700 || (!!stackCalloutRow && stackCalloutRow.type !== 'Spell'));
@@ -307,10 +314,18 @@
         if (shortcutsOpen) { shortcutsOpen = false; return true; }
         if (session.cardMenu !== null) { session.closeCardMenu(); return true; }
         if (session.attackPicker !== null) { session.closeAttackPicker(); return true; }
+        const bubbleId = stackCallouts.selection.visible;
+        if (bubbleId !== null && event.target instanceof Element &&
+            (event.target.closest(`[data-stack-callout][data-stack-entry-id="${bubbleId}"]`) ||
+             event.target.closest(`li:has(button[data-stack-entry-id="${bubbleId}"])`))) {
+          if (event.target.closest('[data-stack-callout]')) stackHost?.querySelector<HTMLButtonElement>(`button[data-stack-entry-id="${bubbleId}"]`)?.focus({ preventScroll: true });
+          stackCallouts.dismiss(bubbleId);
+          return true;
+        }
         if (session.selectedStackEntryId !== null && event.target instanceof Element && event.target.closest('.stack, [data-stack-callout]')) {
           const id = session.selectedStackEntryId;
-          session.selectedStackEntryId = null;
           stackHost?.querySelector<HTMLButtonElement>(`button[data-stack-entry-id="${id}"]`)?.focus({ preventScroll: true });
+          session.selectedStackEntryId = null;
           return true;
         }
         if (session.canCancelAutoPass) { session.cancelAutoPass(); return true; }
@@ -646,7 +661,7 @@
       <div class="stack-host" bind:this={stackHost} inert={needsHandoff} aria-hidden={needsHandoff}>
         {#if !needsHandoff}
           {#key snapshot.viewer}
-            <StackPanel {floatingCallout} rail={actionRail} />
+            <StackPanel {floatingCallout} rail={actionRail} callouts={stackCallouts} />
           {/key}
         {/if}
       </div>
@@ -664,7 +679,7 @@
       </div>
 
       {#if floatingCallout && stackCalloutRow && !needsHandoff}
-        <StackCallout row={stackCalloutRow} floating rail={stackHost} />
+        <StackCallout row={stackCalloutRow} floating rail={stackHost} callouts={stackCallouts} />
       {/if}
 
       {#if showDecision && decisionMode !== 'floating-rail'}
@@ -684,7 +699,7 @@
       {/if}
 
       {#if !needsHandoff}
-        <BoardOverlay />
+        <BoardOverlay activeStackId={stackCallouts.selection.active} />
         <HoverPreview />
       {/if}
 

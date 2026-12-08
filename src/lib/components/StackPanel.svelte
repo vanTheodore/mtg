@@ -5,15 +5,16 @@
   import { targetActionFor } from '#lib/game/targeting.ts';
   import { groupStackRows, stackRowLabel, stackRowVisibleText, stackRows, type DisplayStackRow } from '#lib/game/stackView.ts';
   import { stackFanLayout } from '#lib/ui/stack-layout.ts';
+  import { StackCalloutController } from '#lib/ui/stack-callout-controller.svelte.ts';
   import type { ObjectId } from '#lib/engine/types.ts';
   import StackCallout from './StackCallout.svelte';
   import StackFace from './StackFace.svelte';
 
-  let { floatingCallout = false, rail }: { floatingCallout?: boolean; rail?: HTMLElement } = $props();
+  let { floatingCallout = false, rail, callouts = new StackCalloutController() }: { floatingCallout?: boolean; rail?: HTMLElement; callouts?: StackCalloutController } = $props();
   const snapshot = $derived(session.snapshot);
   const rows = $derived(stackRows(snapshot));
   const displayRows = $derived(groupStackRows(rows, snapshot?.derived.stack_display_groups, (id) => !!targetFor(id)));
-  const selectedRow = $derived(rows.find((row) => row.id === session.selectedStackEntryId) ?? null);
+  const selectedRow = $derived(rows.find((row) => row.id === (callouts.selection.visible ?? session.selectedStackEntryId)) ?? null);
   let width = $state(1440);
   let height = $state(900);
   let list = $state<HTMLOListElement>();
@@ -40,7 +41,7 @@
   let priorRevision = -1;
   let sequence = 0;
   const timers = new Set<ReturnType<typeof setTimeout>>();
-  onDestroy(() => { for (const timer of timers) clearTimeout(timer); });
+  onDestroy(() => { for (const timer of timers) clearTimeout(timer); callouts.reset(); });
   function departureRow(departure: Departure): DisplayStackRow {
     const object = snapshot?.state.objects[String(departure.sourceId)];
     const source = object && !isHidden(object) ? object : undefined;
@@ -92,8 +93,34 @@
     });
   });
 
+  let policyGame = -1;
+  let policyViewer: number | undefined;
+  $effect.pre(() => {
+    const game = session.presentationGameId, viewer = snapshot?.viewer;
+    const entries = displayRows.map(row => ({ id: row.id, members: row.memberIds, ability: row.type !== 'Spell', top: row.isTop }));
+    untrack(() => {
+      if (game !== policyGame || viewer !== policyViewer || session.needsHandoff) callouts.reset();
+      policyGame = game; policyViewer = viewer;
+      const focused = callouts.state.focused;
+      if (focused !== null && !entries.some(entry => entry.id === focused)) {
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && (active.closest(`[data-stack-entry-id="${focused}"]`) || active.closest('[data-stack-callout]'))) {
+          if (entries.length && panel) panel.focus({ preventScroll: true }); else active.blur();
+        }
+      }
+      callouts.send({ type: 'sync', entries });
+    });
+  });
   function select(id: ObjectId) {
-    session.selectedStackEntryId = session.selectedStackEntryId === id ? null : id;
+    const row = displayRows.find(item => item.id === id);
+    if (row?.type !== 'Spell') {
+      session.selectedStackEntryId = null;
+      callouts.send({ type: 'tap', id });
+    } else session.selectedStackEntryId = session.selectedStackEntryId === id ? null : id;
+  }
+  function toggleAbility(id: ObjectId) {
+    if (callouts.selection.visible === id) callouts.dismiss(id);
+    else { session.selectedStackEntryId = null; callouts.send({ type: 'claim', id }); }
   }
   function targetFor(id: ObjectId) { return targetActionFor(snapshot, { Object: id }); }
   function chooseTarget(id: ObjectId) {
@@ -126,6 +153,34 @@
       if (representative && representative.id !== selected) session.selectedStackEntryId = representative.id;
     }
     if (!count) collapsed = false;
+  });
+  // Auto-open only if a readable bubble fits beside the actual panel. The
+  // same measurement is refreshed on dock/rail changes and viewport resize.
+  $effect(() => {
+    const host = panel, isCollapsed = collapsed;
+    void width; void height; void dockLeft; void avoidRail; void aboveRail;
+    if (!host) return;
+    const measure = () => {
+      const rect = host.getBoundingClientRect();
+      const fits = rect.width > 0 && Math.max(rect.left - 18, window.innerWidth - rect.right - 18) >= 160;
+      untrack(() => {
+        if (callouts.state.fits !== fits || callouts.state.collapsed !== isCollapsed)
+          callouts.send({ type: 'layout', fits, collapsed: isCollapsed });
+      });
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(host);
+    window.addEventListener('mesa:stack-layout', measure);
+    const frame = requestAnimationFrame(measure);
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); window.removeEventListener('mesa:stack-layout', measure); };
+  });
+  $effect(() => {
+    const outside = (event: PointerEvent) => {
+      if (event.target instanceof Element && event.target.closest('.stack, [data-stack-callout]')) return;
+      if (callouts.state.pinned !== null || callouts.state.claimed !== null) callouts.send({ type: 'outside' });
+    };
+    window.addEventListener('pointerdown', outside, true);
+    return () => window.removeEventListener('pointerdown', outside, true);
   });
   // The action rail can expand far above its normal anchor. Test the panel's
   // default right-hand position rather than its current side, avoiding a
@@ -212,22 +267,32 @@
           {@const offset = displayRows.length - 1 - index}
           {@const stackTarget = row.choiceId === null ? null : targetFor(row.choiceId)}
           <li class:top={row.isTop} class:selected={session.selectedStackEntryId === row.id} class:targetable={!!stackTarget}
-            style:top={`${offset * layout.step + 10}px`} style:left={`${layout.padding + offset * layout.stagger}px`} style:z-index={offset + 1}>
+            style:top={`${offset * layout.step + 10}px`} style:left={`${layout.padding + offset * layout.stagger}px`} style:z-index={offset + 1}
+            onfocusin={() => callouts.send({ type: 'focus', id: row.id })}
+            onfocusout={(event) => {
+              const next = event.relatedTarget;
+              if (next instanceof Node && (event.currentTarget.contains(next) || (next instanceof Element && next.closest(`[data-stack-callout][data-stack-entry-id="${row.id}"]`)))) return;
+              callouts.send({ type: 'blur', id: row.id });
+            }}>
             <span class="card-art" aria-hidden="true"><StackFace {row} /></span>
             {#if row.isTop}<span class="next-badge" aria-hidden="true">Siguiente</span>{/if}
             {#if row.groupCount > 1}<span class="multiple-badge" aria-hidden="true">×{row.groupCount}</span>{/if}
             <button class="stack-object" type="button"
               aria-label={stackTarget ? `Elegir como objetivo: ${stackRowVisibleText(row)}` : stackRowLabel(row, index)}
-              aria-pressed={!stackTarget && session.selectedStackEntryId === row.id}
+              aria-pressed={!stackTarget && (row.type === 'Spell' ? session.selectedStackEntryId === row.id : callouts.selection.visible === row.id)}
               data-stack-entry-id={row.id} data-stack-target-id={stackTarget ? row.choiceId : undefined}
               data-stack-group-count={row.groupCount} data-stack-member-ids={row.memberIds.join(' ')}
-              onclick={() => (stackTarget && row.choiceId !== null ? chooseTarget(row.choiceId) : select(row.id))}>
+              onpointerenter={(event) => { if (event.pointerType === 'mouse') callouts.enter(row.id, !row.isTop); }}
+              onpointerleave={(event) => { if (event.pointerType === 'mouse') callouts.leave(row.id); }}
+              onclick={() => { callouts.send({ type: 'ask', id: row.id }); if (stackTarget && row.choiceId !== null) chooseTarget(row.choiceId); else select(row.id); }}>
               <span class="sr-only">{row.name}{#if row.groupCount > 1} ×{row.groupCount}{/if}</span>
             </button>
             {#if stackTarget || row.type !== 'Spell'}
               <button class="details-toggle" type="button" data-stack-details={row.id}
-                aria-label={`Ver detalles de ${row.name}`} aria-expanded={session.selectedStackEntryId === row.id}
-                onclick={() => select(row.id)}>{row.type !== 'Spell' ? 'ϟ' : '⋯'}</button>
+                aria-label={row.type !== 'Spell' && callouts.selection.visible === row.id ? `Ocultar detalles de ${row.name}` : `Ver detalles de ${row.name}`}
+                aria-expanded={row.type === 'Spell' ? session.selectedStackEntryId === row.id : callouts.selection.visible === row.id}
+                onmousedown={(event) => { if (row.type !== 'Spell') event.preventDefault(); }}
+                onclick={() => row.type === 'Spell' ? select(row.id) : toggleAbility(row.id)}>{row.type !== 'Spell' ? 'ϟ' : '⋯'}</button>
             {/if}
           </li>
         {/each}
@@ -241,7 +306,7 @@
           </li>
         {/each}
       </ol>
-      {#if selectedRow && !floatingCallout}<StackCallout row={selectedRow} />{/if}
+      {#if selectedRow && !floatingCallout}<StackCallout row={selectedRow} {callouts} />{/if}
     {/if}
   {/if}
 </section>
