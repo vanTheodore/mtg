@@ -8,15 +8,15 @@
    * (`Counterspell`) and click-to-inspect details.
    */
   import { session } from '#lib/game/session.svelte.ts';
-  import { parseTarget } from '#lib/game/interaction.ts';
   import { targetActionFor } from '#lib/game/targeting.ts';
   import { seatStatus } from '#lib/ui/phases.ts';
   import { groupStackRows, stackRows, visibleStackRows } from '#lib/game/stackView.ts';
-  import { isHidden } from '#lib/game/cards.ts';
-  import type { GameObject, ObjectId } from '#lib/engine/types.ts';
+  import type { ObjectId } from '#lib/engine/types.ts';
+  import StackCallout from './StackCallout.svelte';
+
+  let { floatingCallout = false }: { floatingCallout?: boolean } = $props();
 
   const snapshot = $derived(session.snapshot);
-  const objects = $derived(snapshot?.state.objects ?? {});
   const rows = $derived(stackRows(snapshot));
   const count = $derived(rows.length);
   let expanded = $state(false);
@@ -39,26 +39,6 @@
     const action = targetFor(id);
     if (!action || session.busy) return;
     void session.dispatch(action);
-  }
-
-  function inspectTarget(target: unknown) {
-    const parsed = parseTarget(target);
-    if (!parsed || parsed.kind !== 'object') return;
-    const object = objects[String(parsed.id)] as GameObject | undefined;
-    if (!object || isHidden(object)) return;
-    session.inspect = parsed.id;
-  }
-
-  function objectTargetId(target: unknown): ObjectId | undefined {
-    const parsed = parseTarget(target);
-    return parsed?.kind === 'object' ? parsed.id : undefined;
-  }
-
-  function canInspect(target: unknown): boolean {
-    const id = objectTargetId(target);
-    if (id === undefined) return false;
-    const object = objects[String(id)] as GameObject | undefined;
-    return !!object && !isHidden(object);
   }
 
   $effect(() => {
@@ -134,41 +114,8 @@
       </button>
     {/if}
 
-    {#if selectedRow}
-      <section class="inspection" aria-label={`Detalles de ${selectedRow.name}`} data-stack-entry-id={selectedRow.id} data-stack-callout>
-        <div class="inspection-title">
-          <strong>{selectedRow.name}</strong>
-          {#if selectedRow.isPending}<span class="pending">En anuncio</span>{/if}
-        </div>
-        <p>Fuente: {selectedRow.source?.name ?? selectedRow.name} · {selectedRow.kind} · Controla Jugador {selectedRow.controller + 1}{selectedRow.paid ? ` · ${selectedRow.paid} dato(s) de pago` : ''}</p>
-        {#if selectedRow.description}<p class="description">{selectedRow.description}</p>{/if}
-        {#if selectedRow.modes.length}<p>Modalidad elegida: {selectedRow.modes.join(', ')}</p>{/if}
-        {#if selectedRow.revealed.length}
-          <p class="revealed" data-stack-revealed>Reveladas: {selectedRow.revealed.join(', ')}</p>
-        {/if}
-        {#if selectedRow.targets.length}
-          <div class="targets" aria-label="Objetivos publicados por Phase">
-            <span class="target-label">Objetivos:</span>
-            {#each selectedRow.targets as target, i (`${selectedRow.id}:${i}`)}
-              {#if canInspect(target.target)}
-                <button
-                  type="button"
-                  class="target"
-                  data-target-object-id={objectTargetId(target.target)}
-                  onclick={() => inspectTarget(target.target)}
-                  aria-label={`Inspeccionar objetivo ${target.label}`}
-                >
-                  {target.label}
-                </button>
-              {:else}
-                <span class="target">{target.label}</span>
-              {/if}
-            {/each}
-          </div>
-          <p class="change-note">Los objetivos pueden cambiar antes de resolver.</p>
-        {/if}
-        <button class="close-inspection" type="button" onclick={() => session.selectedStackEntryId = null}>Cerrar detalles</button>
-      </section>
+    {#if selectedRow && !floatingCallout}
+      <StackCallout row={selectedRow} />
     {/if}
   {/if}
 </section>
@@ -312,8 +259,7 @@
     border-radius: 8px;
     padding: 0 0.4rem;
   }
-  .expand,
-  .close-inspection {
+  .expand {
     margin-top: 0.2rem;
     min-height: 28px;
     border: 0;
@@ -321,68 +267,5 @@
     color: #67e8f9;
     font-size: 0.7rem;
     text-decoration: underline;
-  }
-  .inspection {
-    display: grid;
-    gap: 0.2rem;
-    margin-top: 0.35rem;
-    padding: 0.45rem 0.55rem;
-    border-radius: 9px;
-    border: 1px solid rgb(255 255 255 / 16%);
-    background: rgb(12 18 30 / 95%);
-    font-size: 0.71rem;
-    max-height: min(34vh, 220px);
-    overflow: auto;
-  }
-  /* The current dock scrolls and clips its children. Keep the callout inside
-     it until the board-level callout layer can own viewport placement. */
-  .inspection {
-    transform-origin: top center;
-    animation: callout-arrive 150ms ease-out;
-  }
-  @keyframes callout-arrive {
-    from { opacity: 0; transform: scale(.94); }
-    to { opacity: 1; transform: scale(1); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .inspection { animation: none; }
-  }
-  .inspection p {
-    margin: 0;
-    color: #cbd5e1;
-    line-height: 1.35;
-  }
-  .inspection .description {
-    color: #f8fafc;
-    white-space: pre-wrap;
-  }
-  .inspection-title {
-    display: flex;
-    justify-content: space-between;
-    gap: 0.3rem;
-  }
-  .pending {
-    color: #fbbf24;
-    font-size: 0.64rem;
-  }
-  .targets {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-  }
-  .target-label {
-    color: #94a3b8;
-  }
-  .target {
-    border: 1px solid rgb(167 139 250 / 55%);
-    border-radius: 999px;
-    padding: 0.12rem 0.45rem;
-    color: #f5f3ff;
-    background: rgb(139 92 246 / 22%);
-    font-size: 0.68rem;
-  }
-  .change-note {
-    font-size: 0.64rem;
   }
 </style>

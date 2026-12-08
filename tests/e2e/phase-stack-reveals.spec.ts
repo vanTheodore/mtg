@@ -17,13 +17,21 @@ test('la pila muestra solo nombres revelados por Phase y los retira al ocultarlo
   });
   const stack = page.locator('section[aria-label="Pila"]');
   await stack.locator(`button[data-stack-entry-id="${id}"]`).click();
-  await expect(stack.locator('[data-stack-revealed]')).toHaveText('Reveladas: Forest, Mountain');
+  await expect(page.locator('[data-stack-revealed]')).toHaveText('Reveladas: Forest, Mountain');
+  await expect(page.locator('[data-stack-callout]')).toHaveAttribute('data-placement', 'board');
+  // Narrow screens keep the callout in the scroll rail; rotating back restores
+  // the board layer without changing its viewer-filtered content.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('[data-stack-callout]')).toHaveAttribute('data-placement', 'rail');
+  await expect(page.locator('[data-stack-revealed]')).toHaveText('Reveladas: Forest, Mountain');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator('[data-stack-callout]')).toHaveAttribute('data-placement', 'board');
   await page.evaluate(async () => {
     const path = '/src/lib/game/session.svelte.ts';
     const { session } = await import(/* @vite-ignore */ path);
     const snapshot = session.snapshot!;
     session.snapshot = { ...snapshot, derived: { ...snapshot.derived, stack_revealed_cards: {} } };
   });
-  await expect(stack.locator('[data-stack-revealed]')).toHaveCount(0);
-  await expect(stack).not.toContainText('Reveladas:');
+  await expect(page.locator('[data-stack-revealed]')).toHaveCount(0);
+  await expect(page.locator('[data-stack-callout]')).not.toContainText('Reveladas:');
 });

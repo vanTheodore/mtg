@@ -67,7 +67,7 @@ test('una respuesta real de Phase se inspecciona con teclado sin despachar una a
   await pending.focus();
   await page.keyboard.press('Enter');
   await expect(pending).toHaveAttribute('aria-pressed', 'true');
-  const publishedTargets = stack.locator('.inspection[aria-label="Detalles de Lightning Bolt"] [aria-label="Objetivos publicados por Phase"]');
+  const publishedTargets = page.locator('.inspection[aria-label="Detalles de Lightning Bolt"] [aria-label="Objetivos publicados por Phase"]');
   await expect(publishedTargets).toBeVisible();
   // Phase publishes the target identity in its own vocabulary: Mesa asked to
   // target its second seat, which Phase names `Player 1` (zero-based) until a
@@ -76,7 +76,11 @@ test('una respuesta real de Phase se inspecciona con teclado sin despachar una a
   await expect(publishedTargets.locator('.target')).toHaveText('Player 1');
   // Visibility alone does not detect an absolutely positioned callout clipped
   // by the scroll rail. Its center must actually be hit-testable.
-  const callout = stack.locator('[data-stack-callout]');
+  const callout = page.locator('[data-stack-callout]');
+  await expect(callout).toHaveAttribute('data-placement', 'board');
+  const panelBox = await stack.boundingBox();
+  const calloutBox = await callout.boundingBox();
+  expect(calloutBox!.x + calloutBox!.width).toBeLessThanOrEqual(panelBox!.x);
   await expect.poll(() => callout.evaluate((node) => {
     const r = node.getBoundingClientRect();
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);

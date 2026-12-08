@@ -15,6 +15,8 @@
   import DecisionPanel from './DecisionPanel.svelte';
   import BoardChoicePrompt from './BoardChoicePrompt.svelte';
   import StackPanel from './StackPanel.svelte';
+  import StackCallout from './StackCallout.svelte';
+  import { stackRows } from '#lib/game/stackView.ts';
   import InspectDialog from './InspectDialog.svelte';
   import Settings from './Settings.svelte';
   import PlayerPanel from './PlayerPanel.svelte';
@@ -56,6 +58,7 @@
   let logOpen = $state(false);
   let handDrawerOpen = $state(false);
   let actionRail = $state<HTMLElement | undefined>();
+  let viewportWidth = $state(0);
 
   let coverage = $state<Map<string, CoverageDocument | null>>(new Map());
   const coveragePending = new Set<string>();
@@ -75,6 +78,8 @@
   let handoffButton = $state<HTMLButtonElement | undefined>();
 
   const snapshot = $derived(session.snapshot);
+  const floatingCallout = $derived(viewportWidth >= 700);
+  const stackCalloutRow = $derived(stackRows(snapshot).find((row) => row.id === session.selectedStackEntryId) ?? null);
   const objects = $derived(snapshot?.state.objects ?? {});
   const viewer = $derived(snapshot?.viewer ?? 0);
   const opponent = $derived(viewer === 0 ? 1 : 0);
@@ -314,6 +319,7 @@
 <svelte:head><title>Mesa · Cliente MTG</title></svelte:head>
 
 <svelte:window
+  bind:innerWidth={viewportWidth}
   oncontextmenu={(event) => {
     if (document.querySelector('dialog[open]')) return;
     const card = cardFromEvent(event);
@@ -629,7 +635,7 @@
 
       <!-- Floating Right Stack + Decision Layers -->
       <div class="right-floating-dock" bind:this={actionRail} inert={needsHandoff} aria-hidden={needsHandoff}>
-        <StackPanel />
+        <StackPanel {floatingCallout} />
         {#if !needsHandoff && !snapshot.outcome}
           <div class="action-rail-status" data-testid="action-rail-status-row">
             <TurnStatusLine />
@@ -641,6 +647,10 @@
           <DecisionPanel boardChoiceExternal={Boolean(session.boardChoice)} />
         {/if}
       </div>
+
+      {#if floatingCallout && stackCalloutRow && !needsHandoff}
+        <StackCallout row={stackCalloutRow} floating rail={actionRail} />
+      {/if}
 
       {#if showDecision && decisionMode !== 'floating-rail'}
         <div

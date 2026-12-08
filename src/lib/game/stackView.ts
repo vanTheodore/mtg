@@ -86,10 +86,8 @@ export function stackRows(snapshot: EngineSnapshot | null): StackRow[] {
   if (stack.length === 0) return [];
   const objects = snapshot.state.objects;
   const details = (snapshot.derived.stack_entry_details ?? {}) as Record<string, StackEntryDetail>;
-  // This view still renders every member individually. An engine group count
-  // belongs only on a *collapsed representative*, not on every member; doing
-  // so falsely multiplies the visible stack. Preserve individual identities
-  // until the new fan has a target-aware representative projection.
+  // Keep every engine member here; groupStackRows folds only authorized,
+  // target-safe groups for presentation without losing these identities.
   return [...stack].reverse().flatMap((entry, order) => {
     if (typeof entry?.id !== 'number') return [];
     const detail = details[String(entry.id)];
