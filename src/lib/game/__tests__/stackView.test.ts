@@ -34,7 +34,7 @@ describe('Phase stack display projection', () => {
     expect(next).toMatchObject({ id: 100, name: 'Hechizo 1', controller: 0, isTop: false });
   });
 
-  test('uses Phase target, detail, and coalescing contracts; text/name does not classify copies', () => {
+  test('keeps each identity and never repeats a group badge while members are rendered separately', () => {
     const snapshot = fixture(3);
     (snapshot.derived as Record<string, unknown>).stack_entry_details = {
       '102': {
@@ -49,10 +49,13 @@ describe('Phase stack display projection', () => {
       { representative: 102, count: 3, member_ids: [100, 101, 102] }
     ];
     expect(stackRows(snapshot)[0]).toMatchObject({
-      id: 102, name: 'Lightning Bolt copy', kind: 'Spell', groupCount: 3,
+      id: 102, name: 'Lightning Bolt copy', kind: 'Spell',
       targets: [{ label: 'Jugador 2', target: { Player: 1 } }],
       description: 'Daño publicado por Phase', isPending: true
     });
+    const rows = stackRows(snapshot);
+    expect(rows.map(row => row.id)).toEqual([102,101,100]);
+    expect(rows.map(stackRowVisibleText).every(text => !text.includes('×3'))).toBe(true);
   });
 
   test('a long stack exposes every Phase id for compact, expandable UI without positional identities', () => {
@@ -80,7 +83,6 @@ describe('Phase stack display projection', () => {
 
   test('the accessible name contains the visible row text verbatim (WCAG 2.5.3)', () => {
     const rows = stackRows(fixture(2));
-    rows[0].groupCount = 3;
     // axe `label-content-name-mismatch` requires the visible text tokens to be a
     // contiguous run of the accessible name: no extra word may sit in between.
     for (const [index, row] of rows.entries()) {

@@ -107,7 +107,7 @@
             <span class="rank" aria-hidden="true">{row.isTop ? '1º' : `#${index + 1}`}</span>
             <span class="object-copy">
               <strong>{row.name}</strong>
-              <span class="object-meta">{row.kind} · Jugador {row.controller + 1}{row.groupCount > 1 ? ` · ×${row.groupCount}` : ''}</span>
+              <span class="object-meta">{row.kind} · Jugador {row.controller + 1}</span>
             </span>
             <span class="inspect-mark" aria-hidden="true">{stackTarget ? '◎' : session.selectedStackEntryId === row.id ? '−' : 'i'}</span>
           </button>

@@ -28,8 +28,8 @@
       "upstream": ["client/src/components/stack", "client/e2e/stackReview.spec.ts", "client/src/utils/stackEntryDescription.ts"],
       "observable": "Abanico uniforme de hechizos y habilidades, callout lateral ligado a la identidad, controles táctiles disjuntos, salida inerte y foco continuo.",
       "mesa": ["src/lib/components/StackPanel.svelte", "src/lib/game/stackView.ts", "src/lib/ui/board-lines.ts"],
-      "evidence": ["tests/e2e/stack-panel.spec.ts", "docs/PHASE-MIRROR-5-UPSTREAM.md"],
-      "divergence": "Mesa conserva lista e inspector; no implementa el nuevo abanico ni los callouts, ni transición de salida equivalente.",
+      "evidence": ["tests/e2e/stack-panel.spec.ts", "tests/e2e/phase-stack-projection.spec.ts", "docs/PHASE-MIRROR-5-UPSTREAM.md"],
+      "divergence": "Mesa conserva lista e inspector; ya no repite el contador de un grupo en cada fila, pero no compacta grupos ni implementa abanico, callouts o transición de salida equivalente.",
       "status": "open"
     },
     {

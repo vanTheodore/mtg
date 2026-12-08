@@ -13,7 +13,6 @@ export type StackEntryDetail = {
   controller?: number;
   is_pending?: boolean;
 };
-export type StackDisplayGroup = { representative: ObjectId; count: number; member_ids: ObjectId[] };
 export type StackRow = {
   id: ObjectId;
   name: string;
@@ -23,7 +22,6 @@ export type StackRow = {
   modes: string[];
   targets: { label: string; target: unknown }[];
   paid: number;
-  groupCount: number;
   isPending: boolean;
   source?: GameObject;
   isTop: boolean;
@@ -54,8 +52,7 @@ export function visibleStackRows(rows: StackRow[], expanded: boolean): StackRow[
  * is decorative (`aria-hidden`), so it is intentionally not part of this run.
  */
 export function stackRowVisibleText(row: StackRow): string {
-  const group = row.groupCount > 1 ? ` · ×${row.groupCount}` : '';
-  return `${row.name} ${row.kind} · Jugador ${row.controller + 1}${group}`;
+  return `${row.name} ${row.kind} · Jugador ${row.controller + 1}`;
 }
 
 /**
@@ -74,15 +71,15 @@ export function stackRows(snapshot: EngineSnapshot | null): StackRow[] {
   if (stack.length === 0) return [];
   const objects = snapshot.state.objects;
   const details = (snapshot.derived.stack_entry_details ?? {}) as Record<string, StackEntryDetail>;
-  const groups = (snapshot.derived.stack_display_groups ?? []) as StackDisplayGroup[];
-  const groupByMember = groups.length ? new Map<ObjectId, StackDisplayGroup>() : null;
-  if (groupByMember) for (const group of groups) for (const id of group.member_ids) groupByMember.set(id, group);
+  // This view still renders every member individually. An engine group count
+  // belongs only on a *collapsed representative*, not on every member; doing
+  // so falsely multiplies the visible stack. Preserve individual identities
+  // until the new fan has a target-aware representative projection.
   return [...stack].reverse().flatMap((entry, order) => {
     if (typeof entry?.id !== 'number') return [];
     const detail = details[String(entry.id)];
     const rawSource = objects[String(entry.source_id)] as GameObject | undefined;
     const source = rawSource && !isHidden(rawSource) ? rawSource : undefined;
-    const group = groupByMember?.get(entry.id);
     return [{
       id: entry.id,
       name: detail?.source_name ?? source?.name ?? 'Objeto en la pila',
@@ -92,7 +89,6 @@ export function stackRows(snapshot: EngineSnapshot | null): StackRow[] {
       modes: detail?.selected_mode_labels ?? [],
       targets: detail?.targets ?? [],
       paid: detail?.paid?.length ?? 0,
-      groupCount: group?.count ?? 1,
       isPending: detail?.is_pending === true,
       source,
       isTop: order === 0

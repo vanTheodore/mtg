@@ -35,4 +35,6 @@ El script valida que existan rutas de origen y Mesa, compara árboles Git compro
 
 ## Trabajo pendiente
 
-La pila sigue siendo lista/inspector anterior, sin abanico y callouts de 7799. También siguen abiertos revelación parcial genuina, escenarios cruzados de prioridad y combate, mutaciones de identidad/orden/autoridad/privacidad, overflow literal y estabilidad global. El registro no suple la implementación ni una auditoría exhaustiva. El pin no se promueve hasta verificar el candidato y su campaña con artefactos y cliente correspondientes.
+La pila sigue siendo lista/inspector anterior, sin abanico y callouts de 7799. Como corrección localizada de una presentación engañosa se retiró el contador de grupo de las filas individuales: la lista anterior dibujaba cada miembro y simultáneamente le atribuyó el tamaño de todo el grupo. Se conservan todos los IDs y el orden de resolución; esto **no implementa la compactación por representante de Phase**. Las unitarias y dos pruebas de navegador usan once entradas generadas por el motor y metadatos de grupo sintéticos (4/4 navegador incluyendo la suite existente); no demuestran agrupación genuina, targeting agrupado ni el nuevo diseño.
+
+También siguen abiertos revelación parcial genuina, escenarios cruzados de prioridad y combate, mutaciones de identidad/orden/autoridad/privacidad, overflow literal y estabilidad global. El registro no suple la implementación ni una auditoría exhaustiva. El pin no se promueve hasta verificar el candidato y su campaña con artefactos y cliente correspondientes.
