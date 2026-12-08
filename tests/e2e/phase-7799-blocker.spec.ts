@@ -27,7 +27,12 @@ if (process.env.MESA_PHASE_CANDIDATE === '7799') test('7799: el bloqueo conserva
       const blocker=objects.find(o=>o.name==='Grizzly Bears' && o.zone==='Battlefield');
       const flicker=objects.find(o=>o.name==='Flicker of Fate' && o.zone==='Hand');
       if(!blocker || !flicker || blocker.controller!==1 || !snap.state.stack.length || snap.viewer!==0) throw Error('Fixture did not reach the required response window');
-      const initial={id:blocker.id, incarnation:blocker.incarnation, controller:blocker.controller,life:snap.state.players.map((p:any)=>p.life),stack:snap.state.stack.length};
+      // Phase omits the default zero GameObject incarnation on the wire.
+      // Normalize that documented serde default before comparing identities;
+      // comparing undefined to a later number would be a false-positive test.
+      const firstIncarnation=blocker.incarnation ?? 0;
+      if(!Number.isSafeInteger(firstIncarnation) || firstIncarnation<0) throw Error('Invalid initial incarnation');
+      const initial={id:blocker.id, incarnation:firstIncarnation, controller:blocker.controller,life:snap.state.players.map((p:any)=>p.life),stack:snap.state.stack.length};
       const legal=(s:any):any[]=>[...(s.legal.actions ?? []),...Object.values(s.legal.by_object ?? {}).flat()];
       async function act(action:any) {
         const before={viewer:snap.viewer,revision:snap.revision,waiting:snap.state.waiting_for.type,action};
@@ -45,7 +50,8 @@ if (process.env.MESA_PHASE_CANDIDATE === '7799') test('7799: el bloqueo conserva
       let returned:any=null;
       for(let i=0;i<16;i++) {
         const current=snap.state.objects[String(blocker.id)];
-        if(current && current.incarnation!==initial.incarnation && current.zone==='Battlefield') returned={incarnation:current.incarnation,controller:current.controller};
+        const incarnation=current?.incarnation ?? 0;
+        if(current && Number.isSafeInteger(incarnation) && incarnation>=0 && incarnation!==initial.incarnation && current.zone==='Battlefield') returned={incarnation,controller:current.controller};
         if(returned && snap.state.stack.length===0) break;
         const pass=legal(snap).find(a=>a.type==='PassPriority');
         if(!pass) throw Error(`Unexpected decision during resolution: ${JSON.stringify(snap.state.waiting_for)}`);

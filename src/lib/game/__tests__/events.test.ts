@@ -99,6 +99,12 @@ describe('combat history feedback', () => {
     const absent = {...state, '21':{...state['21'], incarnation:undefined}};
     expect(summarizeEvents([{type:'BlockersDeclared',data:{assignments:[[21,10]],blocker_incarnations:[8]}}], absent, 9, ()=>++id)[0].text)
       .toBe('una criatura bloquea a 2/2 Vanilla.');
+    // Phase omits a default-zero incarnation from the serialized object even
+    // though it emits the exact zero stamp in BlockersDeclared.
+    expect(summarizeEvents([{type:'BlockersDeclared',data:{assignments:[[21,10]],blocker_incarnations:[0]}}], absent, 9, ()=>++id)[0].text)
+      .toBe('2/3 Vanilla bloquea a 2/2 Vanilla.');
+    expect(summarizeEvents([{type:'BlockersDeclared',data:{assignments:[[21,10]],blocker_incarnations:[-1]}}], absent, 9, ()=>++id)[0].text)
+      .toBe('una criatura bloquea a 2/2 Vanilla.');
   });
 
   test('blockers are published as (blocker, attacker) pairs, one line each', () => {

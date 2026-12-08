@@ -61,11 +61,13 @@ export function summarizeEvents(events: unknown[], objects: Record<string, GameO
         const blockerObject = objects[String(pair[0])];
         const attackerObject = objects[String(pair[1])];
         const stamp = incarnations[index];
-        // Do not turn the object currently at the same storage id into the
-        // blocker from a past declaration. Null/absent stamps are legacy Phase
-        // events; supplied but uncomparable stamps fail closed for this label.
-        const sameBlocker = stamp == null || (Number.isSafeInteger(stamp) &&
-          Number.isSafeInteger(blockerObject?.incarnation) && stamp === blockerObject?.incarnation);
+        // Phase serializes GameObject.incarnation with serde(default,
+        // skip_serializing_if = "is_default"): an omitted field is epoch 0,
+        // not an unknown epoch. A missing object or malformed value cannot be
+        // matched. Null/absent event stamps are the legacy event format.
+        const incarnation = blockerObject?.incarnation === undefined ? 0 : blockerObject.incarnation;
+        const sameBlocker = stamp == null || (!!blockerObject && Number.isSafeInteger(stamp) &&
+          stamp >= 0 && Number.isSafeInteger(incarnation) && incarnation >= 0 && stamp === incarnation);
         const blocker = sameBlocker && blockerObject && !isHidden(blockerObject) ? blockerObject.name : 'una criatura';
         const attacker = attackerObject && !isHidden(attackerObject) ? attackerObject.name : 'una criatura';
         push({ kind: 'combat', text: `${blocker} bloquea a ${attacker}.` });

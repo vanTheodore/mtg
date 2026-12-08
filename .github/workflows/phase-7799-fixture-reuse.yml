@@ -87,9 +87,23 @@ jobs:
           result = results[0]
           print('::notice title=Raw blocker observation::'+json.dumps({k: result.get(k) for k in ('fixtureHash','wasm','initial','returned','final')}, separators=(',',':')))
           assert result['fixtureHash'] == hashlib.sha256(found['candidate-blocker-blink.json']).hexdigest()
-          assert result['initial']['controller'] == 1 and result['initial']['life'] == [20,20]
-          assert result['returned']['controller'] == 0 and result['returned']['incarnation'] != result['initial']['incarnation']
+          fixture = json.loads(found['candidate-blocker-blink.json'])
+          raw_blocker = fixture['state']['objects'][str(result['initial']['id'])]
+          # GameObject's serde default is zero, and its zero is omitted on the wire.
+          old_epoch = raw_blocker.get('incarnation', 0)
+          assert type(old_epoch) is int and old_epoch >= 0
+          assert result['initial'].get('incarnation', 0) == old_epoch
+          assert result['initial']['controller'] == raw_blocker['controller'] == 1 and result['initial']['life'] == [20,20]
+          assert result['returned']['controller'] == 0 and type(result['returned']['incarnation']) is int and result['returned']['incarnation'] != old_epoch
           assert result['final']['life'] == [20,19] and result['final']['stack'] == 0
+          result['initial']['incarnation'] = old_epoch
+          def find_stamps(value):
+              if isinstance(value, dict):
+                  if 'blocker_incarnations' in value: yield value['blocker_incarnations']
+                  for child in value.values(): yield from find_stamps(child)
+              elif isinstance(value, list):
+                  for child in value: yield from find_stamps(child)
+          print('::notice title=Blocker stamps in genuine fixture::'+json.dumps(list(find_stamps(fixture)), separators=(',',':')))
           wasm = json.loads((root/'candidate-evidence/wasm-e2e-manifest.json').read_text())
           assert result['wasm'] == wasm['outputs']
           (out/'blocker-result.json').write_text(json.dumps(result, indent=2)+'\n')
