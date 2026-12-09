@@ -143,6 +143,25 @@ describe('targeting lines', () => {
     expect(targetingLines(otherSeat, anchors)).toEqual([]);
   });
 
+  test('delegated target arcs require the same filtered authority as the choice', () => {
+    const delegated = snapshot({
+      state: { ...base.state, waiting_for: { type: 'TargetSelection', data: {
+        player: 1, selection: { current_slot: 0, current_legal_targets: [{ Object: 100 }] }
+      } } },
+      derived: { unique_authorized_submitter: 0 },
+      viewer_interaction: { canSubmit: true, authorizedSubmitters: [0], autoPassRecommended: false } as EngineSnapshot['viewer_interaction']
+    });
+    const lines=targetingLines(delegated,anchors);
+    expect(lines).toHaveLength(1);
+    expect(lines[0].from).toEqual(anchors.players['1']);
+    expect(lines[0].to).toEqual(anchors.objects['100']);
+    delegated.viewer_interaction!.authorizedSubmitters=[1];
+    expect(targetingLines(delegated,anchors)).toEqual([]);
+    delegated.viewer_interaction!.authorizedSubmitters=[0];
+    delegated.derived.unique_authorized_submitter=1;
+    expect(targetingLines(delegated,anchors)).toEqual([]);
+  });
+
   test('no prompt means no lines', () => {
     expect(targetingLines(base, anchors)).toEqual([]);
     expect(targetingLines(null, anchors)).toEqual([]);

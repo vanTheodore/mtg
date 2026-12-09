@@ -110,6 +110,7 @@ if ((process.env.MESA_EXPECTED_PHASE ?? phasePin.commit) === '001873be20c735bc84
   await page.getByRole('button',{name:/ver toda la mano/}).filter({visible:true}).click();
   await drawer.locator(`[data-card-id="${bolt}"]`).click();
   await expect(app).toHaveAttribute('data-waiting','TargetSelection');
+  await expect(page.locator('.board-overlay .arc[data-kind="target"]').first()).toBeAttached();
   const target=page.locator('[data-player-target-button="true"]').first();
   await expect(target).toBeEnabled();
   const targetBefore=await readEngineWorkerTrace(page);

@@ -1,5 +1,6 @@
 import type { AttackTarget, EngineSnapshot, GameObject, ObjectId, TargetRef } from '#lib/engine/types.ts';
 import { parseTarget } from '#lib/game/interaction.ts';
+import { canDecideFor } from '#lib/game/authority.ts';
 import type { Point } from './arc.ts';
 
 /**
@@ -138,13 +139,14 @@ export function targetingLines(
   if (waiting.type !== 'TargetSelection' && waiting.type !== 'TriggerTargetSelection') return [];
 
   const viewer = snapshot.viewer;
-  // A snapshot can describe another seat's decision during the hot-seat
-  // handoff. Drawing its targets would paint arcs for a player who is not
-  // allowed to act, so the prompt must belong to the viewer being shown.
+  // The decision owner can differ from the viewer during turn control. Use
+  // the same filtered Phase authority as the target buttons; visibility alone
+  // never authorizes an opponent's target choices. Older ownerless snapshots
+  // retain their existing projection behavior.
   const asked = waiting.data?.player;
-  if (typeof asked === 'number' && asked !== viewer) return [];
+  if (typeof asked === 'number' && !canDecideFor(snapshot, asked)) return [];
   const sourceId = targetingSourceId(snapshot);
-  const from = (sourceId !== undefined ? objectPoint(anchors, sourceId) : undefined) ?? playerPoint(anchors, viewer);
+  const from = (sourceId !== undefined ? objectPoint(anchors, sourceId) : undefined) ?? playerPoint(anchors, asked ?? viewer);
   if (!from) return [];
 
   const selection = waiting.data?.selection;
