@@ -33,29 +33,39 @@ for (const reducedMotion of ['no-preference','reduce'] as const) {
 // cancels its CSS animation and must not strand a retained face. DTO injection
 // is deliberate here: the genuine resolution and handoff are tested separately.
 for (const empty of [false, true]) {
-  test(`cancelar movimiento reducido retira una salida ${empty ? 'del panel' : 'parcial'}`, async ({page}) => {
+  test(`cancelar movimiento reducido retira una salida ${empty ? 'del panel' : 'parcial'}`, async ({page}, testInfo) => {
+    const checkpoint = (description: string) => testInfo.annotations.push({type:'e2e-checkpoint',description});
     await page.emulateMedia({reducedMotion:'no-preference'});
     await page.addInitScript(()=>localStorage.setItem('mesa:autoPass','off'));
     await page.goto('/?e2e-scenario=priority-long-stack');
     await expect(page.locator('.app')).toHaveAttribute('data-waiting','Priority',{timeout:90_000});
+    await expect(page.locator('[data-advanced-surface]')).toHaveAttribute('data-engine-priority-mode','FullControl',{timeout:30_000});
+    await expect(page.locator('[data-advanced-surface]')).toHaveAttribute('data-priority-sync','synced',{timeout:30_000});
+    await expect(page.locator('.app')).toHaveAttribute('data-busy','false',{timeout:30_000});
+    checkpoint('crear salida');
     const result=await page.evaluate(async empty=>{
       const path='/src/lib/game/session.svelte.ts'; const {session}=await import(/* @vite-ignore */path);
       const tick=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
       const s=session.snapshot!;
       session.snapshot={...s,derived:{...s.derived,stack_display_groups:[]}};await tick();
-      const before=document.querySelector('section.stack')!.getBoundingClientRect();
+      const panel=document.querySelector<HTMLElement>('section.stack')!;
+      // offset geometry excludes the intentional animated translate. A slow
+      // frame must not mistake the spring's movement for a layout jump.
+      const before={x:panel.offsetLeft,width:panel.offsetWidth};
       const top=s.state.stack.at(-1)!;
       session.snapshot={...session.snapshot!,state:{...session.snapshot!.state,stack:empty?[]:s.state.stack.filter((e:{id:number})=>e.id!==top.id)}};
       await tick();
-      const after=document.querySelector('section.stack')!.getBoundingClientRect();
-      return {before:{x:before.x,y:before.y,width:before.width,height:before.height},after:{x:after.x,y:after.y,width:after.width,height:after.height}};
+      const after={x:panel.offsetLeft,width:panel.offsetWidth};
+      return {before,after};
     },empty);
+    checkpoint('salida visible');
     await expect(page.locator('[data-stack-departure]').first()).toBeVisible();
     if(empty) {
-      // No geometric jump when the engine removes the last visible entries.
+      checkpoint('geometría del panel sin salto de layout');
       expect(Math.abs(result.before.x-result.after.x)).toBeLessThan(2);
       expect(Math.abs(result.before.width-result.after.width)).toBeLessThan(2);
     }
+    checkpoint('cancelación por movimiento reducido');
     await page.emulateMedia({reducedMotion:'reduce'});
     await expect(page.locator('[data-stack-departure]')).toHaveCount(0,{timeout:2000});
   });
