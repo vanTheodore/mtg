@@ -9,9 +9,21 @@ if (!/^[a-f0-9]{40}$/.test(tree ?? '')) throw Error('Usage: recover-catalog.mjs 
 const {manifest,bundle}=downloadBundle(tree);
 const head=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 const phase=JSON.parse(readFileSync('docs/PHASE-UPSTREAM-PIN.json','utf8')).commit;
-if(manifest.kind!=='phase-catalog' || manifest.head!==head || manifest.phase!==phase || !/^\d+$/.test(manifest.run)) throw Error('Catalog provenance mismatch');
+if(manifest.kind!=='phase-catalog' || manifest.phase!==phase || !/^\d+$/.test(manifest.run) || !/^[a-f0-9]{40}$/.test(manifest.head)) throw Error('Catalog provenance mismatch');
+if (manifest.head!==head) {
+  // Only an archive-digest correction is immaterial to the parser/build inputs.
+  // All other differences still require a new catalog build, and the recorded
+  // source revision is preserved in provenance rather than relabelled.
+  execFileSync('git',['merge-base','--is-ancestor',manifest.head,head]);
+  const changed=execFileSync('git',['diff','--name-only',manifest.head,head],{encoding:'utf8'}).trim();
+  if(changed!=='docs/PHASE-UPSTREAM-PIN.json') throw Error('Catalog source revision differs from current build inputs');
+  const old=JSON.parse(execFileSync('git',['show',`${manifest.head}:docs/PHASE-UPSTREAM-PIN.json`],{encoding:'utf8'}));
+  const current=JSON.parse(readFileSync('docs/PHASE-UPSTREAM-PIN.json','utf8'));
+  delete old.tarballSha256; delete current.tarballSha256;
+  if(JSON.stringify(old)!==JSON.stringify(current)) throw Error('Catalog pin differs beyond archive digest');
+}
 const run=JSON.parse(execFileSync('gh',['run','view',manifest.run,'--repo','vanTheodore/mtg','--json','headSha,workflowName,jobs'],{encoding:'utf8',maxBuffer:8*1024*1024}));
-if(run.headSha!==head || run.workflowName!=='Phase catalog rebuild' || run.jobs.find(j=>j.name==='Regenerate and validate Phase catalogs')?.conclusion!=='success') throw Error('Catalog job not successful for this head');
+if(run.headSha!==manifest.head || run.workflowName!=='Phase catalog rebuild' || run.jobs.find(j=>j.name==='Regenerate and validate Phase catalogs')?.conclusion!=='success') throw Error('Catalog job not successful for its recorded head');
 const dir=resolve('.cache/phase-catalog-recovery',head); mkdirSync(dir,{recursive:true}); writeFileSync(`${dir}/catalog.tar.gz`,bundle);
 const expected=['cards.json','card-meta.json','catalog/index.json','catalog/packs/fixture.json','catalog/packs/10e.json','reports/fixture.json','reports/10e.json'].sort();
 const names=execFileSync('tar',['-tzf',`${dir}/catalog.tar.gz`],{encoding:'utf8'}).trim().split('\n').sort();
