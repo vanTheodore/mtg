@@ -71,8 +71,9 @@ export class EngineClient {
     return this.send(OP.E2E_SCENARIO, payload, 120_000);
   }
 
-  async action(actor: number, action: GameAction, expectedRevision?: number, passSubmission?: unknown): Promise<EngineReply> {
-    return this.send(OP.ACTION, { actor, action, expected_revision: expectedRevision, pass_submission: passSubmission });
+  async action(actor: number, action: GameAction, expectedRevision?: number, passSubmission?: unknown, passTurnSubmission?: unknown): Promise<EngineReply> {
+    return this.send(OP.ACTION, { actor, action, expected_revision: expectedRevision,
+      pass_submission: passSubmission, pass_turn_submission: passTurnSubmission });
   }
 
   async view(viewer: number): Promise<EngineReply> {

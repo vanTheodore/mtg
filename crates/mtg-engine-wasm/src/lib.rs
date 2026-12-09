@@ -92,6 +92,9 @@ struct ActionRequest {
     /// Phase's opaque, window-bound pass offer, when published by the engine.
     #[serde(default)]
     pass_submission: Option<InteractionSubmission>,
+    /// A distinct engine-issued Pass turn offer; never an arbitrary interaction.
+    #[serde(default)]
+    pass_turn_submission: Option<InteractionSubmission>,
 }
 
 #[derive(Serialize)]
@@ -225,7 +228,35 @@ fn submit(input: &[u8]) -> Vec<u8> {
         }
         let started = now_ms();
         let actor = PlayerId(req.actor);
-        let applied = if let Some(submission) = req.pass_submission {
+        if req.pass_submission.is_some() && req.pass_turn_submission.is_some() {
+            return Err(err("conflicting pass submissions"));
+        }
+        let applied = if let Some(submission) = req.pass_turn_submission {
+            // The current pinned engine predates this field. Reading its
+            // serialized projection lets the same bridge reject on that engine
+            // and validate the exact candidate offer without accepting any
+            // arbitrary interaction or reinterpreting its contents.
+            let filtered = filter_state_for_viewer(&session.state, actor);
+            let derived = match serde_json::to_value(derive_filtered_views(&session.state, &filtered, Some(actor))) {
+                Ok(value) => value,
+                Err(_) => return Err(err("cannot serialize derived views")),
+            };
+            let offered = derived.get("pass_turn_submission");
+            let submitted = serde_json::to_value(&submission).ok();
+            let action = serde_json::to_value(&req.action).ok();
+            let expected_action = serde_json::json!({"type":"SetAutoPass", "data": {"mode": {
+                "type":"UntilTurnBoundary", "until":"EndOfCurrentTurn"
+            }}});
+            if action.as_ref() != Some(&expected_action) || offered.is_none()
+                || offered == Some(&serde_json::Value::Null) || offered != submitted.as_ref() {
+                return Err(serde_json::to_vec(&serde_json::json!({
+                    "ok": false, "rejected": true, "code": "stale_action",
+                    "error": "La oferta de pasar turno cambió. Vuelve a elegir.",
+                    "revision": session.actions
+                })).unwrap());
+            }
+            submit_interaction_with_rejection(&mut session.state, actor, submission).map(|applied| applied.result)
+        } else if let Some(submission) = req.pass_submission {
             // Only the exact pass Phase currently offers to this actor can use
             // this path. An arbitrary interaction response is not a pass.
             let filtered = filter_state_for_viewer(&session.state, actor);
