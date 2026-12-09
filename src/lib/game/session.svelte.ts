@@ -68,6 +68,9 @@ class GameSession {
   modeLabel = $state<string>('');
   busy = $state(false);
   error = $state<string | null>(null);
+  /** A sent action may have applied without its reply reaching the client. */
+  transportUncertain = $state(false);
+  private recoveryHold = false;
   selected = $state<number | null>(null);
   /** Stable Phase stack-object id selected for read-only inspection. */
   selectedStackEntryId = $state<number | null>(null);
@@ -486,6 +489,7 @@ class GameSession {
       } catch (error) {
         if (this.gameGeneration === game) {
           failed = true;
+          this.transportUncertain = true;
           this.error = error instanceof Error ? error.message : String(error);
         }
       } finally {
@@ -563,8 +567,36 @@ class GameSession {
     };
     void this.enqueueDispatch(cancelAutoPassAction(), { actor }).then(settle, settle);
   }
+  /** Explicitly re-read the current actor, never replay the uncertain action.
+   * Keep automatic passing paused even on success; the player may then resume
+   * it separately after seeing the reconciled, privacy-filtered state. */
+  async reconcileUncertainAction(): Promise<void> {
+    if (!this.transportUncertain || !this.snapshot || this.busy) return;
+    const game = this.gameGeneration;
+    const previousViewer = this.snapshot.viewer;
+    this.busy = true;
+    try {
+      const reply = await this.client.snapshot();
+      if (game !== this.gameGeneration) return;
+      if (!isSnapshot(reply)) {
+        this.error = 'No se pudo recuperar el estado del motor; inicia una partida nueva.';
+        return;
+      }
+      if (reply.viewer !== previousViewer) this.automaticHandoffViewer = reply.viewer;
+      this.transportUncertain = false;
+      this.recoveryHold = true;
+      this.error = null;
+      await this.apply(reply);
+    } catch (error) {
+      if (game === this.gameGeneration) this.error = error instanceof Error ? error.message : String(error);
+    } finally {
+      if (game === this.gameGeneration) this.busy = false;
+    }
+  }
+
   retryPrioritySync(): void {
-    if (!this.snapshot) return;
+    if (!this.snapshot || this.transportUncertain) return;
+    this.recoveryHold = false;
     const seat = this.snapshot.viewer;
     this.failedPreferenceSync.delete(this.preferenceSyncKey(seat));
     this.autoPassGate.resume();
@@ -572,6 +604,8 @@ class GameSession {
     this.maybeAutoPass();
   }
   resumeAutoPass(): void {
+    if (this.transportUncertain) return;
+    this.recoveryHold = false;
     this.autoPassGate.resume();
     this.error = null;
     this.maybeAutoPass();
@@ -583,9 +617,9 @@ class GameSession {
       this.autoPassGate.invalidate();
       return;
     }
-    // A halted gate must not send preference-sync actions either: after a
-    // transport failure the displayed revision may no longer be authoritative.
-    if (this.autoPassGate.paused) return;
+    // A transport failure makes the displayed revision uncertain. In contrast,
+    // a normal paused auto-pass may still sync another seat's preferences.
+    if (this.transportUncertain || this.recoveryHold) return;
     // Keep Phase's ordinary per-seat preference sync intact, but do not let the
     // session act on its auto-pass recommendation in a guided lesson. That
     // window belongs exclusively to TutorialController for both seats.
@@ -636,6 +670,11 @@ class GameSession {
   /** Advance the local game identity and clear actor-scoped engine sync state. */
   private resetPriorityAutomationForNewGame(): void {
     clearImageCache();
+    // Object ids are scoped to a game. A menu from the old game must never
+    // attach to a coincidentally reused id in the new one.
+    this.cardMenu = null;
+    this.transportUncertain = false;
+    this.recoveryHold = false;
     const initialFullControl = this.fullControlOnNextStart || this.legacyFullControlOnNextStart;
     this.gameGeneration += 1;
     this.manualManaOverride = false;
@@ -765,9 +804,12 @@ class GameSession {
     this.snapshot = null;
     this.status = 'idle';
     this.error = null;
+    this.transportUncertain = false;
+    this.recoveryHold = false;
     this.modeLabel = '';
     this.selected = null;
     this.selectedStackEntryId = null;
+    this.cardMenu = null;
     this.inspect = null;
     this.revealedViewer = null;
     this.revealedTurn = null;
@@ -843,7 +885,7 @@ class GameSession {
         busy: this.busy,
         action: action.type
       });
-      if (game !== this.gameGeneration || !current || current.outcome || this.busy
+      if (game !== this.gameGeneration || !current || current.outcome || this.busy || this.transportUncertain
         || (options.autoGuard && !options.autoGuard())
         || (anchor && !priorityWindowMatches(anchor, this.currentPriorityAnchor()))) {
         trace('queue/dropped', { busy: this.busy, game, gameNow: this.gameGeneration, hasSnapshot: !!current });
@@ -946,7 +988,10 @@ class GameSession {
       // A transport failure says nothing about whether Phase applied the
       // action. Do not act automatically on the now potentially stale view,
       // including when the failed action was manual rather than an auto-pass.
-      if (outcome.kind === 'failed' || (anchor && outcome.kind === 'rejected')) this.autoPassGate.pause();
+      if (outcome.kind === 'failed') {
+        this.transportUncertain = true;
+        this.autoPassGate.pause();
+      } else if (anchor && outcome.kind === 'rejected') this.autoPassGate.pause();
       // A rejection or a stale re-view leaves a sentence on screen: the player
       // has to know the card did not resolve, and be able to try again.
       if (outcome.kind === 'stale' || outcome.kind === 'failed') this.error = outcome.message ?? this.error;
@@ -1006,6 +1051,8 @@ class GameSession {
     expectedSnapshot?: DispatchExpectation;
     passTurn?: { actor: number; offer: PassTurnOffer };
   }): Promise<DispatchOutcome> {
+    if (this.transportUncertain) return Promise.resolve({kind:'unavailable', message:'Actualiza el estado antes de tomar otra decisión.'});
+    this.recoveryHold = false;
     this.autoPassGate.resume();
     const game = this.gameGeneration;
     const release = this.autoPassGate.hold();

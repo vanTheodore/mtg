@@ -95,6 +95,11 @@ export class EngineClient {
       pass_submission: passSubmission, pass_turn_submission: passTurnSubmission });
   }
 
+  /** Re-read Phase's current actor after an uncertain transport outcome. */
+  async snapshot(): Promise<EngineReply> {
+    return this.send(OP.SNAPSHOT, null);
+  }
+
   async view(viewer: number): Promise<EngineReply> {
     return this.send(OP.VIEW, viewer);
   }

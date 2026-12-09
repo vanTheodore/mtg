@@ -105,11 +105,131 @@ test('a manual timeout pauses automatic work on the old view in a real session',
       const result = await session.dispatch({type:'PassPriority'});
       window.setTimeout = original;
       await new Promise(resolve => original(resolve, 1200));
-      return {result:result.kind, revision:before.revision, paused:(session as any).autoPassGate.paused};
+      const paused = (session as any).autoPassGate.paused;
+      const blocked = await session.dispatch({type:'PassPriority'});
+      await session.reconcileUncertainAction();
+      await new Promise(resolve => original(resolve, 200));
+      return {result:result.kind, revision:before.revision, paused, blocked:blocked.kind,
+        recoveredRevision:session.snapshot?.revision, recoveredViewer:session.snapshot?.viewer,
+        uncertain:session.transportUncertain, stillPaused:(session as any).autoPassGate.paused};
     } finally { window.setTimeout = original; session.reset(); }
   });
   const trace = await readEngineWorkerTrace(page);
   const passes = trace.filter(e => e.kind === 'request' && e.op === 2 && (e.payload as any)?.action?.type === 'PassPriority');
-  expect(report).toMatchObject({result:'failed',paused:true});
+  expect(report).toMatchObject({result:'failed',paused:true,blocked:'unavailable',uncertain:false,stillPaused:true});
+  expect(report.recoveredRevision).toBe(report.revision + 1);
+  expect(report.recoveredViewer).toBe(1);
+  expect(passes).toHaveLength(1);
+});
+
+test('a Worker script transport failure rejects once and explicit retry creates a usable Worker', async ({page, context}) => {
+  const { installEngineWorkerTrace, readEngineWorkerTrace } = await import('./support/engine-worker-trace');
+  await installEngineWorkerTrace(page);
+  await page.addInitScript(() => {
+    const Base = window.Worker;
+    (window as any).__lifecycleWorkers = [];
+    window.Worker = class extends Base {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        (window as any).__lifecycleWorkers.push(this);
+      }
+    };
+  });
+  let attempts = 0;
+  await context.route('**/src/lib/engine/engine.worker.ts**', async route => {
+    if (++attempts === 1) await route.abort('failed');
+    else await route.continue();
+  });
+  await page.goto('/ux?e2e-scenario=priority-empty');
+  const result = await page.evaluate(async () => {
+    const path = '/src/lib/engine/client.ts';
+    const {EngineClient} = await import(/* @vite-ignore */ path);
+    const fixture = await fetch('/e2e-scenarios/priority-empty.json').then(r => r.json());
+    const client = new EngineClient();
+    try {
+      let settlements = 0;
+      const first = await client.e2eScenario(fixture).then(() => {settlements++; return 'resolved';}, () => {settlements++; return 'rejected';});
+      const retry = client.e2eScenario(fixture);
+      const oldWorker = (window as any).__lifecycleWorkers[0] as Worker;
+      oldWorker.dispatchEvent(new MessageEvent('message', {data:{id:2,reply:{ok:false,error:'late old reply'}}}));
+      oldWorker.dispatchEvent(new ErrorEvent('error', {message:'late old failure'}));
+      const recovered = await retry;
+      await new Promise(resolve => setTimeout(resolve, 100));
+      return {first, settlements, recovered:recovered.ok};
+    } finally {client.terminate();}
+  });
+  const trace = await readEngineWorkerTrace(page);
+  const requests = trace.filter(e => e.kind === 'request');
+  expect(result).toEqual({first:'rejected',settlements:1,recovered:true});
+  expect(attempts).toBe(2);
+  expect(requests).toHaveLength(2);
+  expect(requests[0].workerId).not.toBe(requests[1].workerId);
+});
+
+test('closing a real game drops its open card menu before reopening another game', async ({page}) => {
+  await page.addInitScript(() => localStorage.setItem('mesa:autoPass','off'));
+  await page.goto('/?e2e-scenario=priority-empty');
+  await expect(page.locator('.app')).toHaveAttribute('data-waiting','Priority',{timeout:30000});
+  const card = page.locator('[data-card-id="1"]').first();
+  await card.click({button:'right'});
+  await expect(page.getByRole('menu')).toBeVisible();
+  const result = await page.evaluate(async () => {
+    const path = '/src/lib/game/session.svelte.ts';
+    const {session} = await import(/* @vite-ignore */ path);
+    const fixture = await fetch('/e2e-scenarios/priority-empty.json').then(r => r.json());
+    session.reset();
+    session.setTutorialAutomationActive(true);
+    const closed = session.cardMenu;
+    await session.startE2EScenario(fixture);
+    return {closed, reopened:session.cardMenu, ready:session.status};
+  });
+  expect(result).toEqual({closed:null, reopened:null, ready:'ready'});
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(page.locator('.app')).toHaveAttribute('data-busy','false');
+  await card.click({button:'right',timeout:15000});
+  await expect(page.getByRole('menu')).toBeVisible();
+  const directRestart = await page.evaluate(async () => {
+    const path = '/src/lib/game/session.svelte.ts';
+    const {session} = await import(/* @vite-ignore */ path);
+    const fixture = await fetch('/e2e-scenarios/priority-empty.json').then(r => r.json());
+    await session.startE2EScenario(fixture);
+    return session.cardMenu;
+  });
+  expect(directRestart).toBeNull();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+});
+
+test('a crashed Worker cannot masquerade as a recovered game; a new game is explicit', async ({page}) => {
+  const { installEngineWorkerTrace, readEngineWorkerTrace } = await import('./support/engine-worker-trace');
+  await installEngineWorkerTrace(page);
+  await page.goto('/ux?e2e-scenario=privacy-handoff');
+  const report = await page.evaluate(async () => {
+    const path = '/src/lib/game/session.svelte.ts';
+    const {session} = await import(/* @vite-ignore */ path);
+    const fixture = await fetch('/e2e-scenarios/privacy-handoff.json').then(r => r.json());
+    try {
+      session.setTutorialAutomationActive(true);
+      await session.startE2EScenario(fixture);
+      for (let i=0;i<200 && (!(session as any).preferenceSyncIsCurrent(0) || session.busy);i++)
+        await new Promise(resolve => setTimeout(resolve,50));
+      if (!(session as any).preferenceSyncIsCurrent(0) || session.busy) throw Error('Preferences did not synchronize');
+      const oldWorker = (session as any).client.worker as Worker;
+      const pending = session.dispatch({type:'PassPriority'});
+      // The Worker is real; the event injects a transport failure while the
+      // scenario's delayed action may already have left the page.
+      await new Promise(resolve => setTimeout(resolve,20));
+      oldWorker.dispatchEvent(new ErrorEvent('error',{message:'injected transport failure'}));
+      const result = await pending;
+      await session.reconcileUncertainAction();
+      const failedRecovery = {uncertain:session.transportUncertain, paused:session.autoPassPaused, error:session.error};
+      const blocked = await session.dispatch({type:'PassPriority'});
+      await session.startE2EScenario(fixture);
+      return {result:result.kind,failedRecovery,blocked:blocked.kind,newGame:session.status,uncertain:session.transportUncertain};
+    } finally {session.reset();}
+  });
+  const trace = await readEngineWorkerTrace(page);
+  const passes = trace.filter(e=>e.kind==='request'&&e.op===2&&(e.payload as any)?.action?.type==='PassPriority');
+  expect(report).toMatchObject({result:'failed',failedRecovery:{uncertain:true,paused:true},blocked:'unavailable',newGame:'ready',uncertain:false});
+  expect(report.failedRecovery.error).toContain('inicia una partida nueva');
   expect(passes).toHaveLength(1);
 });

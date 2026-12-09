@@ -225,7 +225,7 @@ describe('§6 · relevo automático y progreso de la partida', () => {
       await new Promise(resolve => setTimeout(resolve, 10));
       expect(sent).toEqual(['PlayLand']);
       expect(session.autoPassGate.paused).toBe(true);
-    } finally { session.autoPassGate.reset(); session.status = 'idle'; session.client = original; }
+    } finally { session.transportUncertain = false; session.autoPassGate.reset(); session.status = 'idle'; session.client = original; }
   });
 
   test('el pase de turno ligado conserva identidad y actor al salir de la cola, sin reenviar rechazos', async () => {

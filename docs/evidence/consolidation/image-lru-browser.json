@@ -1,0 +1,12 @@
+{
+  "method": "Chromium intercepted successful API responses, 301 synthetic identities, requestGapMs=0 and storage disabled; not real Scryfall or game traffic",
+  "browser": "133.0.6943.0",
+  "requests": 302,
+  "fillMs": 1825.2000000029802,
+  "hitsMs": 2.899999998509884,
+  "addMs": 3,
+  "hotMs": 0,
+  "coldMs": 2.7999999970197678,
+  "size": 300,
+  "afterClear": 0
+}
