@@ -147,3 +147,33 @@ test('el arco sigue la tarjeta al mover el rail sin cambiar la ventana', async (
   }
   expect(await app.getAttribute('data-actions-applied')).toBe(initial);
 });
+
+test('el arco sigue una transición de geometría del panel ancestro', async ({page}) => {
+  const {card}=await open(page,1440);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const stack=page.locator('.stack-host .stack');
+  const arc=page.locator('.board-overlay .arc[data-kind="stack"] .stroke');
+  await expect(arc).toBeAttached();
+  // Let the card's own entrance finish: only the ancestor moves afterward.
+  await page.waitForTimeout(400);
+  const before=await card.evaluate(node=>node.closest('li')!.getBoundingClientRect().top);
+  await stack.evaluate(node=>{
+    const panel=node as HTMLElement;
+    panel.style.transition='top 800ms linear, transform 800ms linear';
+    void panel.getBoundingClientRect();
+    const atTop=getComputedStyle(panel).transform==='none';
+    panel.style.top=atTop ? '50%' : '12px';
+    panel.style.transform=atTop ? 'translateY(-50%)' : 'none';
+  });
+  // Require actual motion, then the visible card and SVG to converge at its
+  // new location without dispatching an engine action or any extra event.
+  await expect.poll(async()=>Math.abs((await card.evaluate(node=>node.closest('li')!.getBoundingClientRect().top))-before)).toBeGreaterThan(10);
+  await expect.poll(async()=>card.evaluate(node=>{
+    const row=node.closest('li')!.getBoundingClientRect();
+    const band=node.closest('.stack-list')!.getBoundingClientRect();
+    const path=document.querySelector('.board-overlay .arc[data-kind="stack"] .stroke')?.getAttribute('d');
+    const m=path?.match(/^M\s+(-?[\d.]+)\s+(-?[\d.]+)/);
+    const top=Math.min(Math.max(row.top,band.top),band.bottom),bottom=Math.max(Math.min(row.bottom,band.bottom),band.top);
+    return !!m && Math.abs(Number(m[1])-(row.left+row.width/2))<2 && Math.abs(Number(m[2])-(top+bottom)/2)<2;
+  }),{timeout:4000}).toBe(true);
+});

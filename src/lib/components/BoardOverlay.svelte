@@ -153,13 +153,12 @@
     const schedule = () => wake();
     const mutations = new MutationObserver(schedule);
     mutations.observe(host, { childList:true, subtree:true, attributes:true, attributeFilter:['style','class','inert'] });
-    host.addEventListener('animationstart', schedule, true);
-    host.addEventListener('transitionrun', schedule, true);
+    const geometryEvents = ['animationstart', 'animationend', 'animationcancel', 'transitionrun', 'transitionend', 'transitioncancel'];
+    for (const event of geometryEvents) host.addEventListener(event, schedule, true);
     void tick().then(schedule);
     return () => {
       mutations.disconnect();
-      host.removeEventListener('animationstart', schedule, true);
-      host.removeEventListener('transitionrun', schedule, true);
+      for (const event of geometryEvents) host.removeEventListener(event, schedule, true);
     };
   });
 
@@ -171,8 +170,12 @@
     const sample = () => {
       frame = 0;
       measure();
-      const moving = Array.from(stackHost?.querySelectorAll<HTMLElement>('.stack-list > li') ?? [])
-        .some(card => card.getAnimations().some(animation => animation.playState === 'running' || animation.pending));
+      // A rail placement can animate its panel or clipping list, not just the
+      // card itself. Their transforms change every descendant's viewport rect.
+      // Sampling only the <li> stopped at the first frame of a panel move,
+      // leaving a stale origin once the ancestor transition finished.
+      const moving = Array.from(stackHost?.querySelectorAll<HTMLElement>('.stack, .stack-list, .stack-list > li') ?? [])
+        .some(element => element.getAnimations().some(animation => animation.playState === 'running' || animation.pending));
       if (moving) frame = requestAnimationFrame(sample);
     };
     wake = () => { if (!frame) frame = requestAnimationFrame(sample); };
