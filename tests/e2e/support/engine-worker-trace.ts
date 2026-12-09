@@ -28,6 +28,8 @@ export interface WorkerTraceResponse {
     pass_turn_submission?: unknown;
     pass_turn_response_to?: number;
     pass_turn_cancel_seats?: number[];
+    private_pass_turn_shortcuts_present?: boolean;
+    visible_auto_pass_seats?: string[];
     auto_pass_refusal?: string | null;
     /** UP-137.1: Phase's own combat attackers (object, defending player, target). */
     attackers?: Array<{
@@ -68,6 +70,8 @@ export async function installEngineWorkerTrace(page: Page): Promise<void> {
         pass_turn_submission?: unknown;
         pass_turn_response_to?: number;
         pass_turn_cancel_seats?: number[];
+        private_pass_turn_shortcuts_present?: boolean;
+        visible_auto_pass_seats?: string[];
         auto_pass_refusal?: string | null;
         attackers?: Array<{
           object_id: number;
@@ -111,6 +115,8 @@ export async function installEngineWorkerTrace(page: Page): Promise<void> {
               pass_turn_submission: reply.derived?.pass_turn_submission,
               pass_turn_response_to: reply.viewer_interaction?.passTurnResponseTo,
               pass_turn_cancel_seats: reply.viewer_interaction?.passTurnCancelSeats,
+              private_pass_turn_shortcuts_present: reply.state ? Object.hasOwn(reply.state, 'pass_turn_shortcuts') : undefined,
+              visible_auto_pass_seats: reply.state?.auto_pass ? Object.keys(reply.state.auto_pass) : undefined,
               auto_pass_refusal: reply.derived?.auto_pass_refusal ?? null,
               attackers: reply.state?.combat?.attackers
             },

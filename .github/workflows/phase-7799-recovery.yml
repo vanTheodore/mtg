@@ -1,13 +1,18 @@
 name: Recover Phase 7799 candidate WASM
 on:
-  push:
-    branches: [arena/287b719b-mtg]
-    paths: [.github/workflows/phase-7799-recovery.yml, scripts/phase-mirror/transfer-7799-ci.mjs]
+  workflow_dispatch:
+    inputs:
+      kind:
+        type: choice
+        description: 'Recover previous evidence or the updated candidate bridge'
+        options: [updated, legacy]
+        default: updated
 permissions:
   contents: write
   actions: read
 jobs:
   recover:
+    if: ${{ inputs.kind == 'legacy' }}
     name: Verified 7799 candidate WASM recovery
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -36,6 +41,7 @@ jobs:
           exit "$result"
 
   candidate-diagnostic:
+    if: ${{ inputs.kind == 'legacy' }}
     name: Inspect 001873 candidate gameplay failure
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -85,6 +91,7 @@ jobs:
           NODE
 
   candidate-artifacts:
+    if: ${{ inputs.kind == 'legacy' }}
     name: Recover verified 001873 candidate WASM
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -141,4 +148,58 @@ jobs:
             const {treeSha,manifest}=publishBundle(readFileSync(t+'/'+file),{kind,phase,head,sourceRun:'48215070583',...extra});
             console.log(`::notice title=Verified 001873 WASM recovery::kind=${kind} tree=${treeSha} phase=${phase} head=${head} sourceRun=48215070583 recoveryRun=${manifest.run} bundleSha256=${manifest.bundleSha256} chunks=${manifest.chunks}`);
           }
+          NODE
+
+  candidate-updated:
+    if: ${{ inputs.kind == 'updated' }}
+    name: Recover updated candidate bridge
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify candidate producer steps and identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/vanTheodore/mtg/actions/runs/48224559303 > "$RUNNER_TEMP/run.json"
+          gh api 'repos/vanTheodore/mtg/actions/runs/48224559303/jobs?per_page=100' > "$RUNNER_TEMP/jobs.json"
+          node - <<'NODE'
+          const fs=require('fs'),t=process.env.RUNNER_TEMP;
+          const run=JSON.parse(fs.readFileSync(t+'/run.json'));
+          const jobs=JSON.parse(fs.readFileSync(t+'/jobs.json')).jobs;
+          if(run.head_sha!=='178dfa3cdd6aedc37e11dcc33b47cb7ddcffe980' || run.path!=='.github/workflows/phase-upstream-candidate.yml' || run.event!=='workflow_dispatch') throw Error('Wrong candidate source');
+          const job=jobs.find(j=>j.name==='Mesa bridge against 001873 (disposable)');
+          for(const name of ['Prepare candidate trees in disposable checkout','Verify candidate trees before compilation','Compile candidate bridge','Build candidate production and E2E WASM','Verify imported source and record candidate artifact identity','Save candidate WASM and provenance']) {
+            if(job?.steps.find(s=>s.name===name)?.conclusion!=='success') throw Error('Producer step not successful: '+name);
+          }
+          NODE
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-001873-mesa-candidate-wasm
+          run-id: 48224559303
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/candidate-updated
+      - name: Verify hashes and publish existing recovery bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module - <<'NODE'
+          import {readFileSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          import {execFileSync} from 'node:child_process';
+          import {publishBundle} from './scripts/phase-mirror/git-object-bundle.mjs';
+          const t=process.env.RUNNER_TEMP, root=t+'/candidate-updated', phase='001873be20c735bc84321999b35ae14bf25cf18e', head='178dfa3cdd6aedc37e11dcc33b47cb7ddcffe980';
+          const hash=p=>createHash('sha256').update(readFileSync(p)).digest('hex');
+          const provenance=readFileSync(root+'/candidate-evidence/provenance.txt','utf8');
+          if(!provenance.includes(`mesa_head=${head}\n`) || !provenance.includes(`phase_commit=${phase}\n`) || !provenance.includes('phase_tree=ba8bc34224e5d22b14500a2d0be2532ea15b74d2\n')) throw Error('Wrong candidate provenance');
+          const files=['static/wasm/mtg_engine_wasm.wasm','static/wasm/manifest.json','static/wasm-e2e/mtg_engine_wasm_e2e.wasm','static/wasm-e2e/manifest.json'];
+          for(const f of files) if(!provenance.includes(`${hash(root+'/'+f)}  mesa/${f}\n`)) throw Error('Candidate digest mismatch: '+f);
+          for(const [dir,kind,file] of [['wasm','wasm-prod','mtg_engine_wasm.wasm'],['wasm-e2e','wasm-e2e','mtg_engine_wasm_e2e.wasm']]) {
+            const manifest=JSON.parse(readFileSync(root+'/static/'+dir+'/manifest.json'));
+            const output=manifest.outputs.find(o=>o.path===file);
+            if(manifest.artifactKind!==kind || manifest.inputs.phasePinCommit!==phase || output?.sha256!==hash(root+'/static/'+dir+'/'+file)) throw Error('Candidate manifest mismatch: '+dir);
+          }
+          execFileSync('tar',['-czf',t+'/candidate-updated.tar.gz','-C',root,...files,'candidate-evidence/provenance.txt']);
+          const {treeSha,manifest}=publishBundle(readFileSync(t+'/candidate-updated.tar.gz'),{kind:'phase-001873-mesa-wasm',phase,head,sourceRun:'48224559303'});
+          console.log(`::notice title=Verified updated candidate WASM::tree=${treeSha} phase=${phase} head=${head} sourceRun=48224559303 recoveryRun=${manifest.run} bundleSha256=${manifest.bundleSha256} chunks=${manifest.chunks}`);
           NODE
