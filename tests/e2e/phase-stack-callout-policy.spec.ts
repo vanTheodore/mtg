@@ -168,6 +168,11 @@ test('el arco sigue una transición de geometría del panel ancestro', async ({p
   // Require actual motion, then the visible card and SVG to converge at its
   // new location without dispatching an engine action or any extra event.
   await expect.poll(async()=>Math.abs((await card.evaluate(node=>node.closest('li')!.getBoundingClientRect().top))-before)).toBeGreaterThan(10);
+  await stack.evaluate(async node=>{
+    const moves=node.getAnimations().filter(animation=>animation instanceof CSSTransition && ['top','transform'].includes(animation.transitionProperty));
+    if (!moves.length) throw Error('No ancestor geometry transition');
+    await Promise.all(moves.map(animation=>animation.finished.catch(()=>undefined)));
+  });
   await expect.poll(async()=>card.evaluate(node=>{
     const row=node.closest('li')!.getBoundingClientRect();
     const band=node.closest('.stack-list')!.getBoundingClientRect();
