@@ -30,12 +30,16 @@ if (process.env.MESA_EXPECTED_PHASE === '001873be20c735bc84321999b35ae14bf25cf18
       const after: any = await client.action(0, action, before.revision, undefined, offer);
       if (!after.ok) throw Error(`Valid offer refused: ${JSON.stringify(after)}`);
       const replay = await client.action(0, action, after.revision, undefined, offer);
+      const cancelled: any = await client.action(0, {type:'CancelAutoPass'}, after.revision);
+      if (!cancelled.ok) throw Error(`Cancellation refused: ${JSON.stringify(cancelled)}`);
       return {
         badChoice, badActor, badAction, mixed, replay,
         initial:{revision:before.revision, priority:before.state.priority_player, stack:before.state.stack.map((e:any)=>e.id)},
         result:{revision:after.revision, priority:after.state.priority_player, waiting:after.state.waiting_for.type,
           stack:after.state.stack.map((e:any)=>e.id), auto:after.state.auto_pass?.['0'],
-          hasPrivateShortcuts:Object.hasOwn(after.state, 'pass_turn_shortcuts')}
+          interaction:after.viewer_interaction,
+          hasPrivateShortcuts:Object.hasOwn(after.state, 'pass_turn_shortcuts')},
+        cancelled:{auto:cancelled.state.auto_pass?.['0'] ?? null, interaction:cancelled.viewer_interaction}
       };
     } finally {client.terminate();}
   }, expectedPhase);
@@ -48,5 +52,9 @@ if (process.env.MESA_EXPECTED_PHASE === '001873be20c735bc84321999b35ae14bf25cf18
   expect(report.result.stack).toEqual(report.initial.stack);
   expect(report.result.revision).toBe(report.initial.revision + 1);
   expect(report.result.auto).toMatchObject({type:'UntilTurnBoundary', until:'EndOfCurrentTurn'});
+  expect(report.result.interaction).toMatchObject({canSubmit:true, authorizedSubmitters:[0],
+    autoPassRecommended:false, passTurnResponseTo:3, passTurnCancelSeats:[0]});
   expect(report.result.hasPrivateShortcuts).toBe(false);
+  expect(report.cancelled.auto).toBeNull();
+  expect(report.cancelled.interaction.passTurnCancelSeats ?? []).toEqual([]);
 });

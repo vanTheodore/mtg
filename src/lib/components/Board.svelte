@@ -302,7 +302,7 @@
       onPassTurn: () => {
         if (session.busy) return;
         if (session.canCancelAutoPass) session.cancelAutoPass();
-        else if (snapshot.state.waiting_for.type === 'Priority') session.passUntilBoundary('EndOfCurrentTurn');
+        else session.passUntilBoundary('EndOfCurrentTurn');
       },
       onToggleFullControl: () => session.setFullControl(!session.fullControl),
       onToggleStops: () => {

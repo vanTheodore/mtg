@@ -21,6 +21,26 @@ export type EffectivePriorityMode = PriorityMode | 'FullControl';
 export type PhaseStopScope = 'AllTurns' | 'OwnTurn' | 'OpponentsTurns';
 export type TurnBoundary = 'EndOfCurrentTurn' | 'MyNextTurnStart';
 
+/** Opaque Phase capability: only its identity may be compared by the client. */
+export interface PassTurnOffer {
+  interactionId: string;
+  response: { type: 'choose'; data: { choiceId: string } };
+}
+
+export function passTurnOffer(snapshot: EngineSnapshot | null): PassTurnOffer | undefined {
+  const value = snapshot?.derived?.pass_turn_submission;
+  if (!value || typeof value !== 'object') return;
+  const offer = value as Partial<PassTurnOffer>;
+  if (typeof offer.interactionId !== 'string' || !offer.interactionId || offer.response?.type !== 'choose'
+    || typeof offer.response.data?.choiceId !== 'string' || !offer.response.data.choiceId) return;
+  return offer as PassTurnOffer;
+}
+
+export function samePassTurnOffer(captured: PassTurnOffer, live: PassTurnOffer | undefined): boolean {
+  return !!live && captured.interactionId === live.interactionId
+    && captured.response.data.choiceId === live.response.data.choiceId;
+}
+
 export interface PhaseStopPreference {
   phase: string;
   scope: PhaseStopScope;

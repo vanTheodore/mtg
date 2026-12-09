@@ -278,6 +278,14 @@ export interface EngineSnapshot {
     combat?: CombatView | null;
   };
   derived: Record<string, unknown>;
+  /** Minimal viewer-safe authority/presentation fields published by Phase. */
+  viewer_interaction?: {
+    canSubmit: boolean;
+    authorizedSubmitters: PlayerId[];
+    autoPassRecommended: boolean;
+    passTurnResponseTo?: ObjectId;
+    passTurnCancelSeats?: PlayerId[];
+  };
   legal: {
     actions: GameAction[];
     spell_costs: Record<string, unknown>;

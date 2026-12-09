@@ -5,7 +5,7 @@ use engine::database::combo_table::ComboTable;
 use engine::game::deck_loading::{resolve_deck_list, DeckList};
 use engine::game::derived_views::derive_filtered_views;
 use engine::game::engine::{apply_with_rejection, start_game_with_starting_player};
-use engine::game::interaction::{bind_interaction_authority, submit_interaction_with_rejection};
+use engine::game::interaction::{bind_interaction_authority, derive_viewer_interaction, submit_interaction_with_rejection};
 use engine::types::interaction::{InteractionSessionId, InteractionSubmission};
 use engine::game::visibility::filter_state_for_viewer;
 use engine::game::{load_and_hydrate_decks, turn_control};
@@ -298,6 +298,19 @@ fn current_viewer(state: &GameState) -> PlayerId {
     turn_control::authorized_submitter(state).unwrap_or(state.priority_player)
 }
 
+/// Only the authority and turn-pass presentation fields of Phase's filtered
+/// interaction projection are needed here. Never ship its unfiltered state or
+/// turn-shortcut records. New fields are absent on the previous engine.
+fn project_interaction(state: &GameState, filtered: &GameState, viewer: PlayerId) -> serde_json::Value {
+    let interaction = derive_viewer_interaction(state, filtered, viewer);
+    let wire = serde_json::to_value(interaction).expect("viewer interaction serializes");
+    let mut projected = serde_json::Map::new();
+    for key in ["canSubmit", "authorizedSubmitters", "autoPassRecommended", "passTurnResponseTo", "passTurnCancelSeats"] {
+        if let Some(value) = wire.get(key) { projected.insert(key.to_string(), value.clone()); }
+    }
+    serde_json::Value::Object(projected)
+}
+
 fn snapshot_reply(result: ActionResult, engine_ms: f64, _serialize_ms: f64) -> Vec<u8> {
     SESSION.with(|s| {
         let borrow = s.borrow();
@@ -315,12 +328,14 @@ fn snapshot_reply(result: ActionResult, engine_ms: f64, _serialize_ms: f64) -> V
         let projection_started = now_ms();
         let filtered = filter_state_for_viewer(&session.state, viewer);
         let derived = derive_filtered_views(&session.state, &filtered, Some(viewer));
+        let interaction = project_interaction(&session.state, &filtered, viewer);
         let state_json = project_state(&filtered);
         let events = engine::game::visibility::filter_events_for_viewer(&result.events, &session.state, viewer);
         let projection_ms = now_ms() - projection_started;
         let serialize_started = now_ms();
         let projection_bytes = serde_json::to_vec(&state_json).map(|b| b.len()).unwrap_or(0)
             + serde_json::to_vec(&derived).map(|b| b.len()).unwrap_or(0)
+            + serde_json::to_vec(&interaction).map(|b| b.len()).unwrap_or(0)
             + serde_json::to_vec(&actions).map(|b| b.len()).unwrap_or(0)
             + serde_json::to_vec(&events).map(|b| b.len()).unwrap_or(0);
         let serialize_ms = now_ms() - serialize_started;
@@ -334,6 +349,7 @@ fn snapshot_reply(result: ActionResult, engine_ms: f64, _serialize_ms: f64) -> V
             "outcome": outcome_json(&session.state),
             "state": state_json,
             "derived": derived,
+            "viewer_interaction": interaction,
             "legal": {
                 "actions": actions,
                 "spell_costs": spell_costs,
@@ -455,6 +471,7 @@ fn dispatch(op: u32, input: &[u8]) -> Vec<u8> {
                     "ok": true, "protocol_version": PROTOCOL_VERSION, "viewer": viewer,
                     "revision": session.actions, "actions_applied": session.actions, "seed": session.seed,
                     "outcome": outcome_json(&session.state), "state": project_state(&filtered), "derived": derived,
+                    "viewer_interaction": project_interaction(&session.state, &filtered, PlayerId(viewer)),
                     "legal": {"actions": actions, "spell_costs": spell_costs, "by_object": by_object},
                     "metrics": {"objects": filtered.objects.len()}
                 })).unwrap()

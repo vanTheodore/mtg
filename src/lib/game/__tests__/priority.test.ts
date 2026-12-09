@@ -5,6 +5,8 @@ import {
   phaseStopApplies,
   phaseStopsAction,
   priorityModeAction,
+  passTurnOffer,
+  samePassTurnOffer,
   priorityWindowMatches,
   PriorityPassGate,
   cancelAutoPassAction,
@@ -235,6 +237,19 @@ describe('UX-PRIORITY · preferencias y gate', () => {
     await idle();
     expect(manualActions).toBe(1);
     expect(automaticSends).toBe(0);
+  });
+
+  test('la oferta de pasar turno se lee opaca y compara ambas identidades', () => {
+    const offer = {interactionId:'i1', response:{type:'choose', data:{choiceId:'c1'}}} as const;
+    const snapshot = (value: unknown) => ({derived:{pass_turn_submission:value}}) as any;
+    expect(passTurnOffer(snapshot(offer))).toEqual(offer);
+    expect(samePassTurnOffer(offer, passTurnOffer(snapshot(offer)))).toBe(true);
+    expect(samePassTurnOffer(offer, passTurnOffer(snapshot({...offer, interactionId:'i2'})))).toBe(false);
+    expect(samePassTurnOffer(offer, passTurnOffer(snapshot({...offer, response:{type:'choose', data:{choiceId:'c2'}}})))).toBe(false);
+    for (const invalid of [undefined, null, {}, {interactionId:'i', response:{type:'cancel'}},
+      {interactionId:'i', response:{type:'choose',data:{choiceId:''}}}]) {
+      expect(passTurnOffer(snapshot(invalid))).toBeUndefined();
+    }
   });
 
   test('los holds de decisiones bloquean pases hasta que todas terminan y no sobreviven al reinicio', async () => {

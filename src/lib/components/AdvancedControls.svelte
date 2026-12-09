@@ -133,16 +133,18 @@
     <button type="button" class="link" data-open-phase-stops onclick={openStops}>Abrir paradas de fase</button>
   </div>
 
-  {#if waitingForPriority && canRequestPass}
+  {#if (waitingForPriority && canRequestPass) || session.canRequestPassTurn}
     <section class="session" aria-label="Automatización explícita de Phase">
       <h3>Pasar hasta una frontera</h3>
-      <p>Estas opciones pasan ahora y siguen pasando tus ventanas hasta la frontera elegida. Phase aún puede detenerse ante respuestas o paradas aplicables.</p>
-      <button type="button" data-auto-pass-until="EndOfCurrentTurn" disabled={disabled || (!!snapshot && endTurnAutoPassRefused(snapshot))} onclick={() => passUntil('EndOfCurrentTurn')}>
+      <p>Phase gestiona el pase hasta la frontera elegida y puede detenerse ante respuestas o paradas aplicables.</p>
+      <button type="button" data-auto-pass-until="EndOfCurrentTurn" disabled={disabled || !session.canRequestPassTurn || (!!snapshot && endTurnAutoPassRefused(snapshot))} onclick={() => passUntil('EndOfCurrentTurn')}>
         Pasar hasta el inicio del siguiente turno
       </button>
-      <button type="button" data-auto-pass-until="MyNextTurnStart" disabled={disabled} onclick={() => passUntil('MyNextTurnStart')}>
-        Pasar hasta que vuelva a empezar mi turno
-      </button>
+      {#if waitingForPriority && canRequestPass}
+        <button type="button" data-auto-pass-until="MyNextTurnStart" disabled={disabled} onclick={() => passUntil('MyNextTurnStart')}>
+          Pasar hasta que vuelva a empezar mi turno
+        </button>
+      {/if}
     </section>
   {/if}
 

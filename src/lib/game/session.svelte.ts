@@ -53,10 +53,16 @@ import {
 } from './resolution.ts';
 import {
   autoPassUntilBoundaryAction, cancelAutoPassAction, endTurnAutoPassRefused, nextPhaseStopScope, phaseStopApplies, phaseStopsAction, PRIORITY_PHASES,
-  priorityModeAction, priorityPassOffered, priorityWindowMatches, PriorityPassGate, readSeatPriorityPreferences,
-  resolveAllOwnAction, type AutoPassResult, type PhaseStopScope, type PriorityMode,
+  passTurnOffer, samePassTurnOffer, priorityModeAction, priorityPassOffered, priorityWindowMatches, PriorityPassGate, readSeatPriorityPreferences,
+  resolveAllOwnAction, type AutoPassResult, type PassTurnOffer, type PhaseStopScope, type PriorityMode,
   type PriorityWindowAnchor, type SeatPriorityPreferences, type TurnBoundary
 } from './priority.ts';
+import phasePin from '../../../docs/PHASE-UPSTREAM-PIN.json';
+
+// Transitional compatibility with the still-productive 7799 engine. The
+// candidate probe changes the pin only in its disposable checkout. Remove this
+// branch on adoption; an absent candidate offer must never fall back to raw.
+const hasBoundPassTurn = phasePin.commit === '001873be20c735bc84321999b35ae14bf25cf18e';
 
 export type Theme = 'light' | 'dark' | 'system';
 export type CardImageLanguage = 'en' | 'es';
@@ -276,7 +282,25 @@ class GameSession {
   get currentAutoPass(): StoredAutoPassMode | null {
     return this.snapshot?.state.auto_pass?.[String(this.preferenceSeat)] ?? null;
   }
-  get canCancelAutoPass(): boolean { return this.currentAutoPass !== null; }
+  get canRequestPassTurn(): boolean {
+    const snapshot = this.snapshot;
+    if (!snapshot || snapshot.outcome || this.needsHandoff || endTurnAutoPassRefused(snapshot)) return false;
+    if (hasBoundPassTurn) {
+      if (this.effectivePriorityMode === 'SkipLowUseWindows') return !!passTurnOffer(snapshot);
+      const authority = snapshot.viewer_interaction;
+      return !!authority?.canSubmit && authority.authorizedSubmitters.includes(snapshot.viewer);
+    }
+    return snapshot.state.waiting_for.type === 'Priority' && priorityPassOffered(snapshot)
+      && snapshot.legal.actions.some(action => action.type === 'PassPriority');
+  }
+  get canCancelAutoPass(): boolean {
+    if (!hasBoundPassTurn) return this.currentAutoPass !== null;
+    // Turn-control can make the installer and semantic owner different. Only
+    // Phase's actor-scoped projection says which turn requests this viewer may
+    // cancel; its stack session remains visible in the existing filtered map.
+    return this.currentAutoPass?.type === 'UntilStackEmpty'
+      || (this.snapshot?.viewer_interaction?.passTurnCancelSeats?.length ?? 0) > 0;
+  }
 
   private persistPreferences(): void {
     try { localStorage.setItem('mesa:priorityPreferences', JSON.stringify(this.priorityPreferences)); } catch { /* private mode */ }
@@ -498,15 +522,28 @@ class GameSession {
 
   passUntilBoundary(until: TurnBoundary): void {
     const snapshot = this.snapshot;
-    if (!snapshot || snapshot.outcome || snapshot.state.waiting_for.type !== 'Priority'
-      || (until === 'EndOfCurrentTurn' && endTurnAutoPassRefused(snapshot))
-      || !snapshot.legal.actions.some((action) => action.type === 'PassPriority')) return;
-    // This is an explicit player command, separate from Phase's one-window
-    // recommendation. SetAutoPass includes an immediate pass by its owner.
-    // Full Control is a standing refusal of *automatic* passes, so leave it
-    // before explicitly requesting this Phase-managed pass session.
+    if (!snapshot || snapshot.outcome || this.needsHandoff
+      || (until === 'EndOfCurrentTurn' && endTurnAutoPassRefused(snapshot))) return;
+    const action = autoPassUntilBoundaryAction(until);
+    if (hasBoundPassTurn && until === 'EndOfCurrentTurn' && this.effectivePriorityMode === 'SkipLowUseWindows') {
+      // Fewer stops answers the exact decision shown. Never reconstruct it,
+      // substitute an ordinary pass, or fall back to an unconditional request.
+      const offer = passTurnOffer(snapshot);
+      if (!offer) return;
+      void this.dispatchPlayerAction(action, { passTurn: { actor: snapshot.viewer, offer: structuredClone(offer) } });
+      return;
+    }
+    if (hasBoundPassTurn && until === 'EndOfCurrentTurn') {
+      if (!this.canRequestPassTurn) return;
+      void this.dispatch(action, {viewer:snapshot.viewer, revision:snapshot.revision,
+        window:snapshot.state.waiting_for.type, game:this.gameGeneration});
+      return;
+    }
+    if (snapshot.state.waiting_for.type !== 'Priority'
+      || !snapshot.legal.actions.some((entry) => entry.type === 'PassPriority')) return;
+    // Existing 7799 behavior retained until the candidate has been adopted.
     if (this.fullControl) this.setFullControl(false);
-    void this.dispatch(autoPassUntilBoundaryAction(until));
+    void this.dispatch(action);
   }
   beginResolveAllOwn(): void {
     const snapshot = this.snapshot;
@@ -796,6 +833,7 @@ class GameSession {
       autoGuard?: () => boolean;
       actor?: number;
       expectedSnapshot?: DispatchExpectation;
+      passTurn?: { actor: number; offer: PassTurnOffer };
     } = {}
   ): Promise<DispatchOutcome> {
     const game = this.gameGeneration;
@@ -816,6 +854,10 @@ class GameSession {
         || (anchor && !priorityWindowMatches(anchor, this.currentPriorityAnchor()))) {
         trace('queue/dropped', { busy: this.busy, game, gameNow: this.gameGeneration, hasSnapshot: !!current });
         return outcome;
+      }
+      if (options.passTurn && (current.viewer !== options.passTurn.actor
+        || !samePassTurnOffer(options.passTurn.offer, passTurnOffer(current)))) {
+        return { kind: 'stale', code: 'pass_turn_offer_changed', revision: current.revision };
       }
       if (action.type === 'PassPriority' && !priorityPassOffered(current)) {
         return { kind: 'unavailable', message: 'Phase no ofrece un pase en esta ventana.' };
@@ -874,7 +916,7 @@ class GameSession {
         trace('engine/send', { actor: options.actor ?? current.viewer, revision: actionRevision, action: action.type });
         const passSubmission = action.type === 'PassPriority' && current.state.waiting_for.type === 'Priority'
           ? current.derived?.pass_submission : undefined;
-        reply = await this.client.action(options.actor ?? current.viewer, action, actionRevision, passSubmission);
+        reply = await this.client.action(options.actor ?? current.viewer, action, actionRevision, passSubmission, options.passTurn?.offer);
         trace('engine/reply', {
           ok: reply.ok,
           code: (reply as { code?: string }).code ?? null,
@@ -960,10 +1002,17 @@ class GameSession {
       expectedSnapshot ??= { viewer: shown.viewer, revision: shown.revision,
         window: shown.state.waiting_for.type, game: this.gameGeneration };
     }
+    return this.dispatchPlayerAction(phasePaymentAction(action, this.manualManaOverride), { expectedSnapshot });
+  }
+
+  private dispatchPlayerAction(action: GameAction, options: {
+    expectedSnapshot?: DispatchExpectation;
+    passTurn?: { actor: number; offer: PassTurnOffer };
+  }): Promise<DispatchOutcome> {
     this.autoPassGate.resume();
     const game = this.gameGeneration;
     const release = this.autoPassGate.hold();
-    return this.enqueueDispatch(phasePaymentAction(action, this.manualManaOverride), { expectedSnapshot })
+    return this.enqueueDispatch(action, options)
       .finally(() => {
         release();
         // apply() can publish a new recommendation while this decision still

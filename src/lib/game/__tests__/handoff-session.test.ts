@@ -176,6 +176,45 @@ describe('§6 · relevo automático y progreso de la partida', () => {
     }
   });
 
+  test('el pase de turno ligado conserva identidad y actor al salir de la cola, sin reenviar rechazos', async () => {
+    const offer = {interactionId:'window-1', response:{type:'choose', data:{choiceId:'turn-1'}}};
+    const action = {type:'SetAutoPass', data:{mode:{type:'UntilTurnBoundary', until:'EndOfCurrentTurn'}}};
+    const original = session.client;
+    try {
+      for (const change of ['same', 'choice', 'interaction', 'actor', 'refusal'] as const) {
+        begin(3);
+        session.status = 'idle';
+        session.busy = false;
+        session.autoPassGate.reset();
+        let unblock!: () => void;
+        session.queue = new Promise<void>(resolve => { unblock = resolve; });
+        session.snapshot.derived.pass_turn_submission = structuredClone(offer);
+        const calls: unknown[][] = [];
+        session.client = {action: async (...args: unknown[]) => {
+          calls.push(args);
+          return {ok:false, rejected:true, code:'invalid_action', error:'refused'};
+        }};
+        const pending = session.dispatchPlayerAction(action, {passTurn:{actor:0, offer:structuredClone(offer)}});
+        const next = snap(2, change === 'actor' ? 1 : 0, 3);
+        next.derived.pass_turn_submission = structuredClone(offer);
+        if (change === 'choice') (next.derived.pass_turn_submission as any).response.data.choiceId = 'turn-2';
+        if (change === 'interaction') (next.derived.pass_turn_submission as any).interactionId = 'window-2';
+        if (change === 'refusal') next.derived.auto_pass_refusal = 'ShortenedShortcut';
+        session.snapshot = next;
+        unblock();
+        const result = await pending;
+        if (change === 'same') {
+          expect(result.kind).toBe('rejected');
+          expect(calls).toEqual([[0, action, 2, undefined, offer]]);
+        } else {
+          expect(['stale','unavailable']).toContain(result.kind);
+          expect(calls).toHaveLength(0);
+        }
+        expect(session.autoPassGate.held).toBe(false);
+      }
+    } finally { session.autoPassGate.reset(); session.status = 'idle'; session.client = original; }
+  });
+
   test('una fuente con maná y otra habilidad exige elegir sin despachar', () => {
     begin(3);
     session.busy = false;
