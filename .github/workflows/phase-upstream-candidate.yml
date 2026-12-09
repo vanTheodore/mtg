@@ -2,10 +2,11 @@ name: Phase 001873 upstream candidate (unmodified)
 
 # An experiment, NOT an adopted production pin or a parity gate. The Mesa
 # compatibility probe runs only in an ephemeral checkout.
+# Dispatch explicitly after a relevant candidate change; the exact SHA and
+# input provenance are recorded by each probe, so UI-only commits need not
+# rebuild the original and both WASM artifacts again.
 on:
   workflow_dispatch:
-  pull_request:
-    paths: [.github/workflows/phase-upstream-candidate.yml, scripts/phase-candidate-prepare.py]
 
 permissions:
   contents: read
