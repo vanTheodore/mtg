@@ -5,7 +5,7 @@ on:
       kind:
         type: choice
         description: 'Recover previous evidence or the updated candidate bridge'
-        options: [updated, legacy]
+        options: [updated, diagnostics, legacy]
         default: updated
 permissions:
   contents: write
@@ -202,4 +202,35 @@ jobs:
           execFileSync('tar',['-czf',t+'/candidate-updated.tar.gz','-C',root,...files,'candidate-evidence/provenance.txt']);
           const {treeSha,manifest}=publishBundle(readFileSync(t+'/candidate-updated.tar.gz'),{kind:'phase-001873-mesa-wasm',phase,head,sourceRun:'48224559303'});
           console.log(`::notice title=Verified updated candidate WASM::tree=${treeSha} phase=${phase} head=${head} sourceRun=48224559303 recoveryRun=${manifest.run} bundleSha256=${manifest.bundleSha256} chunks=${manifest.chunks}`);
+          NODE
+
+  current-diagnostics:
+    if: ${{ inputs.kind == 'diagnostics' }}
+    name: Diagnose 178dfa3 Chromium failures
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: playwright-shard-*
+          run-id: 48224571462
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/reports
+      - name: Publish failure assertions without private state
+        shell: bash
+        run: |
+          node - <<'NODE'
+          const fs=require('fs'),path=require('path');
+          const files=dir=>fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(path.join(dir,e.name)):[path.join(dir,e.name)]);
+          const results=[];
+          const walk=(node,parents=[])=>{
+            for(const spec of node.specs??[]) for(const test of spec.tests??[]) for(const result of test.results??[]) if(result.status==='failed'||result.status==='timedOut') {
+              const errors=(result.errors??[]).map(e=>String(e.message??'').replace(/\x1b\[[0-9;]*[A-Za-z]/g,'').slice(0,1800));
+              results.push({title:[...parents,spec.title].join(' / '),file:spec.file,line:spec.line,errors});
+            }
+            for(const suite of node.suites??[])walk(suite,[...parents,suite.title]);
+          };
+          for(const file of files(process.env.RUNNER_TEMP+'/reports')) if(file.endsWith('.json')) walk(JSON.parse(fs.readFileSync(file)));
+          if(!results.length)throw Error('No failed tests found');
+          for(const r of results)console.log('::notice title=Chromium failure::'+JSON.stringify(r).replace(/%/g,'%25').replace(/\r/g,'%0D').replace(/\n/g,'%0A'));
           NODE

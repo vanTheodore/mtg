@@ -23,6 +23,15 @@ if (process.env.MESA_EXPECTED_PHASE === '001873be20c735bc84321999b35ae14bf25cf18
     state.players[0].mana_pool = {mana:[]};
     state.objects['1'].owner = 1;
     state.objects['1'].controller = 1;
+    // The opponent's two spells offer a response window after the shortcut.
+    for (const entry of state.stack) {
+      entry.controller = 0;
+      entry.kind.data.ability.controller = 0;
+      entry.kind.data.ability.context.cast_controller = 0;
+      entry.kind.data.ability.cast_occurrence.caster = 0;
+      state.objects[String(entry.id)].owner = 0;
+      state.objects[String(entry.id)].controller = 0;
+    }
     await route.fulfill({json:fixture});
   });
   await page.goto('/?e2e-scenario=target-counter-spell');
