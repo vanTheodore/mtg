@@ -1,8 +1,21 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdtempSync, writeFileSync, chmodSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
+
+describe('Phase Mirror CI isolation', () => {
+  test('only obsolete PR runs cancel, while manual runs have unique groups', () => {
+    for (const name of ['phase-mirror', 'phase-source-regressions']) {
+      const workflow = Bun.YAML.parse(readFileSync(resolve(`.github/workflows/${name}.yml`), 'utf8')) as {
+        concurrency: { group: string; 'cancel-in-progress': string };
+      };
+      expect(workflow.concurrency['cancel-in-progress']).toContain("github.event_name == 'pull_request'");
+      expect(workflow.concurrency.group).toContain('github.event.pull_request.number');
+      expect(workflow.concurrency.group).toContain('github.run_id');
+    }
+  });
+});
 
 describe('Phase Mirror temporary Git-object recovery', () => {
   test('round trips multiple chunks and rejects a corrupted blob', () => {
