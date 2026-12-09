@@ -501,13 +501,17 @@ async function resolveCounterspellAndContinue(page: Page, testInfo?: TestInfo) {
 
   // Resolution is Phase's: the stack drains, then any handoff produced by the
   // seat change is confirmed before the next legal action is offered.
+  let afterResolution: Awaited<ReturnType<typeof capturePriorityContext>> | undefined;
   await expect.poll(async () => {
     await confirmHandoffs(page);
-    return (await capturePriorityContext(page)).stack.count;
-  }, { timeout: 30_000 }).toBe(0);
-  await confirmHandoffs(page);
-  await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
-  const afterResolution = await capturePriorityContext(page);
+    const current = await capturePriorityContext(page);
+    if (!current.handoff && current.decision?.published === 'Priority' && current.stack.count === 0) {
+      afterResolution = current;
+      return true;
+    }
+    return false;
+  }, { timeout: 30_000 }).toBe(true);
+  if (!afterResolution) throw new Error('Phase did not publish the resolved stack and a visible priority decision together');
   // The proof window starts when P1's pass handed priority to P0: seat 0's
   // window may be answered by Mesa or filled by Phase before the UI settles.
   const provenAdvance = afterResolution.revision > afterP1Pass.revision
@@ -521,7 +525,15 @@ async function resolveCounterspellAndContinue(page: Page, testInfo?: TestInfo) {
   const history = page.locator('section[aria-label="Registro de la partida"]');
   // The compact log itself lives inside the game-menu disclosure.
   const gameMenu = page.locator('.game-menu');
-  if (await gameMenu.getAttribute('open') === null) await gameMenu.locator(':scope > summary').click();
+  // A later accepted automatic pass can replace this surface with a privacy
+  // handoff even after the resolved snapshot was read. Cross the real dialog
+  // and retry a bounded click rather than waiting behind an overlay forever.
+  await expect.poll(async () => {
+    await confirmHandoffs(page);
+    if (await gameMenu.getAttribute('open') !== null) return true;
+    await gameMenu.locator(':scope > summary').click({ timeout: 2_000 }).catch(() => {});
+    return await gameMenu.getAttribute('open') !== null;
+  }, { timeout: 30_000, message: 'Open the game menu through any privacy handoff after resolution' }).toBe(true);
   await history.locator('details summary').click();
   await expect(history).toContainText('Lightning Bolt fue contrarrestado.');
   if (testInfo) await page.screenshot({ path: testInfo.outputPath('stack-counterspell-resolved-1440.png'), animations: 'disabled' });
