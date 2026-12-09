@@ -34,3 +34,51 @@ jobs:
             tail -30 "$RUNNER_TEMP/recovery.log" | while IFS= read -r line; do echo "::error::$line"; done
           fi
           exit "$result"
+
+  candidate-diagnostic:
+    name: Inspect 001873 candidate gameplay failure
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify source run and test step
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/vanTheodore/mtg/actions/runs/48209573960 > "$RUNNER_TEMP/run.json"
+          gh api repos/vanTheodore/mtg/actions/runs/48209573960/jobs > "$RUNNER_TEMP/jobs.json"
+          node - <<'NODE'
+          const fs = require('fs');
+          const run = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/run.json'));
+          const jobs = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/jobs.json')).jobs;
+          if (run.head_sha !== '5ba00ef1787b898deceea221e78dea363b025c29' ||
+              run.path !== '.github/workflows/phase-upstream-candidate.yml' || run.event !== 'pull_request') throw Error('Unexpected run');
+          const job = jobs.find(j => j.name === 'Mesa bridge against 001873 (disposable)');
+          if (job?.steps.find(s => s.name === 'Exercise candidate WASM through the Svelte client')?.conclusion !== 'failure') throw Error('No candidate gameplay failure');
+          NODE
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-001873-mesa-candidate-evidence
+          run-id: 48209573960
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/candidate-evidence-download
+      - name: Publish only failing test locations
+        shell: bash
+        run: |
+          node - <<'NODE'
+          const fs = require('fs'), path = require('path');
+          const root = process.env.RUNNER_TEMP + '/candidate-evidence-download';
+          const locate = dir => fs.readdirSync(dir, {withFileTypes:true}).flatMap(e => e.isDirectory() ? locate(path.join(dir,e.name)) : e.name === 'gameplay.log' ? [path.join(dir,e.name)] : []);
+          const files = locate(root); if (files.length !== 1) throw Error('Expected one gameplay log');
+          const text = fs.readFileSync(files[0], 'utf8').replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');
+          const locations = [...new Set([...text.matchAll(/tests\/e2e\/[A-Za-z0-9_.-]+\.spec\.ts:\d+(?::\d+)?/g)].map(m => m[0]))];
+          if (!locations.length) throw Error('No test locations in gameplay log');
+          // The list includes passed tests, so report the locations only as
+          // context. A second scan publishes locations from failure sections.
+          const failures = text.split(/\n\s*\d+\)\s+\[/).slice(1).flatMap(section => {
+            const location = section.match(/tests\/e2e\/[A-Za-z0-9_.-]+\.spec\.ts:\d+(?::\d+)?/);
+            const assertions = [...new Set([...section.matchAll(/tests\/e2e\/[A-Za-z0-9_.-]+\.spec\.ts:\d+(?::\d+)?/g)].map(m => m[0]))];
+            return location ? [assertions.slice(0,8).join(' ')] : [];
+          });
+          console.log('::notice title=Candidate failure locations::' + (failures.length ? failures.join(' | ') : 'No failure section parsed; inspect candidate artifact.'));
+          NODE

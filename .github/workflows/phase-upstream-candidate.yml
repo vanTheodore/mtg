@@ -199,9 +199,14 @@ jobs:
         env:
           MESA_E2E_WORKERS: '1'
           MESA_PHASE_CANDIDATE: '7799'
+          PLAYWRIGHT_JSON_OUTPUT_NAME: candidate-evidence/gameplay-report.json
         run: |
           set -o pipefail
-          bun run test:e2e tests/e2e/engine-gameplay.spec.ts tests/e2e/phase-7799-blocker.spec.ts tests/e2e/phase-manual-payment.spec.ts tests/e2e/phase-combat-hit.spec.ts tests/e2e/phase-7799-priority.spec.ts tests/e2e/stack-panel.spec.ts tests/e2e/phase-stack-projection.spec.ts --workers=1 --trace on 2>&1 | tee candidate-evidence/gameplay.log
+          bun run test:e2e tests/e2e/engine-gameplay.spec.ts tests/e2e/phase-7799-blocker.spec.ts tests/e2e/phase-manual-payment.spec.ts tests/e2e/phase-combat-hit.spec.ts tests/e2e/phase-7799-priority.spec.ts tests/e2e/stack-panel.spec.ts tests/e2e/phase-stack-projection.spec.ts --workers=1 --trace on --reporter=list,json 2>&1 | tee candidate-evidence/gameplay.log
+      - name: Annotate candidate gameplay failures
+        if: failure()
+        working-directory: mesa
+        run: bun scripts/e2e-annotations.ts candidate-evidence/gameplay-report.json
       - name: Save candidate provenance and gameplay traces
         if: always()
         uses: actions/upload-artifact@v4
