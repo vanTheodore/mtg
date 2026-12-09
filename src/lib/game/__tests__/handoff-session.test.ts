@@ -383,8 +383,57 @@ describe('§6 · relevo automático y progreso de la partida', () => {
     session.snapshot = snap(5, 1, 3);
     expect(session.needsHandoff).toBe(false);
   });
+  test.each(['dispatch', 'preferences'])('la finalización antigua no desbloquea la partida nueva: %s', async (kind) => {
+    begin(3);
+    session.busy = false;
+    session.status = 'ready';
+    session.transportUncertain = false;
+    session.queue = Promise.resolve();
+    session.syncedPreferences.clear();
+    session.failedPreferenceSync.clear();
+    session.preferenceSyncInFlight = null;
+    const original = session.client;
+    let finish!: (reply: EngineSnapshot) => void;
+    let entered!: () => void;
+    const sent = new Promise<void>(resolve => { entered = resolve; });
+    session.client = { action: () => { entered(); return new Promise<EngineSnapshot>(resolve => { finish = resolve; }); } };
+    try {
+      if (kind === 'dispatch') session.enqueueDispatch({type:'SetPriorityPassingMode', data:{mode:'Standard'}});
+      else session.ensureEnginePreferences(session.snapshot);
+      await sent;
+      const oldQueue = session.queue;
+      expect(session.busy).toBe(true);
+      session.gameGeneration += 1;
+      session.busy = true; // e.g. an explicit reconciliation in the new game
+      finish(snap(2, 0, 3));
+      await oldQueue;
+      expect(session.busy).toBe(true);
+    } finally { session.client = original; session.busy = false; session.preferenceSyncInFlight = null; }
+  });
+
+  test('un frame de presentación antiguo no contamina una nueva partida con la misma revisión', async () => {
+    begin(3);
+    const originalFrame = g.requestAnimationFrame;
+    const originalMaybe = session.maybeAutoPass;
+    const frames: Array<() => void> = [];
+    g.requestAnimationFrame = (callback: () => void) => { frames.push(callback); return frames.length; };
+    session.maybeAutoPass = () => {};
+    try {
+      await session.apply(snap(2, 0, 3));
+      expect(frames).toHaveLength(1);
+      session.gameGeneration += 1;
+      session.snapshot = snap(2, 0, 3); // revision numbers may be reused
+      session.lastMetrics = {};
+      frames.shift()!();
+      frames.shift()!();
+      expect(session.lastMetrics.presentation_ms).toBeUndefined();
+    } finally { g.requestAnimationFrame = originalFrame; session.maybeAutoPass = originalMaybe; }
+  });
+
+
 });
 
 afterAll(() => {
   session.snapshot = null;
+
 });

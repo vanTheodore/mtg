@@ -493,7 +493,7 @@ class GameSession {
           this.error = error instanceof Error ? error.message : String(error);
         }
       } finally {
-        this.busy = false;
+        if (this.gameGeneration === game) this.busy = false;
         if (this.preferenceSyncInFlight === pendingKey) this.preferenceSyncInFlight = null;
         if (failed && this.gameGeneration === game) {
           this.failedPreferenceSync.set(syncKey, fingerprint);
@@ -979,7 +979,7 @@ class GameSession {
         if (game !== this.gameGeneration) return outcome;
         failure = e;
         this.error = e instanceof Error ? e.message : String(e);
-      } finally { this.busy = false; }
+      } finally { if (game === this.gameGeneration) this.busy = false; }
       if (game !== this.gameGeneration) return outcome;
       outcome = {
         ...classifyDispatch({ actionRevision, snapshotBefore: actionRevision, reply, reViewed, error: failure }),
@@ -3288,6 +3288,7 @@ class GameSession {
       return;
     }
     const start = performance.now();
+    const game = this.gameGeneration;
     if (this.snapshot && this.snapshot.viewer !== reply.viewer) {
       // Seat-specific controls are private too: do not carry an old viewer's
       // selection, inspector, context menu or attack picker across a handoff.
@@ -3338,13 +3339,14 @@ class GameSession {
     // background tab would leave every control disabled forever.
     this.busy = false;
     await tick();
+    if (game !== this.gameGeneration || this.snapshot !== reply) return;
     const commit = performance.now();
     this.lastMetrics = { ...this.lastMetrics, svelte_commit_ms: commit - start };
     // Two frames: the DOM commit happened, then the browser reached the next
     // presentation opportunity. This is a presentation-latency proxy, not a
     // measurement of the GPU's internal paint duration.
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (this.snapshot?.revision !== reply.revision) return;
+      if (game !== this.gameGeneration || this.snapshot !== reply) return;
       this.lastMetrics = { ...this.lastMetrics, presentation_ms: performance.now() - start };
     }));
     this.maybeAutoPass();
