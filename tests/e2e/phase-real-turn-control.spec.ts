@@ -189,6 +189,7 @@ if ((process.env.MESA_EXPECTED_PHASE ?? phasePin.commit) === '001873be20c735bc84
     session.setTutorialAutomationActive(false);
     (session as any).maybeAutoPass();
     await Promise.resolve();
+    const automaticPending=(session as any).autoPassGate.pending;
     const client=(session as any).client;
     const original=client.action.bind(client);
     // Stop subsequent automatic windows only after the real manual response;
@@ -205,9 +206,10 @@ if ((process.env.MESA_EXPECTED_PHASE ?? phasePin.commit) === '001873be20c735bc84
       unblock();
       const outcome=await pending;
       await (session as any).queue;
-      return {held,outcome};
+      return {automaticPending,held,outcome};
     } finally { client.action=original; session.setTutorialAutomationActive(true); }
   });
+  expect(race.automaticPending).toBe(true);
   expect(race.held).toBe(true);
   expect(race.outcome.kind).toBe('accepted');
   const raceActions=(await readEngineWorkerTrace(page)).slice(raceBefore.length)
