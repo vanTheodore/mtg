@@ -1,6 +1,6 @@
 {
  "version": 1,
- "engine_source": "phase 7799bb6fca248b98a1ae7812edbf4e9d77c203aa",
+ "engine_source": "phase 001873be20c735bc84321999b35ae14bf25cf18e",
  "levels": {
   "found": "el nombre está en el índice y el pack se descarga",
   "parsed": "Phase deserializó la carta desde el catálogo (card_db::from_json_str / from_mtgjson)",
@@ -10,7 +10,7 @@
  "packs": [
   {
    "id": "fixture",
-   "sha256": "ab95569746c3098ed545c0cf87fc05d1a999cc50270bfa1284f2b264669e2a84",
+   "sha256": "a1f56d732526ad66167f8e72e22da91107b08edabbadab223737453a48d046d2",
    "faces": 98,
    "levels": {
     "found": true,
@@ -21,22 +21,22 @@
    "evidence": [
     {
      "kind": "parse",
-     "detail": "Phase 7799bb6fca248b98a1ae7812edbf4e9d77c203aa regeneró y deserializó el pack fixture con SHA-256 ab95569746c3098ed545c0cf87fc05d1a999cc50270bfa1284f2b264669e2a84; las fuentes y la procedencia constan en docs/evidence/phase-experience/mirror-5-upstream/catalog-7799bb6f/provenance.json."
+     "detail": "Phase 001873be20c735bc84321999b35ae14bf25cf18e regeneró y deserializó el pack fixture con SHA-256 a1f56d732526ad66167f8e72e22da91107b08edabbadab223737453a48d046d2; las fuentes y la procedencia constan en docs/evidence/phase-experience/mirror-5-upstream/catalog-001873be/provenance.json."
     },
     {
      "kind": "game",
-     "detail": "docs/evidence/phase-experience/mirror-5-upstream/catalog-7799bb6f/fixture.json: partida nativa completa, semilla 42, 310 pasos, sin nombres sin resolver. Una partida ejercita sólo una parte del pack."
+     "detail": "docs/evidence/phase-experience/mirror-5-upstream/catalog-001873be/fixture.json: partida nativa completa, semilla 42, 310 pasos, sin nombres sin resolver. Una partida ejercita sólo una parte del pack."
     },
     {
      "kind": "coverage",
-     "detail": "static/data/catalog/coverage/fixture.ab955697.json (98 caras: 97 soportadas, 1 con limitaciones conocidas, 0 ejercitadas). Generado por scripts/build-coverage.ts con el binario coveragepack sobre el pack de sha256 ab95569746c3098ed545c0cf87fc05d1a999cc50270bfa1284f2b264669e2a84."
+     "detail": "static/data/catalog/coverage/fixture.a1f56d73.json (98 caras: 97 soportadas, 1 con limitaciones conocidas, 0 ejercitadas). Generado por scripts/build-coverage.ts con el binario coveragepack sobre el pack de sha256 a1f56d732526ad66167f8e72e22da91107b08edabbadab223737453a48d046d2."
     }
    ],
    "note": "Cobertura por carta calculada por Phase sobre los bytes del pack; una partida completa sólo ejercita una parte y no certifica exhaustivamente las reglas."
   },
   {
    "id": "10e",
-   "sha256": "9e324142a5ea19f7cc8a17f90224912ceb9336737737956ae68c130063af88eb",
+   "sha256": "ea4c5e4eed5059741fa0881f41c7667d309c9e5c7e1589d296a247ce5cbeb224",
    "faces": 354,
    "levels": {
     "found": true,
@@ -47,15 +47,15 @@
    "evidence": [
     {
      "kind": "parse",
-     "detail": "Phase 7799bb6fca248b98a1ae7812edbf4e9d77c203aa regeneró y deserializó el pack 10e con SHA-256 9e324142a5ea19f7cc8a17f90224912ceb9336737737956ae68c130063af88eb; las fuentes y la procedencia constan en docs/evidence/phase-experience/mirror-5-upstream/catalog-7799bb6f/provenance.json."
+     "detail": "Phase 001873be20c735bc84321999b35ae14bf25cf18e regeneró y deserializó el pack 10e con SHA-256 ea4c5e4eed5059741fa0881f41c7667d309c9e5c7e1589d296a247ce5cbeb224; las fuentes y la procedencia constan en docs/evidence/phase-experience/mirror-5-upstream/catalog-001873be/provenance.json."
     },
     {
      "kind": "game",
-     "detail": "docs/evidence/phase-experience/mirror-5-upstream/catalog-7799bb6f/10e.json: partida nativa completa, semilla 7, 1063 pasos, sin nombres sin resolver. Una partida ejercita sólo una parte del pack."
+     "detail": "docs/evidence/phase-experience/mirror-5-upstream/catalog-001873be/10e.json: partida nativa completa, semilla 7, 1063 pasos, sin nombres sin resolver. Una partida ejercita sólo una parte del pack."
     },
     {
      "kind": "coverage",
-     "detail": "static/data/catalog/coverage/10e.9e324142.json (354 caras: 291 soportadas, 63 con limitaciones conocidas, 11 ejercitadas). Generado por scripts/build-coverage.ts con el binario coveragepack sobre el pack de sha256 9e324142a5ea19f7cc8a17f90224912ceb9336737737956ae68c130063af88eb."
+     "detail": "static/data/catalog/coverage/10e.ea4c5e4e.json (354 caras: 291 soportadas, 63 con limitaciones conocidas, 11 ejercitadas). Generado por scripts/build-coverage.ts con el binario coveragepack sobre el pack de sha256 ea4c5e4eed5059741fa0881f41c7667d309c9e5c7e1589d296a247ce5cbeb224."
     }
    ],
    "note": "Cobertura por carta calculada por Phase sobre los bytes del pack; una partida completa sólo ejercita una parte y no certifica exhaustivamente las reglas."
