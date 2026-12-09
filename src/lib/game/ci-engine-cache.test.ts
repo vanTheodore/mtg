@@ -222,8 +222,8 @@ describe('Content-addressed engine artifacts & mandatory invalidation/corruption
       // 0.139.0 → 0.140.0.
       // UP-143: sixth pin change, 37c8625b → 48da1400 with the declared
       // workspace version remaining 0.140.0 across thirty-five upstream commits.
-      expect(id.phasePinCommit).toBe('7799bb6fca248b98a1ae7812edbf4e9d77c203aa');
-      expect(id.phasePinVersion).toBe('0.141.0');
+      expect(id.phasePinCommit).toBe('001873be20c735bc84321999b35ae14bf25cf18e');
+      expect(id.phasePinVersion).toBe('0.142.0');
     }
     expect(readFileSync('docs/PHASE-UPSTREAM-PIN.json', 'utf8')).toBe(pinBefore);
   });

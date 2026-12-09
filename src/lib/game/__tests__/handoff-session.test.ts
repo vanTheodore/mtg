@@ -131,7 +131,9 @@ describe('§6 · relevo automático y progreso de la partida', () => {
         expect(calls).toBe(0);
         delete session.snapshot.derived.auto_pass_refusal;
         session.passUntilBoundary('EndOfCurrentTurn');
-        expect(calls).toBeGreaterThan(0); // old writer: unchanged behavior
+        // The current engine requires an explicit filtered authority projection;
+        // this deliberately legacy snapshot has none and must fail closed.
+        expect(calls).toBe(0);
       } finally { session.dispatch = dispatch; session.setFullControl = setFullControl; }
     } finally { session.client = original; }
   });
