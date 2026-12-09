@@ -9,15 +9,23 @@ async function open(page: import('@playwright/test').Page, width: number) {
   await page.route('**/api.scryfall.com/**', route => route.abort());
   await page.goto('/?e2e-scenario=stack-reveal-reflexive');
   await expect(page.locator('.app')).toHaveAttribute('data-waiting','Priority',{timeout:90_000});
-  await expect(page.locator('.app')).toHaveAttribute('data-priority-sync-pending','false');
+  // A false pending flag during startup alone is not proof that the initial
+  // seat preferences have reached the engine. Measure interactions only once
+  // the existing published engine mode and sync status agree.
+  await expect(page.locator('[data-advanced-surface]')).toHaveAttribute('data-engine-priority-mode','FullControl',{timeout:30_000});
+  await expect(page.locator('[data-advanced-surface]')).toHaveAttribute('data-priority-sync','synced',{timeout:30_000});
+  await expect(page.locator('.app')).toHaveAttribute('data-busy','false',{timeout:30_000});
   return { app:page.locator('.app'), stack:page.locator('section[aria-label="Pila"]'), bubble:page.locator('[data-stack-callout]'), card:page.locator('button[data-stack-entry-id="9"]'), bolt:page.locator('[data-stack-details="9"]') };
 }
 
-test('habilidad genuina: apertura automática, cierre persistente y reapertura explícita', async ({page}) => {
+test('habilidad genuina: apertura automática, cierre persistente y reapertura explícita', async ({page}, testInfo) => {
+  const checkpoint = (description: string) => testInfo.annotations.push({type:'e2e-checkpoint',description});
   await page.mouse.move(0,0);
   const {app,stack,bubble,card,bolt} = await open(page,1440);
   const actions=await app.getAttribute('data-actions-applied');
+  checkpoint('apertura inicial');
   await expect(bubble).toContainText('Library Beast');
+  checkpoint('arco activo y origen');
   const arc = page.locator('.board-overlay .arc[data-kind="stack"]');
   await expect(arc).toHaveAttribute('data-active', 'true');
   await expect.poll(async () => {
@@ -26,12 +34,14 @@ test('habilidad genuina: apertura automática, cierre persistente y reapertura e
     const box = await card.evaluate(node => node.closest('li')!.getBoundingClientRect().toJSON());
     return !!match && Math.abs(Number(match[1]) - (box.x + box.width / 2)) < 2 && Math.abs(Number(match[2]) - (box.y + box.height / 2)) < 2;
   }).toBe(true);
+  checkpoint('cierre y persistencia');
   await expect(bolt).toHaveAttribute('aria-expanded','true');
   await bolt.click();
   await expect(bubble).toHaveCount(0);
   await page.mouse.move(0,0);
   await page.waitForTimeout(300);
   await expect(bubble).toHaveCount(0);
+  checkpoint('reapertura y Escape');
   // The bolt claims without moving focus and reopens its own dismissal.
   await bolt.click();
   await expect(bubble).toBeVisible();
@@ -41,12 +51,14 @@ test('habilidad genuina: apertura automática, cierre persistente y reapertura e
   await expect(card).toBeFocused();
   await page.waitForTimeout(300);
   await expect(bubble).toHaveCount(0); // focus returned by Escape is not a fresh arrival
+  checkpoint('foco fresco y contracción');
   await stack.getByRole('button',{name:'Contraer pila'}).focus();
   await card.focus();
   await expect(bubble).toBeVisible(); // fresh focus asks again
   await stack.getByRole('button',{name:'Contraer pila'}).click();
   await expect(bubble).toHaveCount(0);
   await expect(arc).toHaveCount(0);
+  checkpoint('expansión y acciones intactas');
   await stack.getByRole('button',{name:/Expandir pila/}).click();
   await expect(bubble).toBeVisible();
   await expect(arc).toHaveCount(1);
