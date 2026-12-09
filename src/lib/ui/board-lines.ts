@@ -141,12 +141,13 @@ export function targetingLines(
   const viewer = snapshot.viewer;
   // The decision owner can differ from the viewer during turn control. Use
   // the same filtered Phase authority as the target buttons; visibility alone
-  // never authorizes an opponent's target choices. Older ownerless snapshots
-  // retain their existing projection behavior.
+  // never authorizes an opponent's target choices. Ownerless legacy prompts
+  // fall back to the viewer, as the target buttons do.
   const asked = waiting.data?.player;
-  if (typeof asked === 'number' && !canDecideFor(snapshot, asked)) return [];
+  const owner = typeof asked === 'number' ? asked : viewer;
+  if (!canDecideFor(snapshot, owner)) return [];
   const sourceId = targetingSourceId(snapshot);
-  const from = (sourceId !== undefined ? objectPoint(anchors, sourceId) : undefined) ?? playerPoint(anchors, asked ?? viewer);
+  const from = (sourceId !== undefined ? objectPoint(anchors, sourceId) : undefined) ?? playerPoint(anchors, owner);
   if (!from) return [];
 
   const selection = waiting.data?.selection;

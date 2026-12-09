@@ -160,6 +160,9 @@ describe('targeting lines', () => {
     delegated.viewer_interaction!.authorizedSubmitters=[0];
     delegated.derived.unique_authorized_submitter=1;
     expect(targetingLines(delegated,anchors)).toEqual([]);
+    delegated.state.waiting_for.data!.player=undefined;
+    delegated.viewer_interaction!.canSubmit=false;
+    expect(targetingLines(delegated,anchors)).toEqual([]);
   });
 
   test('no prompt means no lines', () => {
