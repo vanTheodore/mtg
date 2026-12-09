@@ -63,6 +63,10 @@ test('descarte de limpieza real selecciona y confirma cartas en el drawer móvil
       if(!pick) throw Error(`No setup action: ${JSON.stringify({waiting:s.state.waiting_for,actions})}`);
       const result=await session.dispatch(pick);
       trace.push({viewer:s.viewer,waiting:s.state.waiting_for.type,action:pick.type,result:result.kind});
+      // A preference sync may publish a newer window while this automated
+      // setup pass waits in the queue. Never replay that captured action: the
+      // next iteration must read Phase's new snapshot and choose again.
+      if(result.kind==='stale') continue;
       if(result.kind!=='accepted') throw Error(`Setup rejected: ${JSON.stringify(trace.at(-1))}`);
     }
     throw Error(`No cleanup reached: ${JSON.stringify(trace)}`);

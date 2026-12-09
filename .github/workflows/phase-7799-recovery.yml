@@ -226,7 +226,8 @@ jobs:
           const walk=(node,parents=[])=>{
             for(const spec of node.specs??[]) for(const test of spec.tests??[]) for(const result of test.results??[]) if(result.status==='failed'||result.status==='timedOut') {
               const errors=(result.errors??[]).map(e=>String(e.message??'').replace(/\x1b\[[0-9;]*[A-Za-z]/g,'').slice(0,1800));
-              results.push({title:[...parents,spec.title].join(' / '),file:spec.file,line:spec.line,errors});
+              const geometry=(result.stdout??[]).map(x=>x.text??'').flatMap(x=>x.split('\n')).find(x=>x.startsWith('MESA_E2E_POINTER_DIAGNOSTIC '));
+              results.push({title:[...parents,spec.title].join(' / '),file:spec.file,line:spec.line,errors,geometry});
             }
             for(const suite of node.suites??[])walk(suite,[...parents,suite.title]);
           };
