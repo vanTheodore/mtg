@@ -1,0 +1,312 @@
+{
+  "method": "Chromium 133, same SPA document, production build 6a3e600, fresh real tutorial then leave, GC, 0 Workers; Scryfall requests aborted. Raw private snapshots not included. Separate Vite and CDP DOM probe controls.",
+  "production_no_dom_probe": {
+    "browser": "133.0.6943.0",
+    "cycles": 20,
+    "domProbe": false,
+    "samples": [
+      {
+        "cycle": 0,
+        "heapUsedBytes": 2714064,
+        "heapTotalBytes": 4345856,
+        "dom": {
+          "documents": 2,
+          "nodes": 388,
+          "jsEventListeners": 42
+        },
+        "workers": 0,
+        "counts": {
+          "code": 18265,
+          "codeSelfBytes": 1040564,
+          "contexts": 1164,
+          "anonymousClosures": 1108,
+          "resourceTiming": 28,
+          "navigationHistory": 2,
+          "layoutShift": 0,
+          "detachedTutorialRoots": 0
+        }
+      },
+      {
+        "cycle": 1,
+        "heapUsedBytes": 5011012,
+        "heapTotalBytes": 6582272,
+        "dom": {
+          "documents": 2,
+          "nodes": 808,
+          "jsEventListeners": 70
+        },
+        "workers": 0,
+        "counts": {
+          "code": 32218,
+          "codeSelfBytes": 2076272,
+          "contexts": 1367,
+          "anonymousClosures": 1168,
+          "resourceTiming": 40,
+          "navigationHistory": 4,
+          "layoutShift": 3,
+          "detachedTutorialRoots": 1
+        }
+      },
+      {
+        "cycle": 10,
+        "heapUsedBytes": 6153604,
+        "heapTotalBytes": 7892992,
+        "dom": {
+          "documents": 2,
+          "nodes": 808,
+          "jsEventListeners": 70
+        },
+        "workers": 0,
+        "counts": {
+          "code": 38319,
+          "codeSelfBytes": 3180816,
+          "contexts": 1367,
+          "anonymousClosures": 1168,
+          "resourceTiming": 128,
+          "navigationHistory": 22,
+          "layoutShift": 29,
+          "detachedTutorialRoots": 1
+        }
+      },
+      {
+        "cycle": 20,
+        "heapUsedBytes": 6218880,
+        "heapTotalBytes": 8155136,
+        "dom": {
+          "documents": 2,
+          "nodes": 808,
+          "jsEventListeners": 70
+        },
+        "workers": 0,
+        "counts": {
+          "code": 38588,
+          "codeSelfBytes": 3230908,
+          "contexts": 1367,
+          "anonymousClosures": 1169,
+          "resourceTiming": 225,
+          "navigationHistory": 42,
+          "layoutShift": 58,
+          "detachedTutorialRoots": 1
+        }
+      }
+    ]
+  },
+  "production_with_dom_probe": {
+    "browser": "133.0.6943.0",
+    "cycles": 20,
+    "domProbe": true,
+    "samples": [
+      {
+        "cycle": 0,
+        "heapUsedBytes": 2713264,
+        "heapTotalBytes": 4345856,
+        "dom": {
+          "documents": 2,
+          "nodes": 388,
+          "jsEventListeners": 42
+        },
+        "workers": 0,
+        "counts": {
+          "code": 18258,
+          "codeSelfBytes": 1039804,
+          "contexts": 1164,
+          "anonymousClosures": 1108,
+          "resourceTiming": 28,
+          "navigationHistory": 2,
+          "layoutShift": 0,
+          "detachedTutorialRoots": 0
+        }
+      },
+      {
+        "cycle": 1,
+        "heapUsedBytes": 5081116,
+        "heapTotalBytes": 6582272,
+        "dom": {
+          "documents": 2,
+          "nodes": 808,
+          "jsEventListeners": 70
+        },
+        "workers": 0,
+        "counts": {
+          "code": 32540,
+          "codeSelfBytes": 2142144,
+          "contexts": 1367,
+          "anonymousClosures": 1168,
+          "resourceTiming": 40,
+          "navigationHistory": 4,
+          "layoutShift": 3,
+          "detachedTutorialRoots": 1
+        }
+      },
+      {
+        "cycle": 10,
+        "heapUsedBytes": 6254852,
+        "heapTotalBytes": 7892992,
+        "dom": {
+          "documents": 2,
+          "nodes": 920,
+          "jsEventListeners": 70
+        },
+        "workers": 0,
+        "counts": {
+          "code": 38248,
+          "codeSelfBytes": 3170488,
+          "contexts": 1375,
+          "anonymousClosures": 1189,
+          "resourceTiming": 130,
+          "navigationHistory": 22,
+          "layoutShift": 30,
+          "detachedTutorialRoots": 2
+        }
+      },
+      {
+        "cycle": 20,
+        "heapUsedBytes": 6378532,
+        "heapTotalBytes": 8417280,
+        "dom": {
+          "documents": 2,
+          "nodes": 1032,
+          "jsEventListeners": 70
+        },
+        "workers": 0,
+        "counts": {
+          "code": 37644,
+          "codeSelfBytes": 3178644,
+          "contexts": 1383,
+          "anonymousClosures": 1209,
+          "resourceTiming": 228,
+          "navigationHistory": 42,
+          "layoutShift": 60,
+          "detachedTutorialRoots": 3
+        }
+      }
+    ]
+  },
+  "vite_no_dom_probe": {
+    "browser": "133.0.6943.0",
+    "cycles": 10,
+    "domProbe": false,
+    "samples": [
+      {
+        "cycle": 0,
+        "heapUsedBytes": 10690572,
+        "heapTotalBytes": 12582912,
+        "dom": {
+          "documents": 2,
+          "nodes": 595,
+          "jsEventListeners": 45
+        },
+        "workers": 0,
+        "counts": {
+          "code": 34280,
+          "codeSelfBytes": 1981140,
+          "contexts": 2846,
+          "anonymousClosures": 2864,
+          "resourceTiming": 250,
+          "navigationHistory": 2,
+          "layoutShift": 0,
+          "detachedTutorialRoots": 0
+        }
+      },
+      {
+        "cycle": 1,
+        "heapUsedBytes": 13288424,
+        "heapTotalBytes": 14819328,
+        "dom": {
+          "documents": 2,
+          "nodes": 1023,
+          "jsEventListeners": 73
+        },
+        "workers": 0,
+        "counts": {
+          "code": 49514,
+          "codeSelfBytes": 3175348,
+          "contexts": 3089,
+          "anonymousClosures": 2951,
+          "resourceTiming": 250,
+          "navigationHistory": 4,
+          "layoutShift": 3,
+          "detachedTutorialRoots": 1
+        }
+      },
+      {
+        "cycle": 10,
+        "heapUsedBytes": 14592676,
+        "heapTotalBytes": 16392192,
+        "dom": {
+          "documents": 2,
+          "nodes": 1023,
+          "jsEventListeners": 73
+        },
+        "workers": 0,
+        "counts": {
+          "code": 56033,
+          "codeSelfBytes": 4415932,
+          "contexts": 3089,
+          "anonymousClosures": 2951,
+          "resourceTiming": 250,
+          "navigationHistory": 22,
+          "layoutShift": 29,
+          "detachedTutorialRoots": 1
+        }
+      }
+    ]
+  },
+  "production_after_15s": {
+    "browser": "133.0.6943.0",
+    "cycles": 1,
+    "domProbe": false,
+    "samples": [
+      {
+        "cycle": 1,
+        "heapUsedBytes": 4952724,
+        "heapTotalBytes": 6582272,
+        "dom": {
+          "documents": 2,
+          "nodes": 808,
+          "jsEventListeners": 70
+        },
+        "workers": 0,
+        "counts": {
+          "code": 31965,
+          "codeSelfBytes": 2030604,
+          "contexts": 1367,
+          "anonymousClosures": 1168,
+          "resourceTiming": 40,
+          "navigationHistory": 4,
+          "layoutShift": 3,
+          "detachedTutorialRoots": 1
+        }
+      }
+    ]
+  },
+  "production_after_hovering_live_anchor": {
+    "browser": "133.0.6943.0",
+    "cycles": 1,
+    "domProbe": false,
+    "samples": [
+      {
+        "cycle": 1,
+        "heapUsedBytes": 4835252,
+        "heapTotalBytes": 6582272,
+        "dom": {
+          "documents": 2,
+          "nodes": 698,
+          "jsEventListeners": 70
+        },
+        "workers": 0,
+        "counts": {
+          "code": 31955,
+          "codeSelfBytes": 2027716,
+          "contexts": 1359,
+          "anonymousClosures": 1149,
+          "resourceTiming": 40,
+          "navigationHistory": 4,
+          "layoutShift": 3,
+          "detachedTutorialRoots": 0
+        }
+      }
+    ]
+  },
+  "retainerInvestigation": "DevTools heap location maps the single last detached tutorial anchor to the SvelteKit setup_preload mouseover closure (hovered_a); hovering another live anchor releases it. SourceTextModule also retains the Svelte template. DOM.getDetachedDomNodes creates inspection handles which preserve earlier detached trees; disabling that CDP probe prevents their accumulation. Counts alone are not proof of no other leak."
+}

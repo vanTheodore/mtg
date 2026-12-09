@@ -1,0 +1,58 @@
+{
+  "phaseCommit": "001873be20c735bc84321999b35ae14bf25cf18e",
+  "phaseOriginalEngineSha256": "91affaa6499a2717cae2f35d0865dda826b625f01dea8ede37a06c30bb24db16",
+  "producerReferenceRun": "48215070583",
+  "seed": 42,
+  "method": "Phase original Limited, engine-issued legal actions, capture before tap; no state edits",
+  "decks": "both: 24 Plains, 8 Savannah Lions, 8 Momentary Blink",
+  "actions": [
+    {
+      "i": 0,
+      "actor": 0,
+      "turn": 1,
+      "phase": "Untap",
+      "waiting": "MulliganDecision",
+      "action": "MulliganDecision"
+    },
+    {
+      "i": 1,
+      "actor": 1,
+      "turn": 1,
+      "phase": "Untap",
+      "waiting": "MulliganDecision",
+      "action": "MulliganDecision"
+    },
+    {
+      "i": 2,
+      "actor": 0,
+      "turn": 1,
+      "phase": "Upkeep",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 3,
+      "actor": 1,
+      "turn": 1,
+      "phase": "Upkeep",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 4,
+      "actor": 0,
+      "turn": 1,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "PlayLand"
+    }
+  ],
+  "landId": 12,
+  "result": {
+    "tapProduced": 1,
+    "undoRestored": true,
+    "unauthorizedUndoOffered": false,
+    "castConsumed": true,
+    "staleRejected": true
+  }
+}

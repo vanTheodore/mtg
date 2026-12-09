@@ -34,13 +34,16 @@ try {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Performance.enable');
   await cdp.send('HeapProfiler.enable');
-  await cdp.send('DOM.enable');
+  // DOM.getDetachedDomNodes retains inspected handles in this Chromium/CDP
+  // session; keep it opt-in so repeated samples do not create apparent leaks.
+  const domProbe=process.env.MESA_CYCLE_DOM_PROBE==='1';
+  if(domProbe)await cdp.send('DOM.enable');
   const samples = [];
   async function sample(label, engine = null, wallMs = null, outcome = null) {
     await cdp.send('HeapProfiler.collectGarbage');
     const [dom, heap, observers] = await Promise.all([cdp.send('Memory.getDOMCounters'),cdp.send('Runtime.getHeapUsage'),page.evaluate(()=>window.__mesaObserverCounts())]);
-    const detached = await cdp.send('DOM.getDetachedDomNodes');
-    samples.push({label,heapUsedBytes:heap.usedSize,heapTotalBytes:heap.totalSize,dom,detachedRoots:detached.detachedNodes.length,retainedDetachedNodeIds:detached.detachedNodes.reduce((n,e)=>n+e.retainedNodeIds.length,0),observers,workers:page.workers().length,imageRequests,engine,wallMs,outcome});
+    const detached = domProbe ? await cdp.send('DOM.getDetachedDomNodes') : null;
+    samples.push({label,heapUsedBytes:heap.usedSize,heapTotalBytes:heap.totalSize,dom,detachedRoots:detached?.detachedNodes.length??null,retainedDetachedNodeIds:detached?.detachedNodes.reduce((n,e)=>n+e.retainedNodeIds.length,0)??null,observers,workers:page.workers().length,imageRequests,engine,wallMs,outcome});
   }
   await sample('baseline');
   for (let i=0;i<cycles;i++) {
@@ -69,7 +72,7 @@ try {
     await page.waitForTimeout(100);
     await sample(`closed-${i}`);
   }
-  const report={method:`Chromium real UI, production WASM, ${cycles} fresh seeded starts, accepted Keep, GC before samples; Scryfall requests aborted`,browser:browser.version(),samples};
+  const report={method:`Chromium real UI, production WASM, ${cycles} fresh seeded starts, accepted Keep, GC before samples; Scryfall requests aborted`,domProbe,browser:browser.version(),samples};
   await mkdir(dirname(output),{recursive:true});
   await writeFile(output,JSON.stringify(report,null,2));
   console.log(JSON.stringify(report));
