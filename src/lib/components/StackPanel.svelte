@@ -26,7 +26,11 @@
   let collapseButton = $state<HTMLButtonElement>();
   let collapsed = $state(false);
   let dockLeft = $state(false);
-  const layout = $derived(stackFanLayout(displayRows.length, width, height));
+  const liveLayout = $derived(stackFanLayout(displayRows.length, width, height));
+  // The last panel geometry is retained only while the empty panel exits. No
+  // card content is retained here; authority is still read from the snapshot.
+  let exitingLayout = $state<ReturnType<typeof stackFanLayout> | null>(null);
+  const layout = $derived(displayRows.length === 0 && exitingLayout ? exitingLayout : liveLayout);
   const count = $derived(rows.length);
 
   // Visual-only departures never retain a row, description, image, target or
@@ -39,9 +43,17 @@
   let priorViewer: number | undefined;
   let priorGame = -1;
   let priorRevision = -1;
+  let priorLayout: ReturnType<typeof stackFanLayout> | null = null;
   let sequence = 0;
-  const timers = new Set<ReturnType<typeof setTimeout>>();
-  onDestroy(() => { for (const timer of timers) clearTimeout(timer); callouts.reset(); });
+  onDestroy(() => callouts.reset());
+  // Preference changes may cancel CSS before animationstart, so an animation
+  // event alone cannot reliably retire exits when reduced motion is enabled.
+  $effect(() => {
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const changed = () => { if (motion.matches) { departures = []; exitingLayout = null; } };
+    motion.addEventListener('change', changed);
+    return () => motion.removeEventListener('change', changed);
+  });
   function departureRow(departure: Departure): DisplayStackRow {
     const object = snapshot?.state.objects[String(departure.sourceId)];
     const source = object && !isHidden(object) ? object : undefined;
@@ -58,7 +70,7 @@
     const viewer = snapshot?.viewer;
     const revision = snapshot?.revision ?? -1;
     const game = session.presentationGameId;
-    const geometry = layout;
+    const geometry = liveLayout;
     const blocked = session.needsHandoff;
     const currentFootprints = current.map((row, index) => {
       const offset = current.length - 1 - index;
@@ -69,7 +81,7 @@
     untrack(() => {
       const reset = blocked || viewer === undefined || viewer !== priorViewer || game !== priorGame || revision < priorRevision;
       const liveIds = new Set(current.flatMap(row => row.memberIds));
-      if (reset) departures = [];
+      if (reset) { departures = []; exitingLayout = null; }
       else {
         // A representative can change while its members remain alive. That is
         // a regroup, not a resolved card, and must not create a second copy.
@@ -77,15 +89,12 @@
         const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (!reduce) for (const old of prior) {
           if (old.memberIds.some(id => liveIds.has(id))) continue;
-          const token = ++sequence;
-          departures = [...departures, { ...old, token }];
-          const timer = setTimeout(() => {
-            timers.delete(timer);
-            departures = departures.filter(item => item.token !== token);
-          }, 260);
-          timers.add(timer);
+          departures = [...departures, { ...old, token: ++sequence }];
         }
+        exitingLayout = !current.length && departures.length ? priorLayout : null;
       }
+      if (current.length) priorLayout = geometry;
+      else if (reset || !departures.length) priorLayout = null;
       prior = blocked ? [] : currentFootprints;
       priorViewer = viewer;
       priorGame = game;
@@ -236,6 +245,10 @@
   class:above-rail={aboveRail && !dockLeft}
   class:dock-left={dockLeft}
   class:collapsed
+  class:leaving={count === 0 && departures.length > 0}
+  onanimationend={(event) => {
+    if (event.target === event.currentTarget && count === 0) { departures = []; exitingLayout = null; }
+  }}
   aria-label="Pila"
   data-empty={count === 0}
   data-count={count}
@@ -298,6 +311,9 @@
         {/each}
         {#each departures as departure (departure.token)}
           <li class="departure" inert aria-hidden="true" data-stack-departure={departure.id}
+            onanimationend={(event) => {
+              if (event.target === event.currentTarget && count > 0) departures = departures.filter(item => item.token !== departure.token);
+            }}
             style:top={`${departure.top}px`} style:left={`${departure.left}px`} style:z-index={departure.z}
             style:width={`${departure.width}px`} style:height={`${departure.height}px`}>
             <span class="card-art"><StackFace row={departureRow(departure)} /></span>
@@ -331,6 +347,12 @@
   .stack-list { position:relative; display:block; list-style:none; padding:0; margin:0; height:calc(var(--pile-height) + 20px); max-height:min(58dvh, 600px); overflow:auto; overscroll-behavior:contain; }
   li { position:absolute; width:var(--card-width); height:var(--card-height); animation:arrive 220ms ease-out; transition:top 220ms ease-out, left 220ms ease-out; }
   li.departure { pointer-events:none; animation:depart 260ms ease-in forwards; transition:none; }
+  /* Phase exits the containing panel as a unit when the last entry resolves.
+     A damped curve approximates its 300/30 spring; children retain their
+     geometry, while their content remains filtered and non-interactive. */
+  .stack.leaving { --exit-x:60px; pointer-events:none; animation:panel-depart 600ms cubic-bezier(.2,.8,.2,1) forwards; }
+  .stack.leaving.dock-left { --exit-x:-60px; }
+  .stack.leaving li.departure { animation:none; }
   .card-art { position:absolute; inset:0; pointer-events:none; }
   .next-badge, .multiple-badge { position:absolute; z-index:2; top:-7px; right:0; padding:2px 7px; border-radius:999px; background:#f59e0b; color:#1c1000; font-size:10px; font-weight:800; pointer-events:none; }
   .multiple-badge { left:-5px; right:auto; background:#a21caf; color:white; }
@@ -344,8 +366,9 @@
   .details-toggle { position:absolute; left:-10px; top:12px; z-index:2; width:28px; height:32px; border:1px solid #64748b; border-radius:6px; background:#1e293b; color:#f8fafc; }
   @keyframes arrive { from { opacity:0; transform:translateX(30px) scale(.9); } to { opacity:1; transform:none; } }
   @keyframes depart { from { opacity:1; transform:none; } to { opacity:0; transform:translateX(30px) scale(.9); } }
+  @keyframes panel-depart { from { opacity:1; translate:0 0; } to { opacity:0; translate:var(--exit-x) 0; } }
   @media (max-width:699px) { .stack:not(.dock-left):has([data-stack-target-id]), .stack:not(.dock-left).avoid-rail { right:auto; left:12px; } }
   @media (max-width:639px) { .stack { right:12px; top:38%; } .stack.dock-left { left:12px; } .stack-list { max-height:48dvh; } }
   @media (max-height:500px) { .stack-list { max-height:42dvh; } }
-  @media (prefers-reduced-motion:reduce) { li { animation:none; transition:none; } }
+  @media (prefers-reduced-motion:reduce) { li, .stack.leaving { animation:none; transition:none; } }
 </style>

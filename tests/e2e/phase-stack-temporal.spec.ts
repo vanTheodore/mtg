@@ -184,3 +184,87 @@ test('una respuesta real y la habilidad revelada se resuelven en autopase a trav
   expect(passes.length).toBeGreaterThanOrEqual(4);
   for(const action of passes) expect(trace.some(reply=>reply.kind==='response' && reply.workerId===action.workerId && reply.id===action.id && reply.reply?.ok===true)).toBe(true);
 });
+
+// A real P1 Counterspell is answered by two real passes. On P0's last pass it
+// resolves without changing the viewer; immediately pass the next published
+// priority window while its inert exit is visibly in flight. No DTO is edited.
+test('un relevo real interrumpe la salida visible de una respuesta resuelta', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.addInitScript(() => { localStorage.setItem('mesa:autoPass','off'); localStorage.setItem('mesa:handoffMode','every'); });
+  await page.route('**/api.scryfall.com/**', route => route.abort());
+  await installEngineWorkerTrace(page);
+  await page.goto('/?e2e-scenario=priority-resolve-own');
+  const app=page.locator('.app'), handoff=page.locator('.handoff'), pass=page.locator('[data-decision-primary]').filter({hasText:'Pasar'});
+  await expect(app).toHaveAttribute('data-waiting','Priority',{timeout:90_000});
+  await page.locator('.bottom-hand-dock [data-card-id]').filter({hasText:'Lightning Bolt'}).first().click();
+  await page.getByRole('button',{name:/Lanzar Lightning Bolt/}).first().click();
+  await page.locator('[data-target-choice]').filter({hasText:'Jugador 2'}).first().click();
+  await expect(page.locator('.stack')).toHaveAttribute('data-count','1');
+  await pass.click();
+  await expect(handoff).toBeVisible();
+  await expect(app).toHaveAttribute('data-viewer','1');
+  // Hold the genuine response window; no state is injected.
+  await page.evaluate(async()=>{const path='/src/lib/game/session.svelte.ts'; const {session}=await import(/* @vite-ignore */path); session.setFullControl(true);});
+  await handoff.getByRole('button',{name:'Estoy listo'}).click();
+  await expect(app).toHaveAttribute('data-priority-sync-pending','false');
+  await page.locator('.bottom-hand-dock [data-card-id]').filter({hasText:'Counterspell'}).first().click();
+  await page.getByRole('button',{name:/Lanzar Counterspell/}).first().click();
+  const target=page.locator('[data-target-choice]').filter({hasText:'Lightning Bolt'}).first();
+  if(await target.isVisible().catch(()=>false)) await target.click();
+  await expect(page.locator('.stack')).toHaveAttribute('data-count','2');
+  const ids=await page.locator('button[data-stack-entry-id]').evaluateAll(nodes=>nodes.map(n=>Number(n.getAttribute('data-stack-entry-id'))));
+  await pass.click();
+  await expect(handoff).toBeVisible();
+  await expect(app).toHaveAttribute('data-viewer','0');
+  await handoff.getByRole('button',{name:'Estoy listo'}).click();
+  await expect(app).toHaveAttribute('data-priority-sync-pending','false');
+  // Observe actual animation and use the published button, not a direct engine
+  // call. A frame callback is necessary to hit the in-flight race reliably.
+  await page.evaluate(()=>{
+    const w=window as typeof window & { __exitHandoff?: Record<string,unknown> };
+    const started=performance.now();
+    const frame=()=>{
+      const ghost=document.querySelector<HTMLElement>('[data-stack-departure]');
+      const button=document.querySelector<HTMLButtonElement>('[data-decision-primary]');
+      const app=document.querySelector<HTMLElement>('.app');
+      if(ghost && button && !button.disabled && app?.dataset.busy==='false' && app.dataset.prioritySyncPending==='false') {
+        const animated=ghost.closest<HTMLElement>('.stack.leaving') ?? ghost;
+        const animation=animated.getAnimations().find(a=>a.playState==='running');
+        if(animation) {
+          w.__exitHandoff={id:Number(ghost.dataset.stackDeparture),time:animation.currentTime,duration:animation.effect?.getComputedTiming().duration,opacity:getComputedStyle(animated).opacity,
+            inert:ghost.inert,hidden:ghost.getAttribute('aria-hidden'),buttons:ghost.querySelectorAll('button').length,viewer:app.dataset.viewer,at:performance.now()};
+          button.click();
+          const observer=new MutationObserver(()=>{
+            if(document.querySelector('.handoff')) {
+              Object.assign(w.__exitHandoff!,{handoffAt:performance.now(),viewerAfter:app.dataset.viewer,ghostAfter:!!document.querySelector('[data-stack-departure]')});
+              observer.disconnect();
+            }
+          });
+          observer.observe(document.body,{childList:true,subtree:true});
+          return;
+        }
+      }
+      if(performance.now()-started<10000) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  await pass.click();
+  await expect(handoff).toBeVisible({timeout:15_000});
+  const observation=await page.evaluate(()=>(window as typeof window & {__exitHandoff?:{id:number,time:number,duration:number,opacity:string,inert:boolean,hidden:string,buttons:number,viewer:string,at:number,handoffAt:number,viewerAfter:string,ghostAfter:boolean}}).__exitHandoff);
+  expect(observation).toBeDefined();
+  expect(ids).toContain(observation!.id);
+  expect(observation).toMatchObject({inert:true,hidden:'true',buttons:0,viewer:'0',viewerAfter:'1',ghostAfter:false});
+  expect(Number(observation!.opacity)).toBeGreaterThan(0);
+  expect(Number(observation!.time)).toBeLessThan(observation!.duration);
+  expect(observation!.handoffAt-observation!.at).toBeLessThan(observation!.duration-Number(observation!.time));
+  await expect(page.locator('[data-stack-entry-id], [data-stack-callout], [data-stack-departure]')).toHaveCount(0);
+  const view=await page.evaluate(async()=>{const path='/src/lib/game/session.svelte.ts'; const {session}=await import(/* @vite-ignore */path); const reply=await session.client.view(1);return {stack:reply.state.stack.map((e:{id:number})=>e.id),viewer:reply.viewer,
+    zones:[reply.state.objects['1'].zone,reply.state.objects['2'].zone],life:reply.state.players.map((p:{life:number})=>p.life)};});
+  expect(view).toEqual({stack:[],viewer:1,zones:['Graveyard','Graveyard'],life:[20,20]});
+  await handoff.getByRole('button',{name:'Estoy listo'}).click();
+  await expect(page.locator('[data-stack-entry-id], [data-stack-callout], [data-stack-departure]')).toHaveCount(0);
+  const trace=await readEngineWorkerTrace(page);
+  const passes=trace.filter(event=>event.kind==='request' && event.op===ENGINE_ACTION_OP && (event.payload as {action?:{type?:string}})?.action?.type==='PassPriority');
+  expect(passes.length).toBeGreaterThanOrEqual(4);
+  for(const action of passes) expect(trace.some(reply=>reply.kind==='response' && reply.workerId===action.workerId && reply.id===action.id && reply.reply?.ok===true)).toBe(true);
+});
