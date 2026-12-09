@@ -7,6 +7,10 @@ on:
         description: 'Recover previous evidence or the updated candidate bridge'
         options: [updated, diagnostics, legacy]
         default: updated
+      source_run:
+        type: string
+        description: 'Mesa CI run ID for diagnostics (only used by diagnostics)'
+        default: '48224571462'
 permissions:
   contents: write
   actions: read
@@ -206,14 +210,21 @@ jobs:
 
   current-diagnostics:
     if: ${{ inputs.kind == 'diagnostics' }}
-    name: Diagnose 178dfa3 Chromium failures
+    name: Diagnose Mesa Chromium failures
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Verify source workflow and branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.source_run }}
+        run: |
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
+          gh run view "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --json workflowName,headBranch --jq 'select(.workflowName == "Mesa CI" and .headBranch == "arena/287b719b-mtg") | .workflowName' | grep -Fx 'Mesa CI'
       - uses: actions/download-artifact@v4
         with:
           pattern: playwright-shard-*
-          run-id: 48224571462
+          run-id: ${{ inputs.source_run }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/reports
       - name: Publish failure assertions without private state
