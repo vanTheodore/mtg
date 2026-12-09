@@ -138,6 +138,30 @@ describe('§6 · relevo automático y progreso de la partida', () => {
     } finally { session.client = original; }
   });
 
+  test('el pase de turno adoptado falla cerrado sin oferta o sin autoridad filtrada', () => {
+    begin(3);
+    session.fullControlSeats = [];
+    const previousPreferences = session.priorityPreferences;
+    const dispatch = session.dispatch;
+    const playerAction = session.dispatchPlayerAction;
+    const calls: unknown[] = [];
+    session.dispatch = (...args: unknown[]) => { calls.push(args); };
+    session.dispatchPlayerAction = (...args: unknown[]) => { calls.push(args); };
+    try {
+      session.priorityPreferences = {'0': {mode:'SkipLowUseWindows', stops:{}}};
+      expect(session.canRequestPassTurn).toBe(false);
+      session.passUntilBoundary('EndOfCurrentTurn');
+      session.priorityPreferences = {'0': {mode:'Standard', stops:{}}};
+      expect(session.canRequestPassTurn).toBe(false);
+      session.passUntilBoundary('EndOfCurrentTurn');
+      expect(calls).toEqual([]);
+    } finally {
+      session.dispatch = dispatch;
+      session.dispatchPlayerAction = playerAction;
+      session.priorityPreferences = previousPreferences;
+    }
+  });
+
   test('una decisión manual adelantada a un autopase en cola conserva la ventana hasta su resultado', async () => {
     begin(3);
     session.busy = false;

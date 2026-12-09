@@ -76,6 +76,22 @@ describe('tokens', () => {
 });
 
 describe('cache, deduplication and failures', () => {
+  test.each(['ready', 'network'] as const)('memory cache remains bounded and retains recently used %s results', async (kind) => {
+    let calls = 0;
+    const resolver = new CardImageResolver({ storage: null, requestGapMs: 0, now: () => 0,
+      fetcher: (async () => { calls++; if (kind === 'network') throw new Error('offline'); return response(card('Forest')); }) as unknown as typeof fetch });
+    const item = (i: number) => lookup({ name: `Card ${i}` });
+    for (let i = 0; i < 300; i++) await resolver.resolve(item(i));
+    await resolver.resolve(item(0)); // recent even though it was inserted first
+    await resolver.resolve(item(300));
+    const internal = resolver as unknown as { memory: Map<string, unknown> };
+    expect(internal.memory.size).toBeLessThanOrEqual(300);
+    const afterFill = calls;
+    await resolver.resolve(item(0));
+    expect(calls).toBe(afterFill);
+    await resolver.resolve(item(1));
+    expect(calls).toBeGreaterThan(afterFill);
+  });
   test('a privacy reset aborts old requests, drops queued work and cannot repopulate storage', async () => {
     const values = new Map<string, string>();
     const storage = {

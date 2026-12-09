@@ -17,6 +17,7 @@ export type ImageResult =
 const CACHE_KEY = 'mesa:scryfall:v3';
 const TTL = 7 * 24 * 60 * 60 * 1000;
 const NEGATIVE_TTL = 60_000;
+const CACHE_LIMIT = 300;
 const REQUEST_GAP_MS = 110;
 const API = 'https://api.scryfall.com';
 const normalize = (value: string) => value.normalize('NFKC').trim().toLocaleLowerCase('en-US');
@@ -231,11 +232,19 @@ export class CardImageResolver {
     } finally { release(); }
   }
 
+  private remember(key: string, entry: CacheEntry) {
+    // Map order is recency order; both negative and positive results count.
+    this.memory.delete(key);
+    this.memory.set(key, entry);
+    while (this.memory.size > CACHE_LIMIT) this.memory.delete(this.memory.keys().next().value!);
+  }
+
   private readCache(key: string): ImageResult | null {
     const entry = this.memory.get(key) ?? this.readStored(key);
     if (!entry) return null;
     const ttl = entry.result.status === 'ready' ? TTL : entry.result.reason === 'rate-limit' ? (entry.result.retryAfterMs ?? 2_000) : NEGATIVE_TTL;
     if (this.now() - entry.t >= ttl) { this.memory.delete(key); return null; }
+    this.remember(key, entry);
     return entry.result;
   }
 
@@ -244,20 +253,19 @@ export class CardImageResolver {
       const data = JSON.parse(this.storage?.getItem(CACHE_KEY) ?? '{}') as Record<string, CacheEntry>;
       const entry = data[key];
       if (!entry || typeof entry.t !== 'number' || entry.result?.status !== 'ready' || !isScryfallImageUrl(entry.result.url)) return null;
-      this.memory.set(key, entry);
       return entry;
     } catch { return null; }
   }
 
   private writeCache(key: string, result: ImageResult) {
     const entry = { result, t: this.now() };
-    this.memory.set(key, entry);
+    this.remember(key, entry);
     if (result.status !== 'ready') return;
     try {
       const data = JSON.parse(this.storage?.getItem(CACHE_KEY) ?? '{}') as Record<string, CacheEntry>;
       data[key] = entry;
       const keys = Object.keys(data).sort((a, b) => (data[a]?.t ?? 0) - (data[b]?.t ?? 0));
-      while (keys.length > 300) delete data[keys.shift()!];
+      while (keys.length > CACHE_LIMIT) delete data[keys.shift()!];
       this.storage?.setItem(CACHE_KEY, JSON.stringify(data));
     } catch { /* private mode / quota: the in-memory cache still works */ }
   }

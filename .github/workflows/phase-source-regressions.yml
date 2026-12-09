@@ -17,6 +17,12 @@ on:
 permissions:
   contents: read
 
+# A PR's older source regressions can no longer certify its latest head.
+# Independent manual investigations must never cancel one another.
+concurrency:
+  group: phase-source-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('manual-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   targeted-rust:
     name: Original Phase Rust regressions (base, UP-131, UP-133, UP-134, UP-136, UP-137, UP-138, UP-139, UP-140, UP-141, UP-142)

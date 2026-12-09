@@ -38,9 +38,22 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      # This immutable GitHub Actions artifact was compiled from precisely the
-      # provisional pin in this repository. Reuse only after checking both the
-      # producing run and original job; a new Phase pin forces a fresh build.
+      # A verified cache extends the life of the immutable producer artifact.
+      # Hashes and provenance are checked below even on a cache hit.
+      - name: Restore pinned original WASM cache
+        id: original-cache
+        if: steps.pin.outputs.sha == '001873be20c735bc84321999b35ae14bf25cf18e'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            phase/client/src/wasm/engine_wasm.js
+            phase/client/src/wasm/engine_wasm_bg.wasm
+            phase/client/src/wasm/draft_wasm.js
+            phase/client/src/wasm/draft_wasm_bg.wasm
+            phase/client/src/wasm/mirror-provenance.json
+          key: phase-original-001873-48242370039-v1
+      # Reuse only after checking both the producer and bytes; a new Phase pin
+      # or an expired artifact without a verified cache forces a fresh build.
       - name: Restore matching original build
         id: reference
         env:
@@ -85,6 +98,30 @@ jobs:
               echo "Original artifact unavailable; build exact source instead."
               echo "restored=false" >> "$GITHUB_OUTPUT"
             fi
+          elif [ "${{ steps.pin.outputs.sha }}" = "001873be20c735bc84321999b35ae14bf25cf18e" ]; then
+            # The complete, successful gate C run built both original modules
+            # from this exact Phase checkout. Reuse its immutable artifact only
+            # after checking the producer, provenance and all four file hashes.
+            # Expiry is not a change of coverage: rebuild the same source instead.
+            run=48242370039
+            test "$(gh run view "$run" --repo "$GITHUB_REPOSITORY" --json headSha,conclusion --jq 'select(.conclusion == "success") | .headSha')" = "4dd74dce1e85369163a047465efe6287d9085f81"
+            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[] | select(.name == "original" and .conclusion == "success")] | length')" = 1
+            if [ "${{ steps.original-cache.outputs.cache-hit }}" = "true" ] || gh run download "$run" --repo "$GITHUB_REPOSITORY" --name phase-mirror-original-wasm --dir phase/client/src/wasm; then
+              test "$(node -p "require('./phase/client/src/wasm/mirror-provenance.json').phaseCommit")" = "${{ steps.pin.outputs.sha }}"
+              test "$(node -p "require('./phase/client/src/wasm/mirror-provenance.json').referenceRun")" = "$run"
+              (cd phase/client/src/wasm && sha256sum --check <<'SHA256'
+          f186497acb84c2afbeb9fa399a790b80ef978a3b0254a4d98156ce31cf873e69  engine_wasm.js
+          91affaa6499a2717cae2f35d0865dda826b625f01dea8ede37a06c30bb24db16  engine_wasm_bg.wasm
+          be517e5ec2b8bc7f3545ff09f59179bfc510b628a307b84b925bcac012902eb7  draft_wasm.js
+          22a1a65ee668871855c43c5d3866c8722f7f0f98d6ec5c2ea4522cd3cc5784aa  draft_wasm_bg.wasm
+          SHA256
+              )
+              echo "restored=true" >> "$GITHUB_OUTPUT"
+              echo "reference_run=$run" >> "$GITHUB_OUTPUT"
+            else
+              echo "Original artifact unavailable; build exact source instead."
+              echo "restored=false" >> "$GITHUB_OUTPUT"
+            fi
           else
             echo "restored=false" >> "$GITHUB_OUTPUT"
           fi
@@ -108,6 +145,17 @@ jobs:
         run: |
           sha256sum phase/client/src/wasm/{engine_wasm.js,engine_wasm_bg.wasm,draft_wasm.js,draft_wasm_bg.wasm}
           node -e 'require("fs").writeFileSync("phase/client/src/wasm/mirror-provenance.json",JSON.stringify({phaseCommit:process.env.PHASE_PIN, referenceRun:process.env.REFERENCE_RUN || process.env.GITHUB_RUN_ID, reused:!!process.env.REFERENCE_RUN}))'
+      - name: Save verified original WASM cache
+        if: steps.pin.outputs.sha == '001873be20c735bc84321999b35ae14bf25cf18e' && steps.reference.outputs.restored == 'true' && steps.original-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            phase/client/src/wasm/engine_wasm.js
+            phase/client/src/wasm/engine_wasm_bg.wasm
+            phase/client/src/wasm/draft_wasm.js
+            phase/client/src/wasm/draft_wasm_bg.wasm
+            phase/client/src/wasm/mirror-provenance.json
+          key: phase-original-001873-48242370039-v1
       - uses: actions/upload-artifact@v4
         with:
           name: phase-mirror-original-wasm
