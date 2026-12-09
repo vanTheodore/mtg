@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import phasePin from '../../docs/PHASE-UPSTREAM-PIN.json';
 import { ENGINE_ACTION_OP, installEngineWorkerTrace, readEngineWorkerTrace, type WorkerTraceRequest, type WorkerTraceResponse } from './support/engine-worker-trace';
 
 // Printed card from the exact Phase 001873 integration-card fixture. The game
 // starts via the normal INIT ABI: no state, window or control field is patched.
 const mindslaver = JSON.parse(readFileSync('tests/e2e/fixtures/mindslaver-001873.json','utf8'));
 
-if (process.env.MESA_EXPECTED_PHASE === '001873be20c735bc84321999b35ae14bf25cf18e') test('Mindslaver real: el controlador juega una carta y solicita pasar el turno controlado', async ({page}) => {
+if ((process.env.MESA_EXPECTED_PHASE ?? phasePin.commit) === '001873be20c735bc84321999b35ae14bf25cf18e') test('Control real: decisión, pase, cancelación, carrera, obsolescencia y privacidad', async ({page}) => {
   test.setTimeout(180_000);
   await page.setViewportSize({width:390,height:844});
   await page.addInitScript(() => { localStorage.setItem('mesa:autoPass','off'); localStorage.setItem('mesa:handoffMode','turn'); });
@@ -14,6 +15,12 @@ if (process.env.MESA_EXPECTED_PHASE === '001873be20c735bc84321999b35ae14bf25cf18
   await page.route('**/api.scryfall.com/**', route=>route.abort());
   await page.goto('/?e2e-scenario=priority-empty');
   await expect(page.locator('.app')).toHaveAttribute('data-waiting','Priority',{timeout:90000});
+  const enginePin=await page.evaluate(async()=>{
+    const response=await fetch('/wasm-e2e/manifest.json',{cache:'no-store'});
+    if(!response.ok) throw Error('Missing E2E engine manifest');
+    return (await response.json()).inputs?.phasePinCommit;
+  });
+  expect(enginePin).toBe('001873be20c735bc84321999b35ae14bf25cf18e');
   const setup = await page.evaluate(async card => {
     const path='/src/lib/game/session.svelte.ts';
     const {session}=await import(/* @vite-ignore */ path);
@@ -131,4 +138,165 @@ if (process.env.MESA_EXPECTED_PHASE === '001873be20c735bc84321999b35ae14bf25cf18
   const sent=(await readEngineWorkerTrace(page)).slice(prior.length).find((e):e is WorkerTraceRequest=>e.kind==='request' && e.op===ENGINE_ACTION_OP && (e.payload as any)?.action?.type==='SetAutoPass');
   expect((sent?.payload as any)?.actor).toBe(0);
   expect((sent?.payload as any)?.pass_turn_submission).toEqual(offer);
+  const result=(await readEngineWorkerTrace(page)).find((e):e is WorkerTraceResponse=>
+    e.kind==='response' && e.id===sent?.id && e.workerId===sent?.workerId);
+  expect(result?.reply?.pass_turn_cancel_seats).toEqual([1]);
+  expect(result?.reply?.private_pass_turn_shortcuts_present).toBe(false);
+  expect(result?.reply?.visible_auto_pass_seats ?? []).not.toContain('1');
+  const cancel=page.locator('[data-decision-cancel="cancel-auto-pass"]');
+  await expect(cancel).toBeVisible();
+  const cancellationBefore=await readEngineWorkerTrace(page);
+  await cancel.click();
+  await expect(cancel).toHaveCount(0);
+  const cancellationTrace=(await readEngineWorkerTrace(page)).slice(cancellationBefore.length);
+  const cancellation=cancellationTrace.find((e):e is WorkerTraceRequest=>e.kind==='request' && e.op===ENGINE_ACTION_OP && (e.payload as any)?.action?.type==='CancelAutoPass');
+  expect((cancellation?.payload as any)?.actor).toBe(0);
+  const cancelled=cancellationTrace.find((e):e is WorkerTraceResponse=>e.kind==='response' && e.id===cancellation?.id && e.workerId===cancellation?.workerId);
+  expect(cancelled?.reply?.ok).toBe(true);
+  expect(cancelled?.reply?.pass_turn_cancel_seats ?? []).toEqual([]);
+  // The pass parked on P0's response to the controlled player's spell. Pass
+  // that real response window to reach a fresh decision owned by P1.
+  await page.evaluate(async()=>{
+    const path='/src/lib/game/session.svelte.ts'; const {session}=await import(/* @vite-ignore */path);
+    for(let i=0;i<12;i++) {
+      const s=session.snapshot!;
+      if(s.viewer===0 && s.state.active_player===1 && s.state.waiting_for.type==='Priority' && s.state.waiting_for.data?.player===1) return;
+      if(session.needsHandoff) session.confirmHandoff();
+      const action=s.legal.actions.find((a:any)=>a.type==='PassPriority');
+      if(!action) throw Error('No pass to delegated window: '+JSON.stringify(s.state.waiting_for));
+      const outcome=await session.dispatch(action);
+      if(outcome.kind!=='accepted') throw Error('Could not reach delegated window: '+JSON.stringify(outcome));
+    }
+    throw Error('Delegated priority did not return');
+  });
+
+  // The queue is held deliberately to reproduce the race, but the window,
+  // recommendation, authority and both actions are from the live Phase game.
+  await controls.locator('button[data-priority-mode="AutoPass"]').click();
+  await expect(controls).toHaveAttribute('data-engine-priority-mode','AutoPass');
+  await expect(controls).toHaveAttribute('data-priority-sync','synced');
+  const raceBefore=await readEngineWorkerTrace(page);
+  const race=await page.evaluate(async()=>{
+    const path='/src/lib/game/session.svelte.ts'; const {session}=await import(/* @vite-ignore */path);
+    const s=session.snapshot!;
+    const actions=[...s.legal.actions,...Object.values(s.legal.by_object).flat()] as any[];
+    const action=actions.find(a=>a.type==='CastSpell' && s.state.objects[String(a.data?.object_id)]?.name==='Lightning Bolt');
+    if(!action || !s.auto_pass_recommended || s.viewer!==0 || s.state.waiting_for.data?.player!==1)
+      throw Error('Missing real delegated recommended priority window: '+JSON.stringify({recommended:s.auto_pass_recommended,viewer:s.viewer,waiting:s.state.waiting_for}));
+    let unblock!:()=>void;
+    (session as any).queue=new Promise<void>(resolve=>{unblock=resolve;});
+    session.setTutorialAutomationActive(false);
+    (session as any).maybeAutoPass();
+    await Promise.resolve();
+    const client=(session as any).client;
+    const original=client.action.bind(client);
+    // Stop subsequent automatic windows only after the real manual response;
+    // the competing recommendation has already entered the blocked queue.
+    client.action=async (...args:any[])=>{
+      const reply=await original(...args);
+      if(args[1]?.type==='CastSpell') session.setTutorialAutomationActive(true);
+      return reply;
+    };
+    try {
+      const pending=session.dispatch(action);
+      (session as any).maybeAutoPass();
+      const held=(session as any).autoPassGate.held;
+      unblock();
+      const outcome=await pending;
+      await (session as any).queue;
+      return {held,outcome};
+    } finally { client.action=original; session.setTutorialAutomationActive(true); }
+  });
+  expect(race.held).toBe(true);
+  expect(race.outcome.kind).toBe('accepted');
+  const raceActions=(await readEngineWorkerTrace(page)).slice(raceBefore.length)
+    .filter((e):e is WorkerTraceRequest=>e.kind==='request' && e.op===ENGINE_ACTION_OP);
+  expect((raceActions[0]?.payload as any)?.action?.type).toBe('CastSpell');
+  expect((raceActions[0]?.payload as any)?.actor).toBe(0);
+  await expect(app).toHaveAttribute('data-waiting','TargetSelection');
+
+  // Advance a genuine delegated decision, then retry its old expectation at
+  // both boundaries. Neither the queue nor Phase may apply it twice.
+  const staleBefore=await readEngineWorkerTrace(page);
+  const stale=await page.evaluate(async()=>{
+    const path='/src/lib/game/session.svelte.ts'; const {session}=await import(/* @vite-ignore */path);
+    session.setPriorityMode('Standard');
+    await (session as any).queue;
+    const s=session.snapshot!;
+    const actions=[...s.legal.actions,...Object.values(s.legal.by_object).flat()] as any[];
+    if(s.viewer!==0 || s.state.waiting_for.type!=='TargetSelection' || s.state.waiting_for.data?.player!==1)
+      throw Error('Not a genuine delegated target decision: '+JSON.stringify(s.state.waiting_for));
+    const action=actions.find(a=>a.type==='ChooseTarget');
+    if(!action) throw Error('No legal delegated target action for stale test');
+    const expected={viewer:s.viewer,revision:s.revision,window:s.state.waiting_for.type,game:session.gameGeneration};
+    const accepted=await session.dispatch(action,expected);
+    const rejected=await session.dispatch(action,expected);
+    const engine=await (session as any).client.action(expected.viewer,action,expected.revision);
+    return {accepted,rejected,engine,revision:session.snapshot!.revision};
+  });
+  expect(stale.accepted.kind).toBe('accepted');
+  expect(stale.rejected).toMatchObject({kind:'stale',code:'snapshot_changed_before_dispatch'});
+  expect(stale.engine).toMatchObject({ok:false,code:'stale_action'});
+  const staleTrace=(await readEngineWorkerTrace(page)).slice(staleBefore.length);
+  expect(staleTrace.filter((e):e is WorkerTraceRequest=>e.kind==='request' && e.op===ENGINE_ACTION_OP && (e.payload as any)?.action?.type==='ChooseTarget')).toHaveLength(2);
+
+  // Finish the controlled turn using Phase's published legal actions; the
+  // original controller must lose access to the other hand afterward.
+  const restored=await page.evaluate(async()=>{
+    const path='/src/lib/game/session.svelte.ts'; const {session}=await import(/* @vite-ignore */path);
+    for(let i=0;i<100;i++) {
+      const s=session.snapshot!;
+      if(s.outcome) throw Error('Game ended before authority restoration');
+      if(session.needsHandoff) session.confirmHandoff();
+      if(s.state.active_player===0 && s.state.turn_number>14 && s.viewer===0 && s.state.waiting_for.type==='Priority') {
+        const hand=s.state.players.find((p:any)=>p.id===1)?.hand ?? [];
+        return {viewer:s.viewer,owner:s.state.waiting_for.data?.player,submitters:s.viewer_interaction?.authorizedSubmitters,
+          visible:hand.filter((id:number)=>s.state.objects[String(id)]?.display_visible_to_viewer===true).length,handCount:hand.length};
+      }
+      const all=[...s.legal.actions,...Object.values(s.legal.by_object).flat()] as any[];
+      const action=all.find(a=>a.type==='DeclareAttackers' && a.data.attacks?.length===0)
+        ?? all.find(a=>a.type==='DeclareBlockers' && a.data.assignments?.length===0)
+        ?? all.find(a=>a.type==='PassPriority');
+      if(!action) throw Error('No progression action: '+s.state.waiting_for.type);
+      const r=await session.dispatch(action);
+      if(r.kind!=='accepted' && r.kind!=='stale') throw Error('Progression rejected: '+JSON.stringify(r));
+    }
+    throw Error('Did not reach next uncontrolled turn');
+  });
+  expect(restored).toMatchObject({viewer:0,owner:0,submitters:[0],visible:0});
+  expect(restored.handCount).toBeGreaterThan(0);
+  await expect(page.getByRole('region',{name:'Mano controlada · Jugador 2'})).toHaveCount(0);
+
+  const nextSeat=await page.evaluate(async()=>{
+    const path='/src/lib/game/session.svelte.ts'; const {session}=await import(/* @vite-ignore */path);
+    for(let i=0;i<60;i++) {
+      const s=session.snapshot!;
+      if(s.viewer===1 && s.state.waiting_for.type==='Priority' && s.state.waiting_for.data?.player===1) {
+        const own=s.state.players.find((p:any)=>p.id===1)?.hand ?? [];
+        const other=s.state.players.find((p:any)=>p.id===0)?.hand ?? [];
+        return {viewer:s.viewer,owner:s.state.waiting_for.data.player,authorized:s.viewer_interaction?.authorizedSubmitters,
+          canSubmit:s.viewer_interaction?.canSubmit,handoff:session.needsHandoff,own:own.length,
+          ownVisible:own.filter((id:number)=>s.state.objects[String(id)]?.display_visible_to_viewer===true).length,
+          otherVisible:other.filter((id:number)=>s.state.objects[String(id)]?.display_visible_to_viewer===true).length};
+      }
+      if(s.outcome) throw Error('Game ended before P1 authority returned');
+      if(session.needsHandoff) session.confirmHandoff();
+      const all=[...s.legal.actions,...Object.values(s.legal.by_object).flat()] as any[];
+      const action=all.find(a=>a.type==='DeclareAttackers' && a.data.attacks?.length===0)
+        ?? all.find(a=>a.type==='DeclareBlockers' && a.data.assignments?.length===0)
+        ?? all.find(a=>a.type==='PassPriority');
+      if(!action) throw Error('No progression to P1: '+s.state.waiting_for.type);
+      const result=await session.dispatch(action);
+      if(result.kind!=='accepted' && result.kind!=='stale') throw Error('Progression to P1 rejected: '+JSON.stringify(result));
+    }
+    throw Error('P1 did not regain priority');
+  });
+  expect(nextSeat).toMatchObject({viewer:1,owner:1,authorized:[1],canSubmit:true,handoff:true,otherVisible:0});
+  expect(nextSeat.own).toBeGreaterThan(0);
+  expect(nextSeat.ownVisible).toBe(nextSeat.own);
+  const handoff=page.getByRole('dialog',{name:'Paso de asiento'});
+  await expect(handoff).toBeVisible();
+  await expect(page.getByRole('region',{name:/Tu mano/})).toHaveCount(0);
+  await handoff.getByRole('button',{name:'Estoy listo'}).click();
+  await expect(page.getByRole('region',{name:'Tu mano · Jugador 2'})).toBeAttached();
 });
