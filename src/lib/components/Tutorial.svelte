@@ -7,6 +7,7 @@
   import ManaPool from './ManaPool.svelte';
   import ManaCost from './ManaCost.svelte';
   import Settings from './Settings.svelte';
+  import TransportRecovery from './TransportRecovery.svelte';
   import { session } from '#lib/game/session.svelte.ts';
   import { tutorial } from '#lib/tutorial/controller.svelte.ts';
   import { STEPS } from '#lib/tutorial/lesson.ts';
@@ -117,6 +118,8 @@
   {:else if session.error}
     <p class="notice error" role="alert">{session.error}</p>
   {/if}
+
+  <TransportRecovery />
 
   <div class="layout">
     <!-- The lesson panel comes first in the DOM: on a phone the instruction is

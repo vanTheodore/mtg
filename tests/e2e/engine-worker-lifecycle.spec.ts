@@ -233,3 +233,46 @@ test('a crashed Worker cannot masquerade as a recovered game; a new game is expl
   expect(report.failedRecovery.error).toContain('inicia una partida nueva');
   expect(passes).toHaveLength(1);
 });
+
+test('recovery is visible on the main board without opening advanced controls', async ({page}) => {
+  const { installEngineWorkerTrace, readEngineWorkerTrace } = await import('./support/engine-worker-trace');
+  await installEngineWorkerTrace(page);
+  await page.goto('/?e2e-scenario=privacy-handoff');
+  const result = await page.evaluate(async () => {
+    const path = '/src/lib/game/session.svelte.ts';
+    const {session} = await import(/* @vite-ignore */ path);
+    const fixture = await fetch('/e2e-scenarios/privacy-handoff.json').then(r => r.json());
+    const original = window.setTimeout;
+    try {
+      session.setTutorialAutomationActive(true);
+      await session.startE2EScenario(fixture);
+      for (let i = 0; i < 200 && (!(session as any).preferenceSyncIsCurrent(0) || session.busy); i++)
+        await new Promise(resolve => original(resolve, 50));
+      if (!(session as any).preferenceSyncIsCurrent(0) || session.busy) throw Error('Preferences did not synchronize');
+      const revision = session.snapshot!.revision;
+      window.setTimeout = ((fn: TimerHandler, ms?: number, ...args: any[]) => original(fn, ms === 30_000 ? 40 : ms, ...args)) as typeof setTimeout;
+      const outcome = await session.dispatch({type:'PassPriority'});
+      return {kind:outcome.kind,revision};
+    } finally {window.setTimeout = original;}
+  });
+  expect(result.kind).toBe('failed');
+  const recovery = page.locator('[data-transport-recovery]');
+  await expect(recovery).toBeVisible();
+  await expect(page.getByRole('button',{name:'Actualizar estado'})).toHaveCount(1);
+  await recovery.getByRole('button',{name:'Actualizar estado'}).click();
+  await expect(recovery).toHaveCount(0);
+  await expect(page.locator('.app')).toHaveAttribute('data-revision',String(result.revision + 1));
+  const trace = await readEngineWorkerTrace(page);
+  expect(trace.filter(e => e.kind === 'request' && e.op === 2 && (e.payload as any)?.action?.type === 'PassPriority')).toHaveLength(1);
+});
+
+test('the guided lesson also exposes uncertain-transport recovery', async ({page}) => {
+  await page.goto('/aprender');
+  await expect(page.getByRole('heading',{name:'Mi primera partida'})).toBeVisible();
+  await page.evaluate(async () => {
+    const path = '/src/lib/game/session.svelte.ts';
+    const {session} = await import(/* @vite-ignore */ path);
+    session.transportUncertain = true;
+  });
+  await expect(page.locator('[data-transport-recovery]').getByRole('button',{name:'Actualizar estado'})).toBeVisible();
+});

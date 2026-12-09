@@ -1,0 +1,854 @@
+{
+  "phase": "001873be20c735bc84321999b35ae14bf25cf18e",
+  "seed": 42,
+  "methods": "Two synthetic decks: 12 Plains, 12 Island, 8 Blade Splicer, 8 Clone. Genuine original WasmAdapter Limited; legal offers only; no state edits.",
+  "stepsThroughToken": 70,
+  "fixtureBeforeCloneStep": 100,
+  "actions": [
+    {
+      "i": 0,
+      "actor": 0,
+      "turn": 1,
+      "phase": "Untap",
+      "waiting": "MulliganDecision",
+      "action": "MulliganDecision"
+    },
+    {
+      "i": 1,
+      "actor": 1,
+      "turn": 1,
+      "phase": "Untap",
+      "waiting": "MulliganDecision",
+      "action": "MulliganDecision"
+    },
+    {
+      "i": 2,
+      "actor": 0,
+      "turn": 1,
+      "phase": "Upkeep",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 3,
+      "actor": 1,
+      "turn": 1,
+      "phase": "Upkeep",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 4,
+      "actor": 0,
+      "turn": 1,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "PlayLand"
+    },
+    {
+      "i": 5,
+      "actor": 0,
+      "turn": 1,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 6,
+      "actor": 1,
+      "turn": 1,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 7,
+      "actor": 0,
+      "turn": 1,
+      "phase": "BeginCombat",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 8,
+      "actor": 1,
+      "turn": 1,
+      "phase": "BeginCombat",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 9,
+      "actor": 0,
+      "turn": 1,
+      "phase": "EndCombat",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 10,
+      "actor": 1,
+      "turn": 1,
+      "phase": "EndCombat",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 11,
+      "actor": 0,
+      "turn": 1,
+      "phase": "PostCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 12,
+      "actor": 1,
+      "turn": 1,
+      "phase": "PostCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 13,
+      "actor": 0,
+      "turn": 1,
+      "phase": "End",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 14,
+      "actor": 1,
+      "turn": 1,
+      "phase": "End",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 15,
+      "actor": 1,
+      "turn": 2,
+      "phase": "Upkeep",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 16,
+      "actor": 0,
+      "turn": 2,
+      "phase": "Upkeep",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 17,
+      "actor": 1,
+      "turn": 2,
+      "phase": "Draw",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 18,
+      "actor": 0,
+      "turn": 2,
+      "phase": "Draw",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 19,
+      "actor": 1,
+      "turn": 2,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "PlayLand"
+    },
+    {
+      "i": 20,
+      "actor": 1,
+      "turn": 2,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 21,
+      "actor": 0,
+      "turn": 2,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 22,
+      "actor": 1,
+      "turn": 2,
+      "phase": "BeginCombat",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 23,
+      "actor": 0,
+      "turn": 2,
+      "phase": "BeginCombat",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 24,
+      "actor": 1,
+      "turn": 2,
+      "phase": "EndCombat",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 25,
+      "actor": 0,
+      "turn": 2,
+      "phase": "EndCombat",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 26,
+      "actor": 1,
+      "turn": 2,
+      "phase": "PostCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 27,
+      "actor": 0,
+      "turn": 2,
+      "phase": "PostCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 28,
+      "actor": 1,
+      "turn": 2,
+      "phase": "End",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 29,
+      "actor": 0,
+      "turn": 2,
+      "phase": "End",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 30,
+      "actor": 0,
+      "turn": 3,
+      "phase": "Upkeep",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 31,
+      "actor": 1,
+      "turn": 3,
+      "phase": "Upkeep",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 32,
+      "actor": 0,
+      "turn": 3,
+      "phase": "Draw",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 33,
+      "actor": 1,
+      "turn": 3,
+      "phase": "Draw",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 34,
+      "actor": 0,
+      "turn": 3,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "PlayLand"
+    },
+    {
+      "i": 35,
+      "actor": 0,
+      "turn": 3,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 36,
+      "actor": 1,
+      "turn": 3,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 37,
+      "actor": 0,
+      "turn": 3,
+      "phase": "BeginCombat",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 38,
+      "actor": 1,
+      "turn": 3,
+      "phase": "BeginCombat",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 39,
+      "actor": 0,
+      "turn": 3,
+      "phase": "EndCombat",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 40,
+      "actor": 1,
+      "turn": 3,
+      "phase": "EndCombat",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 41,
+      "actor": 0,
+      "turn": 3,
+      "phase": "PostCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 42,
+      "actor": 1,
+      "turn": 3,
+      "phase": "PostCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 43,
+      "actor": 0,
+      "turn": 3,
+      "phase": "End",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 44,
+      "actor": 1,
+      "turn": 3,
+      "phase": "End",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 45,
+      "actor": 1,
+      "turn": 4,
+      "phase": "Upkeep",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 46,
+      "actor": 0,
+      "turn": 4,
+      "phase": "Upkeep",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 47,
+      "actor": 1,
+      "turn": 4,
+      "phase": "Draw",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 48,
+      "actor": 0,
+      "turn": 4,
+      "phase": "Draw",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 49,
+      "actor": 1,
+      "turn": 4,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "PlayLand"
+    },
+    {
+      "i": 50,
+      "actor": 1,
+      "turn": 4,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 51,
+      "actor": 0,
+      "turn": 4,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 52,
+      "actor": 1,
+      "turn": 4,
+      "phase": "BeginCombat",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 53,
+      "actor": 0,
+      "turn": 4,
+      "phase": "BeginCombat",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 54,
+      "actor": 1,
+      "turn": 4,
+      "phase": "EndCombat",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 55,
+      "actor": 0,
+      "turn": 4,
+      "phase": "EndCombat",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 56,
+      "actor": 1,
+      "turn": 4,
+      "phase": "PostCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 57,
+      "actor": 0,
+      "turn": 4,
+      "phase": "PostCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 58,
+      "actor": 1,
+      "turn": 4,
+      "phase": "End",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 59,
+      "actor": 0,
+      "turn": 4,
+      "phase": "End",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 60,
+      "actor": 0,
+      "turn": 5,
+      "phase": "Upkeep",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 61,
+      "actor": 1,
+      "turn": 5,
+      "phase": "Upkeep",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 62,
+      "actor": 0,
+      "turn": 5,
+      "phase": "Draw",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 63,
+      "actor": 1,
+      "turn": 5,
+      "phase": "Draw",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 64,
+      "actor": 0,
+      "turn": 5,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "PlayLand"
+    },
+    {
+      "i": 65,
+      "actor": 0,
+      "turn": 5,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "CastSpell"
+    },
+    {
+      "i": 66,
+      "actor": 0,
+      "turn": 5,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 67,
+      "actor": 1,
+      "turn": 5,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 68,
+      "actor": 0,
+      "turn": 5,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 69,
+      "actor": 1,
+      "turn": 5,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 70,
+      "actor": 0,
+      "turn": 5,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 71,
+      "actor": 1,
+      "turn": 5,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 72,
+      "actor": 0,
+      "turn": 5,
+      "phase": "BeginCombat",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 73,
+      "actor": 1,
+      "turn": 5,
+      "phase": "BeginCombat",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 74,
+      "actor": 0,
+      "turn": 5,
+      "phase": "EndCombat",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 75,
+      "actor": 1,
+      "turn": 5,
+      "phase": "EndCombat",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 76,
+      "actor": 0,
+      "turn": 5,
+      "phase": "PostCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 77,
+      "actor": 1,
+      "turn": 5,
+      "phase": "PostCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 78,
+      "actor": 0,
+      "turn": 5,
+      "phase": "End",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 79,
+      "actor": 1,
+      "turn": 5,
+      "phase": "End",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 80,
+      "actor": 1,
+      "turn": 6,
+      "phase": "Upkeep",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 81,
+      "actor": 0,
+      "turn": 6,
+      "phase": "Upkeep",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 82,
+      "actor": 1,
+      "turn": 6,
+      "phase": "Draw",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 83,
+      "actor": 0,
+      "turn": 6,
+      "phase": "Draw",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 84,
+      "actor": 1,
+      "turn": 6,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "PlayLand"
+    },
+    {
+      "i": 85,
+      "actor": 1,
+      "turn": 6,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 86,
+      "actor": 0,
+      "turn": 6,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 87,
+      "actor": 1,
+      "turn": 6,
+      "phase": "BeginCombat",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 88,
+      "actor": 0,
+      "turn": 6,
+      "phase": "BeginCombat",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 89,
+      "actor": 1,
+      "turn": 6,
+      "phase": "EndCombat",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 90,
+      "actor": 0,
+      "turn": 6,
+      "phase": "EndCombat",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 91,
+      "actor": 1,
+      "turn": 6,
+      "phase": "PostCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 92,
+      "actor": 0,
+      "turn": 6,
+      "phase": "PostCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 93,
+      "actor": 1,
+      "turn": 6,
+      "phase": "End",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 94,
+      "actor": 0,
+      "turn": 6,
+      "phase": "End",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 95,
+      "actor": 0,
+      "turn": 7,
+      "phase": "Upkeep",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 96,
+      "actor": 1,
+      "turn": 7,
+      "phase": "Upkeep",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 97,
+      "actor": 0,
+      "turn": 7,
+      "phase": "Draw",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 98,
+      "actor": 1,
+      "turn": 7,
+      "phase": "Draw",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 99,
+      "actor": 0,
+      "turn": 7,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "PlayLand"
+    },
+    {
+      "i": 100,
+      "actor": 0,
+      "turn": 7,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "CastSpell"
+    },
+    {
+      "i": 101,
+      "actor": 0,
+      "turn": 7,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    },
+    {
+      "i": 102,
+      "actor": 1,
+      "turn": 7,
+      "phase": "PreCombatMain",
+      "waiting": "Priority",
+      "action": "PassPriority"
+    }
+  ],
+  "cloneId": 7,
+  "cloneBefore": {
+    "zone": "Hand",
+    "incarnation": 1,
+    "unimplemented": "static_structure"
+  },
+  "token": {
+    "id": 82,
+    "name": "Phyrexian Golem",
+    "is_token": true,
+    "incarnation": 1
+  },
+  "originalAfter": {
+    "zone": "Graveyard",
+    "incarnation": 4
+  },
+  "mesaE2EAfter": {
+    "zone": "Graveyard",
+    "incarnation": 4
+  },
+  "limitations": "Clone static copy is already Unimplemented in Phase original; original and Mesa have same failure. This is not evidence of working copy semantics."
+}

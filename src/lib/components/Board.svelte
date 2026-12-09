@@ -21,6 +21,7 @@
   import { StackCalloutController } from '#lib/ui/stack-callout-controller.svelte.ts';
   import InspectDialog from './InspectDialog.svelte';
   import Settings from './Settings.svelte';
+  import TransportRecovery from './TransportRecovery.svelte';
   import PlayerPanel from './PlayerPanel.svelte';
   import BoardOverlay from './BoardOverlay.svelte';
   import HistoryPanel from './HistoryPanel.svelte';
@@ -572,6 +573,7 @@
     </header>
 
     {#if loadError}<div class="floating-alert error" role="alert">{loadError}</div>{/if}
+    {#if session.transportUncertain}<div class="recovery-host"><TransportRecovery /></div>{/if}
     {#if session.error}<div class="floating-alert error" role="alert">{session.error}</div>{/if}
     {#if snapshot.outcome}
       <div class="game-over phase-glass-plate" role="status">
@@ -1281,6 +1283,7 @@
     border: 1px solid #f87171;
     color: #fecaca;
   }
+  .recovery-host { position: fixed; top: 90px; left: 50%; transform: translateX(-50%); z-index: 91; width: min(560px, calc(100vw - 20px)); }
   .floating-alert {
     position: fixed;
     top: 48px;

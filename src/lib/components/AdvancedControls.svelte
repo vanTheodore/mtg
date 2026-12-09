@@ -158,12 +158,7 @@
     </section>
   {/if}
 
-  {#if session.transportUncertain}
-    <p class="warning" role="status">El resultado de la última acción es incierto. Actualiza el estado antes de continuar; no se reenviará la acción.</p>
-    <button type="button" class="retry" disabled={disabled} onclick={() => session.reconcileUncertainAction()}>
-      Actualizar estado
-    </button>
-  {:else if session.prioritySyncFailed}
+  {#if session.prioritySyncFailed && !session.transportUncertain}
     <p class="warning" role="status">Phase no confirmó la sincronización de estas preferencias; no se reintentará en silencio.</p>
     <button type="button" class="retry" disabled={disabled} onclick={() => session.retryPrioritySync()}>
       Reintentar sincronización
