@@ -48,7 +48,9 @@
       opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       openedViewer = snapshot?.viewer;
       dialog.showModal();
-      closeButton?.focus();
+      // Initial focus is outside the scrolling card grid. Do not let the
+      // explicit focus move an ancestor when the drawer opens on a small screen.
+      closeButton?.focus({ preventScroll: true });
     } else if (!open && dialog.open) dialog.close();
   });
   // A chooser must never survive a changed offer or an object leaving the hand.

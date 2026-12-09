@@ -49,6 +49,31 @@ test.describe('drawer de mano de Phase', () => {
     await expect(dialog).not.toBeVisible();
     await expect(page.getByRole('button',{name:'Mano 6, ver toda la mano'})).toBeFocused();
   });
+  test('foco inicial no desplaza la mano densa y el foco posterior permite desplazarse', async ({page}) => {
+    // Presentation fixture: checks native dialog and scrolling, not gameplay.
+    await page.setViewportSize({width:320, height:480});
+    await page.route('**/api.scryfall.com/**', route => route.abort());
+    await page.goto('/stress?hand=30&tokens=0&actions=1');
+    const trigger = page.getByRole('button', {name:'Mano 30, ver toda la mano'});
+    await expect(trigger).toBeVisible();
+    await trigger.click();
+    const dialog = page.getByRole('dialog', {name:'Mano (30)'});
+    const grid = dialog.locator('.grid');
+    await expect(dialog.getByRole('button', {name:'Cerrar'})).toBeFocused();
+    await expect.poll(() => grid.evaluate(el => el.scrollTop)).toBe(0);
+    expect(await grid.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+    // A subsequent focus on an off-screen card still scrolls normally: the
+    // prevention applies only to initial focus, not later focus navigation.
+    const last = dialog.locator('[data-card-id]').last();
+    await last.focus();
+    await expect(last).toBeFocused();
+    await expect.poll(() => grid.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await expect(dialog.getByRole('button', {name:'Cerrar'})).toBeFocused();
+    await expect.poll(() => grid.evaluate(el => el.scrollTop)).toBe(0);
+  });
   test('acción única se despacha una vez; una que consume la fuente exige elección', async ({page}) => {
     await setup(page);
     const dialog = page.getByRole('dialog', {name:'Mano (6)'});
