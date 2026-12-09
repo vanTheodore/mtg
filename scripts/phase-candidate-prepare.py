@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare a disposable Mesa checkout for a Phase 7799 compilation probe.
+"""Prepare a disposable Mesa checkout for a Phase 001873 compilation probe.
 
 This is not an adoption or a migration. The real checkout and upstream remain
 untouched; CI runs the pin audit before this script and never publishes these
@@ -12,8 +12,8 @@ import shutil
 import subprocess
 import sys
 
-CANDIDATE = '7799bb6fca248b98a1ae7812edbf4e9d77c203aa'
-BASE = 'ed241e9a2f79e0483a4bd0963d1d3a247ce59d69'
+CANDIDATE = '001873be20c735bc84321999b35ae14bf25cf18e'
+BASE = '7799bb6fca248b98a1ae7812edbf4e9d77c203aa'
 TREES = [('crates/engine/src', 'crates/phase-engine/src'),
          ('crates/engine/data', 'crates/phase-engine/data'),
          ('crates/phase-ast/src', 'crates/phase-ast/src'),
@@ -52,6 +52,18 @@ def main():
         shutil.rmtree(target)
         shutil.copytree(source, target)
         print(f'{upstream} -> {local}')
+    # Upstream moved raw_value from test-support to a production dependency.
+    # Preserve Mesa's explicitly pinned package version for this disposable
+    # probe (and the existing lockfile); adoption updates versions separately.
+    manifest = mesa / 'crates/phase-engine/Cargo.toml'
+    text = manifest.read_text()
+    old_feature = '"phase-parser/test-support", "serde_json/raw_value",'
+    old_dep = 'serde_json = "1"'
+    if text.count(old_feature) != 1 or text.count(old_dep) != 1:
+        raise SystemExit('Unexpected engine manifest; refuse an incomplete candidate probe')
+    text = text.replace(old_feature, '"phase-parser/test-support",')
+    text = text.replace(old_dep, 'serde_json = { version = "1", features = ["raw_value"] }')
+    manifest.write_text(text)
     # Mark every build manifest made by the probe as candidate, never as the old pin.
     # The remaining audit hashes are deliberately NOT used to certify the candidate.
     pin['commit'] = CANDIDATE
