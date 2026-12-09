@@ -237,6 +237,59 @@ describe('UX-PRIORITY · preferencias y gate', () => {
     expect(automaticSends).toBe(0);
   });
 
+  test('los holds de decisiones bloquean pases hasta que todas terminan y no sobreviven al reinicio', async () => {
+    const gate = new PriorityPassGate();
+    let sends = 0;
+    const schedule = () => gate.schedule(anchor, () => anchor, async () => { sends++; return 'accepted'; }, () => {});
+    schedule();
+    const releaseFirst = gate.hold();
+    const releaseSecond = gate.hold();
+    await idle();
+    expect(sends).toBe(0);
+    schedule();
+    await idle();
+    expect(sends).toBe(0);
+    releaseFirst();
+    releaseFirst(); // idempotent; does not release the other decision
+    schedule();
+    await idle();
+    expect(sends).toBe(0);
+    releaseSecond();
+    schedule();
+    await idle();
+    expect(sends).toBe(1);
+
+    const releaseOld = gate.hold();
+    gate.reset();
+    const releaseNew = gate.hold();
+    releaseOld();
+    schedule();
+    await idle();
+    expect(sends).toBe(1);
+    releaseNew();
+    schedule();
+    await idle();
+    expect(sends).toBe(2);
+  });
+
+  test('un hold invalida un pase ya en cola antes de cruzar el límite de envío', async () => {
+    const gate = new PriorityPassGate();
+    let guard: (() => boolean) | undefined;
+    let finish: ((result: 'unavailable') => void) | undefined;
+    gate.schedule(anchor, () => anchor, async (_, current) => {
+      guard = current;
+      return new Promise<'unavailable'>(resolve => { finish = resolve; });
+    }, () => {});
+    await idle();
+    expect(guard?.()).toBe(true);
+    const release = gate.hold();
+    expect(guard?.()).toBe(false);
+    finish?.('unavailable');
+    await idle();
+    expect(gate.paused).toBe(false);
+    release();
+  });
+
   test('un envío de una partida anterior no limpia ni resuelve el gate nuevo', async () => {
     const gate = new PriorityPassGate();
     const resolvers: ((result: 'accepted') => void)[] = [];

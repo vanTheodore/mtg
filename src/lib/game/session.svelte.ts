@@ -383,6 +383,7 @@ class GameSession {
       && !this.tutorialAutomationActive
       && !this.needsHandoff
       && !this.autoPassGate.paused
+      && !this.autoPassGate.held
       && this.preferenceSyncIsCurrent(snapshot.viewer)
       && this.effectivePriorityMode !== 'FullControl'
       && snapshot.state.waiting_for.type === 'Priority'
@@ -586,7 +587,11 @@ class GameSession {
         if (result === 'accepted') {
           this.autoPasses += 1;
           this.maybeAutoPass();
-        } else if (result !== 'unavailable') {
+        } else if (result === 'unavailable') {
+          // A manual decision may have invalidated an unsent automatic pass
+          // while both were queued. Reconsider only the latest published view.
+          if (!this.busy && !this.autoPassGate.held) this.maybeAutoPass();
+        } else {
           this.error = result === 'stale'
             ? 'La prioridad cambió antes del pase automático. Phase actualizó la vista y pausó la automatización; no se reintentará.'
             : result === 'failed'
@@ -955,9 +960,16 @@ class GameSession {
       expectedSnapshot ??= { viewer: shown.viewer, revision: shown.revision,
         window: shown.state.waiting_for.type, game: this.gameGeneration };
     }
-    this.autoPassGate.invalidate();
     this.autoPassGate.resume();
-    return this.enqueueDispatch(phasePaymentAction(action, this.manualManaOverride), { expectedSnapshot });
+    const game = this.gameGeneration;
+    const release = this.autoPassGate.hold();
+    return this.enqueueDispatch(phasePaymentAction(action, this.manualManaOverride), { expectedSnapshot })
+      .finally(() => {
+        release();
+        // apply() can publish a new recommendation while this decision still
+        // owns the gate. Re-evaluate after it settles, never against an old game.
+        if (game === this.gameGeneration) this.maybeAutoPass();
+      });
   }
 
   /**

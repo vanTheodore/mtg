@@ -161,8 +161,20 @@ export class PriorityPassGate {
   private queued = false;
   private sending = false;
   private halted = false;
+  private readonly holds = new Set<symbol>();
 
   constructor(private readonly onPendingChange: (pending: boolean) => void = () => {}) {}
+
+  /** A player's queued decision owns its window until it settles. Releasing a
+   * hold from an abandoned game cannot release a hold in the next game. */
+  hold(): () => void {
+    const token = Symbol();
+    this.holds.add(token);
+    this.invalidate();
+    return () => { this.holds.delete(token); };
+  }
+
+  get held(): boolean { return this.holds.size > 0; }
 
   get pending(): boolean { return this.queued || this.sending; }
   get paused(): boolean { return this.halted; }
@@ -192,6 +204,7 @@ export class PriorityPassGate {
   reset(): void {
     const previous = this.pending;
     this.halted = false;
+    this.holds.clear();
     this.sendEpoch += 1;
     this.sending = false;
     this.ticket += 1;
@@ -205,7 +218,7 @@ export class PriorityPassGate {
     send: (anchor: PriorityWindowAnchor, stillCurrent: () => boolean) => Promise<AutoPassResult>,
     settled: (result: AutoPassResult) => void
   ): void {
-    if (this.halted || this.queued || this.sending || !priorityWindowMatches(anchor, current())) return;
+    if (this.halted || this.held || this.queued || this.sending || !priorityWindowMatches(anchor, current())) return;
     const ticket = ++this.ticket;
     const previous = this.pending;
     this.queued = true;
@@ -214,7 +227,7 @@ export class PriorityPassGate {
       if (ticket !== this.ticket) return;
       const wasPending = this.pending;
       this.queued = false;
-      if (this.halted || !priorityWindowMatches(anchor, current())) {
+      if (this.halted || this.held || !priorityWindowMatches(anchor, current())) {
         this.notifyPendingChange(wasPending);
         return;
       }
@@ -225,6 +238,7 @@ export class PriorityPassGate {
       const stillCurrent = (): boolean => sendEpoch === this.sendEpoch
         && ticket === this.ticket
         && !this.halted
+        && !this.held
         && priorityWindowMatches(anchor, current());
       void send(anchor, stillCurrent)
         .then((value) => { result = value; })

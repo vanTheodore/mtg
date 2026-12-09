@@ -136,6 +136,46 @@ describe('§6 · relevo automático y progreso de la partida', () => {
     } finally { session.client = original; }
   });
 
+  test('una decisión manual adelantada a un autopase en cola conserva la ventana hasta su resultado', async () => {
+    begin(3);
+    session.busy = false;
+    session.status = 'ready';
+    session.fullControlSeats = [];
+    session.autoPassGate.reset();
+    session.syncedPreferences.clear();
+    session.syncedPreferences.set(session.preferenceSyncKey(0), session.preferenceFingerprint(0));
+    let unblock!: () => void;
+    session.queue = new Promise<void>(resolve => { unblock = resolve; });
+    const original = session.client;
+    const sent: string[] = [];
+    session.client = {
+      action: async (_actor: number, action: {type: string}) => {
+        sent.push(action.type);
+        if (action.type === 'PlayLand') return {ok:false, rejected:true, code:'invalid_action', error:'rejected'};
+        return {...snap(2, 0, 3), auto_pass_recommended:false};
+      }
+    };
+    try {
+      session.maybeAutoPass();
+      await Promise.resolve(); // automatic pass is now behind the blocked queue
+      const decision = session.dispatch({type:'PlayLand', data:{object_id:40, card_id:40}});
+      session.maybeAutoPass(); // a publication while the decision is pending
+      expect(session.autoPassGate.held).toBe(true);
+      unblock();
+      const result = await decision;
+      expect(result.kind).toBe('rejected');
+      // Once the press has settled, Phase's current recommendation may be
+      // reconsidered. No automatic action may have taken the decision first.
+      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(sent).toEqual(['PlayLand', 'PassPriority']);
+    } finally {
+      unblock();
+      session.autoPassGate.reset();
+      session.status = 'idle';
+      session.client = original;
+    }
+  });
+
   test('una fuente con maná y otra habilidad exige elegir sin despachar', () => {
     begin(3);
     session.busy = false;
