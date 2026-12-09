@@ -202,6 +202,32 @@ describe('§6 · relevo automático y progreso de la partida', () => {
     }
   });
 
+  test('una acción manual de resultado incierto no dispara un autopase desde la vista antigua', async () => {
+    begin(3);
+    session.busy = false;
+    session.status = 'ready';
+    session.tutorialAutomationActive = false;
+    session.fullControlSeats = [];
+    session.autoPassGate.reset();
+    session.syncedPreferences.clear();
+    session.syncedPreferences.set(session.preferenceSyncKey(0), session.preferenceFingerprint(0));
+    session.queue = Promise.resolve();
+    const original = session.client;
+    const sent: string[] = [];
+    session.client = {action: async (_actor: number, action: {type: string}) => {
+      sent.push(action.type);
+      if (action.type === 'PlayLand') throw new Error('timeout');
+      return {...snap(2, 0, 3), auto_pass_recommended:false};
+    }};
+    try {
+      const result = await session.dispatch({type:'PlayLand', data:{object_id:40, card_id:40}});
+      expect(result.kind).toBe('failed');
+      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(sent).toEqual(['PlayLand']);
+      expect(session.autoPassGate.paused).toBe(true);
+    } finally { session.autoPassGate.reset(); session.status = 'idle'; session.client = original; }
+  });
+
   test('el pase de turno ligado conserva identidad y actor al salir de la cola, sin reenviar rechazos', async () => {
     const offer = {interactionId:'window-1', response:{type:'choose', data:{choiceId:'turn-1'}}};
     const action = {type:'SetAutoPass', data:{mode:{type:'UntilTurnBoundary', until:'EndOfCurrentTurn'}}};

@@ -583,6 +583,9 @@ class GameSession {
       this.autoPassGate.invalidate();
       return;
     }
+    // A halted gate must not send preference-sync actions either: after a
+    // transport failure the displayed revision may no longer be authoritative.
+    if (this.autoPassGate.paused) return;
     // Keep Phase's ordinary per-seat preference sync intact, but do not let the
     // session act on its auto-pass recommendation in a guided lesson. That
     // window belongs exclusively to TutorialController for both seats.
@@ -940,7 +943,10 @@ class GameSession {
         ...classifyDispatch({ actionRevision, snapshotBefore: actionRevision, reply, reViewed, error: failure }),
         actionRevision
       };
-      if (anchor && (outcome.kind === 'failed' || outcome.kind === 'rejected')) this.autoPassGate.pause();
+      // A transport failure says nothing about whether Phase applied the
+      // action. Do not act automatically on the now potentially stale view,
+      // including when the failed action was manual rather than an auto-pass.
+      if (outcome.kind === 'failed' || (anchor && outcome.kind === 'rejected')) this.autoPassGate.pause();
       // A rejection or a stale re-view leaves a sentence on screen: the player
       // has to know the card did not resolve, and be able to try again.
       if (outcome.kind === 'stale' || outcome.kind === 'failed') this.error = outcome.message ?? this.error;

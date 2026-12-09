@@ -4,6 +4,11 @@ name: Phase Mirror initial observations
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      verify_rebuild:
+        description: 'Exercise the original-WASM cache/artifact-unavailable rebuild path'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -44,7 +49,7 @@ jobs:
       # Hashes and provenance are checked below even on a cache hit.
       - name: Restore pinned original WASM cache
         id: original-cache
-        if: steps.pin.outputs.sha == '001873be20c735bc84321999b35ae14bf25cf18e'
+        if: steps.pin.outputs.sha == '001873be20c735bc84321999b35ae14bf25cf18e' && inputs.verify_rebuild != true
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -63,7 +68,12 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git -C phase rev-parse HEAD)" = "${{ steps.pin.outputs.sha }}"
-          if [ "${{ steps.pin.outputs.sha }}" = "4aafdda3b33db2d34685cfcd9cb644b54f57f8d2" ]; then
+          if [ "${{ inputs.verify_rebuild }}" = "true" ]; then
+            # Manual fault injection: neither cache nor reference artifact is
+            # available. Run the same compile branch as genuine expiry.
+            echo "Verification: simulate unavailable original cache and artifact."
+            echo "restored=false" >> "$GITHUB_OUTPUT"
+          elif [ "${{ steps.pin.outputs.sha }}" = "4aafdda3b33db2d34685cfcd9cb644b54f57f8d2" ]; then
             run=47575566943
             test "$(gh run view "$run" --repo "$GITHUB_REPOSITORY" --json headSha --jq .headSha)" = "0203ea2754ea38f31cba83e20609d75339b55309"
             test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '[.jobs[] | select(.name == "original" and .conclusion == "success")] | length')" = 1

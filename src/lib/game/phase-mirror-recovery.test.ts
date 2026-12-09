@@ -15,6 +15,18 @@ describe('Phase Mirror CI isolation', () => {
       expect(workflow.concurrency.group).toContain('github.run_id');
     }
   });
+  test('manual rebuild fault injection bypasses cache and artifact without saving a rebuilt cache', () => {
+    const raw = readFileSync(resolve('.github/workflows/phase-mirror.yml'), 'utf8');
+    const workflow = Bun.YAML.parse(raw) as any;
+    expect(workflow.on.workflow_dispatch.inputs.verify_rebuild.type).toBe('boolean');
+    const steps = workflow.jobs.original.steps as Array<any>;
+    expect(steps.find(s => s.id === 'original-cache').if).toContain('inputs.verify_rebuild != true');
+    const restore = steps.find(s => s.id === 'reference').run as string;
+    expect(restore).toContain('inputs.verify_rebuild');
+    expect(restore.indexOf('restored=false')).toBeLessThan(restore.indexOf('gh run download'));
+    expect(steps.find(s => s.name === 'Compile unmodified original WASM if pin changed').if).toContain("steps.reference.outputs.restored != 'true'");
+    expect(steps.find(s => s.name === 'Save verified original WASM cache').if).toContain("steps.reference.outputs.restored == 'true'");
+  });
 });
 
 describe('Phase Mirror temporary Git-object recovery', () => {

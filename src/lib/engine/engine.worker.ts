@@ -69,8 +69,15 @@ function call(op: number, payload: unknown) {
   return { reply, responseBytes: bytes.length, encodeMs, requestMs, decodeMs: performance.now() - decodeStarted };
 }
 
-scope.addEventListener('message', async (event: MessageEvent<WorkerRequest>) => {
-  const { id, op, payload } = event.data;
+// Browser message handlers may overlap while boot (or a development fixture)
+// awaits. Keep the ABI ordered: a later request must not instantiate a second
+// WASM or observe/replace the session before an earlier INIT has completed.
+let requests = Promise.resolve();
+scope.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
+  requests = requests.then(() => handleRequest(event.data));
+});
+
+async function handleRequest({ id, op, payload }: WorkerRequest): Promise<void> {
   const started = performance.now();
   try {
     if (!wasm) await boot();
@@ -94,5 +101,5 @@ scope.addEventListener('message', async (event: MessageEvent<WorkerRequest>) => 
     } };
     scope.postMessage(msg);
   }
-});
+}
 export {};
