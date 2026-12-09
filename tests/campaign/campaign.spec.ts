@@ -17,6 +17,25 @@ for (const scenario of scenarios.filter(s => !selected || selected.split(',').in
     const out = resolve(process.env.MESA_CAMPAIGN_OUTPUT ?? 'test-results/campaign-evidence', scenario.name);
     await mkdir(out, { recursive: true });
     const clicks: unknown[] = [], steps: unknown[] = [], errors: string[] = [];
+    // Optional local profiling uses the existing genuine campaign, never a
+    // second driver or synthetic engine. The trace already kept by this test
+    // contributes to page heap; these samples are not production heap totals.
+    const samples: unknown[] = [];
+    const cdp = process.env.MESA_CAMPAIGN_METRICS === '1' ? await page.context().newCDPSession(page) : null;
+    if (cdp) await cdp.send('Performance.enable');
+    const sample = async (step: number, actionMs: number) => {
+      if (!cdp) return;
+      const [performance, dom, engine] = await Promise.all([
+        cdp.send('Performance.getMetrics'), cdp.send('Memory.getDOMCounters'),
+        page.evaluate(async () => {
+          const path = '/src/lib/game/session.svelte.ts';
+          return (await import(/* @vite-ignore */ path)).session.lastMetrics;
+        })
+      ]);
+      const metric = (name: string) => performance.metrics.find(m => m.name === name)?.value ?? null;
+      samples.push({step, actionMs, heapBytes:metric('JSHeapUsedSize'), nodes:dom.nodes,
+        documents:dom.documents, listeners:dom.jsEventListeners, engine});
+    };
     const save = async (status: string, error?: string) => {
       const trace = await readEngineWorkerTrace(page).catch(() => []);
       const relevantIds = new Set(trace.filter(e => e.kind === 'request' && e.op === ENGINE_ACTION_OP).map(e => e.id));
@@ -24,6 +43,7 @@ for (const scenario of scenarios.filter(s => !selected || selected.split(',').in
         workerActions: trace.filter(e => relevantIds.has(e.id)),
         workerReplies: trace.filter(e => e.kind === 'response'),
         terminal: await page.evaluate(() => (window as any).__campaignTerminal ?? null).catch(() => null) }, null, 2));
+      if (cdp) await writeFile(`${out}/performance.json`, JSON.stringify({scenario: scenario.name, status, samples}, null, 2));
     };
     page.on('pageerror', e => errors.push(e.message));
     await installEngineWorkerTrace(page);
@@ -68,6 +88,7 @@ for (const scenario of scenarios.filter(s => !selected || selected.split(',').in
           lastTurn = turn;
           await page.screenshot({ path: `${out}/turn-${turn}.jpg`, type: 'jpeg', quality: 82 });
         }
+        const actionStarted = performance.now();
         let action = 'none', success = false;
         if (waiting === 'DeclareAttackers') { action = 'attack-all'; success = await driver.declareAttackers(); }
         else if (waiting === 'DeclareBlockers' && scenario.block) { action = 'block-one'; success = await driver.declareBlocker(); }
@@ -79,6 +100,7 @@ for (const scenario of scenarios.filter(s => !selected || selected.split(',').in
         if (!success) { action += ' / answer-prompt'; success = await driver.answerAnyPrompt(); }
         const after = await driver.revision();
         steps.push({ step, waiting, viewer, revision, turn: turnText, before, after, action, success });
+        if (step % 20 === 0) await sample(step, performance.now() - actionStarted);
         if (step % 20 === 0) console.log(`${scenario.name} step=${step} turn=${turnText} waiting=${waiting} viewer=${viewer} actions=${after} ${action} ${success}`);
         if (after > before || success) stalled = 0; else stalled++;
         if (stalled >= 8) throw new Error(`Controlador sin progreso: ${JSON.stringify(steps.slice(-3))}; botones=${JSON.stringify(await driver.decision.locator('button:visible').allInnerTexts())}`);
@@ -87,6 +109,7 @@ for (const scenario of scenarios.filter(s => !selected || selected.split(',').in
       await expect(page.locator('.game-over').getByRole('button', { name: 'Revancha' })).toBeVisible();
       await expect(driver.decision, 'GameOver no es una decisión pendiente').toHaveCount(0);
       await page.screenshot({ path: `${out}/terminal.jpg`, type: 'jpeg', quality: 82 });
+      await sample(steps.length, 0);
       clicks.push(...await page.evaluate(() => (window as any).__campaignClicks));
       await save('terminal');
       const terminal = await page.evaluate(() => (window as any).__campaignTerminal ?? null);
