@@ -23,7 +23,7 @@
   import type { TargetRef } from '#lib/engine/types.ts';
 
   const prompt = $derived(session.copyRetargetPrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const objects = $derived(session.snapshot?.state.objects ?? {});
   const copyName = $derived(prompt ? objects[String(prompt.copyId)]?.name : undefined);
   const slot = $derived(prompt && prompt.slots[prompt.currentSlot] ? prompt.slots[prompt.currentSlot] : null);

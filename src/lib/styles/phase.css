@@ -1,0 +1,85 @@
+/**
+ * Phase-Svelte 1.0 spatial design tokens & tabletop surfaces.
+ *
+ * Replaces the legacy 1,810-line `arena.css` override sheet with clean native
+ * CSS custom properties aligned with Phase upstream (`48da1400`).
+ */
+:root {
+  --phase-glass: rgb(10 15 24 / 86%);
+  --phase-glass-strong: rgb(8 12 20 / 94%);
+  --phase-glass-soft: rgb(16 23 36 / 72%);
+  --phase-rim: rgb(255 255 255 / 14%);
+  --phase-rim-strong: rgb(255 255 255 / 26%);
+  --phase-ink: #f1f5f9;
+  --phase-ink-muted: #94a3b8;
+  --phase-ink-dim: #64748b;
+
+  --phase-cyan: #22d3ee;
+  --phase-cyan-glow: rgb(34 211 238 / 42%);
+  --phase-amber: #fbbf24;
+  --phase-amber-glow: rgb(251 191 36 / 40%);
+  --phase-crimson: #f87171;
+  --phase-crimson-strong: #ef4444;
+  --phase-crimson-glow: rgb(239 68 68 / 45%);
+  --phase-emerald: #34d399;
+  --phase-emerald-glow: rgb(52 211 153 / 38%);
+  --phase-violet: #a78bfa;
+
+  --phase-shadow-float: 0 12px 32px rgb(0 0 0 / 55%), 0 2px 6px rgb(0 0 0 / 38%);
+  --phase-shadow-card: 0 6px 18px rgb(0 0 0 / 52%), 0 1px 3px rgb(0 0 0 / 40%);
+  --phase-blur: blur(10px);
+
+  /* Z-index spatial layers matching Phase GamePage.tsx */
+  --z-arena: 0;
+  --z-battlefield: 10;
+  --z-zones: 18;
+  --z-hud: 24;
+  --z-hand: 30;
+  --z-hand-hover: 44;
+  --z-lines: 48;
+  --z-stack: 52;
+  --z-action-rail: 56;
+  --z-banner: 62;
+  --z-modal: 70;
+  --z-popover: 80;
+  --z-preview: 88;
+  --z-handoff: 95;
+}
+
+.phase-glass-plate {
+  background: var(--phase-glass);
+  backdrop-filter: var(--phase-blur);
+  -webkit-backdrop-filter: var(--phase-blur);
+  border: 1px solid var(--phase-rim);
+  color: var(--phase-ink);
+  box-shadow: var(--phase-shadow-float);
+}
+
+.phase-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 30px;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--phase-rim);
+  background: rgb(15 23 36 / 84%);
+  color: var(--phase-ink);
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
+}
+
+.phase-pill-btn:hover:not(:disabled) {
+  background: rgb(28 40 60 / 92%);
+  border-color: var(--phase-rim-strong);
+}
+
+.phase-pill-btn[aria-pressed='true'],
+.phase-pill-btn.active {
+  border-color: var(--phase-amber);
+  background: rgb(120 74 12 / 48%);
+  color: #fef3c7;
+}

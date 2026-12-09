@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phase Mirror · comparación parcial de composición</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#0c1320;color:#ebf2fb}*{box-sizing:border-box}body{margin:0}main,header{max-width:1800px;margin:auto;padding:1rem}a{color:#80d9fb}p{color:#c9d4e4}.warning{border-left:4px solid #f5bc58;padding:.8rem;background:#2a211b}.controls{display:flex;gap:.8rem;align-items:end;flex-wrap:wrap;background:#172233;padding:1rem;border-radius:.6rem}label{display:grid;gap:.3rem}select,button{font:inherit;min-height:44px;padding:.5rem;background:#202f43;color:#eef8ff;border:1px solid #51657e;border-radius:.4rem}button[aria-pressed=true]{background:#17506b;border-color:#67e8f9}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}figure{margin:0;min-width:0}figcaption{font-weight:bold}img{width:100%;height:auto;display:block}.stage{position:relative;isolation:isolate;max-width:1440px;margin:auto;line-height:0;background:#000}.stage .upper{position:absolute;inset:0;width:100%;height:100%;opacity:var(--opacity,.5)}.stage.diff .upper{mix-blend-mode:difference;opacity:1}.hidden{display:none}.links{display:flex;gap:1rem;flex-wrap:wrap;margin:1rem 0}@media(max-width:700px){.pair{grid-template-columns:1fr}}
+</style></head>
+<body><header><h1>Phase Mirror · evidencia parcial a seis tamaños</h1>
+<p class="warning"><strong>No es una certificación visual.</strong> Las imágenes son originales del cliente Phase <code>4aafdda3</code> y Mesa <code>4b36adec6dda1b7b5d0742014e31dc4e8e119b35</code>, con árbol Mesa limpio. El arte remoto está bloqueado; algunas cartas usan fallbacks. Idioma y tratamiento visual pueden diferir. Se solicitó tema oscuro y fondo fijo; una diferencia de píxeles no es una puntuación de fidelidad. Quedan pendientes mesa saturada, pila múltiple, zonas abiertas, decisiones encadenadas y otros estados.</p></header>
+<main>
+<div class="controls">
+<label>Situación<select id="case"><option value="sacrifice">Sacrificio genuino · antes</option><option value="priority">Prioridad · fixture</option><option value="combat">Atacantes · fixture inicial</option><option value="selected">Atacantes · selección provisional</option></select></label>
+<label>Resolución<select id="size"><option>320x844</option><option>375x812</option><option selected>390x844</option><option>768x1024</option><option>1024x768</option><option>1440x900</option></select></label>
+<div role="group" aria-label="Modo de comparación"><button data-mode="side" aria-pressed="true">Lado a lado</button> <button data-mode="overlay" aria-pressed="false">Superposición</button> <button data-mode="diff" aria-pressed="false">Diferencia</button></div>
+<label id="alpha-label">Opacidad Mesa <input id="alpha" type="range" min="0" max="100" value="50" aria-label="Opacidad Mesa"></label>
+</div>
+<p id="explanation" aria-live="polite"></p><div class="links"><a id="phase-link">Phase original</a><a id="mesa-link">Mesa original</a><a id="manifest">Manifiesto</a><a href="../differential-gallery.html">Galería histórica</a><a href="../../../PHASE-MIRROR-ARQUITECTURA.md">Matriz de equivalencia</a></div>
+<div id="side" class="pair"><figure><figcaption>Phase original</figcaption><img id="phase" alt="Phase original"></figure><figure><figcaption>Mesa Svelte</figcaption><img id="mesa" alt="Mesa Svelte"></figure></div>
+<div id="stage" class="stage hidden"><img id="base" alt="Phase original, capa inferior"><img id="upper" class="upper" alt="Mesa Svelte, capa superior"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);let mode='side';
+function render(){
+  const scenario=$('case').value,size=$('size').value;
+  let phase,mesa,manifest,description;
+  if(scenario==='sacrifice'){
+    const prefix=`sacrifice/${size}-equal-full-control-before-`;
+    phase=prefix+'phase.png';mesa=prefix+'mesa.png';manifest='sacrifice/manifest.json';
+    description='Partida Limited sintética generada mediante acciones aceptadas por Phase, misma decisión y perspectiva inicial. La comparación posterior del asiento 1 es una proyección de motor, no un par de pantallas del mismo asiento. Un gesto y resultado coinciden en esta elección, no en todas.';
+  }else{
+    const kind=scenario==='priority'?'priority-empty':'declare-attackers';
+    const selected=scenario==='selected'?'-selected':'';
+    phase=`fixtures/${kind}-${size}-phase${selected}.png`;mesa=`fixtures/${kind}-${size}-mesa${selected}.png`;manifest='fixtures/manifest.json';
+    description='Fixture de prueba; la ventana puede haberse construido artificialmente y no demuestra una partida natural. Se compara la proyección inicial y, en atacantes, una selección/cancelación y declaración. La geometría de zonas y el cambio de bytes no certifican igualdad visual ni animación.';
+  }
+  $('explanation').textContent=description;
+  for(const [id,src] of [['phase',phase],['base',phase],['mesa',mesa],['upper',mesa]]) $(id).src=src;
+  $('phase-link').href=phase;$('mesa-link').href=mesa;$('manifest').href=manifest;
+  $('side').classList.toggle('hidden',mode!=='side');$('stage').classList.toggle('hidden',mode==='side');$('stage').classList.toggle('diff',mode==='diff');$('alpha-label').classList.toggle('hidden',mode!=='overlay');
+  $('stage').style.setProperty('--opacity',Number($('alpha').value)/100);
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
+}
+$('case').addEventListener('change',render);$('size').addEventListener('change',render);$('alpha').addEventListener('input',render);document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.mode;render()}));render();
+</script></body></html>

@@ -402,7 +402,9 @@ fn resolved_ability_axes(a: &ResolvedAbility, mode: ScanMode) -> Axes<'_> {
         targets: _,                // concrete announced target refs (already resolved)
         declares_chosen_group: _,  // definition-local target identity, no live read
         reads_chosen_group: _,     // bound targets above carry the concrete values
+        linked_exile_role: _,      // narrows the exile operand already classified by the effect
         declares_return_result: _, // producer effect carries its own writes
+        instruction_card_type: _,  // local answer carried into the filter
         reads_return_result,       // instruction-local result is a dynamic read
         source_id: _,              // object id
         cast_occurrence: _,        // finalized-cast provenance, no dynamic read
@@ -429,6 +431,7 @@ fn resolved_ability_axes(a: &ResolvedAbility, mode: ScanMode) -> Axes<'_> {
         context: _,              // SpellContext: cast-time fact snapshot, not a live read
         optional_targeting: _,   // bool
         optional: _,             // bool
+        accepted_counter_placement: _,
         optional_player,
         optional_for: _,         // OpponentMayScope: AnyOpponent/AnyPlayer, no read
         target_choice_timing: _, // Stack/Resolution tag
@@ -601,6 +604,7 @@ fn scan_modal_choice(m: &ModalChoice, mode: ScanMode) -> Axes<'_> {
         constraints,
         mode_costs: _,
         mode_pawprints: _,
+        pawprint_block: _,
         entwine_cost: _,
         selection: _,
     } = m;
@@ -628,6 +632,10 @@ fn modal_constraint_history(c: &ModalSelectionConstraint, mode: ScanMode) -> His
             }
             ModalSelectionCondition::AdditionalCostPaid { .. } => HistoryReads::NONE,
         },
+        ModalSelectionConstraint::ConditionalSelection {
+            condition,
+            selection: _,
+        } => scan_static_condition(condition, mode).history,
         ModalSelectionConstraint::NoRepeatThisTurn => {
             HistoryReads::of(HistoryMember::ModalModesChosenThisTurn)
         }
@@ -644,7 +652,7 @@ fn modal_constraint_history(c: &ModalSelectionConstraint, mode: ScanMode) -> His
 fn scan_target_selection_constraint(c: &TargetSelectionConstraint, mode: ScanMode) -> Axes<'_> {
     match c {
         TargetSelectionConstraint::DifferentTargetPlayers => Axes::NONE,
-        TargetSelectionConstraint::DifferentObjectControllers => Axes::NONE,
+        TargetSelectionConstraint::ObjectControllers { relation: _ } => Axes::NONE,
         TargetSelectionConstraint::SameZoneOwner { zone: _ } => Axes::NONE,
         TargetSelectionConstraint::TotalManaValue {
             value,
@@ -1265,10 +1273,15 @@ fn scan_effect(x: &Effect, mode: ScanMode) -> Axes<'_> {
             library_position: _,
             library_shuffle: _,
             random_order: _,
+            host_restriction,
         } => match mode {
             ScanMode::Conservative => Axes::CONSERVATIVE,
             ScanMode::LoopFirewall => {
                 let mut acc = scan_target_filter(target, target_ctx, mode);
+                // CR 303.4f: the host restriction reads what its filter reads.
+                if let Some(filter) = host_restriction {
+                    acc = acc.or(scan_target_filter(filter, target_ctx, mode));
+                }
                 // CR 608.2c: the performer reads what its player filter reads.
                 acc = acc.or(scan_library_instruction_actor(actor, target_ctx, mode));
                 if let Some(controller) = enters_under {
@@ -3154,10 +3167,14 @@ fn scan_pending_enters(rider: &PendingEntersModifications, mode: ScanMode) -> Ax
     let PendingEntersModifications {
         modifications,
         cast_filter,
+        duration,
     } = rider;
     let mut acc = modifications.iter().fold(Axes::NONE, |acc, m| {
         acc.or(scan_continuous_modification(m, mode))
     });
+    acc = acc.or(duration
+        .as_ref()
+        .map_or(Axes::NONE, |d| scan_duration(d, mode)));
     if let Some(filter) = cast_filter {
         acc = acc.or(scan_target_filter(
             filter,
@@ -3482,7 +3499,22 @@ fn scan_quantity_ref(x: &QuantityRef, mode: ScanMode) -> Axes<'_> {
         // always safe — it only forces an extra re-scan, never a stale read).
         QuantityRef::TargetControllerCounter { kind: _ } => Axes::CONSERVATIVE,
         QuantityRef::Variable { name: _ } => Axes::NONE,
-        QuantityRef::Power { scope, .. } | QuantityRef::BasePower { scope, .. } => {
+        QuantityRef::Power { scope, target_slot } => {
+            let reads = Axes {
+                sibling: SiblingReads::scoped(scope, CharacteristicKinds::POWER_TOUGHNESS, mode),
+                ..Axes::NONE
+            }
+            .or(scan_object_scope(scope));
+            match target_slot.announced_filter() {
+                Some(filter) => reads.or(scan_target_filter(
+                    filter,
+                    FilterReadContext::SnapshotOrEvent,
+                    mode,
+                )),
+                None => reads,
+            }
+        }
+        QuantityRef::BasePower { scope, .. } => {
             let mut acc = Axes {
                 event: false,
                 sibling: SiblingReads::scoped(scope, CharacteristicKinds::POWER_TOUGHNESS, mode),
@@ -5436,6 +5468,9 @@ fn scan_trigger_definition(
         damage_kind: _,
         secondary: _,
         spell_cast_origin: _,
+        // CR 607.2a: compares the trigger occurrence with provenance already
+        // captured on the event. It does not read the live linked pile.
+        play_origin_qualifier: _,
         description: _,
         counter_filter: _,
         saga_chapter: _,
@@ -6594,6 +6629,7 @@ fn scan_filter_prop(x: &FilterProp, mode: ScanMode) -> Axes<'_> {
         | FilterProp::NonToken
         | FilterProp::RepresentedByCard
         | FilterProp::WasPlayed
+        | FilterProp::CastFromZone { zone: _ }
         | FilterProp::Blocking
         | FilterProp::BlockingSource
         | FilterProp::CombatRelation { .. }
@@ -6879,6 +6915,17 @@ fn scan_player_filter(x: &PlayerFilter, mode: ScanMode) -> Axes<'_> {
             source_counters: false,
             history: HistoryReads::NONE,
             that_player: true,
+        },
+        // Engine classification: the twin of `TargetFilter::TriggeringSourceController`
+        // (same axes). It reads the event object's controller, not the "that
+        // player" of a per-player instance, so `that_player` stays false.
+        PlayerFilter::TriggeringSourceController => Axes {
+            event: true,
+            sibling: SiblingReads::None,
+            projected: false,
+            source_counters: false,
+            history: HistoryReads::NONE,
+            that_player: false,
         },
         PlayerFilter::OpponentOtherThanTriggering => Axes {
             event: true,
@@ -7758,10 +7805,13 @@ fn ability_definition_axes(def: &AbilityDefinition, mode: ScanMode) -> Axes<'_> 
         cost: _,
         description: _,
         target_prompt: _,
-        declares_chosen_group: _,  // definition-local target identity
-        reads_chosen_group: _,     // effect and target metadata are scanned above
+        declares_chosen_group: _,       // definition-local target identity
+        reads_chosen_group: _,          // effect and target metadata are scanned above
+        linked_exile_role: _, // narrows the exile operand already classified by the effect
         declares_return_result: _, // producer effect carries its own writes
-        reads_return_result,       // instruction-local result is a dynamic read
+        pawprint_row: _,      // coverage provenance
+        reads_instruction_card_type: _, // the filter expresses the read
+        reads_return_result,  // instruction-local result is a dynamic read
         activation_restrictions: _,
         // Payment-time only; it cannot create a resolution-time dependency.
         activation_mana_payment_restriction: _,
@@ -8026,7 +8076,7 @@ pub(crate) fn quantity_ref_references_projected_resource(qty: &QuantityRef) -> b
 
 fn scan_ability_cost(cost: &AbilityCost, mode: ScanMode) -> Axes<'_> {
     match cost {
-        AbilityCost::ManaDynamic { quantity } => scan_quantity_expr(quantity, mode),
+        AbilityCost::ManaDynamic { quantity, .. } => scan_quantity_expr(quantity, mode),
         AbilityCost::PayLife { amount } => scan_quantity_expr(amount, mode),
         AbilityCost::PayEnergy { amount } => scan_quantity_expr(amount, mode),
         AbilityCost::PaySpeed { amount } => scan_quantity_expr(amount, mode),
@@ -9206,8 +9256,13 @@ fn static_mode_axes(static_mode: &StaticMode, mode: ScanMode) -> Axes<'_> {
         } => cost_opt(extra_cost.as_ref().map(|extra| &extra.cost), mode)
             .or(scan_pending_enters(enters_modifications, mode)),
         StaticMode::TopOfLibraryCastPermission {
-            library, alt_cost, ..
-        } => scan_controller_ref(library).or(cost_opt(alt_cost.as_ref(), mode)),
+            library,
+            alt_cost,
+            enters_modifications,
+            ..
+        } => scan_controller_ref(library)
+            .or(cost_opt(alt_cost.as_ref(), mode))
+            .or(scan_pending_enters(enters_modifications, mode)),
         StaticMode::MayLookAtTopOfLibrary { library } => scan_controller_ref(library),
         StaticMode::ExileCastPermission { extra_cost, .. } => {
             cost_opt(extra_cost.as_ref().map(|extra| &extra.cost), mode)
@@ -11904,6 +11959,7 @@ mod tests {
             library_position: None,
             library_shuffle: Default::default(),
             random_order: false,
+            host_restriction: None,
         };
         let event = |actor| scan_effect(&mass(actor), ScanMode::LoopFirewall).event;
         assert!(!event(LibraryInstructionActor::Controller));
@@ -13902,6 +13958,7 @@ mod tests {
         for qty in [
             QuantityRef::Power {
                 scope: ObjectScope::Source,
+                target_slot: crate::types::ability::PowerTargetSlot::Derived,
             },
             QuantityRef::BasePower {
                 scope: ObjectScope::Source,
@@ -13977,6 +14034,7 @@ mod tests {
         assert!(ability_uses_event_context(
             &ability_with_amount(QuantityRef::Power {
                 scope: ObjectScope::EventSource,
+                target_slot: crate::types::ability::PowerTargetSlot::Derived,
             }),
             ScanMode::Conservative
         ));
@@ -14298,7 +14356,8 @@ mod tests {
         // Source power (Orcish Siegemaster class) is a sibling-mutable read.
         assert!(ability_reads_sibling_mutable(&ability_with_amount(
             QuantityRef::Power {
-                scope: ObjectScope::Source
+                scope: ObjectScope::Source,
+                target_slot: crate::types::ability::PowerTargetSlot::Derived,
             }
         )));
         assert!(ability_reads_sibling_mutable(&ability_with_amount(
@@ -15458,6 +15517,7 @@ mod tests {
         let def = TriggerDefinition {
             unless_pay: Some(UnlessPayModifier {
                 cost: AbilityCost::ManaDynamic {
+                    printed: None,
                     quantity: object_count(),
                 },
                 // Read-free payer, so this row isolates the `cost` sub-surface.

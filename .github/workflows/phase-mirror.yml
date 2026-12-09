@@ -1,0 +1,454 @@
+name: Phase Mirror initial observations
+
+# Exploratory: a partial comparison is not a parity certification.
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      verify_rebuild:
+        description: 'Exercise the original-WASM cache/artifact-unavailable rebuild path'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+# Only superseded PR observations are obsolete; independently requested
+# evidence runs must not cancel each other or a PR validation.
+concurrency:
+  group: phase-mirror-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('manual-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  RUST_TOOLCHAIN: nightly-2025-03-02
+  MESA_CARGO_JOBS: "4"
+  MESA_HEAD_REPO_FULL_NAME: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+
+jobs:
+  original:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: mesa
+      - name: Read Phase pin
+        id: pin
+        run: echo "sha=$(node -p "require('./mesa/docs/PHASE-UPSTREAM-PIN.json').commit")" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: phase-rs/phase
+          ref: ${{ steps.pin.outputs.sha }}
+          path: phase
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # A verified cache extends the life of the immutable producer artifact.
+      # Hashes and provenance are checked below even on a cache hit.
+      - name: Restore pinned original WASM cache
+        id: original-cache
+        if: steps.pin.outputs.sha == '001873be20c735bc84321999b35ae14bf25cf18e' && inputs.verify_rebuild != true
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            phase/client/src/wasm/engine_wasm.js
+            phase/client/src/wasm/engine_wasm_bg.wasm
+            phase/client/src/wasm/draft_wasm.js
+            phase/client/src/wasm/draft_wasm_bg.wasm
+            phase/client/src/wasm/mirror-provenance.json
+          key: phase-original-001873-48242370039-v1
+      # Reuse only after checking both the producer and bytes; a new Phase pin
+      # or an expired artifact without a verified cache forces a fresh build.
+      - name: Restore matching original build
+        id: reference
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git -C phase rev-parse HEAD)" = "${{ steps.pin.outputs.sha }}"
+          if [ "${{ inputs.verify_rebuild }}" = "true" ]; then
+            # Manual fault injection: neither cache nor reference artifact is
+            # available. Run the same compile branch as genuine expiry.
+            echo "Verification: simulate unavailable original cache and artifact."
+            echo "restored=false" >> "$GITHUB_OUTPUT"
+          elif [ "${{ steps.pin.outputs.sha }}" = "4aafdda3b33db2d34685cfcd9cb644b54f57f8d2" ]; then
+            run=47575566943
+            test "$(gh run view "$run" --repo "$GITHUB_REPOSITORY" --json headSha --jq .headSha)" = "0203ea2754ea38f31cba83e20609d75339b55309"
+            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '[.jobs[] | select(.name == "original" and .conclusion == "success")] | length')" = 1
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name phase-mirror-original-wasm --dir phase/client/src/wasm
+            echo "restored=true" >> "$GITHUB_OUTPUT"
+            echo "reference_run=$run" >> "$GITHUB_OUTPUT"
+          elif [ "${{ steps.pin.outputs.sha }}" = "ed241e9a2f79e0483a4bd0963d1d3a247ce59d69" ]; then
+            # The original job built this exact unmodified Phase commit even
+            # though another job in that run failed. Reuse only that successful
+            # job's artifact; if it has expired, rebuild instead of using an old pin.
+            run=47923580274
+            test "$(gh run view "$run" --repo "$GITHUB_REPOSITORY" --json headSha --jq .headSha)" = "3d7a27178d633ddd0c3ea664d62fcf94b0ef46b8"
+            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '[.jobs[] | select(.name == "original" and .conclusion == "success")] | length')" = 1
+            if gh run download "$run" --repo "$GITHUB_REPOSITORY" --name phase-mirror-original-wasm --dir phase/client/src/wasm; then
+              test "$(node -p "require('./phase/client/src/wasm/mirror-provenance.json').phaseCommit")" = "${{ steps.pin.outputs.sha }}"
+              test "$(node -p "require('./phase/client/src/wasm/mirror-provenance.json').referenceRun")" = "$run"
+              echo "restored=true" >> "$GITHUB_OUTPUT"
+              echo "reference_run=$run" >> "$GITHUB_OUTPUT"
+            else
+              echo "Original artifact unavailable; build exact source instead."
+              echo "restored=false" >> "$GITHUB_OUTPUT"
+            fi
+          elif [ "${{ steps.pin.outputs.sha }}" = "7799bb6fca248b98a1ae7812edbf4e9d77c203aa" ]; then
+            # Reuse the successful original job, not the Mesa bridge artifact.
+            run=48007995496
+            test "$(gh run view "$run" --repo "$GITHUB_REPOSITORY" --json headSha --jq .headSha)" = "1ea954fdfbadb4370b09a311818cdbfd800f1cf5"
+            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '[.jobs[] | select(.name == "Original 7799 WASM and client" and .conclusion == "success")] | length')" = 1
+            if gh run download "$run" --repo "$GITHUB_REPOSITORY" --name phase-7799-original-wasm --dir phase/client/src/wasm; then
+              test "$(node -p "require('./phase/client/src/wasm/mirror-provenance.json').phaseCommit")" = "${{ steps.pin.outputs.sha }}"
+              test "$(node -p "require('./phase/client/src/wasm/mirror-provenance.json').referenceRun")" = "$run"
+              echo "restored=true" >> "$GITHUB_OUTPUT"
+              echo "reference_run=$run" >> "$GITHUB_OUTPUT"
+            else
+              echo "Original artifact unavailable; build exact source instead."
+              echo "restored=false" >> "$GITHUB_OUTPUT"
+            fi
+          elif [ "${{ steps.pin.outputs.sha }}" = "001873be20c735bc84321999b35ae14bf25cf18e" ]; then
+            # The complete, successful gate C run built both original modules
+            # from this exact Phase checkout. Reuse its immutable artifact only
+            # after checking the producer, provenance and all four file hashes.
+            # Expiry is not a change of coverage: rebuild the same source instead.
+            run=48242370039
+            test "$(gh run view "$run" --repo "$GITHUB_REPOSITORY" --json headSha,conclusion --jq 'select(.conclusion == "success") | .headSha')" = "4dd74dce1e85369163a047465efe6287d9085f81"
+            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[] | select(.name == "original" and .conclusion == "success")] | length')" = 1
+            if [ "${{ steps.original-cache.outputs.cache-hit }}" = "true" ] || gh run download "$run" --repo "$GITHUB_REPOSITORY" --name phase-mirror-original-wasm --dir phase/client/src/wasm; then
+              test "$(node -p "require('./phase/client/src/wasm/mirror-provenance.json').phaseCommit")" = "${{ steps.pin.outputs.sha }}"
+              test "$(node -p "require('./phase/client/src/wasm/mirror-provenance.json').referenceRun")" = "$run"
+              (cd phase/client/src/wasm && sha256sum --check <<'SHA256'
+          f186497acb84c2afbeb9fa399a790b80ef978a3b0254a4d98156ce31cf873e69  engine_wasm.js
+          91affaa6499a2717cae2f35d0865dda826b625f01dea8ede37a06c30bb24db16  engine_wasm_bg.wasm
+          be517e5ec2b8bc7f3545ff09f59179bfc510b628a307b84b925bcac012902eb7  draft_wasm.js
+          22a1a65ee668871855c43c5d3866c8722f7f0f98d6ec5c2ea4522cd3cc5784aa  draft_wasm_bg.wasm
+          SHA256
+              )
+              echo "restored=true" >> "$GITHUB_OUTPUT"
+              echo "reference_run=$run" >> "$GITHUB_OUTPUT"
+            else
+              echo "Original artifact unavailable; build exact source instead."
+              echo "restored=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "restored=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        if: steps.reference.outputs.restored != 'true'
+        with:
+          toolchain: nightly-2026-11-19
+          target: wasm32-unknown-unknown
+          rustflags: ''
+      - uses: taiki-e/install-action@v2
+        if: steps.reference.outputs.restored != 'true'
+        with:
+          tool: wasm-bindgen-cli@0.2.121
+      - name: Compile unmodified original WASM if pin changed
+        if: steps.reference.outputs.restored != 'true'
+        run: (cd phase && ./scripts/build-wasm.sh wasm-dev)
+      - name: Record original build provenance
+        env:
+          PHASE_PIN: ${{ steps.pin.outputs.sha }}
+          REFERENCE_RUN: ${{ steps.reference.outputs.reference_run }}
+        run: |
+          sha256sum phase/client/src/wasm/{engine_wasm.js,engine_wasm_bg.wasm,draft_wasm.js,draft_wasm_bg.wasm}
+          node -e 'require("fs").writeFileSync("phase/client/src/wasm/mirror-provenance.json",JSON.stringify({phaseCommit:process.env.PHASE_PIN, referenceRun:process.env.REFERENCE_RUN || process.env.GITHUB_RUN_ID, reused:!!process.env.REFERENCE_RUN}))'
+      - name: Save verified original WASM cache
+        if: steps.pin.outputs.sha == '001873be20c735bc84321999b35ae14bf25cf18e' && steps.reference.outputs.restored == 'true' && steps.original-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            phase/client/src/wasm/engine_wasm.js
+            phase/client/src/wasm/engine_wasm_bg.wasm
+            phase/client/src/wasm/draft_wasm.js
+            phase/client/src/wasm/draft_wasm_bg.wasm
+            phase/client/src/wasm/mirror-provenance.json
+          key: phase-original-001873-48242370039-v1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase-mirror-original-wasm
+          path: |
+            phase/client/src/wasm/*.wasm
+            phase/client/src/wasm/*.js
+            phase/client/src/wasm/mirror-provenance.json
+          if-no-files-found: error
+          retention-days: 7
+  recover-original:
+    name: Verified original WASM recovery
+    needs: [original]
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'arena/287b719b-mtg') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/287b719b-mtg')
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-mirror-original-wasm
+          path: ${{ runner.temp }}/phase-original
+      - name: Offer verified original binary via temporary Git objects
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIRROR_EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/phase-mirror/transfer-original-ci.mjs
+
+  mesa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Verify pin and compute certified identities
+        id: id
+        run: |
+          bun run phase:audit
+          bun scripts/engine-cache.ts identity --kind wasm-e2e --github-output "$GITHUB_OUTPUT"
+          bun scripts/engine-cache.ts identity --kind game-scenario-fixtures --github-output "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        with:
+          path: .cache/mesa-artifacts/wasm-e2e
+          key: ${{ steps.id.outputs.wasm_e2e_cache_key }}
+      - uses: actions/cache/restore@v4
+        with:
+          path: .cache/mesa-artifacts/game-scenario-fixtures
+          key: ${{ steps.id.outputs.game_scenario_fixtures_cache_key }}
+      - name: Verify cached binaries or require rebuild
+        id: check
+        run: |
+          bun scripts/engine-cache.ts restore-check --kind wasm-e2e --bundle-dir .cache/mesa-artifacts/wasm-e2e --install-to static/wasm-e2e --require-ci --on-corrupt rebuild --github-output "$GITHUB_OUTPUT"
+          bun scripts/engine-cache.ts restore-check --kind game-scenario-fixtures --bundle-dir .cache/mesa-artifacts/game-scenario-fixtures --install-to static/e2e-scenarios --require-ci --on-corrupt rebuild --github-output "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        if: steps.check.outputs.wasm_e2e_hit != 'true' || steps.check.outputs.game_scenario_fixtures_hit != 'true'
+        with:
+          toolchain: nightly-2025-03-02
+          targets: wasm32-unknown-unknown
+      - name: Build missing WASM
+        if: steps.check.outputs.wasm_e2e_hit != 'true'
+        run: |
+          bun run engine:build-e2e
+          bun scripts/engine-cache.ts pack --kind wasm-e2e --source-dir static/wasm-e2e --bundle-dir .cache/mesa-artifacts/wasm-e2e
+      - name: Build missing fixtures
+        if: steps.check.outputs.game_scenario_fixtures_hit != 'true'
+        run: |
+          set -o pipefail
+          bun run e2e:scenarios static/e2e-scenarios 2>&1 | tee "$RUNNER_TEMP/mirror-fixtures.log"
+          bun scripts/engine-cache.ts pack --kind game-scenario-fixtures --source-dir static/e2e-scenarios --bundle-dir .cache/mesa-artifacts/game-scenario-fixtures
+      - name: Annotate fixture failure
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/mirror-fixtures.log" ]; then
+            node -e 'const s=require("fs").readFileSync(process.env.RUNNER_TEMP+"/mirror-fixtures.log","utf8").split("\n").slice(-35).join("\n").replace(/%/g,"%25").replace(/\r/g,"%0D").replace(/\n/g,"%0A"); console.log("::error title=Mirror fixture tail::"+s)'
+          fi
+      - name: Verify exact CI provenance
+        run: |
+          bun scripts/engine-cache.ts verify --kind wasm-e2e --dir static/wasm-e2e --require-ci
+          bun scripts/engine-cache.ts verify --kind game-scenario-fixtures --dir static/e2e-scenarios --require-ci
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase-mirror-mesa-binaries
+          path: |
+            static/wasm-e2e/
+            static/e2e-scenarios/
+          if-no-files-found: error
+          retention-days: 7
+  recover-wasm:
+    name: Verified WASM recovery channel
+    needs: [mesa]
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'arena/287b719b-mtg') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/287b719b-mtg')
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-mirror-mesa-binaries
+          path: static
+      # Failure of this optional CDN bypass is reported independently and does
+      # not prevent the separate exact-candidate campaign from running in CI.
+      - name: Offer verified WASM via temporary Git objects
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIRROR_EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/phase-mirror/transfer-current-ci.mjs
+
+  observe:
+    needs: [original, mesa]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: mesa
+      - name: Read Phase pin
+        id: pin
+        run: echo "sha=$(node -p "require('./mesa/docs/PHASE-UPSTREAM-PIN.json').commit")" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: phase-rs/phase
+          ref: ${{ steps.pin.outputs.sha }}
+          path: phase
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-mirror-original-wasm
+          path: phase/client/src/wasm
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-mirror-mesa-binaries
+          path: mesa/static
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Install clients and browser
+        run: |
+          corepack enable
+          corepack prepare pnpm@9.15.9 --activate
+          (cd phase/client && pnpm install --frozen-lockfile)
+          (cd mesa && bun install --frozen-lockfile && bunx playwright install --with-deps chromium)
+      - name: Observe real clients
+        run: |
+          (cd phase/client && pnpm exec vite --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/phase-mirror-original.log" 2>&1) &
+          (cd mesa && bun run dev --port 5173 --strictPort > "$RUNNER_TEMP/phase-mirror-mesa.log" 2>&1) &
+          for port in 4173 5173; do
+            ready=0
+            for i in $(seq 1 90); do if curl -fsS "http://127.0.0.1:$port/" >/dev/null; then ready=1; break; fi; sleep 1; done
+            test "$ready" = 1
+          done
+          cd mesa
+          set -o pipefail
+          {
+            PHASE_CHECKOUT=../phase bun run phase:mirror &&
+            PHASE_CHECKOUT=../phase node scripts/phase-mirror/sacrifice.mjs &&
+            PHASE_CHECKOUT=../phase node scripts/phase-mirror/mutations.mjs &&
+            PHASE_CHECKOUT=../phase node scripts/phase-mirror/standard-priority.mjs
+          } 2>&1 | tee "$RUNNER_TEMP/phase-mirror-observe-output.log"
+      - name: Annotate observation failure
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/phase-mirror-observe-output.log" ]; then
+            node -e 'const s=require("fs").readFileSync(process.env.RUNNER_TEMP+"/phase-mirror-observe-output.log","utf8").split("\n").slice(-30).join("\n").replace(/%/g,"%25").replace(/\r/g,"%0D").replace(/\n/g,"%0A"); console.log("::error title=Observation tail::"+s)'
+          fi
+      - name: Upload observations including failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase-mirror-initial-observations
+          path: |
+            mesa/test-results/phase-mirror/
+            mesa/test-results/phase-mirror-sacrifice-pair/
+            mesa/test-results/phase-mirror-mutations/
+            mesa/test-results/phase-mirror-standard/
+            ${{ runner.temp }}/phase-mirror-original.log
+            ${{ runner.temp }}/phase-mirror-mesa.log
+          if-no-files-found: warn
+          retention-days: 14
+
+  convergence-captures:
+    name: Exact-candidate Phase differential captures
+    needs: [original, mesa]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: mesa
+      - name: Read Phase pin
+        id: pin
+        run: echo "sha=$(node -p "require('./mesa/docs/PHASE-UPSTREAM-PIN.json').commit")" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: phase-rs/phase
+          ref: ${{ steps.pin.outputs.sha }}
+          path: phase
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-mirror-original-wasm
+          path: phase/client/src/wasm
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-mirror-mesa-binaries
+          path: mesa/static
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Install the exact clients and browser
+        run: |
+          corepack enable
+          corepack prepare pnpm@9.15.9 --activate
+          (cd phase/client && pnpm install --frozen-lockfile)
+          (cd mesa && bun install --frozen-lockfile && bunx playwright install --with-deps chromium)
+          if ! command -v convert >/dev/null || ! command -v compare >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y imagemagick
+          fi
+      - name: Repeated local restores and complete capture matrix
+        working-directory: mesa
+        env:
+          PHASE_CHECKOUT: ${{ github.workspace }}/phase
+          MIRROR_EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -o pipefail
+          bash scripts/phase-mirror/campaign-ci.sh 2>&1 | tee "$RUNNER_TEMP/phase-mirror-campaign-output.log"
+      - name: Annotate the failure without relying on artifact downloads
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/phase-mirror-campaign-output.log" ]; then
+            node -e 'const s=require("fs").readFileSync(process.env.RUNNER_TEMP+"/phase-mirror-campaign-output.log","utf8").split("\n").slice(-30).join("\n").replace(/%/g,"%25").replace(/\r/g,"%0D").replace(/\n/g,"%0A"); console.log("::error title=Capture campaign tail::"+s)'
+          fi
+      - name: Publish synthetic fixture, redacted previews and summary
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase-mirror-exact-candidate-campaign
+          path: ${{ runner.temp }}/phase-mirror-campaign/publish/
+          if-no-files-found: error
+          retention-days: 7
+
+  recover-campaign:
+    name: Redacted campaign recovery channel
+    needs: [convergence-captures]
+    if: needs.convergence-captures.result == 'success' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'arena/287b719b-mtg') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/287b719b-mtg'))
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-mirror-exact-candidate-campaign
+          path: ${{ runner.temp }}/phase-mirror-campaign/publish
+      - name: Offer redacted campaign via temporary Git objects
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIRROR_EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/phase-mirror/transfer-campaign-ci.mjs

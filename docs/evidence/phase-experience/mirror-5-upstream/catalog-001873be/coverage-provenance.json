@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "kind": "phase-coverage",
+  "head": "7d91d39c7f097457f795aaf818a8911051541341",
+  "phase": "001873be20c735bc84321999b35ae14bf25cf18e",
+  "indexSha256": "b0a1ce9f41ff4f5d3a4f912bf7a812e6c90bd2e8a655eab713581daf512a7827",
+  "run": "48233461246",
+  "bundleSha256": "3e71ccec8d191362622c79ee5b684c250ae9b5130414a642a965a1e50a1e8a99",
+  "bundleBytes": 10633,
+  "chunks": 1,
+  "tree": "4d5305f3cf12571062920ebdea8f7e20b4e24121"
+}

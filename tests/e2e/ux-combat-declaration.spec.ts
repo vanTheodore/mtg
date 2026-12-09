@@ -52,7 +52,7 @@ function notice(label: string, value: unknown) {
   );
 }
 
-async function open(page: Page, id: string): Promise<string | null> {
+async function open(page: Page, id: string, openCombatList = true): Promise<string | null> {
   await page.addInitScript(() => {
     localStorage.setItem("mesa:autoPass", "off");
     localStorage.setItem("mesa:handoffMode", "turn");
@@ -70,6 +70,10 @@ async function open(page: Page, id: string): Promise<string | null> {
   } catch {
     return null;
   }
+  // On compact screens the board stays uncovered until the player opens the
+  // accessible list. The rest of this suite exercises the list itself.
+  const options = page.locator('details.combat-options > summary');
+  if (openCombatList && await options.isVisible()) await options.click();
   return waiting();
 }
 
@@ -110,6 +114,8 @@ const log = (page: Page) =>
  * afirmar sobre él sería afirmar sobre una de doce líneas.
  */
 async function readLog(page: Page): Promise<string> {
+  const menu = page.locator('details.game-menu');
+  if (!await menu.evaluate((node) => (node as HTMLDetailsElement).open)) await menu.locator('summary').first().click();
   const details = log(page).locator("details");
   if (await details.count()) {
     const open = await details
@@ -362,7 +368,7 @@ test("A · ataque completo desde la hoja, sin tocar el campo · 390x844", async 
   await expect
     .poll(() => applied(page), { timeout: 20_000 })
     .toBeGreaterThan(before);
-  const logText = await log(page).innerText();
+  const logText = await readLog(page);
   const surface = await readSurface(page);
   ROWS.push({
     group: "attackers",
@@ -383,7 +389,7 @@ test("B · teclado: foco real, flechas, Inicio/Fin y asignación · 390x844", as
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const waiting = await open(page, "combat-decl-two-blockers");
+  const waiting = await open(page, "combat-decl-two-blockers", false);
   requireFixture("combat-decl-two-blockers", waiting);
 
   // La medición de 1.0 usa el enlace de salto: se conserva el mismo método para
@@ -403,6 +409,10 @@ test("B · teclado: foco real, flechas, Inicio/Fin y asignación · 390x844", as
     "decision-pendiente",
   );
 
+  const tabsToOptions = await tabUntil(page, "details.combat-options > summary");
+  expect(tabsToOptions).not.toBeNull();
+  await page.keyboard.press("Enter");
+  await expect(page.locator('details.combat-options')).toHaveAttribute('open', '');
   const tabsToBlockers = await tabUntil(page, "[data-combat-blocker]");
   expect(tabsToBlockers).not.toBeNull();
   const first = await activeElement(page);
@@ -1147,7 +1157,7 @@ test("G · axe, tema claro/oscuro y movimiento reducido · 390x844", async ({
       panelRatio: surface.panelRatio,
       overflow: surface.overflow,
     });
-    expect(serious, `violaciones axe en tema ${scheme}`).toEqual([]);
+    expect(serious, `violaciones axe en tema ${scheme}: ${JSON.stringify(axe.violations.flatMap((violation) => violation.nodes.map((node) => ({ target: node.target, summary: node.failureSummary }))))}`).toEqual([]);
   }
   ROWS.push({
     group: "a11y",

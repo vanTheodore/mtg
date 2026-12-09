@@ -25,23 +25,20 @@
   import { boardLines, type Anchors, type BoardLine } from '#lib/ui/board-lines.ts';
   import { withArcPaths, type Point } from '#lib/ui/arc.ts';
 
-  let anchors = $state<Anchors>({ objects: {}, players: {} });
+  let { activeStackId = null, stackHost }: { activeStackId?: number | null; stackHost?: HTMLElement } = $props();
+  let anchors = $state<Anchors>({ objects: {}, players: {}, stack: {} });
+  let wake = () => {};
   const snapshot = $derived(session.snapshot);
   const lines = $derived(boardLines(snapshot, anchors, {
     attacks: session.attacks,
     blocks: session.blocks,
-    selectedStackEntryId: session.selectedStackEntryId
-  }));
-  /**
-   * Parallel layers must not hide each other: a stack object's declared target
-   * and the legal targets offered for the same spell can share both anchors
-   * exactly (measured in /ux?scene=targets: two arcs, one visible). Stack arcs
-   * bow the opposite way; everything else keeps Phase's curve.
-   */
+    selectedStackEntryId: activeStackId ?? session.selectedStackEntryId
+  }).filter(line => line.kind !== 'attack-draft'));
+  /** Phase's stack arcs originate at the displayed card, not its source permanent. */
   const BEND_FOR: Record<BoardLine['kind'], number> = {
     target: 1,
     chosen: 1,
-    stack: -0.62,
+    stack: 1,
     attack: 0.55,
     'attack-draft': 0.55,
     block: 0.8,
@@ -53,7 +50,7 @@
   const MARKER_FOR: Record<BoardLine['kind'], string> = {
     target: 'gold',
     chosen: 'gold',
-    stack: 'violet',
+    stack: 'gold',
     attack: 'red',
     'attack-draft': 'orange',
     block: 'cyan',
@@ -82,6 +79,12 @@
       const left = a.players[key];
       const right = b.players[key];
       if (!right || Math.abs(left.x - right.x) > 0.5 || Math.abs(left.y - right.y) > 0.5) return false;
+    }
+    const stack = a.stack ?? {}, nextStack = b.stack ?? {};
+    if (Object.keys(stack).length !== Object.keys(nextStack).length) return false;
+    for (const [id, left] of Object.entries(stack)) {
+      const right = nextStack[id];
+      if (!right || left.representative !== right.representative || Math.abs(left.point.x - right.point.x) > .5 || Math.abs(left.point.y - right.point.y) > .5) return false;
     }
     return true;
   }
@@ -112,7 +115,19 @@
       if (!rect.width && !rect.height) return;
       players[id] = center(rect);
     });
-    const next = { objects, players };
+    const stack: NonNullable<Anchors['stack']> = {};
+    document.querySelectorAll<HTMLButtonElement>('.stack button[data-stack-entry-id]').forEach(button => {
+      const card = button.closest<HTMLElement>('li');
+      const scroller = card?.closest<HTMLElement>('.stack-list');
+      if (!card || !scroller || card.closest('[inert]')) return;
+      const rect = card.getBoundingClientRect(), band = scroller.getBoundingClientRect();
+      const top = Math.min(Math.max(rect.top, band.top), band.bottom);
+      const bottom = Math.max(Math.min(rect.bottom, band.bottom), band.top);
+      const point = { x: rect.left + rect.width / 2, y: (top + bottom) / 2 };
+      const representative = Number(button.dataset.stackEntryId);
+      for (const id of (button.dataset.stackMemberIds ?? '').split(' ').filter(Boolean)) stack[id] = { point, representative };
+    });
+    const next = { objects, players, stack };
     if (!sameAnchors(anchors, next)) anchors = next;
   }
 
@@ -126,37 +141,58 @@
     session.selected;
     session.inspect;
     session.cardScale;
-    session.density;
-    session.boardStyle;
-    session.handDrawerOpen;
-    void tick().then(measure);
+    void tick().then(() => wake());
+  });
+
+  // The host is bound by Board and can appear or be replaced after this
+  // component mounts (handoff, initial render). Never freeze a one-time query
+  // to null: its class/style changes move the cards without resizing the board.
+  $effect(() => {
+    const host = stackHost;
+    if (!host) return;
+    const schedule = () => wake();
+    const mutations = new MutationObserver(schedule);
+    mutations.observe(host, { childList:true, subtree:true, attributes:true, attributeFilter:['style','class','inert'] });
+    const geometryEvents = ['animationstart', 'animationend', 'animationcancel', 'transitionrun', 'transitionend', 'transitioncancel'];
+    for (const event of geometryEvents) host.addEventListener(event, schedule, true);
+    void tick().then(schedule);
+    return () => {
+      mutations.disconnect();
+      for (const event of geometryEvents) host.removeEventListener(event, schedule, true);
+    };
   });
 
   onMount(() => {
-    measure();
     let frame = 0;
-    const schedule = () => {
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        measure();
-      });
+    // Sample for precisely the lifetime of a card's geometry animation. This
+    // keeps the arc attached during reflow without a compensating timer or an
+    // idle frame loop. DOM, scroll and resize changes also schedule one sample.
+    const sample = () => {
+      frame = 0;
+      measure();
+      // A rail placement can animate its panel or clipping list, not just the
+      // card itself. Their transforms change every descendant's viewport rect.
+      // Sampling only the <li> stopped at the first frame of a panel move,
+      // leaving a stale origin once the ancestor transition finished.
+      const moving = Array.from(stackHost?.querySelectorAll<HTMLElement>('.stack, .stack-list, .stack-list > li') ?? [])
+        .some(element => element.getAnimations().some(animation => animation.playState === 'running' || animation.pending));
+      if (moving) frame = requestAnimationFrame(sample);
     };
-    window.addEventListener('resize', schedule);
-    // Capture: the hand strip and the battlefield's own scrollports both move
-    // anchors without resizing the document.
-    window.addEventListener('scroll', schedule, true);
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
-    if (observer) {
-      observer.observe(document.documentElement);
-      const region = document.querySelector<HTMLElement>('[data-board-region]');
-      if (region) observer.observe(region);
-    }
+    wake = () => { if (!frame) frame = requestAnimationFrame(sample); };
+    wake();
+    window.addEventListener('resize', wake);
+    window.addEventListener('scroll', wake, true);
+    window.addEventListener('mesa:stack-layout', wake);
+    const observer = new ResizeObserver(wake);
+    observer.observe(document.documentElement);
+    const region = document.querySelector<HTMLElement>('[data-board-region]');
+    if (region) observer.observe(region);
     return () => {
       if (frame) cancelAnimationFrame(frame);
-      window.removeEventListener('resize', schedule);
-      window.removeEventListener('scroll', schedule, true);
-      observer?.disconnect();
+      window.removeEventListener('resize', wake);
+      window.removeEventListener('scroll', wake, true);
+      window.removeEventListener('mesa:stack-layout', wake);
+      observer.disconnect(); wake = () => {};
     };
   });
 </script>
@@ -173,9 +209,8 @@
       <marker id="mesa-arc-gold" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
         <path d="M0,0 L7,3.5 L0,7 Z" fill="#d8a35d"></path>
       </marker>
-      <marker id="mesa-arc-violet" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
-        <path d="M0,0 L7,3.5 L0,7 Z" fill="#a78bfa"></path>
-      </marker>
+      <marker id="mesa-arc-stack-active" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#c9b037"></path></marker>
+      <marker id="mesa-arc-stack-muted" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#9ca3af" opacity="0.5"></path></marker>
       <marker id="mesa-arc-red" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
         <path d="M0,0 L7,3.5 L0,7 Z" fill="#ef4444"></path>
       </marker>
@@ -187,7 +222,7 @@
       </marker>
     </defs>
     {#each drawn as line (line.key)}
-      <g class="arc" data-kind={line.kind}>
+      <g class="arc" data-kind={line.kind} data-active={line.kind === 'stack' ? line.active : undefined}>
         <!-- Dark underlay first: the lines cross card art, and a single thin
              stroke disappears on light illustrations. -->
         <path class="halo" d={line.d}></path>
@@ -195,11 +230,8 @@
           class="stroke"
           d={line.d}
           stroke-dasharray={line.dashed ? '9 7' : undefined}
-          marker-end={`url(#mesa-arc-${MARKER_FOR[line.kind]})`}
+          marker-end={`url(#mesa-arc-${line.kind === 'stack' ? (line.active ? 'stack-active' : 'stack-muted') : MARKER_FOR[line.kind]})`}
         ></path>
-        {#if line.kind === 'stack' && session.selectedStackEntryId !== null}
-          <circle class="selected-stack-target" cx={line.to.x} cy={line.to.y} r="19"></circle>
-        {/if}
       </g>
     {/each}
   </svg>
@@ -216,7 +248,7 @@
     inset: 0;
     width: 100%;
     height: 100%;
-    z-index: 4;
+    z-index: 35;
     pointer-events: none;
     overflow: visible;
   }
@@ -233,8 +265,9 @@
   }
   .arc[data-kind='target'] .stroke { stroke: #d8a35d; opacity: .85; }
   .arc[data-kind='chosen'] .stroke { stroke: #d8a35d; stroke-width: 3; }
-  .arc[data-kind='stack'] .stroke { stroke: #a78bfa; stroke-width: 2.4; }
-  .selected-stack-target { fill: rgb(167 139 250 / 14%); stroke: #c4b5fd; stroke-width: 2; }
+  .arc[data-kind='stack'] .halo { display:none; }
+  .arc[data-kind='stack'] .stroke { stroke: #9ca3af; stroke-width: 1.5; opacity: .25; }
+  .arc[data-kind='stack'][data-active='true'] .stroke { stroke:#c9b037; stroke-width:2.5; opacity:1; filter:drop-shadow(0 0 3px #c9b037); }
   .arc[data-kind='attack'] .stroke { stroke: #ef4444; stroke-width: 2.8; }
   .arc[data-kind='attack-draft'] .stroke { stroke: #fb923c; stroke-width: 2.4; }
   .arc[data-kind='block'] .stroke { stroke: #38bdf8; stroke-width: 2.4; }

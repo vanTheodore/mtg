@@ -104,7 +104,8 @@ test('a graveyard permission keeps the authority the engine announced', () => {
     face: '',
     manaCost: null,
     additionalCost: null,
-    authority: null
+    authority: null,
+    libraryPermission: null
   });
   expect(prompt?.options[1]?.variant).toBe('GraveyardPermission');
   expect(prompt?.options[1]?.face).toBe('Current');
@@ -124,4 +125,20 @@ test('a neighbour window is not this one, and an unknown variant is still named'
   expect(castingVariantPrompt(withWaiting({ type: 'AlternativeCastChoice', data: {} }))).toBeNull();
   expect(castingVariantName({ type: 'Freerunning' })).toBe('Freerunning');
   expect(castingVariantName(null)).toBe('');
+});
+
+test('top-of-library permission choices retain each engine source, frequency, order and index', () => {
+  const prompt = castingVariantPrompt(withWaiting({
+    type: 'CastingVariantChoice', data: { player: 0, object_id: 35, options: [
+      { variant:'Normal', face:'Current', library_permission:{ spell_id:35, source:41, frequency:'OncePerTurn' } },
+      { variant:'Normal', face:'Current', library_permission:{ spell_id:35, source:42, frequency:'Unlimited' } }
+    ] }
+  }));
+  expect(prompt?.options.map(o => [o.index, o.libraryPermission])).toEqual([
+    [0, {sourceId:41, frequency:'OncePerTurn'}], [1, {sourceId:42, frequency:'Unlimited'}]
+  ]);
+  const onlySecond = {type:'ChooseCastingVariant', data:{index:1}} as GameAction;
+  const offers = castingVariantOffers([onlySecond]);
+  expect(offers.byIndex.has(0)).toBe(false);
+  expect(offers.byIndex.get(1)).toBe(onlySecond);
 });

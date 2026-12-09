@@ -1,4 +1,4 @@
-import { type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { checkpoint } from './e2e-checkpoint';
 
 /**
@@ -228,7 +228,8 @@ export function createBoardDriver(page: Page): BoardDriver {
       throw new Error('El handoff de privacidad sigue visible; el driver no lo trató como un panel de decisión ausente.');
     }
     if (!finalState.decisionVisible) {
-      throw new Error(`Phase espera ${finalState.engineWaiting || 'un estado desconocido'}, pero no hay un panel de decisión visible.`);
+      const alerts = (await page.getByRole('alert').allTextContents()).map(text => text.trim()).filter(Boolean);
+      throw new Error(`Phase espera ${finalState.engineWaiting || 'un estado desconocido'}, pero no hay un panel de decisión visible.${alerts.length ? ` Avisos: ${alerts.join(' · ')}` : ''}`);
     }
     const blockers = [
       finalState.busy !== 'false' ? 'sesión ocupada' : '',
@@ -262,6 +263,14 @@ export function createBoardDriver(page: Page): BoardDriver {
     for (let attempt = 0; attempt < 5; attempt += 1) {
       if (await settleSeat() === 'game-over') throw new Error('La partida llegó a GameOver antes de seleccionar una carta.');
       try {
+        // Matching permanents can be staggered with only a narrow strip of
+        // earlier cards exposed. Use the real expand control before clicking
+        // an individual ID, rather than clicking through another permanent.
+        const group = card.locator('xpath=ancestor::*[@data-phase-group-mode][1]');
+        if (await group.count() && await group.getAttribute('data-phase-group-mode') === 'staggered') {
+          await group.getByRole('button', { name: /Expandir grupo/ }).click({ timeout: 2_500 });
+          await expect(group).toHaveAttribute('data-phase-group-mode', 'expanded');
+        }
         await card.click({ timeout: 2_500 });
         return;
       } catch {
@@ -351,14 +360,15 @@ export function createBoardDriver(page: Page): BoardDriver {
    */
   const playPlayableCard = async (): Promise<boolean> => {
     if (await settleSeat() === 'game-over') return false;
-    const card = hand
-      .locator('.hand-card')
-      .filter({ hasText: 'Disponible para jugar' })
-      .locator('[data-card-id]')
-      .first();
+    // CardView now marks the engine-published playable state on the card,
+    // rather than rendering the retired text “Disponible para jugar”.
+    const card = hand.locator('.hand-card [data-card-id].playable').first();
     if (!(await card.count())) return false;
     await clickCard(card);
-    const action = decision.locator('.prompt .actions button').first();
+    // In the Phase hand the action is next to the selected card. Do not
+    // manufacture an engine action or assume the old decision-panel menu.
+    const action = card.locator('xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " hand-card ")]')
+      .locator('.quick-cast-tray button:visible:not([disabled])').first();
     if (!(await action.count())) return false;
     return press(action);
   };

@@ -1,0 +1,70 @@
+{
+  "pin": "001873be20c735bc84321999b35ae14bf25cf18e",
+  "producerReferenceRun": "48215070583",
+  "digests": {
+    "engine_wasm.js": "f186497acb84c2afbeb9fa399a790b80ef978a3b0254a4d98156ce31cf873e69",
+    "engine_wasm_bg.wasm": "91affaa6499a2717cae2f35d0865dda826b625f01dea8ede37a06c30bb24db16",
+    "draft_wasm.js": "be517e5ec2b8bc7f3545ff09f59179bfc510b628a307b84b925bcac012902eb7",
+    "draft_wasm_bg.wasm": "22a1a65ee668871855c43c5d3866c8722f7f0f98d6ec5c2ea4522cd3cc5784aa"
+  },
+  "method": "Phase original FreeForAll, engine-published legal actions; hands checked through each viewer-filtered state",
+  "results": [
+    {
+      "players": 3,
+      "seed": 42,
+      "steps": 100,
+      "lastTurn": 5,
+      "actors": [
+        0,
+        1,
+        2
+      ],
+      "actionCounts": {
+        "MulliganDecision": 3,
+        "PassPriority": 92,
+        "PlayLand": 5
+      },
+      "privacyChecks": [
+        0,
+        10,
+        20,
+        30,
+        40,
+        50,
+        60,
+        70,
+        80,
+        90
+      ]
+    },
+    {
+      "players": 4,
+      "seed": 77,
+      "steps": 100,
+      "lastTurn": 4,
+      "actors": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "actionCounts": {
+        "MulliganDecision": 4,
+        "PassPriority": 92,
+        "PlayLand": 4
+      },
+      "privacyChecks": [
+        0,
+        10,
+        20,
+        30,
+        40,
+        50,
+        60,
+        70,
+        80,
+        90
+      ]
+    }
+  ]
+}

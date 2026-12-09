@@ -1039,6 +1039,7 @@ mod tests {
         }
         let ability = make_ability(Effect::PayCost {
             cost: AbilityCost::ManaDynamic {
+                printed: None,
                 quantity: QuantityExpr::Fixed { value: 2 },
             },
             scale: None,
@@ -2883,6 +2884,7 @@ mod tests {
         state.current_trigger_event = None;
         state.current_trigger_events.clear();
         state.current_trigger_match_count = None;
+        state.current_trigger_damage_total = None;
         state.die_result_this_resolution = None;
 
         let p0_before = state.players[0].life;

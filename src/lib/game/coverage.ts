@@ -27,6 +27,7 @@
  * evidence of a known limitation, not a proof that the card is broken, and
  * nothing here claims more than that.
  */
+import pin from '../../../docs/PHASE-UPSTREAM-PIN.json';
 import type { Catalog, CatalogIndex, CatalogPackMeta, Fetcher } from './catalog.ts';
 
 export type { Fetcher };
@@ -44,6 +45,7 @@ export interface CoverageCard {
 }
 
 export interface CoverageDocument {
+  engine_source: string;
   pack: string;
   pack_sha256: string;
   pack_bytes: number;
@@ -52,10 +54,10 @@ export interface CoverageDocument {
   cards: CoverageCard[];
 }
 
-/** Content-addressed: a rebuilt pack gets a different file name, so an HTTP
- *  cache can never answer a newer index with older coverage. */
+/** Both pack and engine identity matter: the same card bytes can be assessed
+ * differently after a parser or rules upgrade. The query also busts old caches. */
 export function coverageUrl(pack: CatalogPackMeta): string {
-  return `/data/catalog/coverage/${pack.id}.${pack.sha256.slice(0, 8)}.json`;
+  return `/data/catalog/coverage/${pack.id}.${pack.sha256.slice(0, 8)}.json?phase=${pin.commit}`;
 }
 
 
@@ -75,9 +77,10 @@ export async function loadCoverage(
       const response = await fetcher(url);
       if (!response.ok) return [pack.id, null] as const;
       const document = JSON.parse(await response.text()) as CoverageDocument;
-      // The name is content-addressed, so a mismatched digest means the server
-      // answered with something else; refuse it instead of believing it.
-      if (document.pack_sha256 !== pack.sha256) return [pack.id, null] as const;
+      // Neither a matching filename nor matching pack bytes establish that
+      // the current engine produced this report. Stale coverage is unknown,
+      // not a claim of support or a silently borrowed known limitation.
+      if (document.pack_sha256 !== pack.sha256 || document.engine_source !== `phase ${pin.commit}`) return [pack.id, null] as const;
       return [pack.id, document] as const;
     } catch {
       return [pack.id, null] as const;

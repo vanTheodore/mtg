@@ -1,0 +1,90 @@
+name: Phase original experience lab
+
+# Exploratory evidence, not a required parity gate. A workflow_dispatch-only
+# file on a non-default branch is not discoverable by GitHub's dispatch API.
+on:
+  push:
+    branches: [arena/287b719b-mtg]
+    paths:
+      - .github/workflows/phase-original-lab.yml
+      - scripts/phase-original-capture.mjs
+      - tests/fixtures/phase-experience/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  original-client:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Checkout Mesa branch
+        uses: actions/checkout@v4
+        with:
+          path: mesa
+      - name: Read Phase pin
+        id: pin
+        run: echo "sha=$(node -p "require('./mesa/docs/PHASE-UPSTREAM-PIN.json').commit")" >> "$GITHUB_OUTPUT"
+      - name: Checkout unmodified Phase pin
+        uses: actions/checkout@v4
+        with:
+          repository: phase-rs/phase
+          ref: ${{ steps.pin.outputs.sha }}
+          path: phase
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Verify checkout agrees with Mesa pin
+        run: test "$(git -C phase rev-parse HEAD)" = "$(node -p "require('./mesa/docs/PHASE-UPSTREAM-PIN.json').commit")"
+      - name: Install upstream Rust and target
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: nightly-2026-11-19
+          targets: wasm32-unknown-unknown
+          rustflags: ''
+      - name: Install upstream wasm-bindgen
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@0.2.121
+      - name: Build original WASM from the exact checkout
+        working-directory: phase
+        run: ./scripts/build-wasm.sh wasm-dev
+      - name: Record binary and source provenance
+        run: |
+          mkdir -p mesa/test-results/phase-original
+          git -C phase rev-parse HEAD | tee mesa/test-results/phase-original/phase-commit.txt
+          sha256sum phase/client/src/wasm/{engine_wasm.js,engine_wasm_bg.wasm,draft_wasm.js,draft_wasm_bg.wasm} | tee mesa/test-results/phase-original/wasm-sha256.txt
+      - name: Install original client and build production bundle
+        working-directory: phase/client
+        run: |
+          corepack enable
+          corepack prepare pnpm@9.15.9 --activate
+          pnpm install --frozen-lockfile
+          pnpm exec vite build
+      - name: Install Mesa browser harness
+        working-directory: mesa
+        run: |
+          bun install --frozen-lockfile
+          bunx playwright install --with-deps chromium
+      - name: Serve original client and import the real fixture via UI
+        run: |
+          cd phase/client
+          pnpm exec vite preview --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/phase-preview.log" 2>&1 &
+          cd ../../mesa
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          PHASE_ORIGINAL_COMMIT="$(git -C ../phase rev-parse HEAD)" node scripts/phase-original-capture.mjs
+      - name: Upload observed results (including failures)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase-original-observations
+          path: |
+            mesa/test-results/phase-original/
+            ${{ runner.temp }}/phase-preview.log
+          if-no-files-found: warn
+          retention-days: 14

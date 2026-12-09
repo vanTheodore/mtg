@@ -1,0 +1,509 @@
+{
+  "config": {
+    "argv": [
+      "/usr/local/bin/node",
+      "/home/user/mtg/node_modules/.bin/playwright",
+      "test",
+      "tests/e2e/phase-combat-hit.spec.ts",
+      "tests/e2e/ux-decision.spec.ts",
+      "tests/e2e/ui-deck-10e.spec.ts",
+      "-g",
+      "atacar: seleccionar|bloquear: elegir|prioridad con pila vacía|bloqueo real:",
+      "--reporter=json",
+      "--workers=1",
+      "--output=/tmp/mesa-semantic-final"
+    ],
+    "configFile": "/home/user/mtg/playwright.config.ts",
+    "rootDir": "/home/user/mtg/tests/e2e",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/tmp/mesa-semantic-final",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "custom",
+        "name": "custom",
+        "testDir": "/home/user/mtg/tests/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/tmp/mesa-semantic-final",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "custom",
+        "testDir": "/home/user/mtg/tests/e2e",
+        "snapshotDir": "/home/user/mtg/tests/e2e",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 120000,
+        "use": {
+          "baseURL": "http://127.0.0.1:5173",
+          "trace": "retain-on-failure",
+          "screenshot": "only-on-failure",
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "screen": {
+            "width": 1920,
+            "height": 1080
+          },
+          "deviceScaleFactor": 1,
+          "isMobile": false,
+          "hasTouch": false,
+          "defaultBrowserType": "chromium",
+          "launchOptions": {
+            "executablePath": "/home/user/.cache/mesa-chromium/chromium",
+            "args": [
+              "--no-sandbox",
+              "--disable-dev-shm-usage",
+              "--disable-gpu",
+              "--disable-webgl"
+            ]
+          }
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "custom"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.65.2",
+    "workers": 1,
+    "webServer": {
+      "command": "bun run dev --port 5173",
+      "url": "http://127.0.0.1:5173",
+      "reuseExistingServer": true,
+      "timeout": 60000
+    }
+  },
+  "suites": [
+    {
+      "title": "phase-combat-hit.spec.ts",
+      "file": "phase-combat-hit.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "combate directo en teléfono",
+          "file": "phase-combat-hit.spec.ts",
+          "line": 3,
+          "column": 6,
+          "specs": [
+            {
+              "title": "atacar: seleccionar en el campo y confirmar en Phase",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "custom",
+                  "projectName": "custom",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4616,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T03:35:34.169Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "b6d8163cd816616e5e3e-cda8bba3941e690ea16e",
+              "file": "phase-combat-hit.spec.ts",
+              "line": 17,
+              "column": 3
+            },
+            {
+              "title": "bloquear: elegir ambas criaturas y confirmar en Phase",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "custom",
+                  "projectName": "custom",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 7138,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T03:35:39.129Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "b6d8163cd816616e5e3e-6c22aaa3f43f294113b1",
+              "file": "phase-combat-hit.spec.ts",
+              "line": 29,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "ui-deck-10e.spec.ts",
+      "file": "ui-deck-10e.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "bloqueo real: asignar bloqueadora a un atacante y ver que Phase lo acepta",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 600000,
+              "annotations": [
+                {
+                  "type": "e2e-checkpoint",
+                  "description": "board-driver: wait for a decision through privacy handoffs"
+                },
+                {
+                  "type": "e2e-checkpoint",
+                  "description": "handoff: decision surface visible after confirmation"
+                },
+                {
+                  "type": "e2e-checkpoint",
+                  "description": "board-driver: wait for a decision through privacy handoffs"
+                },
+                {
+                  "type": "e2e-checkpoint",
+                  "description": "handoff: decision surface visible after confirmation"
+                },
+                {
+                  "type": "e2e-checkpoint",
+                  "description": "board-driver: wait for a decision through privacy handoffs"
+                },
+                {
+                  "type": "e2e-checkpoint",
+                  "description": "handoff: decision surface visible after confirmation"
+                },
+                {
+                  "type": "e2e-checkpoint",
+                  "description": "board-driver: wait for a decision through privacy handoffs"
+                },
+                {
+                  "type": "e2e-checkpoint",
+                  "description": "handoff: decision surface visible after confirmation"
+                },
+                {
+                  "type": "e2e-checkpoint",
+                  "description": "board-driver: wait for a decision through privacy handoffs"
+                },
+                {
+                  "type": "e2e-checkpoint",
+                  "description": "handoff: decision surface visible after confirmation"
+                },
+                {
+                  "type": "e2e-checkpoint",
+                  "description": "board-driver: wait for a decision through privacy handoffs"
+                },
+                {
+                  "type": "e2e-checkpoint",
+                  "description": "handoff: decision surface visible after confirmation"
+                },
+                {
+                  "type": "e2e-checkpoint",
+                  "description": "board-driver: wait for a decision through privacy handoffs"
+                },
+                {
+                  "type": "e2e-checkpoint",
+                  "description": "handoff: decision surface visible after confirmation"
+                },
+                {
+                  "type": "e2e-checkpoint",
+                  "description": "board-driver: wait for a decision through privacy handoffs"
+                },
+                {
+                  "type": "e2e-checkpoint",
+                  "description": "handoff: decision surface visible after confirmation"
+                },
+                {
+                  "type": "e2e-checkpoint",
+                  "description": "board-driver: wait for a decision through privacy handoffs"
+                },
+                {
+                  "type": "e2e-checkpoint",
+                  "description": "handoff: decision surface visible after confirmation"
+                },
+                {
+                  "type": "e2e-checkpoint",
+                  "description": "board-driver: wait for a decision through privacy handoffs"
+                },
+                {
+                  "type": "e2e-checkpoint",
+                  "description": "handoff: decision surface visible after confirmation"
+                },
+                {
+                  "type": "e2e-checkpoint",
+                  "description": "board-driver: wait for a decision through privacy handoffs"
+                },
+                {
+                  "type": "e2e-checkpoint",
+                  "description": "handoff: decision surface visible after confirmation"
+                },
+                {
+                  "type": "e2e-checkpoint",
+                  "description": "board-driver: wait for a decision through privacy handoffs"
+                },
+                {
+                  "type": "e2e-checkpoint",
+                  "description": "handoff: decision surface visible after confirmation"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "custom",
+              "projectName": "custom",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 115497,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "MESA_VIEWPORT_EVIDENCE arena-live-block-1440x900: {\"viewport\":{\"width\":1440,\"height\":900},\"scroll\":{\"x\":0,\"y\":0},\"document\":{\"width\":1440,\"height\":900},\"horizontalOverflow\":0,\"verticalOverflow\":0,\"elements\":{\"layout\":{\"x\":0,\"y\":0,\"top\":0,\"bottom\":900,\"left\":0,\"right\":1440,\"width\":1440,\"height\":900},\"hud\":{\"x\":10,\"y\":769,\"top\":769,\"bottom\":804,\"left\":10,\"right\":1430,\"width\":1420,\"height\":35},\"opponentField\":{\"x\":10,\"y\":65,\"top\":65,\"bottom\":392,\"left\":10,\"right\":1430,\"width\":1420,\"height\":327},\"playerField\":{\"x\":10,\"y\":398,\"top\":398,\"bottom\":767,\"left\":10,\"right\":1430,\"width\":1420,\"height\":369},\"attacker\":{\"x\":559,\"y\":231,\"top\":231,\"bottom\":371,\"left\":559,\"right\":716,\"width\":157,\"height\":140},\"blocker\":{\"x\":638,\"y\":427,\"top\":427,\"bottom\":573,\"left\":638,\"right\":802,\"width\":163,\"height\":146},\"decision\":{\"x\":1156,\"y\":310,\"top\":310,\"bottom\":886,\"left\":1156,\"right\":1428,\"width\":272,\"height\":576},\"confirmation\":{\"x\":1167,\"y\":775,\"top\":775,\"bottom\":819,\"left\":1167,\"right\":1417,\"width\":249,\"height\":44},\"stack\":{\"x\":1156,\"y\":302,\"top\":302,\"bottom\":302,\"left\":1156,\"right\":1428,\"width\":272,\"height\":0},\"hand\":{\"x\":0,\"y\":723,\"top\":723,\"bottom\":900,\"left\":0,\"right\":1440,\"width\":1440,\"height\":177}}}\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-05T03:35:46.378Z",
+                  "annotations": [
+                    {
+                      "type": "e2e-checkpoint",
+                      "description": "board-driver: wait for a decision through privacy handoffs"
+                    },
+                    {
+                      "type": "e2e-checkpoint",
+                      "description": "handoff: decision surface visible after confirmation"
+                    },
+                    {
+                      "type": "e2e-checkpoint",
+                      "description": "board-driver: wait for a decision through privacy handoffs"
+                    },
+                    {
+                      "type": "e2e-checkpoint",
+                      "description": "handoff: decision surface visible after confirmation"
+                    },
+                    {
+                      "type": "e2e-checkpoint",
+                      "description": "board-driver: wait for a decision through privacy handoffs"
+                    },
+                    {
+                      "type": "e2e-checkpoint",
+                      "description": "handoff: decision surface visible after confirmation"
+                    },
+                    {
+                      "type": "e2e-checkpoint",
+                      "description": "board-driver: wait for a decision through privacy handoffs"
+                    },
+                    {
+                      "type": "e2e-checkpoint",
+                      "description": "handoff: decision surface visible after confirmation"
+                    },
+                    {
+                      "type": "e2e-checkpoint",
+                      "description": "board-driver: wait for a decision through privacy handoffs"
+                    },
+                    {
+                      "type": "e2e-checkpoint",
+                      "description": "handoff: decision surface visible after confirmation"
+                    },
+                    {
+                      "type": "e2e-checkpoint",
+                      "description": "board-driver: wait for a decision through privacy handoffs"
+                    },
+                    {
+                      "type": "e2e-checkpoint",
+                      "description": "handoff: decision surface visible after confirmation"
+                    },
+                    {
+                      "type": "e2e-checkpoint",
+                      "description": "board-driver: wait for a decision through privacy handoffs"
+                    },
+                    {
+                      "type": "e2e-checkpoint",
+                      "description": "handoff: decision surface visible after confirmation"
+                    },
+                    {
+                      "type": "e2e-checkpoint",
+                      "description": "board-driver: wait for a decision through privacy handoffs"
+                    },
+                    {
+                      "type": "e2e-checkpoint",
+                      "description": "handoff: decision surface visible after confirmation"
+                    },
+                    {
+                      "type": "e2e-checkpoint",
+                      "description": "board-driver: wait for a decision through privacy handoffs"
+                    },
+                    {
+                      "type": "e2e-checkpoint",
+                      "description": "handoff: decision surface visible after confirmation"
+                    },
+                    {
+                      "type": "e2e-checkpoint",
+                      "description": "board-driver: wait for a decision through privacy handoffs"
+                    },
+                    {
+                      "type": "e2e-checkpoint",
+                      "description": "handoff: decision surface visible after confirmation"
+                    },
+                    {
+                      "type": "e2e-checkpoint",
+                      "description": "board-driver: wait for a decision through privacy handoffs"
+                    },
+                    {
+                      "type": "e2e-checkpoint",
+                      "description": "handoff: decision surface visible after confirmation"
+                    },
+                    {
+                      "type": "e2e-checkpoint",
+                      "description": "board-driver: wait for a decision through privacy handoffs"
+                    },
+                    {
+                      "type": "e2e-checkpoint",
+                      "description": "handoff: decision surface visible after confirmation"
+                    }
+                  ],
+                  "attachments": [
+                    {
+                      "name": "arena-live-block-1440x900.json",
+                      "contentType": "application/json",
+                      "path": "/tmp/mesa-semantic-final/ui-deck-10e-bloqueo-real-a-f5178-e-y-ver-que-Phase-lo-acepta-custom/attachments/arena-live-block-1440x900-json-16a994642916aa7cb4329dd006f6a13a35b04c5f.json"
+                    },
+                    {
+                      "name": "arena-live-block-1440x900.png",
+                      "contentType": "image/png",
+                      "path": "/tmp/mesa-semantic-final/ui-deck-10e-bloqueo-real-a-f5178-e-y-ver-que-Phase-lo-acepta-custom/attachments/arena-live-block-1440x900-png-ea82e1b47e9c4bdf6a646c1445c226927e2b8ea2.png"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ed80b2ebef8dd3e4f9ec-2a94f11e4bf850763e47",
+          "file": "ui-deck-10e.spec.ts",
+          "line": 121,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "ux-decision.spec.ts",
+      "file": "ux-decision.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "prioridad con pila vacía: contexto, una acción principal y cesión real",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "custom",
+              "projectName": "custom",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2571,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-05T03:37:41.929Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "66f18dc00dc0de1ef964-2cbc7d6f9f5a6a14399e",
+          "file": "ux-decision.spec.ts",
+          "line": 66,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-05T03:35:32.419Z",
+    "duration": 132201.113,
+    "expected": 4,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

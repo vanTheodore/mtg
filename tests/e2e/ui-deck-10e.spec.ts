@@ -109,7 +109,10 @@ test('mazo pegado de 10E: estados, descarga selectiva y arranque 40/40', async (
   await page.getByRole('checkbox', { name: /Permitir 1 carta\(s\) con limitaciones conocidas/ }).check();
   await play.click();
 
-  // 3. Only the pack the deck needs is fetched, and its URL carries the digest.
+  // 3. The load status is now in the game menu; open it before reading it.
+  // Only the pack the deck needs is fetched, and its URL carries the digest.
+  await expect(page.locator('.game-menu > summary')).toBeVisible({ timeout: 180_000 });
+  await page.locator('.game-menu > summary').click();
   await expect(page.getByRole('status').filter({ hasText: /Motor: 40 \/ 40/ })).toBeVisible({ timeout: 180_000 });
   const tenE = packRequests.find((url) => url.startsWith('/data/catalog/packs/10e.json'));
   expect(tenE, 'la partida debe descargar el pack 10e').toBeTruthy();
@@ -211,7 +214,7 @@ test('bloqueo real: asignar bloqueadora a un atacante y ver que Phase lo acepta'
   await expect(confirmBlock).toBeEnabled();
   const viewport = await captureViewportEvidence(page, 'arena-live-block-1440x900', {
     layout: 'main.layout',
-    hud: 'main.layout > .middle',
+    hud: 'section.player-bar.is-viewer',
     opponentField: 'section.battlefield[data-side="opponent"]',
     playerField: 'section.battlefield[data-side="player"]',
     attacker: `[data-card-id="${attackerId}"][data-combat-role="Atacando"]`,
@@ -221,7 +224,7 @@ test('bloqueo real: asignar bloqueadora a un atacante y ver que Phase lo acepta'
     stack: 'section[aria-label="Pila"]',
     hand: 'section[aria-label^="Tu mano"]'
   });
-  expect(await driver.app.getAttribute('data-board-style')).toBe('arena');
+  await expect(page.locator('main.phase-tabletop')).toBeVisible();
   expect(viewport.horizontalOverflow).toBeLessThanOrEqual(1);
   // PR #25 measured 1273px of vertical debt during this actual blocking
   // decision. The Arena-only compact lanes must improve real play, not only
@@ -239,8 +242,7 @@ test('bloqueo real: asignar bloqueadora a un atacante y ver que Phase lo acepta'
   expect(viewport.elements.hud).not.toBeNull();
   expect(viewport.elements.opponentField).not.toBeNull();
   expect(viewport.elements.playerField).not.toBeNull();
-  expect(viewport.elements.hud!.left).toBeGreaterThanOrEqual(viewport.elements.opponentField!.right);
-  expect(viewport.elements.hud!.left).toBeGreaterThanOrEqual(viewport.elements.playerField!.right);
+  expect(viewport.elements.hud!.top).toBeGreaterThanOrEqual(viewport.elements.playerField!.top);
   expect(viewport.elements.attacker).not.toBeNull();
   expect(viewport.elements.blocker).not.toBeNull();
   expect(viewport.elements.confirmation).not.toBeNull();
@@ -260,38 +262,17 @@ test('bloqueo real: asignar bloqueadora a un atacante y ver que Phase lo acepta'
   //    is still marked as the one that attacked. The board changes hands again
   //    when the damage is dealt, so both creatures are looked up wherever the
   //    board is showing them now.
-  const blockerAfter = page.locator(`[data-card-id="${blockerId}"]`);
+  // A separate card preview can share this identity; assert the actual board
+  // representation rather than accidentally matching the preview as well.
+  const blockerAfter = page.locator(`section.battlefield [data-card-id="${blockerId}"]`);
   await expect(blockerAfter).toHaveAttribute('data-combat-role', 'Bloqueando');
-  await expect(blockerAfter.locator('.status-strip')).toContainText('Bloqueando');
-  await expect(page.locator(`[data-card-id="${attackerId}"][data-combat-role="Atacando"]`)).toHaveCount(1);
+  await expect(page.locator(`section.battlefield [data-card-id="${attackerId}"][data-combat-role="Atacando"]`)).toHaveCount(1);
 
-  // At tablet width the sidecar is not a second scrollport and decisions
-  // return to the normal board sequence without changing Phase's legal
-  // outcome. M9 keeps that shape —one column, HUD as wide as the field— but the
-  // HUD now sticks to the bottom edge while the board scrolls, so asserting
-  // `position: static` would only be checking that the fix is absent. The
-  // assertions below check the property that mattered (it is not the desktop
-  // rail) plus the new one (it is pinned at the foot, not the top).
+  // Resize without changing the accepted engine state or losing the decision.
   await page.setViewportSize({ width: 768, height: 900 });
-  const hud = await page.evaluate(() => {
-    const middle = document.querySelector<HTMLElement>('main.layout > .middle')!;
-    const layout = document.querySelector<HTMLElement>('main.layout')!;
-    const field = document.querySelector<HTMLElement>('main.layout > .battlefield[data-side="player"]')!;
-    const cs = getComputedStyle(middle);
-    return {
-      position: cs.position,
-      top: cs.top,
-      bottom: cs.bottom,
-      columns: getComputedStyle(layout).gridTemplateColumns.split(' ').length,
-      widthRatio: middle.getBoundingClientRect().width / field.getBoundingClientRect().width
-    };
-  });
-  expect(hud.columns, 'la tablet vuelve a la columna central, no al rail').toBe(1);
-  expect(hud.widthRatio, 'el HUD ocupa el ancho del campo, no una columna lateral').toBeGreaterThan(0.95);
-  expect(hud.position, 'M9: el HUD se queda al pie mientras el tablero desplaza').toBe('sticky');
-  expect(hud.top, 'el HUD de tablet no es el rail fijo de escritorio').toBe('auto');
-  expect(parseFloat(hud.bottom)).toBeGreaterThan(0);
   await expect(driver.decision).toBeVisible();
+  await expect(blockerAfter).toHaveAttribute('data-combat-role', 'Bloqueando');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   expect(errors).toEqual([]);
 });
 
@@ -320,6 +301,8 @@ test('estado de bloqueo: el tablero queda inerte, cubierto y sin fuga de mano', 
   const dialog = page.getByRole('dialog', { name: 'Paso de asiento' });
   await expect(dialog).toBeVisible({ timeout: 30_000 });
   await expect(dialog.getByRole('button', { name: 'Estoy listo' })).toBeFocused();
+  // The history announcement must not speak through the privacy curtain.
+  await expect(page.locator('[data-history-announcer]')).toHaveCount(0);
 
   const board = page.locator('main.layout');
   await expect(board).toHaveAttribute('aria-hidden', 'true');

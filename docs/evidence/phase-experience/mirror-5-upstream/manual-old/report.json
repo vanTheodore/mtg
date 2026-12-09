@@ -1,0 +1,165 @@
+{
+  "phaseCommit": "ed241e9a2f79e0483a4bd0963d1d3a247ce59d69",
+  "wasmSha256": "cc225fe36bced08e6bdbcee3d581ed6ab92292e8b269dff4594c46922322e1cb",
+  "referenceRun": "47923580274",
+  "fixtureSha256": "34580b19ccb094d62ed7fa7d5efe57f38daba60a294f927b521eda05b39d94ff",
+  "browser": "153.0.8010.0",
+  "settings": {
+    "locale": "es-419",
+    "reducedMotion": true,
+    "artwork": "blocked",
+    "priorityPassingMode": "FullControl",
+    "phaseTheme": "upstream-default",
+    "fixture": "restored pre-existing engine state; not a naturally reached 7799 game"
+  },
+  "rows": [
+    {
+      "viewport": {
+        "width": 320,
+        "height": 844
+      },
+      "geometry": {
+        "x": 188,
+        "y": 603.75,
+        "width": 52.34375,
+        "height": 19,
+        "points": [
+          {
+            "own": false,
+            "interceptor": "<span class=\"truncate\">Tu prioridad</span>"
+          },
+          {
+            "own": false,
+            "interceptor": "<span class=\"truncate\">Tu prioridad</span>"
+          },
+          {
+            "own": false,
+            "interceptor": "<span class=\"truncate\">Tu prioridad</span>"
+          },
+          {
+            "own": false,
+            "interceptor": "<span class=\"truncate\">Tu prioridad</span>"
+          },
+          {
+            "own": false,
+            "interceptor": "<span class=\"truncate\">Tu prioridad</span>"
+          }
+        ]
+      },
+      "clickError": "TimeoutError: click: Timeout 2500ms exceeded.\nCall log:\n  - waiting for locator('[data-player-hud-side-controls] button').first()\n    - locator resolved to <button type=\"button\" aria-pressed=\"false\" class=\"group relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors before:absolute before:-inset-2 before:content-[''] bg-gray-800/80 text-gray-400 hover:bg-gray-700/80 hover:text-gray-200\">…</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling into view if needed\n      - done scrolling\n      - <span class=\"truncate\">Tu prioridad</span> from <div data-flex-zone=\"actionRail\" class=\"fixed z-30 flex flex-col items-end gap-1.5 max-lg:portrait:w-full max-lg:portrait:flex-row max-lg:portrait:items-end max-lg:portrait:justify-between max-lg:portrait:gap-2\">…</div> subtree intercepts pointer events\n    - retrying click action\n    - waiting 20ms\n    2 × waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling into view if needed\n      - done scrolling\n      - <span class=\"t",
+      "pressed": "false",
+      "image": "320x844-phase.png"
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "geometry": {
+        "x": 223,
+        "y": 603.75,
+        "width": 52.34375,
+        "height": 19,
+        "points": [
+          {
+            "own": false,
+            "interceptor": "<span class=\"truncate\">Tu prioridad</span>"
+          },
+          {
+            "own": false,
+            "interceptor": "<div role=\"status\" aria-live=\"polite\" class=\"group relative flex max-w-[min(22rem,calc(100vw-1.25rem))] items-center rounded-[8px] border px-2.5 py-1 text-[11px] font-medium tracking-wide shadow-[0_8px_20px_rgba(15,23,42,0.38)]  border-emerald-400/40"
+          },
+          {
+            "own": false,
+            "interceptor": "<span class=\"truncate\">Tu prioridad</span>"
+          },
+          {
+            "own": false,
+            "interceptor": "<div role=\"status\" aria-live=\"polite\" class=\"group relative flex max-w-[min(22rem,calc(100vw-1.25rem))] items-center rounded-[8px] border px-2.5 py-1 text-[11px] font-medium tracking-wide shadow-[0_8px_20px_rgba(15,23,42,0.38)]  border-emerald-400/40"
+          },
+          {
+            "own": false,
+            "interceptor": "<span class=\"truncate\">Tu prioridad</span>"
+          }
+        ]
+      },
+      "clickError": "TimeoutError: click: Timeout 2500ms exceeded.\nCall log:\n  - waiting for locator('[data-player-hud-side-controls] button').first()\n    - locator resolved to <button type=\"button\" aria-pressed=\"false\" class=\"group relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors before:absolute before:-inset-2 before:content-[''] bg-gray-800/80 text-gray-400 hover:bg-gray-700/80 hover:text-gray-200\">…</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling into view if needed\n      - done scrolling\n      - <span class=\"truncate\">Tu prioridad</span> from <div data-flex-zone=\"actionRail\" class=\"fixed z-30 flex flex-col items-end gap-1.5 max-lg:portrait:w-full max-lg:portrait:flex-row max-lg:portrait:items-end max-lg:portrait:justify-between max-lg:portrait:gap-2\">…</div> subtree intercepts pointer events\n    - retrying click action\n    - waiting 20ms\n    2 × waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling into view if needed\n      - done scrolling\n      - <span class=\"t",
+      "pressed": "false",
+      "image": "390x844-phase.png"
+    },
+    {
+      "viewport": {
+        "width": 844,
+        "height": 390
+      },
+      "geometry": {
+        "x": 448.7421875,
+        "y": 312.703125,
+        "width": 52.34375,
+        "height": 19,
+        "points": [
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" aria-pressed=\"false\" class=\"group relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors before:absolute before:-inset-2 before:content-[''] bg-gray-800/80 text-gray-400 hover:"
+          },
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" aria-pressed=\"false\" class=\"group relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors before:absolute before:-inset-2 before:content-[''] bg-gray-800/80 text-gray-400 hover:"
+          },
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" aria-pressed=\"false\" class=\"group relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors before:absolute before:-inset-2 before:content-[''] bg-gray-800/80 text-gray-400 hover:"
+          },
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" aria-pressed=\"false\" class=\"group relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors before:absolute before:-inset-2 before:content-[''] bg-gray-800/80 text-gray-400 hover:"
+          },
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" aria-pressed=\"false\" class=\"group relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors before:absolute before:-inset-2 before:content-[''] bg-gray-800/80 text-gray-400 hover:"
+          }
+        ]
+      },
+      "clickError": null,
+      "pressed": "true",
+      "image": "844x390-phase.png"
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "geometry": {
+        "x": 875.703125,
+        "y": 734.296875,
+        "width": 52.34375,
+        "height": 19,
+        "points": [
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" aria-pressed=\"false\" class=\"group relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors before:absolute before:-inset-2 before:content-[''] bg-gray-800/80 text-gray-400 hover:"
+          },
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" aria-pressed=\"false\" class=\"group relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors before:absolute before:-inset-2 before:content-[''] bg-gray-800/80 text-gray-400 hover:"
+          },
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" aria-pressed=\"false\" class=\"group relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors before:absolute before:-inset-2 before:content-[''] bg-gray-800/80 text-gray-400 hover:"
+          },
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" aria-pressed=\"false\" class=\"group relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors before:absolute before:-inset-2 before:content-[''] bg-gray-800/80 text-gray-400 hover:"
+          },
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" aria-pressed=\"false\" class=\"group relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors before:absolute before:-inset-2 before:content-[''] bg-gray-800/80 text-gray-400 hover:"
+          }
+        ]
+      },
+      "clickError": null,
+      "pressed": "true",
+      "image": "1440x900-phase.png"
+    }
+  ]
+}

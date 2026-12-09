@@ -1,0 +1,33 @@
+import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {mkdirSync,readFileSync,writeFileSync,copyFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {downloadBundle} from './git-object-bundle.mjs';
+const [tree,phaseCheckout]=process.argv.slice(2); if(!/^[a-f0-9]{40}$/.test(tree??'')||!phaseCheckout) throw Error('Usage: recover-original.mjs TREE PHASE_CHECKOUT');
+const {manifest,bundle}=downloadBundle(tree);
+const head=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+const phase=JSON.parse(readFileSync('docs/PHASE-UPSTREAM-PIN.json')).commit;
+if(manifest.kind!=='phase-original-wasm'||manifest.head!==head||manifest.phase!==phase||!/^\d+$/.test(manifest.run)) throw Error('Original provenance mismatch');
+const run=JSON.parse(execFileSync('gh',['run','view',manifest.run,'--repo','vanTheodore/mtg','--json','headSha,workflowName,jobs'],{encoding:'utf8',maxBuffer:8*1024*1024}));
+const recovery=run.jobs.find(j=>j.name==='Verified original WASM recovery');
+if(run.headSha!==head||run.workflowName!=='Phase Mirror initial observations'||recovery?.conclusion!=='success'||run.jobs.find(j=>j.name==='original')?.conclusion!=='success') throw Error('Original CI jobs did not both succeed');
+// A self-consistent Git tree can be fabricated. Tie it to the producing job's
+// own annotation, not just to a run ID supplied inside the untrusted bundle.
+if(!Number.isSafeInteger(recovery.databaseId)) throw Error('Missing producing job identity');
+const annotations=JSON.parse(execFileSync('gh',['api',`repos/vanTheodore/mtg/check-runs/${recovery.databaseId}/annotations?per_page=100`],{encoding:'utf8',maxBuffer:8*1024*1024}));
+const expectedNotice=`tree=${tree} head=${head} phase=${phase} run=${manifest.run} bundleSha256=${manifest.bundleSha256} chunks=${manifest.chunks}`;
+if(!annotations.some(a=>a.title==='Verified original WASM recovery' && a.message===expectedNotice)) throw Error('Recovery tree was not attested by the CI job');
+const source=execFileSync('git',['-C',phaseCheckout,'rev-parse','HEAD'],{encoding:'utf8'}).trim();
+if(source!==phase) throw Error('Phase checkout does not match the pin');
+execFileSync('git',['-C',phaseCheckout,'diff','--exit-code'],{stdio:'inherit'});
+execFileSync('git',['-C',phaseCheckout,'diff','--cached','--exit-code'],{stdio:'inherit'});
+const dir=resolve('.cache/phase-original-recovery',head);mkdirSync(dir,{recursive:true});writeFileSync(`${dir}/original.tar.gz`,bundle);
+const names=execFileSync('tar',['-tzf',`${dir}/original.tar.gz`],{encoding:'utf8'}).trim().split('\n').sort();
+const expected=['engine_wasm.js','engine_wasm_bg.wasm','draft_wasm.js','draft_wasm_bg.wasm','mirror-provenance.json'].sort();
+if(JSON.stringify(names)!==JSON.stringify(expected)) throw Error('Unexpected archive members');
+const verbose=execFileSync('tar',['-tvzf',`${dir}/original.tar.gz`],{encoding:'utf8'}).trim().split('\n');if(verbose.some(line=>line[0]!=='-')) throw Error('Unsafe archive entry');
+execFileSync('tar',['-xzf',`${dir}/original.tar.gz`,'-C',dir,'--no-same-owner','--no-same-permissions']);
+for(const name of names) if(createHash('sha256').update(readFileSync(`${dir}/${name}`)).digest('hex')!==manifest.digests?.[name]) throw Error(`Digest mismatch: ${name}`);
+const provenance=JSON.parse(readFileSync(`${dir}/mirror-provenance.json`));if(provenance.phaseCommit!==phase||!/^\d+$/.test(provenance.referenceRun)) throw Error('Original artifact provenance mismatch');
+const dest=resolve(phaseCheckout,'client/src/wasm');mkdirSync(dest,{recursive:true});for(const name of names) copyFileSync(`${dir}/${name}`,`${dest}/${name}`);
+console.log(JSON.stringify({...manifest,tree,destination:dest},null,2));

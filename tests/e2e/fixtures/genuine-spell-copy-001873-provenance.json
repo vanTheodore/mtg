@@ -1,0 +1,617 @@
+{
+  "phaseCommit": "001873be20c735bc84321999b35ae14bf25cf18e",
+  "phaseOriginalEngineSha256": "91affaa6499a2717cae2f35d0865dda826b625f01dea8ede37a06c30bb24db16",
+  "producerReferenceRun": "48215070583",
+  "seed": 42,
+  "method": "Phase original Limited, legal actions, synthetic decks, capture at CopyRetarget; no state edits",
+  "decks": "both: 12 Mountain, 12 Island, 8 Lightning Bolt, 8 Twincast",
+  "copyId": 81,
+  "originalId": 2,
+  "life": [
+    17,
+    17
+  ],
+  "copyCeased": true,
+  "actions": [
+    {
+      "step": 0,
+      "actor": 0,
+      "turn": 1,
+      "waiting": "MulliganDecision",
+      "action": "MulliganDecision",
+      "stack": 0
+    },
+    {
+      "step": 1,
+      "actor": 1,
+      "turn": 1,
+      "waiting": "MulliganDecision",
+      "action": "MulliganDecision",
+      "stack": 0
+    },
+    {
+      "step": 2,
+      "actor": 0,
+      "turn": 1,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 3,
+      "actor": 1,
+      "turn": 1,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 4,
+      "actor": 0,
+      "turn": 1,
+      "waiting": "Priority",
+      "action": "PlayLand",
+      "stack": 0
+    },
+    {
+      "step": 5,
+      "actor": 0,
+      "turn": 1,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 6,
+      "actor": 1,
+      "turn": 1,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 7,
+      "actor": 0,
+      "turn": 1,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 8,
+      "actor": 1,
+      "turn": 1,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 9,
+      "actor": 0,
+      "turn": 1,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 10,
+      "actor": 1,
+      "turn": 1,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 11,
+      "actor": 0,
+      "turn": 1,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 12,
+      "actor": 1,
+      "turn": 1,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 13,
+      "actor": 0,
+      "turn": 1,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 14,
+      "actor": 1,
+      "turn": 1,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 15,
+      "actor": 1,
+      "turn": 2,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 16,
+      "actor": 0,
+      "turn": 2,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 17,
+      "actor": 1,
+      "turn": 2,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 18,
+      "actor": 0,
+      "turn": 2,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 19,
+      "actor": 1,
+      "turn": 2,
+      "waiting": "Priority",
+      "action": "PlayLand",
+      "stack": 0
+    },
+    {
+      "step": 20,
+      "actor": 1,
+      "turn": 2,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 21,
+      "actor": 0,
+      "turn": 2,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 22,
+      "actor": 1,
+      "turn": 2,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 23,
+      "actor": 0,
+      "turn": 2,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 24,
+      "actor": 1,
+      "turn": 2,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 25,
+      "actor": 0,
+      "turn": 2,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 26,
+      "actor": 1,
+      "turn": 2,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 27,
+      "actor": 0,
+      "turn": 2,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 28,
+      "actor": 1,
+      "turn": 2,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 29,
+      "actor": 0,
+      "turn": 2,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 30,
+      "actor": 0,
+      "turn": 3,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 31,
+      "actor": 1,
+      "turn": 3,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 32,
+      "actor": 0,
+      "turn": 3,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 33,
+      "actor": 1,
+      "turn": 3,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 34,
+      "actor": 0,
+      "turn": 3,
+      "waiting": "Priority",
+      "action": "PlayLand",
+      "stack": 0
+    },
+    {
+      "step": 35,
+      "actor": 0,
+      "turn": 3,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 36,
+      "actor": 1,
+      "turn": 3,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 37,
+      "actor": 0,
+      "turn": 3,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 38,
+      "actor": 1,
+      "turn": 3,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 39,
+      "actor": 0,
+      "turn": 3,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 40,
+      "actor": 1,
+      "turn": 3,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 41,
+      "actor": 0,
+      "turn": 3,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 42,
+      "actor": 1,
+      "turn": 3,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 43,
+      "actor": 0,
+      "turn": 3,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 44,
+      "actor": 1,
+      "turn": 3,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 45,
+      "actor": 1,
+      "turn": 4,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 46,
+      "actor": 0,
+      "turn": 4,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 47,
+      "actor": 1,
+      "turn": 4,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 48,
+      "actor": 0,
+      "turn": 4,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 49,
+      "actor": 1,
+      "turn": 4,
+      "waiting": "Priority",
+      "action": "PlayLand",
+      "stack": 0
+    },
+    {
+      "step": 50,
+      "actor": 1,
+      "turn": 4,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 51,
+      "actor": 0,
+      "turn": 4,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 52,
+      "actor": 1,
+      "turn": 4,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 53,
+      "actor": 0,
+      "turn": 4,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 54,
+      "actor": 1,
+      "turn": 4,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 55,
+      "actor": 0,
+      "turn": 4,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 56,
+      "actor": 1,
+      "turn": 4,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 57,
+      "actor": 0,
+      "turn": 4,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 58,
+      "actor": 1,
+      "turn": 4,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 59,
+      "actor": 0,
+      "turn": 4,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 60,
+      "actor": 0,
+      "turn": 5,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 61,
+      "actor": 1,
+      "turn": 5,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 62,
+      "actor": 0,
+      "turn": 5,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 63,
+      "actor": 1,
+      "turn": 5,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 0
+    },
+    {
+      "step": 64,
+      "actor": 0,
+      "turn": 5,
+      "waiting": "Priority",
+      "action": "PlayLand",
+      "stack": 0
+    },
+    {
+      "step": 65,
+      "actor": 0,
+      "turn": 5,
+      "waiting": "Priority",
+      "action": "CastSpell",
+      "stack": 0
+    },
+    {
+      "step": 66,
+      "actor": 0,
+      "turn": 5,
+      "waiting": "TargetSelection",
+      "action": "ChooseTarget",
+      "stack": 1
+    },
+    {
+      "step": 67,
+      "actor": 0,
+      "turn": 5,
+      "waiting": "Priority",
+      "action": "CastSpell",
+      "stack": 1
+    },
+    {
+      "step": 68,
+      "actor": 0,
+      "turn": 5,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 2
+    },
+    {
+      "step": 69,
+      "actor": 1,
+      "turn": 5,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 2
+    },
+    {
+      "step": 70,
+      "actor": 0,
+      "turn": 5,
+      "waiting": "CopyRetarget",
+      "action": "ChooseTarget",
+      "stack": 2
+    },
+    {
+      "step": 71,
+      "actor": 0,
+      "turn": 5,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 2
+    },
+    {
+      "step": 72,
+      "actor": 1,
+      "turn": 5,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 2
+    },
+    {
+      "step": 73,
+      "actor": 0,
+      "turn": 5,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 1
+    },
+    {
+      "step": 74,
+      "actor": 1,
+      "turn": 5,
+      "waiting": "Priority",
+      "action": "PassPriority",
+      "stack": 1
+    }
+  ]
+}

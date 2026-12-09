@@ -1,0 +1,248 @@
+{
+  "pin": "7799bb6fca248b98a1ae7812edbf4e9d77c203aa",
+  "fixtureSha256": "c4ecb5a8c271a81841c3d906aa7d143029787171931cf489ad6f6559b52eb1db",
+  "phaseWasmSha256": "dc9051d5dda970848e4665c278bc27969bcb8671334f2dbc563595e461485216",
+  "phaseReferenceRun": "48007995496",
+  "mesaWasmSha256": "411f8654eabd0fc59d24841e4d5836cf34cb5b2a5856de8c0068d7eb6ce6d16a",
+  "mesaCommit": "be92ca1607bd0a613148cce7daeb8b33c4c71694",
+  "mesaDirty": true,
+  "workspaceSha256": "d8896f830c0bc87fbf758c805d12d61e991d577c57ae927cffa2f2f41083ddc3",
+  "browser": "133.0.6943.0",
+  "settings": {
+    "locale": "es-419",
+    "theme": "light",
+    "phaseTheme": "upstream-default",
+    "artwork": "blocked",
+    "motion": "normal"
+  },
+  "rows": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "videos": [
+        {
+          "gesture": "collapse",
+          "file": "1440x900-collapse.mp4",
+          "sha256": "57833276a7e99913f7abac67abef033ccb547266eb1aaa88483173a45fd7d54b"
+        },
+        {
+          "gesture": "expand",
+          "file": "1440x900-expand.mp4",
+          "sha256": "2623b3078a9bbcc1bf549dcebe343630f06e5c6acec70c9b4ebb8e4a8f7dd864"
+        }
+      ],
+      "initial": {
+        "stack": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "priority": 0,
+        "waiting": "Priority",
+        "life": [
+          20,
+          20
+        ]
+      },
+      "final": {
+        "stack": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "priority": 0,
+        "waiting": "Priority",
+        "life": [
+          20,
+          20
+        ]
+      },
+      "timelineMs": {
+        "collapse": 800,
+        "expand": 6078,
+        "end": 19280
+      },
+      "markerSeconds": {
+        "phase": {
+          "collapse": 38.24,
+          "expand": 45.84
+        },
+        "mesa": {
+          "collapse": 35,
+          "expand": 40.44
+        }
+      }
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "videos": [
+        {
+          "gesture": "collapse",
+          "file": "390x844-collapse.mp4",
+          "sha256": "10cdca22ab8e510c086863c278a85203bad5e925da53dd86743774f05aaa8cfa"
+        },
+        {
+          "gesture": "expand",
+          "file": "390x844-expand.mp4",
+          "sha256": "0d2903d9600c87fa43ecdf5904426abe42ffafb6cc2ba32ba25bf2d0e4983e6e"
+        }
+      ],
+      "initial": {
+        "stack": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "priority": 0,
+        "waiting": "Priority",
+        "life": [
+          20,
+          20
+        ]
+      },
+      "final": {
+        "stack": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "priority": 0,
+        "waiting": "Priority",
+        "life": [
+          20,
+          20
+        ]
+      },
+      "timelineMs": {
+        "collapse": 801,
+        "expand": 4082,
+        "end": 7599
+      },
+      "markerSeconds": {
+        "phase": {
+          "collapse": 30.92,
+          "expand": 33.8
+        },
+        "mesa": {
+          "collapse": 29.56,
+          "expand": 32.72
+        }
+      }
+    },
+    {
+      "viewport": {
+        "width": 844,
+        "height": 390
+      },
+      "videos": [
+        {
+          "gesture": "collapse",
+          "file": "844x390-collapse.mp4",
+          "sha256": "cf5e9db5dc61db3563e16a4e93694f8e28500ff7d467136859cbf47ec5ad5b66"
+        },
+        {
+          "gesture": "expand",
+          "file": "844x390-expand.mp4",
+          "sha256": "29ee9e1d9f1fd6d4b66f882cc3a496de979fa27a9a9c5ea2c01d56d272992d8f"
+        }
+      ],
+      "initial": {
+        "stack": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "priority": 0,
+        "waiting": "Priority",
+        "life": [
+          20,
+          20
+        ]
+      },
+      "final": {
+        "stack": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "priority": 0,
+        "waiting": "Priority",
+        "life": [
+          20,
+          20
+        ]
+      },
+      "timelineMs": {
+        "collapse": 800,
+        "expand": 4064,
+        "end": 7999
+      },
+      "markerSeconds": {
+        "phase": {
+          "collapse": 27.28,
+          "expand": 30.36
+        },
+        "mesa": {
+          "collapse": 25.76,
+          "expand": 29
+        }
+      }
+    }
+  ],
+  "limitations": "Synthetic empty-hand GameScenario, Phase-authored casts. The capture compares collapse/expand only, not resolution or action equivalence. Playwright records independently; alignment uses colored frame markers inserted only during capture (magenta collapse, cyan expand). Each gesture is a real browser click; independent video frames are aligned to the first marker at 25 fps, not to an engine clock. Phase and Mesa WASM are distinct bridge builds from the same pinned engine. Review videos; they do not certify parity.",
+  "workspaceSha256After": "d8896f830c0bc87fbf758c805d12d61e991d577c57ae927cffa2f2f41083ddc3",
+  "sourceChanged": false
+}

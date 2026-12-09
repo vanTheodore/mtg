@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { EngineSnapshot, GameObject, PlayerView } from '#lib/engine/types.ts';
-import { revealedLibraryCards, zoneCards, zoneCount, zoneTop } from '#lib/game/zones.ts';
+import { directZoneAction, libraryTop, pileSeat, revealedLibraryCards, zoneCards, zoneCount, zoneSurfaceActions, zoneTop } from '#lib/game/zones.ts';
 
 function object(id: number, overrides: Partial<GameObject> = {}): GameObject {
   return { id, card_id: id, owner: 0, controller: 0, zone: 'Graveyard', name: `Carta ${id}`, ...overrides };
@@ -90,4 +90,47 @@ describe('table zones', () => {
     expect(zoneCards(snap, 7, 'graveyard')).toEqual([]);
     expect(zoneCount(null, 0, 'library')).toBe(0);
   });
+
+  test('top is slot zero, never a visible card further down', () => {
+    const hidden = object(20, { zone: 'Library', name: 'Hidden Card', display_visible_to_viewer: false });
+    const revealed = object(21, { zone: 'Library', display_visible_to_viewer: true });
+    const snap = snapshot([hidden, revealed], [player({ library: [20, 21] })]);
+    expect(libraryTop(snap, 0)?.id).toBe(20);
+    expect(revealedLibraryCards(snap, 0).map(card => card.id)).toEqual([21]);
+    snap.state.players[0].library = [21, 20];
+    expect(libraryTop(snap, 0)?.id).toBe(21);
+  });
+
+  test('shared library and graveyard use Phase holder but exile stays per owner', () => {
+    const snap = snapshot(objects, [player(), player({ id: 1, graveyard: [], exile: [], library_count: 0 })]);
+    snap.derived.shared_piles = { library: 0, graveyard: 0 };
+    expect(pileSeat(snap, 1, 'library')).toBe(0);
+    expect(zoneCount(snap, 1, 'library')).toBe(31);
+    expect(zoneCards(snap, 1, 'graveyard').map(card => card.id)).toEqual([10, 11]);
+    expect(zoneCards(snap, 1, 'exile')).toEqual([]);
+  });
+
+  test('zone actions use published offers and Phase priority, not card ownership', () => {
+    const card = object(13, { owner: 1, zone: 'Exile', abilities: [
+      { is_mana_ability: true }, { is_mana_ability: false, consumes_source: true }
+    ] });
+    const snap = snapshot([card]);
+    const land = { type: 'PlayLand', data: { object_id: 13 } };
+    const mana = { type: 'ActivateAbility', data: { object_id: 13, ability_index: 0 } };
+    const consuming = { type: 'ActivateAbility', data: { object_id: 13, ability_index: 1 } };
+    snap.legal.by_object['13'] = [land, mana];
+    expect(zoneSurfaceActions(snap, 13)).toEqual([land]);
+    expect(directZoneAction(snap, 13)).toEqual(land);
+    snap.legal.by_object['13'] = [consuming];
+    expect(zoneSurfaceActions(snap, 13)).toEqual([consuming]);
+    expect(directZoneAction(snap, 13)).toBeUndefined();
+    snap.legal.by_object['13'] = [land, consuming];
+    expect(directZoneAction(snap, 13)).toBeUndefined();
+    snap.derived.unique_authorized_submitter = 1;
+    expect(zoneSurfaceActions(snap, 13)).toEqual([]);
+    snap.derived.unique_authorized_submitter = 0;
+    snap.state.waiting_for = { type: 'DeclareAttackers' } as typeof snap.state.waiting_for;
+    expect(zoneSurfaceActions(snap, 13)).toEqual([]);
+  });
+
 });

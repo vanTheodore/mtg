@@ -73,39 +73,10 @@
     if (event.target === dialog) close();
   }
 
-  /**
-   * El pie del teléfono es una pila: decisión de Phase, ficha de fase y botón de
-   * la mano, de abajo arriba. La ficha se fija contra el borde inferior porque
-   * en el flujo del tablero se quedaba debajo del panel de decisión —medido a
-   * 390×844: la ficha en `y: 522…558` y el panel empezando en 529, así que
-   * `elementFromPoint` sobre la ficha devolvía el panel— y en un teléfono
-   * desplazado ni siquiera estaba en la primera pantalla.
-   *
-   * Su alto se publica como `--phase-chip-h` para que el panel y la reserva de
-   * la región (arena.css) se apoyen en la medida real y no en una estimación:
-   * la ficha mide una línea o dos según el ancho.
-   */
-  let root = $state<HTMLElement | null>(null);
-  $effect(() => {
-    const element = root;
-    if (!element || typeof ResizeObserver === 'undefined') return;
-    const publish = () => {
-      const height = Math.ceil(element.getBoundingClientRect().height);
-      // Sólo cuenta en el teléfono, que es donde la ficha se fija; en el resto
-      // de anchos no existe y la variable vuelve a 0.
-      document.documentElement.style.setProperty('--phase-chip-h', `${height}px`);
-    };
-    publish();
-    const observer = new ResizeObserver(publish);
-    observer.observe(element);
-    return () => {
-      observer.disconnect();
-      document.documentElement.style.removeProperty('--phase-chip-h');
-    };
-  });
+
 </script>
 
-<section class="phase-chip" data-current-phase={phase} bind:this={root}>
+<section class="phase-chip" data-current-phase={phase}>
   <button
     type="button"
     class="chip"
@@ -166,13 +137,8 @@
      for twelve chips and the sheet would be a second way to do the same thing. */
   .phase-chip { display: none; }
   @media (max-width: 640px) {
-    /* Fija al pie, en la pila del teléfono: por encima del botón de la mano
-       (44 px + su hueco) y por debajo del panel de decisión, que se aparta con
-       `--phase-chip-h`.
-     *
-     * El z-index va por debajo del panel (30) y por debajo de la hoja de la mano
-       (60), que son las dos piezas que deben poder taparla mientras están
-       abiertas: la ficha no compite con un diálogo. */
+    /* Board can place the chip in its portrait action track; standalone it
+       remains docked above the hand and below transient dialogs. */
     .phase-chip {
       display: block;
       position: fixed;
@@ -186,7 +152,7 @@
     gap: .45rem;
     align-items: baseline;
     width: 100%;
-    min-height: 36px;
+    min-height: 44px;
     padding: .3rem .55rem;
     border: 1px solid var(--line);
     border-radius: 10px;

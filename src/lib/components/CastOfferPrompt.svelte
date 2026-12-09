@@ -23,7 +23,7 @@
   import { manaText } from '#lib/game/cards.ts';
 
   const prompt = $derived(session.castOfferPrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const objects = $derived(session.snapshot?.state.objects ?? {});
   const nameOf = (id: number) => objects[String(id)]?.name ?? `Carta ${id}`;
   const card = $derived(prompt && prompt.objectId !== null ? objects[String(prompt.objectId)] : undefined);

@@ -12,7 +12,7 @@
   import { session } from '#lib/game/session.svelte.ts';
 
   const prompt = $derived(session.startingPlayerPrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const everyone = $derived(session.snapshot?.state.players.length ?? 0);
 </script>
 

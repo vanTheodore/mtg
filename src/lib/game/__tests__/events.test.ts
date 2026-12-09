@@ -77,6 +77,36 @@ describe('combat history feedback', () => {
     expect(entries.map((entry) => entry.text)).toEqual(['Atacan 3/3 Vanilla (Jugador 2).']);
   });
 
+  test('stamped blockers use the matching incarnation, never a returned or hidden object', () => {
+    const state = {
+      ...objects,
+      '21': { ...objects['21'], incarnation: 8 },
+      '22': { ...objects['21'], id: 22, name: 'Reemplazo', incarnation: 2 },
+      '23': { ...objects['21'], id: 23, name: 'Secreto', incarnation: 4, display_visible_to_viewer: false }
+    };
+    let id = 0;
+    const entries = summarizeEvents([{ type:'BlockersDeclared', data:{
+      assignments:[[21,10],[22,11],[23,10],[21,11],[21,10]],
+      blocker_incarnations:[8,1,4,null,Number.MAX_SAFE_INTEGER + 1]
+    }}], state, 9, ()=>++id);
+    expect(entries.map(e=>e.text)).toEqual([
+      '2/3 Vanilla bloquea a 2/2 Vanilla.',
+      'una criatura bloquea a 3/3 Vanilla.',
+      'una criatura bloquea a 2/2 Vanilla.',
+      '2/3 Vanilla bloquea a 3/3 Vanilla.',
+      'una criatura bloquea a 2/2 Vanilla.'
+    ]);
+    const absent = {...state, '21':{...state['21'], incarnation:undefined}};
+    expect(summarizeEvents([{type:'BlockersDeclared',data:{assignments:[[21,10]],blocker_incarnations:[8]}}], absent, 9, ()=>++id)[0].text)
+      .toBe('una criatura bloquea a 2/2 Vanilla.');
+    // Phase omits a default-zero incarnation from the serialized object even
+    // though it emits the exact zero stamp in BlockersDeclared.
+    expect(summarizeEvents([{type:'BlockersDeclared',data:{assignments:[[21,10]],blocker_incarnations:[0]}}], absent, 9, ()=>++id)[0].text)
+      .toBe('2/3 Vanilla bloquea a 2/2 Vanilla.');
+    expect(summarizeEvents([{type:'BlockersDeclared',data:{assignments:[[21,10]],blocker_incarnations:[-1]}}], absent, 9, ()=>++id)[0].text)
+      .toBe('una criatura bloquea a 2/2 Vanilla.');
+  });
+
   test('blockers are published as (blocker, attacker) pairs, one line each', () => {
     let id = 0;
     const entries = summarizeEvents([

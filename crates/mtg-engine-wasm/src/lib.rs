@@ -5,6 +5,8 @@ use engine::database::combo_table::ComboTable;
 use engine::game::deck_loading::{resolve_deck_list, DeckList};
 use engine::game::derived_views::derive_filtered_views;
 use engine::game::engine::{apply_with_rejection, start_game_with_starting_player};
+use engine::game::interaction::{bind_interaction_authority, derive_viewer_interaction, submit_interaction_with_rejection};
+use engine::types::interaction::{InteractionSessionId, InteractionSubmission};
 use engine::game::visibility::filter_state_for_viewer;
 use engine::game::{load_and_hydrate_decks, turn_control};
 use engine::types::format::FormatConfig;
@@ -87,6 +89,12 @@ struct ActionRequest {
     action: GameAction,
     #[serde(default)]
     expected_revision: Option<u64>,
+    /// Phase's opaque, window-bound pass offer, when published by the engine.
+    #[serde(default)]
+    pass_submission: Option<InteractionSubmission>,
+    /// A distinct engine-issued Pass turn offer; never an arbitrary interaction.
+    #[serde(default)]
+    pass_turn_submission: Option<InteractionSubmission>,
 }
 
 #[derive(Serialize)]
@@ -117,9 +125,20 @@ struct ScenarioInitRequest {
     viewer: Option<u8>,
 }
 
+// Match the original Phase WASM: every fresh install, including a restored
+// test scenario, receives a new opaque interaction namespace. Reusing a saved
+// namespace could resurrect an offer from an abandoned game or timeline.
+fn bind_fresh_interaction_session(state: &mut GameState) -> Result<(), String> {
+    let mut random = [0u8; 16];
+    getrandom::fill(&mut random).map_err(|error| format!("interaction entropy: {error}"))?;
+    let id = random.iter().map(|byte| format!("{byte:02x}")).collect::<String>();
+    bind_interaction_authority(state, InteractionSessionId(format!("mesa-{id}")))
+        .map_err(|error| format!("interaction authority: {error:?}"))
+}
+
 #[cfg(feature = "e2e-scenarios")]
 fn initialize_scenario(input: &[u8]) -> Vec<u8> {
-    let req: ScenarioInitRequest = match serde_json::from_slice(input) {
+    let mut req: ScenarioInitRequest = match serde_json::from_slice(input) {
         Ok(value) => value,
         Err(error) => return err(format!("scenario payload: {error}")),
     };
@@ -137,6 +156,7 @@ fn initialize_scenario(input: &[u8]) -> Vec<u8> {
         }
         None => None,
     };
+    if let Err(error) = bind_fresh_interaction_session(&mut req.state) { return err(error); }
     let waiting = req.state.waiting_for.clone();
     SESSION.with(|session| {
         *session.borrow_mut() = Some(Session {
@@ -178,6 +198,7 @@ fn initialize(input: &[u8]) -> Vec<u8> {
     load_and_hydrate_decks(&mut state, &payload, Some(&db));
     let first = PlayerId(req.first_player.unwrap_or(0));
     let result = start_game_with_starting_player(&mut state, first);
+    if let Err(error) = bind_fresh_interaction_session(&mut state) { return err(error); }
     let session = Session { state, seed: req.seed, actions: 0, viewer_override: None };
     SESSION.with(|s| *s.borrow_mut() = Some(session));
     snapshot_reply(result, 0.0, 0.0)
@@ -207,7 +228,51 @@ fn submit(input: &[u8]) -> Vec<u8> {
         }
         let started = now_ms();
         let actor = PlayerId(req.actor);
-        let result = match apply_with_rejection(&mut session.state, actor, req.action) {
+        if req.pass_submission.is_some() && req.pass_turn_submission.is_some() {
+            return Err(err("conflicting pass submissions"));
+        }
+        let applied = if let Some(submission) = req.pass_turn_submission {
+            // The current pinned engine predates this field. Reading its
+            // serialized projection lets the same bridge reject on that engine
+            // and validate the exact candidate offer without accepting any
+            // arbitrary interaction or reinterpreting its contents.
+            let filtered = filter_state_for_viewer(&session.state, actor);
+            let derived = match serde_json::to_value(derive_filtered_views(&session.state, &filtered, Some(actor))) {
+                Ok(value) => value,
+                Err(_) => return Err(err("cannot serialize derived views")),
+            };
+            let offered = derived.get("pass_turn_submission");
+            let submitted = serde_json::to_value(&submission).ok();
+            let action = serde_json::to_value(&req.action).ok();
+            let expected_action = serde_json::json!({"type":"SetAutoPass", "data": {"mode": {
+                "type":"UntilTurnBoundary", "until":"EndOfCurrentTurn"
+            }}});
+            if action.as_ref() != Some(&expected_action) || offered.is_none()
+                || offered == Some(&serde_json::Value::Null) || offered != submitted.as_ref() {
+                return Err(serde_json::to_vec(&serde_json::json!({
+                    "ok": false, "rejected": true, "code": "stale_action",
+                    "error": "La oferta de pasar turno cambió. Vuelve a elegir.",
+                    "revision": session.actions
+                })).unwrap());
+            }
+            submit_interaction_with_rejection(&mut session.state, actor, submission).map(|applied| applied.result)
+        } else if let Some(submission) = req.pass_submission {
+            // Only the exact pass Phase currently offers to this actor can use
+            // this path. An arbitrary interaction response is not a pass.
+            let filtered = filter_state_for_viewer(&session.state, actor);
+            let offered = derive_filtered_views(&session.state, &filtered, Some(actor)).pass_submission;
+            if !matches!(req.action, GameAction::PassPriority) || offered.as_ref() != Some(&submission) {
+                return Err(serde_json::to_vec(&serde_json::json!({
+                    "ok": false, "rejected": true, "code": "stale_action",
+                    "error": "La ventana de prioridad cambió. Vuelve a elegir el pase.",
+                    "revision": session.actions
+                })).unwrap());
+            }
+            submit_interaction_with_rejection(&mut session.state, actor, submission).map(|applied| applied.result)
+        } else {
+            apply_with_rejection(&mut session.state, actor, req.action)
+        };
+        let result = match applied {
             Ok(r) => r,
             Err(rejection) => {
                 return Err(serde_json::to_vec(&serde_json::json!({
@@ -233,6 +298,19 @@ fn current_viewer(state: &GameState) -> PlayerId {
     turn_control::authorized_submitter(state).unwrap_or(state.priority_player)
 }
 
+/// Only the authority and turn-pass presentation fields of Phase's filtered
+/// interaction projection are needed here. Never ship its unfiltered state or
+/// turn-shortcut records. New fields are absent on the previous engine.
+fn project_interaction(state: &GameState, filtered: &GameState, viewer: PlayerId) -> serde_json::Value {
+    let interaction = derive_viewer_interaction(state, filtered, viewer);
+    let wire = serde_json::to_value(interaction).expect("viewer interaction serializes");
+    let mut projected = serde_json::Map::new();
+    for key in ["canSubmit", "authorizedSubmitters", "autoPassRecommended", "passTurnResponseTo", "passTurnCancelSeats"] {
+        if let Some(value) = wire.get(key) { projected.insert(key.to_string(), value.clone()); }
+    }
+    serde_json::Value::Object(projected)
+}
+
 fn snapshot_reply(result: ActionResult, engine_ms: f64, _serialize_ms: f64) -> Vec<u8> {
     SESSION.with(|s| {
         let borrow = s.borrow();
@@ -250,12 +328,14 @@ fn snapshot_reply(result: ActionResult, engine_ms: f64, _serialize_ms: f64) -> V
         let projection_started = now_ms();
         let filtered = filter_state_for_viewer(&session.state, viewer);
         let derived = derive_filtered_views(&session.state, &filtered, Some(viewer));
+        let interaction = project_interaction(&session.state, &filtered, viewer);
         let state_json = project_state(&filtered);
         let events = engine::game::visibility::filter_events_for_viewer(&result.events, &session.state, viewer);
         let projection_ms = now_ms() - projection_started;
         let serialize_started = now_ms();
         let projection_bytes = serde_json::to_vec(&state_json).map(|b| b.len()).unwrap_or(0)
             + serde_json::to_vec(&derived).map(|b| b.len()).unwrap_or(0)
+            + serde_json::to_vec(&interaction).map(|b| b.len()).unwrap_or(0)
             + serde_json::to_vec(&actions).map(|b| b.len()).unwrap_or(0)
             + serde_json::to_vec(&events).map(|b| b.len()).unwrap_or(0);
         let serialize_ms = now_ms() - serialize_started;
@@ -269,6 +349,7 @@ fn snapshot_reply(result: ActionResult, engine_ms: f64, _serialize_ms: f64) -> V
             "outcome": outcome_json(&session.state),
             "state": state_json,
             "derived": derived,
+            "viewer_interaction": interaction,
             "legal": {
                 "actions": actions,
                 "spell_costs": spell_costs,
@@ -320,12 +401,24 @@ pub fn project_state(state: &GameState) -> serde_json::Value {
             "mana_pool": mana_pool_json(&p.mana_pool),
             "hand": p.hand,
             "library_count": p.library.len(),
+            // `state` is the viewer-filtered clone. Phase canonicalizes hidden
+            // slots before returning it, while retaining legitimately revealed
+            // positions; never serialize this field from the authoritative game.
+            "library": p.library,
             "graveyard": p.graveyard,
             "exile": state.exile.iter().filter(|id| state.objects.get(id).map(|o| o.owner == p.id).unwrap_or(false)).copied().collect::<Vec<_>>(),
             "is_eliminated": p.is_eliminated,
             "poison_counters": p.poison_counters,
             "energy": p.energy,
             "lands_played_this_turn": p.lands_played_this_turn,
+            // The companion has already been revealed; the caller passes
+            // Phase's viewer-filtered state. Send presentation identity only,
+            // not the card definition or any pre-reveal companion offers.
+            "companion": p.companion.as_ref().map(|c| serde_json::json!({
+                "card": { "card": { "name": c.card.card.name, "scryfall_oracle_id": c.card.card.scryfall_oracle_id }, "count": c.card.count },
+                "used": c.used,
+                "printing": c.printing,
+            })),
         })
     }).collect();
     serde_json::json!({
@@ -342,6 +435,8 @@ pub fn project_state(state: &GameState) -> serde_json::Value {
         "auto_pass": state.auto_pass,
         "phase_stops": state.phase_stops,
         "priority_passing_modes": state.priority_passing_modes,
+        "priority_passing_interrupted": state.priority_passing_interrupted,
+        "ring_bearer": state.ring_bearer,
         "battlefield": state.battlefield,
         "stack": state.stack,
         "exile": state.exile,
@@ -376,6 +471,7 @@ fn dispatch(op: u32, input: &[u8]) -> Vec<u8> {
                     "ok": true, "protocol_version": PROTOCOL_VERSION, "viewer": viewer,
                     "revision": session.actions, "actions_applied": session.actions, "seed": session.seed,
                     "outcome": outcome_json(&session.state), "state": project_state(&filtered), "derived": derived,
+                    "viewer_interaction": project_interaction(&session.state, &filtered, PlayerId(viewer)),
                     "legal": {"actions": actions, "spell_costs": spell_costs, "by_object": by_object},
                     "metrics": {"objects": filtered.objects.len()}
                 })).unwrap()
@@ -424,3 +520,72 @@ pub fn export_catalog(db: &CardDatabase, names: &std::collections::BTreeSet<Stri
 
 /// Stable object identity helper for UI keyed lists.
 pub fn object_key(id: ObjectId) -> u64 { id.0 }
+
+#[cfg(test)]
+mod projection_tests {
+    use super::*;
+    use engine::game::deck_loading::DeckEntry;
+    use engine::types::card::CardFace;
+    use engine::types::display_only::DisplayOnly;
+    use engine::types::player::CompanionInfo;
+
+    #[test]
+    fn library_projection_preserves_only_phase_viewer_filtered_order_and_faces() {
+        use engine::game::create_object;
+        use engine::types::identifiers::CardId;
+        use engine::types::zones::Zone;
+
+        let mut state = GameState::new_two_player(7);
+        let shown = create_object(&mut state, CardId(1), PlayerId(0), "Revealed Top".into(), Zone::Library);
+        let lower = create_object(&mut state, CardId(2), PlayerId(0), "Secret Lower".into(), Zone::Library);
+        let higher = create_object(&mut state, CardId(3), PlayerId(0), "Secret Higher".into(), Zone::Library);
+        state.players[0].library.clear();
+        state.players[0].library.push_back(shown);
+        state.players[0].library.push_back(higher);
+        state.players[0].library.push_back(lower);
+        state.revealed_cards.insert(shown);
+        for viewer in [PlayerId(0), PlayerId(1)] {
+            let filtered = filter_state_for_viewer(&state, viewer);
+            let wire = project_state(&filtered);
+            assert_eq!(wire["players"][0]["library"], serde_json::json!([shown, lower, higher]));
+            assert_eq!(wire["players"][0]["library_count"], 3);
+            assert_eq!(wire["objects"][shown.0.to_string()]["name"], "Revealed Top");
+            assert_eq!(wire["objects"][shown.0.to_string()]["display_visible_to_viewer"], true);
+            for id in [lower, higher] {
+                let obj = &wire["objects"][id.0.to_string()];
+                assert_eq!(obj["name"], "Hidden Card");
+                // Phase omits false on the wire (`skip_serializing_if`), but
+                // the filtered object must still explicitly deny visibility.
+                assert!(!filtered.objects[&id].display_visible_to_viewer);
+                assert!(obj.get("display_visible_to_viewer").is_none());
+                assert!(!obj.to_string().contains("Secret"));
+            }
+        }
+    }
+
+    #[test]
+    fn revealed_companion_projection_is_small_and_does_not_fabricate_an_object() {
+        let mut state = GameState::new(FormatConfig::limited(), 2, 42);
+        assert!(project_state(&filter_state_for_viewer(&state, PlayerId(0)))["players"][0]["companion"].is_null());
+        // Phase only installs player.companion after the reveal. This is a
+        // projection fixture, not evidence that the reveal action was played.
+        state.players[0].companion = Some(CompanionInfo {
+            card: DeckEntry { card: CardFace { name: "Revealed companion".into(),
+                oracle_text: Some("private test definition must not be projected".into()),
+                scryfall_oracle_id: Some("oracle-id".into()), ..Default::default() }, count: 1 },
+            used: false,
+            printing: DisplayOnly::default(),
+        });
+        for viewer in [PlayerId(0), PlayerId(1)] {
+            let projected = project_state(&filter_state_for_viewer(&state, viewer));
+            let companion = &projected["players"][0]["companion"];
+            assert_eq!(companion["card"]["card"]["name"], "Revealed companion");
+            assert_eq!(companion["card"]["card"]["scryfall_oracle_id"], "oracle-id");
+            assert_eq!(companion["used"], false);
+            assert!(companion["card"]["card"].get("oracle_text").is_none());
+            assert!(projected["objects"].as_object().unwrap().is_empty());
+        }
+        state.players[0].companion.as_mut().unwrap().used = true;
+        assert_eq!(project_state(&filter_state_for_viewer(&state, PlayerId(0)))["players"][0]["companion"]["used"], true);
+    }
+}

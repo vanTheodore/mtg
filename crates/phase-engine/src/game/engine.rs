@@ -22,13 +22,13 @@ use crate::types::events::{BendingType, ContestRound, GameEvent};
 use crate::types::game_state::{
     ActionResult, AssistState, AutoMayChoice, AutoPassMode, AutoPassRequest, BatchCompletion,
     CastOfferKind, CastingVariant, ConvokeMode, CostResume, CounterCostRootSubtree,
-    DistributionScope, DistributionUnit, GameState, LandPlayRecord, ManaAbilityResume,
-    MayTriggerAutoChoiceKey, PayCostKind, PendingCostMoveCompletion, PendingCostMoveResume,
-    PendingCounterPostAction, PendingEffectResolved, PendingManaAbility, PersistedRestoreError,
-    ResolveAllConsentParticipant, ResolveAllConsentRun, ResolveAllPrioritySnapshot, RetargetScope,
-    RetargetSlotAddress, StackEntry, StackEntryKind, StackResolutionAutoPassOverlay,
-    StackResolutionBudget, StackResolutionEntryFence, StackResolutionPolicy,
-    StackResolutionSession, UntapStepProgress, WaitingFor,
+    DistributionScope, DistributionUnit, FirstPass, GameState, LandPlayRecord, ManaAbilityResume,
+    MayTriggerAutoChoiceKey, PassTurnShortcut, PayCostKind, PendingCostMoveCompletion,
+    PendingCostMoveResume, PendingCounterPostAction, PendingEffectResolved, PendingManaAbility,
+    PersistedRestoreError, ResolveAllConsentParticipant, ResolveAllConsentRun,
+    ResolveAllPrioritySnapshot, RetargetScope, RetargetSlotAddress, StackEntry, StackEntryKind,
+    StackResolutionAutoPassOverlay, StackResolutionBudget, StackResolutionEntryFence,
+    StackResolutionPolicy, StackResolutionSession, TurnBoundary, UntapStepProgress, WaitingFor,
 };
 use crate::types::identifiers::{CardId, DelayedTriggerOrigin, ObjectId, ObjectIncarnationRef};
 use crate::types::match_config::MatchType;
@@ -47,12 +47,13 @@ use crate::types::zones::Zone;
 
 use super::ability_utils::{
     self, begin_target_selection_for_ability, build_target_slots, cap_distribution_target_slots,
-    compute_unavailable_modes, has_legal_target_assignment_for_ability, modal_choice_for_player,
+    has_legal_target_assignment_for_ability,
 };
 use super::casting;
 use super::casting_costs;
 use super::companion;
 use super::crew_payment;
+use super::derived_views::AutoPassRefusal;
 use super::effects;
 use super::end_continuous_effect;
 use super::engine_casting;
@@ -78,7 +79,7 @@ use super::planechase;
 use super::planeswalker;
 use super::priority;
 use super::public_state::{
-    bump_state_revision, finalize_display_state, finalize_public_state, finalize_rules_state,
+    self, bump_state_revision, finalize_display_state, finalize_public_state, finalize_rules_state,
     mark_public_state_all_dirty, mark_public_state_from_events, sync_waiting_for,
 };
 use super::replacement;
@@ -793,6 +794,7 @@ pub(crate) fn apply_actionless_priority_pass_for_prospective(
 pub enum PublicFinalizeMode {
     Immediate,
     DeferredDisplay,
+    RulesOnly,
 }
 
 /// CR 605.3a + CR 117.1d: the payment window a mana ability activated at it
@@ -978,7 +980,7 @@ pub fn resolve_all_ready_prefix_with_rejection(
 /// Explicit-actor simulation apply: [`apply`] for throwaway forward-projection
 /// clones the caller never renders (the AI velocity-policy `project_to`
 /// look-ahead). Identical rules resolution to [`apply`], but in
-/// `DeferredDisplay` mode it skips `finalize_display_state` — the board-global
+/// `RulesOnly` mode it skips `finalize_display_state` — the board-global
 /// mana-availability sweep whose frontend-only output no rules or
 /// AI-evaluation path consults. See [`apply_as_current_for_simulation`] for the
 /// actor-derived counterpart used by the search's `apply_candidate`; both keep
@@ -989,7 +991,7 @@ pub fn apply_for_simulation(
     actor: PlayerId,
     action: GameAction,
 ) -> Result<ActionResult, EngineError> {
-    apply_action_boundary(state, actor, action, PublicFinalizeMode::DeferredDisplay)
+    apply_action_boundary(state, actor, action, PublicFinalizeMode::RulesOnly)
 }
 
 /// Interaction-contract action boundary. `authenticated_actor` is the trusted
@@ -1150,6 +1152,7 @@ pub fn apply_verified_ai_priority_pass(
         // repair, so roll back only the newly installed private overlay rather
         // than restoring the entire pre-boundary game state.
         let auto_pass_before_install = state.auto_pass.clone();
+        let shortcuts_before_install = state.pass_turn_shortcuts.clone();
         let baseline = state
             .auto_pass
             .iter()
@@ -1175,6 +1178,7 @@ pub fn apply_verified_ai_priority_pass(
             Ok(result) => Ok(result),
             Err(error) => {
                 state.auto_pass = auto_pass_before_install;
+                state.pass_turn_shortcuts = shortcuts_before_install;
                 state.stack_resolution_session = None;
                 Err(error)
             }
@@ -1215,8 +1219,8 @@ pub fn apply_verified_ai_priority_pass_with_rejection(
 /// Simulation counterpart of [`apply_interaction`]: `authenticated_actor` is
 /// the trusted submitting connection and `semantic_owner` is the player whose
 /// decision slot the action names, which differ when another player controls
-/// that player's decisions. Runs in `DeferredDisplay` mode, so it skips the
-/// board-global mana-availability sweep for throwaway states no client
+/// that player's decisions. Runs in `RulesOnly` mode, so it skips display
+/// finalization and cosmetic publication for throwaway states no client
 /// renders. Simulation callers with no such split want
 /// [`apply_for_simulation`], the collapsed form that forwards one actor into
 /// both slots.
@@ -1231,7 +1235,7 @@ pub fn apply_interaction_for_simulation(
         authenticated_actor,
         semantic_owner,
         action,
-        PublicFinalizeMode::DeferredDisplay,
+        PublicFinalizeMode::RulesOnly,
     )
 }
 
@@ -1255,12 +1259,8 @@ pub(crate) fn apply_interaction_for_prospective_simulation(
         None,
         true,
     )?;
-    let (action, lifecycle_facts) = finish_action_boundary_with_lifecycle(
-        state,
-        raw,
-        PublicFinalizeMode::DeferredDisplay,
-        true,
-    )?;
+    let (action, lifecycle_facts) =
+        finish_action_boundary_with_lifecycle(state, raw, PublicFinalizeMode::RulesOnly, true)?;
     Ok(ProspectiveSimulationOutcome {
         action,
         lifecycle_facts,
@@ -1367,6 +1367,9 @@ struct RawActionApplication {
     cast_undo_action: Option<super::engine_casting::CastUndoAction>,
     independent_cast_action: Option<(PlayerId, PlayerId, GameAction)>,
     is_actor_scoped_preference: bool,
+    /// A private standing-preference write whose only public effect is the pass it causes
+    /// (`SetAutoPass`): its boundary publishes a new priority window only when the decision moved.
+    publishes_window_on_progress_only: bool,
     carries_answer_receipts: bool,
     suppress_auto_pass_once: bool,
     boundary_snapshot: std::sync::Arc<GameState>,
@@ -1374,13 +1377,17 @@ struct RawActionApplication {
     previous_interaction_waiting: WaitingFor,
     previous_interaction_slots: Vec<crate::types::interaction::ActiveInteractionSlot>,
     submitted_interaction_owner: Option<PlayerId>,
-    preserve_interaction: bool,
+    continuity: interaction::InteractionContinuity,
     lifecycle: super::lifecycle::ActionLifecycleGuard,
     /// CR 104.3a: the departure a concession committed at this boundary.
     committed_departure: Option<CommittedDeparture>,
     /// CR 104.3a: the failure that ended a committed concession's follow-up in
     /// the core; finalization publishes the committed departure instead.
     follow_up_failure: Option<EngineError>,
+    /// CR 117.3d + CR 733.1: the actor whose Auto-pass interruption this action
+    /// may have to give back or consume once its announcement settles (see
+    /// [`settle_interruption_after_announcement`]).
+    interruption_settle: Option<PlayerId>,
 }
 
 /// Receipt-relevant observations from one prospective action. The lifecycle
@@ -1547,6 +1554,7 @@ fn apply_action_boundary_core(
         && !action.is_submitter_scoped())
     .then(|| super::engine_casting::CastUndoAction::of(&action));
     let is_actor_scoped_preference = action.is_actor_scoped_preference();
+    let publishes_window_on_progress_only = matches!(&action, GameAction::SetAutoPass { .. });
     let carries_answer_receipts = carries_answer_receipts(&action);
     let suppress_auto_pass_once = recovered_stale_priority_pass
         || matches!(
@@ -1564,7 +1572,7 @@ fn apply_action_boundary_core(
     } else {
         Some(semantic_owner)
     };
-    let preserve_interaction = interaction::action_preserves_interaction(state, &action);
+    let continuity = interaction::action_interaction_continuity(state, &action);
     // Clear transient inter-effect state at the start of each player action.
     // last_effect_count is set by interactive handlers (e.g., DiscardChoice) and
     // consumed by sub_ability continuations via EventContextAmount fallback.
@@ -1591,6 +1599,7 @@ fn apply_action_boundary_core(
             cast_undo_action,
             independent_cast_action,
             is_actor_scoped_preference,
+            publishes_window_on_progress_only,
             carries_answer_receipts,
             suppress_auto_pass_once,
             boundary_snapshot,
@@ -1598,11 +1607,60 @@ fn apply_action_boundary_core(
             previous_interaction_waiting,
             previous_interaction_slots,
             submitted_interaction_owner,
-            preserve_interaction,
+            // Nothing was applied here, so no new priority window opens; ids still
+            // rotate because SameWindow rebinds (the former bool was `false`, which also
+            // rebound). `suppress_auto_pass_once` is already true, so the auto-pass loop
+            // cannot override this to Fresh.
+            continuity: interaction::InteractionContinuity::SameWindow,
             lifecycle,
             committed_departure: None,
             follow_up_failure: None,
+            interruption_settle: None,
         });
+    }
+    // CR 117.5 + CR 603.3b: constructing and ordering triggers comes before
+    // priority. The Auto-pass latch below is legacy: nothing sets it from new
+    // stack activity, so it exists only for a state or record written under the
+    // previous reading. Only an actual priority decision or explicit consent to
+    // pass acknowledges it (CR 117.3d); required choices do not answer it, and
+    // an actor-scoped preference write leaves the window
+    // interrupted.
+    // CR 117.3d + CR 733.1: any other action the interrupted seat takes may
+    // start a response that a cancel reverses, or be a special action or mana
+    // ability that is no response at all. The latch is therefore taken at
+    // ingress for every such action and given back after it unless the action
+    // completed an announcement (`settle_interruption_after_announcement`), so
+    // a legacy latch (nothing sets one from new stack activity) is not erased by
+    // an action that only started or reversed a response.
+    let interruption_settle = (state
+        .priority_passing_interrupted
+        .contains(&authenticated_actor)
+        && !action.is_submitter_scoped()
+        && !matches!(
+            action,
+            GameAction::PassPriority
+                | GameAction::BeginResolveAll { .. }
+                | GameAction::SetAutoPass { .. }
+                | GameAction::RespondResolveAllConsent { .. }
+                | GameAction::RevokeResolveAllConsent { .. }
+        ))
+    .then_some(authenticated_actor);
+    if interruption_settle.is_some()
+        || (matches!(state.waiting_for, WaitingFor::Priority { .. })
+            && !action.is_submitter_scoped()
+            && !matches!(action, GameAction::RevokeResolveAllConsent { .. }))
+        || matches!(
+            action,
+            GameAction::SetAutoPass { .. }
+                | GameAction::RespondResolveAllConsent {
+                    decision: ResolveAllConsentDecision::Grant,
+                    ..
+                }
+        )
+    {
+        state
+            .priority_passing_interrupted
+            .remove(&authenticated_actor);
     }
     // A player-resource change this action resolves must be representable: open
     // the ingress window after transient cleanup (which clears any prior window)
@@ -1742,6 +1800,7 @@ fn apply_action_boundary_core(
             cast_undo_action,
             independent_cast_action,
             is_actor_scoped_preference,
+            publishes_window_on_progress_only,
             carries_answer_receipts,
             suppress_auto_pass_once,
             boundary_snapshot,
@@ -1749,10 +1808,11 @@ fn apply_action_boundary_core(
             previous_interaction_waiting,
             previous_interaction_slots,
             submitted_interaction_owner,
-            preserve_interaction,
+            continuity,
             lifecycle,
             committed_departure: None,
             follow_up_failure: None,
+            interruption_settle: None,
         });
     }
     if let Some((mirror_action, mirror_actor)) = mirror_source {
@@ -1956,6 +2016,7 @@ fn apply_action_boundary_core(
         cast_undo_action,
         independent_cast_action,
         is_actor_scoped_preference,
+        publishes_window_on_progress_only,
         carries_answer_receipts,
         suppress_auto_pass_once,
         boundary_snapshot,
@@ -1963,10 +2024,11 @@ fn apply_action_boundary_core(
         previous_interaction_waiting,
         previous_interaction_slots,
         submitted_interaction_owner,
-        preserve_interaction,
+        continuity,
         lifecycle,
         committed_departure,
         follow_up_failure,
+        interruption_settle,
     })
 }
 
@@ -1992,7 +2054,7 @@ fn settled_entry_batch_is_due(state: &mut GameState, result: &ActionResult) -> b
 /// synchronized first.
 fn owed_spell_final_part_is_due(state: &mut GameState, result: &ActionResult) -> bool {
     let owes_spell_final_part = matches!(result.waiting_for, WaitingFor::Priority { .. })
-        && super::stack::resolving_spell_owes_final_part(state);
+        && super::stack::resolving_spell_owes_completion(state);
     if owes_spell_final_part {
         sync_waiting_for(state, &result.waiting_for);
     }
@@ -2628,7 +2690,7 @@ fn recover_ownerless_post_replacement_completion_at_priority_boundary(
         || state.resolving_stack_entry.is_none()
         // CR 608.2n: a carrier still owing its spell's final part is live work
         // for the ordinary drain, not a stale rest.
-        || super::stack::resolving_spell_owes_final_part(state)
+        || super::stack::resolving_spell_owes_completion(state)
         // CR 608.2n: an instant or sorcery still on the stack has not made its
         // move to the graveyard; settling its carrier would strand it in the
         // stack zone, so the shape is not a stale rest.
@@ -2660,7 +2722,7 @@ fn is_orphaned_devour_completion_at_priority_boundary(state: &GameState) -> bool
             .is_some_and(crate::types::game_state::PostReplacementDrainStack::is_empty)
         // CR 608.2n: a carrier still owing its spell's final part is live work
         // for the final part's authority, not a terminal rest.
-        && !super::stack::resolving_spell_owes_final_part(state)
+        && !super::stack::resolving_spell_owes_completion(state)
         // CR 608.2n: an instant or sorcery still on the stack has not made its
         // move to the graveyard; settling its carrier would strand it in the
         // stack zone, so the frame is not a terminal rest.
@@ -2687,7 +2749,7 @@ fn is_orphaned_spell_resolution_at_priority_boundary(state: &GameState) -> bool 
         )
         // CR 608.2n: a carrier still owing its spell's final part is live work
         // for the final part's authority, not a terminal rest.
-        && !super::stack::resolving_spell_owes_final_part(state)
+        && !super::stack::resolving_spell_owes_completion(state)
         // CR 608.2n: an instant or sorcery still on the stack has not made its
         // move to the graveyard; settling its carrier would strand it in the
         // stack zone, so the frame is not a terminal rest.
@@ -3052,7 +3114,7 @@ fn reject_or_publish_departure(
     if matches!(mode, PublicFinalizeMode::Immediate) {
         finalize_display_state(state);
     }
-    result.log_entries = super::log::resolve_log_entries(&result.events, &snapshot, state);
+    publish_applied_boundary(&snapshot, state, &mut result, mode);
     let InteractionHandoff {
         previous_waiting,
         previous_slots,
@@ -3068,6 +3130,10 @@ fn reject_or_publish_departure(
     {
         interaction::preserve_interaction_slots(state, previous_slots);
     }
+    // CR 104.3a: a player who concedes leaves the game immediately; CR 800.4a passes priority on
+    // when the departing player held it. The published departure is an applied boundary, so it
+    // opens a new window when it ends at Priority.
+    public_state::advance_priority_window(state);
     Ok((result, None))
 }
 
@@ -3092,7 +3158,7 @@ fn finish_action_boundary(
 /// the deferred-trigger queue under the batch the current wait parks; the open
 /// prompt is not touched, and the abilities reach the stack when a player
 /// would next receive priority.
-fn finalize_action_rules_state(state: &mut GameState, events: &mut Vec<GameEvent>) {
+pub(super) fn finalize_action_rules_state(state: &mut GameState, events: &mut Vec<GameEvent>) {
     finalize_rules_state(state);
     let start = events.len();
     if super::layers::publish_layer_control_changes(state, events) > 0 {
@@ -3114,6 +3180,169 @@ fn finalize_action_rules_state(state: &mut GameState, events: &mut Vec<GameEvent
         state.layer_control_changes.is_empty() && state.announced_control_changes.is_empty(),
         "layer-derived and announced control changes must be settled at the action boundary"
     );
+}
+
+/// Whether a boundary moved the public priority decision: the coordinates every pass, resolution
+/// or step change rewrites. Private preference state (`auto_pass`, sessions, stops, passing modes)
+/// is deliberately not compared.
+// CR 117.3d: a pass hands priority on; CR 117.4: all-pass resolves the top object or ends the step.
+fn priority_decision_moved(before: &GameState, after: &GameState) -> bool {
+    before.waiting_for != after.waiting_for
+        || before.priority_player != after.priority_player
+        || before.priority_passes != after.priority_passes
+        || before.priority_pass_count != after.priority_pass_count
+        || before.phase != after.phase
+        || before.turn_number != after.turn_number
+        || !before
+            .stack
+            .iter()
+            .map(|entry| entry.id)
+            .eq(after.stack.iter().map(|entry| entry.id))
+}
+
+/// Derive logs before appending lossy endpoint presentation. Never re-enter rules observers.
+pub(super) fn publish_applied_boundary(
+    before: &GameState,
+    after: &GameState,
+    result: &mut ActionResult,
+    mode: PublicFinalizeMode,
+) {
+    result.log_entries = super::log::resolve_log_entries(&result.events, before, after);
+    if mode != PublicFinalizeMode::RulesOnly {
+        emit_power_toughness_presentation(before, after, &mut result.events);
+    }
+}
+
+pub(super) fn emit_power_toughness_presentation(
+    before: &GameState,
+    after: &GameState,
+    events: &mut Vec<GameEvent>,
+) {
+    let mut settled;
+    let before = if super::layers::needs_read_settlement(before) {
+        settled = before.clone();
+        super::layers::flush_layers(&mut settled);
+        &settled
+    } else {
+        before
+    };
+    if before.objects.ptr_eq(&after.objects) {
+        return;
+    }
+    #[cfg(feature = "test-support")]
+    super::perf_counters::record_pt_publication_scan();
+    for id in &after.battlefield {
+        let (Some(old), Some(new)) = (before.objects.get(id), after.objects.get(id)) else {
+            continue;
+        };
+        // CR 400.7 + CR 702.26b: compare only the same phased-in permanent occurrence.
+        // CR 208.3: a noncreature supplies no P/T endpoint.
+        if old.incarnation != new.incarnation
+            || !old.is_phased_in_permanent()
+            || !new.is_phased_in_permanent()
+            || !old
+                .card_types
+                .core_types
+                .contains(&crate::types::card_type::CoreType::Creature)
+            || !new
+                .card_types
+                .core_types
+                .contains(&crate::types::card_type::CoreType::Creature)
+        {
+            continue;
+        }
+        let (Some(old_p), Some(old_t), Some(new_p), Some(new_t)) =
+            (old.power, old.toughness, new.power, new.toughness)
+        else {
+            continue;
+        };
+        if (old_p, old_t) != (new_p, new_t) {
+            events.push(GameEvent::power_toughness_change(
+                *id,
+                new.incarnation,
+                crate::types::events::PowerToughnessChangeKind::BoundaryPresentation,
+                (old_p, old_t),
+                (new_p, new_t),
+            ));
+        }
+    }
+}
+
+/// CR 117.3d + CR 733.1: an Auto-pass seat's interruption is answered only by
+/// a response that completes. Ingress took the latch; `before` is the state at
+/// the start of the action. An action that put the seat's own spell, activated
+/// ability or keyword action on the stack completed an announcement and leaves
+/// the latch taken. Any
+/// other action started a response, advanced one, reversed one (a cancel, which
+/// restores the pre-announcement state under CR 733.1), or was a special action
+/// or mana ability that answers nothing, and gives the interruption back.
+fn settle_interruption_after_announcement(
+    state: &mut GameState,
+    before: &GameState,
+    actor: PlayerId,
+) {
+    let completed = AnnouncementStep::between(before, state).completed(state, |controller| {
+        super::turn_control::authorized_submitter_for_player(state, controller) == actor
+    });
+    // CR 104.3a + CR 800.4a: a seat that left during the action (it conceded)
+    // has no interruption to give back.
+    let departed = state
+        .players
+        .iter()
+        .any(|player| player.id == actor && player.is_eliminated);
+    if !completed && !departed {
+        state.priority_passing_interrupted.insert(actor);
+    }
+}
+
+/// What one action did to the announcement of a spell or activated ability
+/// (CR 601.2 / CR 602.2): the facts read before it ran and after it ran, shared by
+/// the Auto-pass settlement and the CR 732.2c divergence discharge so both
+/// classify a start, a step, a reversal and a completion the same way.
+struct AnnouncementStep {
+    stack_len_before: usize,
+    /// The wait the action answered.
+    pre_window: PreActionPlayWindow,
+    /// An announcement with a `PendingCast` was in flight before the action.
+    continued_pending_cast: bool,
+    /// The action reversed a pending cast (CR 733.1).
+    reversed: bool,
+    /// An announcement is still open after the action, so its object on the
+    /// stack (CR 601.2a) is not yet a committed play.
+    open_after: bool,
+}
+
+impl AnnouncementStep {
+    fn between(before: &GameState, after: &GameState) -> Self {
+        Self {
+            stack_len_before: before.stack.len(),
+            pre_window: PreActionPlayWindow::classify(&before.waiting_for),
+            continued_pending_cast: before.announcement_in_flight_recipient().is_some()
+                && !casting::announcement_resolution_live(before, &before.waiting_for),
+            reversed: after.cancelled_casts != before.cancelled_casts,
+            open_after: after.announcement_in_flight_recipient().is_some()
+                || after.waiting_for.chooses_play_before_announcement(),
+        }
+    }
+
+    /// CR 601.2i + CR 602.2b + CR 702.122a: whether the action committed a spell,
+    /// activated ability or keyword action of a seat `owns` accepts: it put the
+    /// object on the stack in one step (a prompt-less cast, or a crew or station
+    /// activation after its creature choice), or answered the last step of a
+    /// pending cast that was not reversed. A start, an intermediate answer and a
+    /// cancel complete nothing.
+    fn completed(&self, after: &GameState, owns: impl Fn(PlayerId) -> bool) -> bool {
+        if self.open_after || self.reversed {
+            return false;
+        }
+        self.continued_pending_cast
+            || announcement_started_now_controller(
+                &after.stack,
+                self.stack_len_before,
+                self.pre_window,
+            )
+            .is_some_and(owns)
+    }
 }
 
 fn finish_action_boundary_with_lifecycle(
@@ -3138,6 +3367,7 @@ fn finish_action_boundary_with_lifecycle(
         cast_undo_action,
         independent_cast_action,
         is_actor_scoped_preference,
+        publishes_window_on_progress_only,
         carries_answer_receipts,
         suppress_auto_pass_once,
         boundary_snapshot,
@@ -3145,10 +3375,11 @@ fn finish_action_boundary_with_lifecycle(
         previous_interaction_waiting,
         previous_interaction_slots,
         submitted_interaction_owner,
-        preserve_interaction,
+        continuity,
         lifecycle,
         committed_departure,
         follow_up_failure,
+        interruption_settle,
     } = raw;
     let interaction_handoff = || InteractionHandoff {
         previous_waiting: previous_interaction_waiting.clone(),
@@ -3165,6 +3396,9 @@ fn finish_action_boundary_with_lifecycle(
             mode,
             error,
         );
+    }
+    if let Some(actor) = interruption_settle {
+        settle_interruption_after_announcement(state, &boundary_snapshot, actor);
     }
     // Finalization owns the remainder of the action (convergence, auto-pass,
     // reconvergence), so it needs its own ingress window: the core boundary
@@ -3274,21 +3508,35 @@ fn finish_action_boundary_with_lifecycle(
     if matches!(mode, PublicFinalizeMode::Immediate) {
         finalize_display_state(state);
     }
-    result.log_entries = if reversed {
-        Vec::new()
+    if reversed {
+        result.log_entries.clear();
     } else {
-        super::log::resolve_log_entries(&result.events, &boundary_snapshot, state)
+        publish_applied_boundary(&boundary_snapshot, state, &mut result, mode);
+    }
+    // CR 117.3d: auto-pass is a pass, handing priority on; a boundary the loop advanced is a
+    // new decision whatever the action was.
+    let continuity = if auto_pass_advanced {
+        interaction::InteractionContinuity::Fresh
+    } else {
+        continuity
     };
-    if preserve_interaction && !auto_pass_advanced {
-        interaction::preserve_interaction_slots(state, previous_interaction_slots.clone());
-    } else if interaction::rebind_interaction_slots_after_action(
-        state,
-        &previous_interaction_waiting,
-        previous_interaction_slots.clone(),
-        submitted_interaction_owner,
-    )
-    .is_err()
-    {
+    let rebound = match continuity {
+        interaction::InteractionContinuity::Preserve => {
+            interaction::preserve_interaction_slots(state, previous_interaction_slots.clone());
+            true
+        }
+        interaction::InteractionContinuity::Fresh
+        | interaction::InteractionContinuity::SameWindow => {
+            interaction::rebind_interaction_slots_after_action(
+                state,
+                &previous_interaction_waiting,
+                previous_interaction_slots.clone(),
+                submitted_interaction_owner,
+            )
+            .is_ok()
+        }
+    };
+    if !rebound {
         let life_failure = close_ingress_window(state, &mut prior_window);
         return reject_or_publish_departure(
             state,
@@ -3307,6 +3555,19 @@ fn finish_action_boundary_with_lifecycle(
                 |player| EngineError::LifeChangeUnrepresentable { player },
             ),
         );
+    }
+    // Presentation identity (see `advance_priority_window`): an applied Fresh boundary that ends
+    // at ordinary Priority opens a new priority window. Reversed boundaries restored the
+    // pre-action state and applied nothing.
+    // CR 117.3d + CR 805.5b: a private standing-preference write (`SetAutoPass`) is not itself a
+    // new decision; it publishes one only through the pass it causes (the loop's drive, or the
+    // holder's own recorded pass, or a teammate's recorded pass), so a write that moved nothing
+    // public leaves the identity stable for every viewer.
+    let publishes = !publishes_window_on_progress_only
+        || auto_pass_advanced
+        || priority_decision_moved(&boundary_snapshot, state);
+    if continuity == interaction::InteractionContinuity::Fresh && !reversed && publishes {
+        public_state::advance_priority_window(state);
     }
     // CR 733.1: capture after information/interaction settlement too, so a
     // library reveal cannot evade its exception merely by journaling late.
@@ -3545,9 +3806,20 @@ fn reconcile_terminal_sba(state: &mut GameState, result: &mut ActionResult) {
     // the #962 emergency only if a chooser will depart. The loss of another
     // player must wait until the resolution finishes and priority can return.
     // Sandbox and priority waits do not have this restriction.
-    let choosing_players = (state.resolving_stack_entry.is_some()
-        && !matches!(state.waiting_for, WaitingFor::Priority { .. }))
-    .then(|| state.waiting_for.acting_players());
+    // CR 514.1 + CR 514.2 + CR 514.3a + CR 104.4a: a cleanup discard and the expiry of
+    // "until end of turn" effects come before the state-based actions of the
+    // cleanup step, so while one is being chosen or delivered no player's loss is
+    // applied, the chooser's included: removing the chooser here could end the game
+    // before an Angel's Grace-style effect expires and turn a draw into a win.
+    // `settle_cleanup` checks losses once the discard is done. Conceding is its own
+    // path and is unaffected.
+    let choosing_players = if turns::cleanup_discard_in_progress(state) {
+        Some(Vec::new())
+    } else {
+        (state.resolving_stack_entry.is_some()
+            && !matches!(state.waiting_for, WaitingFor::Priority { .. }))
+        .then(|| state.waiting_for.acting_players())
+    };
     let draw_step_draw_pending = state.phase == crate::types::phase::Phase::Draw
         && (state.active_draw_sequence().is_some()
             || !state.pending_team_draw_step.is_empty()
@@ -3616,6 +3888,7 @@ fn reconcile_terminal_sba(state: &mut GameState, result: &mut ActionResult) {
                     if origin == super::triggers::DeferredTriggerBatchOrigin::StateBasedActionChoice
                     {
                         super::triggers::stamp_deferred_triggers_from(state, first_owned, origin);
+                        super::triggers::stamp_priority_boundary_batch(state, origin);
                     }
                 }
                 super::elimination::drain_or_clear_deferred_triggers_after_elimination(
@@ -3773,7 +4046,7 @@ fn mandatory_outcome(
                     state.mark_unbounded_loop(
                         winner,
                         &delta.unbounded_axes_for(winner),
-                        &delta.rising_unbounded_axes_for(winner),
+                        &delta.rising_unbounded_axes_for(winner, state),
                     );
                     super::elimination::end_game(state, Some(winner), &mut result.events);
                     return true;
@@ -3941,7 +4214,7 @@ fn build_cert(
     };
     crate::analysis::loop_check::LoopCertificate {
         unbounded: delta.unbounded_axes_for(winner),
-        rising: delta.rising_unbounded_axes_for(winner),
+        rising: delta.rising_unbounded_axes_for(winner, state),
         win_kind: Some(crate::analysis::loop_check::classify_win_kind(
             winner,
             &win_kind_delta,
@@ -5171,7 +5444,7 @@ fn entry_announces(
     let may = crate::game::effects::upfront_optional_gate(
         state,
         ability,
-        crate::game::effects::OptionalFeasibility::Probe,
+        crate::game::effects::OptionalFeasibility::ProbeEntry(entry),
     )
     .filter(|gate| gate.prompt_player == Some(proposer))
     .filter(|gate| {
@@ -9253,7 +9526,7 @@ pub(crate) fn apply_recorded_action(
         authenticated_actor,
         semantic_owner,
         action,
-        PublicFinalizeMode::Immediate,
+        PublicFinalizeMode::RulesOnly,
     )
 }
 
@@ -9276,7 +9549,7 @@ pub(crate) fn apply_admitted_recorded_action(
         None,
         false,
     )?;
-    finish_action_boundary(state, raw, PublicFinalizeMode::Immediate)
+    finish_action_boundary(state, raw, PublicFinalizeMode::RulesOnly)
 }
 
 /// Simulation-apply variant of [`apply_as_current`] for throwaway clones that
@@ -9284,11 +9557,11 @@ pub(crate) fn apply_admitted_recorded_action(
 /// `SimulationFilter` legality oracle reads only `.is_ok()`) or it keeps the
 /// state solely to read *game-logic* fields for evaluation (the AI search
 /// rollout/expansion). `finalize_rules_state` still runs, so the result is
-/// rules-correct; only `finalize_display_state` — the board-global
+/// rules-correct; cosmetic publication and `finalize_display_state` — the board-global
 /// `derive_display_state` sweep computing frontend-only hints (mana
 /// availability `has_mana_ability`/`available_mana_pips`, devotion,
 /// summoning-sickness display) that no rules, enumeration, or AI-evaluation
-/// path consults — is skipped. On a large board this removes an
+/// path consults — are skipped. On a large board this removes an
 /// O(battlefield) mana sweep from every legality probe AND every AI search
 /// node expansion; that per-node sweep, compounded across the un-timed
 /// `resolveAll` batch loop, was the AI-vs-AI "won't advance" wedge (#4798).
@@ -9296,7 +9569,7 @@ pub fn apply_as_current_for_simulation(
     state: &mut GameState,
     action: GameAction,
 ) -> Result<ActionResult, EngineError> {
-    apply_as_current_with_mode(state, action, PublicFinalizeMode::DeferredDisplay)
+    apply_as_current_with_mode(state, action, PublicFinalizeMode::RulesOnly)
 }
 
 fn apply_as_current_with_mode(
@@ -9378,6 +9651,17 @@ pub(crate) fn drain_pending_cost_move_resume(
     }) {
         return Ok(None);
     }
+    // CR 605.4a + CR 605.3b: a mana-ability payment interrupted by a paused accepted
+    // triggered mana ability belongs to that occurrence's carrier, which resumes it
+    // when the occurrence finishes; no boundary resumes it first.
+    if triggers::triggered_mana_carrier_owns_interrupted_payment(state)
+        && matches!(
+            state.pending_cost_move_resume,
+            Some(PendingCostMoveResume::ManaAbilityPayment { .. })
+        )
+    {
+        return Ok(None);
+    }
     let eligible = match boundary {
         CostMoveDrainBoundary::ReplacementDelivered { .. }
         | CostMoveDrainBoundary::ReplacementAbandoned { .. } => matches!(
@@ -9395,6 +9679,7 @@ pub(crate) fn drain_pending_cost_move_resume(
                     | PendingCostMoveResume::CounterCostRemovalPayment { .. }
                     | PendingCostMoveResume::LoyaltyActivation { .. }
                     | PendingCostMoveResume::CounterAdditionUnlessPayment { .. }
+                    | PendingCostMoveResume::ChosenDiscardUnlessPayment(..)
                     | PendingCostMoveResume::RandomDiscardUnlessPayment(..)
                     | PendingCostMoveResume::PlayerScopeUnlessSettlement(..)
                     | PendingCostMoveResume::TurnFaceUpCostMove { .. }
@@ -9428,6 +9713,7 @@ pub(crate) fn drain_pending_cost_move_resume(
                     | PendingCostMoveResume::CounterCostRemovalPayment { .. }
                     | PendingCostMoveResume::LoyaltyActivation { .. }
                     | PendingCostMoveResume::CounterAdditionUnlessPayment { .. }
+                    | PendingCostMoveResume::ChosenDiscardUnlessPayment(..)
                     | PendingCostMoveResume::RandomDiscardUnlessPayment(..)
                     | PendingCostMoveResume::PlayerScopeUnlessSettlement(..)
                     | PendingCostMoveResume::TurnFaceUpCostMove { .. }
@@ -9545,6 +9831,11 @@ pub(crate) fn drain_pending_cost_move_resume(
         engine_payment_choices::resume_counter_addition_unless_payment(state, events, boundary)?
     } else if matches!(
         state.pending_cost_move_resume,
+        Some(PendingCostMoveResume::ChosenDiscardUnlessPayment(_))
+    ) {
+        engine_payment_choices::resume_chosen_discard_unless_payment(state, events, boundary)?
+    } else if matches!(
+        state.pending_cost_move_resume,
         Some(PendingCostMoveResume::RandomDiscardUnlessPayment(..))
     ) {
         // CR 118.12: random discard pauses only after its Moved replacement
@@ -9628,9 +9919,23 @@ pub(super) fn resume_pending_continuation_if_priority(
     state: &mut GameState,
     events: &mut Vec<GameEvent>,
 ) -> Result<(), EngineError> {
+    // CR 608.2c + CR 707.10: an order or retarget answer resumes the
+    // staged copy batch of this resolving entry. Remember its existing
+    // obligation so its completion cannot retire a different carrier.
+    let copy_batch_entry = match state.resolving_stack_outcome {
+        Some(crate::types::game_state::StackReportDebt::Instructions { entry })
+            if state
+                .active_repeat_for()
+                .is_some_and(|frame| frame.staged_copies.is_some()) =>
+        {
+            Some(entry)
+        }
+        _ => None,
+    };
     loop {
         let before = state.resolution_stack.position();
         resume_pending_continuation_pass(state, events)?;
+        super::stack::settle_answered_unless_reports(state, events);
         let after = state.resolution_stack.position();
         // A pass that shrinks the subtree and leaves an owner with unfinished
         // resolving work on top has exposed it: no player may receive priority, so
@@ -9649,13 +9954,28 @@ pub(super) fn resume_pending_continuation_if_priority(
                 .pending_cast
                 .as_deref()
                 .is_some_and(|pending| pending_cast_is_draw_cost_activation(state, pending));
+            // CR 601.2h + CR 605.4a: a live triggered-mana carrier owns the
+            // interrupted payment and resumes it itself.
             if matches!(state.waiting_for, WaitingFor::Priority { .. })
                 && state.active_ability_continuation().is_none()
                 && draw_cost_activation
+                && !triggers::triggered_mana_carrier_owns_interrupted_payment(state)
                 && super::engine_replacement::resume_active_draw_sequences(state, events).is_none()
             {
                 state.waiting_for =
                     super::casting_costs::resume_interrupted_cost_payment(state, events, None)?;
+            }
+            if copy_batch_entry.is_some_and(|entry| {
+                state
+                    .resolving_stack_entry
+                    .as_ref()
+                    .is_some_and(|live| live.id == entry)
+            }) && state.active_repeat_for().is_none()
+                && matches!(state.waiting_for, WaitingFor::Priority { .. })
+                && resolution_instructions_are_done(state)
+            {
+                run_spell_final_part_if_due(state, events);
+                settle_resolving_stack_entry_after_continuation_resume(state);
             }
             return Ok(());
         }
@@ -9687,6 +10007,13 @@ pub(super) fn finish_trigger_construction_at_priority_boundary(
     state.waiting_for = triggers::finish_trigger_construction_action(state, events, produced);
     if construction_held_completed_payment_frame {
         resume_pending_continuation_if_priority(state, events)?;
+        if matches!(
+            state.resolving_stack_outcome,
+            Some(crate::types::game_state::StackReportDebt::Instructions { .. })
+        ) {
+            run_spell_final_part_if_due(state, events);
+            settle_resolving_stack_entry_after_continuation_resume(state);
+        }
     }
     Ok(state.waiting_for.clone())
 }
@@ -9704,6 +10031,7 @@ pub(super) fn top_frame_owes_resolving_work(state: &GameState) -> bool {
         state.resolution_stack.last(),
         Some(
             ResolutionFrame::CopyToken(_)
+                | ResolutionFrame::UnlessCompletion(_)
                 | ResolutionFrame::PostReplacement(_)
                 | ResolutionFrame::ChangeZone(_)
         )
@@ -9896,23 +10224,23 @@ pub(super) fn settle_resolving_stack_entry_after_continuation_resume(state: &mut
 /// stack object. Unlike the priority-boundary wrapper above, this is called at
 /// the exact completion point when the prompt has already replaced Priority.
 pub(super) fn settle_resolving_stack_entry_before_trigger_selection(state: &mut GameState) {
-    // CR 608.2n: a carrier that owes its spell's final part is refused here
-    // (`resolving_stack_entry_can_settle`); `run_spell_final_part_if_due` runs it.
+    // CR 608.2n: only the event-owning completion authority can discharge
+    // unpublished instructions or terminal delivery before retirement.
     if !resolving_stack_entry_can_settle(state) {
         return;
     }
     settle_finished_resolving_stack_entry(state);
 }
 
-/// CR 608.2n + CR 104.1: an instant or sorcery whose final part is still owed
+/// CR 608.2n + CR 104.1: a spell whose completion is still owed
 /// is still resolving; its carrier may settle only after
-/// `run_spell_final_part_if_due`, which owns the event stream, has run that
-/// part, and never after the game has ended (`retire_finished_game_resolution`
+/// `run_spell_final_part_if_due`, which owns the event stream, has delivered that
+/// completion, and never after the game has ended (`retire_finished_game_resolution`
 /// is the sole terminal settlement authority).
 fn resolving_stack_entry_can_settle(state: &GameState) -> bool {
     state.game_end.is_none()
         && resolution_instructions_are_done(state)
-        && !super::stack::resolving_spell_owes_final_part(state)
+        && !super::stack::resolving_spell_owes_completion(state)
 }
 
 /// CR 608.2c + CR 608.2m: An object that has left the stack keeps resolving
@@ -9927,8 +10255,25 @@ fn resolving_stack_entry_can_settle(state: &GameState) -> bool {
 /// exists to clear it. Carrier/firing parity is a separate question, answered
 /// by `resolving_carrier_parity_is_coherent` and reported on the settle path
 /// rather than gating it.
-pub(super) fn resolution_instructions_are_done(state: &GameState) -> bool {
-    state.resolving_stack_entry.is_some()
+pub(crate) fn resolution_instructions_are_done(state: &GameState) -> bool {
+    let Some(entry) = &state.resolving_stack_entry else {
+        return false;
+    };
+    // CR 118.12a + CR 701.6a: an unpaid counter is still an instruction of
+    // this stack object until the payer answers. The payment owns that
+    // pending effect across cost selection, even without a continuation frame.
+    let owns_pending_counter = matches!(
+        &state.waiting_for,
+        WaitingFor::UnlessPayment { pending_effect, .. }
+            | WaitingFor::UnlessPaymentChooseCost { pending_effect, .. }
+            | WaitingFor::WardDiscardChoice { pending_effect, .. }
+            | WaitingFor::WardSacrificeChoice { pending_effect, .. }
+            | WaitingFor::UnlessBounceChoice { pending_effect, .. }
+            | WaitingFor::UnlessBlightChoice { pending_effect, .. }
+            if pending_effect.source_id == entry.source_id
+                && matches!(pending_effect.effect, Effect::Counter { .. } | Effect::CounterAll { .. })
+    );
+    !owns_pending_counter
         && state.active_ability_continuation().is_none()
         && state.active_spell_resolution().is_none()
         && state.pending_cast.is_none()
@@ -10056,32 +10401,39 @@ pub(super) fn completed_resolution_grants_priority(state: &GameState) -> bool {
     matches!(state.waiting_for, WaitingFor::Priority { .. }) && state.priority_passes.is_empty()
 }
 
-/// CR 608.2c + CR 608.2n: the single authority that completes an instant or
-/// sorcery whose instructions paused. It acts only at a priority boundary,
-/// only while the carrier owes its final part, and only once every
-/// instruction has been followed.
-///
-/// It runs the hooks, destination, move and report
-/// (`stack::finish_deferred_spell_resolution`), then retires the carrier. A
-/// final part that parks a question of its own (CR 616.1, CR 702.99a) clears
-/// the marker, and the carrier then settles through the ordinary wrapper.
+/// CR 608.2c + CR 608.2n: drain completed Instructions or run a deferred spell
+/// final part at Priority. SpellDelivery requires its exact delivered move;
+/// a Priority wait alone never discharges it.
 ///
 /// CR 603.2 + CR 603.3 + CR 603.3b: the final part's events trigger now and
 /// wait in `deferred_triggers` for the resolution's batch. They are claimed
 /// for the ordinary collector, so a scan of the same buffer does not collect
 /// them twice; CR 603.7 delayed collectors still see them.
 ///
-/// Returns whether a final part ran.
+/// Returns whether completion ran and its post-resolution pipeline is due.
 pub(super) fn run_spell_final_part_if_due(
     state: &mut GameState,
     events: &mut Vec<GameEvent>,
 ) -> bool {
     if state.game_end.is_some()
         || !matches!(state.waiting_for, WaitingFor::Priority { .. })
-        || !super::stack::resolving_spell_owes_final_part(state)
+        || !super::stack::resolving_spell_owes_completion(state)
         || !resolution_instructions_are_done(state)
     {
         return false;
+    }
+    if state.resolving_stack_outcome.is_some() {
+        if !super::stack::complete_parked_instructions(state, events) {
+            return false;
+        }
+        // A trigger-construction handoff retains the carrier and its own
+        // priority recipient. A completed copy batch settles its exact
+        // carrier at its continuation handback.
+        if triggers::ability_resolution_has_put_an_ability_on_the_stack(state) {
+            return false;
+        }
+        settle_resolving_stack_entry_after_continuation_resume(state);
+        return true;
     }
     let carrier = state.resolving_stack_entry.as_ref().map(|entry| entry.id);
     let owed = state.resolving_spell_final_part;
@@ -10089,8 +10441,8 @@ pub(super) fn run_spell_final_part_if_due(
     match super::stack::finish_deferred_spell_resolution(state, events) {
         super::stack::DeferredFinalPart::Parked => {}
         super::stack::DeferredFinalPart::Completed => {
-            // CR 608.2n: discharge only the exact carrier's completed final
-            // part before asking the ordinary readiness gate to retire it.
+            // CR 608.2n: the final part consumed the exact carrier's debt
+            // before publishing completion. Only then may its carrier retire.
             assert!(
                 carrier.is_some_and(|id| {
                     state
@@ -10098,11 +10450,10 @@ pub(super) fn run_spell_final_part_if_due(
                         .as_ref()
                         .is_some_and(|entry| entry.id == id)
                         && owed.is_some_and(|marker| marker.spell == id)
-                        && state.resolving_spell_final_part == owed
+                        && state.resolving_spell_final_part.is_none()
                 }),
-                "completed final part must retain its exact carrier and debt"
+                "completed final part must consume its own carrier's debt"
             );
-            state.resolving_spell_final_part = None;
             settle_resolving_stack_entry_after_continuation_resume(state);
         }
         super::stack::DeferredFinalPart::NotOwed => {
@@ -10278,7 +10629,11 @@ fn drain_pending_deferred_life_cost_resume(
 enum AutoPassDecision {
     /// No active auto-pass — leave the loop and let the frontend take over.
     Exit,
-    /// Auto-pass completed at a terminal stop. Clear the flag and exit.
+    /// Auto-pass completed at a terminal stop (an empty stack for `UntilStackEmpty`,
+    /// a phase stop for a turn-boundary request). Clear the seat's request. The
+    /// individual-seat runner then stops; the shared-side scan continues past a
+    /// member's `Finish` to drive the standing-`AutoPass` members still to be
+    /// passed.
     Finish,
     /// Pause this auto-pass run without clearing the session. The next normal
     /// action boundary will re-enter the loop and re-evaluate the same mode.
@@ -10296,8 +10651,20 @@ enum AutoPassDecision {
 /// player's own top is `Held` (`priority::standing_priority_pass`), or when the
 /// current phase is in the user-supplied `phase_stops` list. The per-window
 /// interrupt logic is boundary-agnostic — both `EndOfCurrentTurn` and
-/// `MyNextTurnStart` behave identically within a priority window.
+/// `MyNextTurnStart` behave identically within a priority window. A standing
+/// `AutoPass` is read first and passes over both kinds of request; only a phase
+/// stop ends its own turn-boundary request.
 fn priority_auto_pass_decision(state: &GameState, player: PlayerId) -> AutoPassDecision {
+    auto_pass_decision_detail(state, player).0
+}
+
+/// [`priority_auto_pass_decision`] plus the stack object a reaction-aware Pass
+/// turn is held for: `Some(entry id)` exactly when the decision is a `Break`
+/// made because the seat can respond to that object.
+fn auto_pass_decision_detail(
+    state: &GameState,
+    player: PlayerId,
+) -> (AutoPassDecision, Option<ObjectId>) {
     // CR 117.1 + CR 723.5: Full Control is the player's standing refusal to have
     // any window taken from them, and it outranks every auto-pass session —
     // including one another player installed, which is what reaches this loop
@@ -10307,26 +10674,74 @@ fn priority_auto_pass_decision(state: &GameState, player: PlayerId) -> AutoPassD
     if priority::holds_full_control(state, player) {
         // `Finish` also drops a stale session this player owns; both variants
         // break the loop, so either way the window is theirs.
-        return if state.auto_pass.contains_key(&player) {
-            AutoPassDecision::Finish
-        } else {
-            AutoPassDecision::Break
-        };
+        return (
+            if state.auto_pass.contains_key(&player) {
+                AutoPassDecision::Finish
+            } else {
+                AutoPassDecision::Break
+            },
+            None,
+        );
+    }
+    // A window the player took back by stopping a held Pass turn is not driven.
+    if priority::window_kept_after_cancel(state, player) {
+        return (AutoPassDecision::Break, None);
+    }
+    // CR 723.1 + CR 723.5: a recorded request ends with its installer's
+    // authority, even if the seat now stands on AutoPass.
+    if priority::pass_turn_record_expired(state, player) {
+        return (AutoPassDecision::Finish, None);
+    }
+    // CR 117.3d + CR 723.5: a standing `AutoPass` preference is a full pass, so it
+    // outranks this player's own bounded session (Pass turn, resolve all) for the
+    // window: it passes over an opposing top that would end the session. A legacy
+    // interruption latch or a CR 732.2c precast shortcut (`Holds`) keeps the
+    // window, as an older bounded session already could not acknowledge an object
+    // a legacy latch recorded. Explicit consent clears the latch at action ingress.
+    // A phase stop still ends the player's own turn-boundary request (`Finish`
+    // drops it), even if its reaction-aware record consumed that stop before the
+    // mode changed: a request that outlived its stop would go on to submit an
+    // empty attack declaration for the player.
+    if let Some(standing) = priority::auto_pass_standing(state, player) {
+        return (
+            match standing {
+                priority::StandingAutoPass::Passes
+                    if matches!(
+                        state.auto_pass.get(&player),
+                        Some(AutoPassMode::UntilTurnBoundary { .. })
+                    ) && state.phase_stop_hit(player) =>
+                {
+                    AutoPassDecision::Finish
+                }
+                priority::StandingAutoPass::Passes => AutoPassDecision::Pass,
+                priority::StandingAutoPass::Holds => AutoPassDecision::Break,
+            },
+            None,
+        );
     }
     let Some(mode) = state.auto_pass.get(&player) else {
-        return AutoPassDecision::Exit;
+        return (AutoPassDecision::Exit, None);
     };
     match mode {
         AutoPassMode::UntilStackEmpty {
             initial_stack_len, ..
-        } => {
+        } => (
             if state.stack.is_empty() || state.stack.len() > *initial_stack_len {
                 AutoPassDecision::Finish
             } else {
                 AutoPassDecision::Pass
-            }
-        }
+            },
+            None,
+        ),
         AutoPassMode::UntilTurnBoundary { .. } => {
+            // A reaction-aware Pass turn (an explicit `UnlessResponse` request
+            // with a live record) decides by whether the seat can actually
+            // respond, not by whose object is on top. Its standing mode is read
+            // only for precedence (`AutoPass` above). Every other request falls
+            // through unchanged.
+            if let Some(shortcut) = priority::pass_turn_shortcut(state, player) {
+                return reaction_aware_turn_boundary_decision(state, player, shortcut);
+            }
             // CR 117.3d: An opponent-controlled top-of-stack normally ends the
             // session so the player can respond — unless they have pre-committed
             // to yield priority for that exact triggered ability, in which case
@@ -10345,14 +10760,61 @@ fn priority_auto_pass_decision(state: &GameState, player: PlayerId) -> AutoPassD
                         | priority::StandingPriorityPass::Held
                 )
             });
-            if top_needs_response {
-                AutoPassDecision::Break
-            } else if state.phase_stop_hit(player) {
-                AutoPassDecision::Finish
-            } else {
-                AutoPassDecision::Pass
+            (
+                if top_needs_response {
+                    AutoPassDecision::Break
+                } else if state.phase_stop_hit(player) {
+                    AutoPassDecision::Finish
+                } else {
+                    AutoPassDecision::Pass
+                },
+                None,
+            )
+        }
+    }
+}
+
+/// The decision for a turn-boundary request that carries a reaction-aware
+/// record (`priority::pass_turn_shortcut` returned it, so the live request is
+/// the explicit `UnlessResponse` install the record was written for; the seat's
+/// standing priority mode is read only later, for precedence).
+///
+/// CR 117.3d + CR 117.4: a window is passed unless the seat holds priority
+/// over something it can respond to. An empty stack never holds for a
+/// reaction. CR 723.5: the request belongs to the player who installed it; a
+/// different submitter inheriting the seat ends it, whatever mode the seat now
+/// prefers, before this decision is reached (`priority::pass_turn_record_expired`,
+/// which covers requests that carry a reaction-aware record). CR 805.5a + CR 805.5b:
+/// each seat answers for itself, so a teammate's object is probed like an
+/// opposing one.
+fn reaction_aware_turn_boundary_decision(
+    state: &GameState,
+    player: PlayerId,
+    shortcut: &PassTurnShortcut,
+) -> (AutoPassDecision, Option<ObjectId>) {
+    if let Some(top) = state.stack.last() {
+        if shortcut.held_for.is_some() && shortcut.held_for == priority::stack_top_ref(state) {
+            return (AutoPassDecision::Break, Some(top.id));
+        }
+        match priority::standing_priority_pass(state, player, Some(top)) {
+            // The seat's own object whose resolution would waste a mana
+            // activation keeps the window, as it does for every request.
+            priority::StandingPriorityPass::Held | priority::StandingPriorityPass::Withheld => {
+                return (AutoPassDecision::Break, None);
+            }
+            priority::StandingPriorityPass::Granted => {}
+            priority::StandingPriorityPass::Undecided => {
+                if crate::ai_support::priority_response_available(state, player) {
+                    return (AutoPassDecision::Break, Some(top.id));
+                }
             }
         }
+    }
+    // A stop that already held this step is not hit a second time.
+    if state.phase_stop_hit(player) && shortcut.consumed_step != Some(state.phase) {
+        (AutoPassDecision::Finish, None)
+    } else {
+        (AutoPassDecision::Pass, None)
     }
 }
 
@@ -10360,11 +10822,14 @@ fn priority_auto_pass_decision(state: &GameState, player: PlayerId) -> AutoPassD
 /// boundary). Both `EndOfCurrentTurn` and `MyNextTurnStart` drive the
 /// DeclareAttackers empty auto-submit arm, since both pre-commit that player
 /// to declaring no attackers within the current turn.
+///
+/// CR 800.4a + CR 508.1a: a request a controlling player installed ends with
+/// that control, so the player chooses their own attackers again.
 fn end_of_turn_active(state: &GameState, player: PlayerId) -> bool {
     matches!(
         state.auto_pass.get(&player),
         Some(AutoPassMode::UntilTurnBoundary { .. })
-    )
+    ) && !priority::pass_turn_record_expired(state, player)
 }
 
 struct PriorityPassPipelineOutcome {
@@ -10398,6 +10863,20 @@ mod transition_deferred_probe {
 #[cfg(test)]
 pub fn take_transition_deferred_probe_for_test() -> bool {
     transition_deferred_probe::take()
+}
+
+#[cfg(test)]
+mod completion_pipeline_probe {
+    use std::cell::Cell;
+    std::thread_local! {
+        static REACHED: Cell<bool> = const { Cell::new(false) };
+    }
+    pub(super) fn record() {
+        REACHED.with(|value| value.set(true));
+    }
+    pub(super) fn take() -> bool {
+        REACHED.with(|value| value.replace(false))
+    }
 }
 
 fn pass_priority_once_with_pipeline(
@@ -10442,7 +10921,7 @@ fn pass_priority_once_with_pipeline_for(
 
     let stack_was_empty = state.stack.is_empty();
     let phase_before_pass = state.phase;
-    let final_part_owed_before_pass = super::stack::resolving_spell_owes_final_part(state);
+    let final_part_owed_before_pass = super::stack::resolving_spell_owes_completion(state);
     let priority_outcome = priority::handle_priority_pass_with_limit(
         current_seat,
         state,
@@ -10503,9 +10982,11 @@ fn pass_priority_once_with_pipeline_for(
     // pass, the resolution is over, so its batch goes on the stack above any
     // spell still below it before another object begins resolving.
     let final_part_ran_in_pass =
-        final_part_owed_before_pass && !super::stack::resolving_spell_owes_final_part(state);
+        final_part_owed_before_pass && !super::stack::resolving_spell_owes_completion(state);
     let pass_wf = state.waiting_for.clone();
     let pipeline = if final_part_ran_in_pass {
+        #[cfg(test)]
+        completion_pipeline_probe::record();
         engine_priority::run_post_action_pipeline_after_spell_final_part(
             state,
             events,
@@ -10547,7 +11028,7 @@ fn pass_priority_once_with_pipeline_for(
             // recorded.) The priority reducer's Cleanup arm records the
             // undeferred repeat.
             if phase_before_pass == Phase::Cleanup {
-                turns::record_step_begin(state, Phase::Cleanup);
+                turns::begin_repeated_cleanup(state, events);
             }
             true
         } else {
@@ -10617,7 +11098,7 @@ fn active_until_stack_empty_requester(state: &GameState) -> Option<PlayerId> {
 
 fn priority_player_has_meaningful_action(state: &GameState) -> bool {
     let mut probe_state = state.clone();
-    probe_state.auto_pass.clear();
+    priority::clear_pass_automation_for_probe(&mut probe_state);
     super::layers::flush_layers(&mut probe_state);
     let player = match probe_state.waiting_for {
         WaitingFor::Priority { player } => player,
@@ -10647,7 +11128,7 @@ pub(crate) fn no_living_player_has_meaningful_priority_action(state: &GameState)
     });
     state.players.iter().filter(|p| !p.is_eliminated).all(|p| {
         let mut probe_state = state.clone();
-        probe_state.auto_pass.clear();
+        priority::clear_pass_automation_for_probe(&mut probe_state);
         probe_state.priority_player = p.id;
         probe_state.waiting_for = WaitingFor::Priority { player: p.id };
         super::layers::flush_layers(&mut probe_state);
@@ -10664,6 +11145,7 @@ pub(crate) fn no_living_player_has_meaningful_priority_action(state: &GameState)
 /// Shared by the finish sweep and the runner's per-candidate Finish drive.
 fn scrub_seat_auto_pass(state: &mut GameState, seat: PlayerId) {
     state.auto_pass.remove(&seat);
+    state.pass_turn_shortcuts.remove(&seat);
     if let Some(session) = state.stack_resolution_session.as_mut() {
         session.auto_pass_overlay.baseline.remove(&seat);
     }
@@ -10710,7 +11192,48 @@ pub(crate) fn take_and_restore_stack_resolution_session(state: &mut GameState) -
         return false;
     };
     state.auto_pass = session.auto_pass_overlay.baseline.into_iter().collect();
+    retire_stopped_turn_requests(state);
     true
+}
+
+/// CR 117.3d + CR 508.1a: a session can pass a standing `AutoPass` player's
+/// windows without reading that player's phase stops (a `Resolve`, a skipped
+/// window, or the representative's own overlay), so its saved Pass turn request
+/// would come back after a stop it should have ended and declare no attackers.
+/// Ordinary passes don't advance the step mid-resolution, so the stop is read
+/// here, when the saved requests return; an effect that ends the turn can advance
+/// it, and then the stop read is the Cleanup step's.
+/// CR 117.1 + CR 117.3d: a reaction-aware request restored at a pending Full
+/// Control window finishes there too. Cancellation skips the ordinary runner,
+/// so teardown must retire it; otherwise leaving Full Control revives the armed
+/// request. Seats that already passed or await another side's window keep it.
+fn retire_stopped_turn_requests(state: &mut GameState) {
+    let stopped: Vec<PlayerId> = state
+        .auto_pass
+        .iter()
+        .filter(|(seat, mode)| {
+            matches!(mode, AutoPassMode::UntilTurnBoundary { .. })
+                && standing_auto_pass_passes(state, **seat)
+                && state.phase_stop_hit(**seat)
+        })
+        .map(|(seat, _)| *seat)
+        .collect();
+    for seat in stopped {
+        scrub_seat_auto_pass(state, seat);
+    }
+    if state.pass_turn_shortcuts.is_empty() {
+        return;
+    }
+    let WaitingFor::Priority { player: holder } = state.waiting_for else {
+        return;
+    };
+    for seat in side_pass_candidates(state, holder) {
+        if priority::holds_full_control(state, seat)
+            && priority::pass_turn_shortcut(state, seat).is_some()
+        {
+            scrub_seat_auto_pass(state, seat);
+        }
+    }
 }
 
 /// Drives an already-authorized restored stack-resolution session through the
@@ -10739,12 +11262,12 @@ pub(crate) fn resume_stack_resolution_session_runner(
         bump_state_revision(state);
         sync_waiting_for(state, &result.waiting_for);
         // CR 732.2a: a drive that did not advance re-runs only the terminal half.
-        let reconcile: fn(&mut GameState, &mut ActionResult) =
-            if run_auto_pass_loop(state, &mut result)? {
-                reconcile_terminal_result
-            } else {
-                reconcile_terminal_sba
-            };
+        let advanced = run_auto_pass_loop(state, &mut result)?;
+        let reconcile: fn(&mut GameState, &mut ActionResult) = if advanced {
+            reconcile_terminal_result
+        } else {
+            reconcile_terminal_sba
+        };
         reconcile_terminal_result_completing_resolution(state, &mut result, reconcile)?;
         if matches!(result.waiting_for, WaitingFor::GameOver { .. }) {
             take_and_restore_stack_resolution_session(state);
@@ -10755,9 +11278,20 @@ pub(crate) fn resume_stack_resolution_session_runner(
         finalize_action_rules_state(state, &mut result.events);
         result.waiting_for = state.waiting_for.clone();
         finalize_display_state(state);
-        result.log_entries =
-            super::log::resolve_log_entries(&result.events, &boundary_snapshot, state);
+        publish_applied_boundary(
+            &boundary_snapshot,
+            state,
+            &mut result,
+            PublicFinalizeMode::Immediate,
+        );
         interaction::ensure_interaction_authority(state);
+        // CR 117.3d / CR 117.4 + CR 117.3b: the explicit resume's drive advanced (a pass handed
+        // priority to the next player, the top object resolved, or the step ended), so a settled
+        // ordinary Priority is a new decision. A blocked resume (the loop advanced nothing)
+        // publishes none.
+        if advanced {
+            public_state::advance_priority_window(state);
+        }
         #[cfg(debug_assertions)]
         debug_assert_runtime_resolution_invariants(state);
         Ok(result)
@@ -10813,10 +11347,60 @@ fn stack_resolution_session_priority_decision(
     holder: PlayerId,
     pass_kind: StackResolutionSessionPassKind,
 ) -> StackResolutionSessionPriorityDecision {
+    let decision =
+        inspect_stack_resolution_session(state, holder, pass_kind).unwrap_or_else(|| {
+            take_and_restore_stack_resolution_session(state);
+            StackResolutionSessionPriorityDecision::Pause
+        });
+    // CR 117.3d: a rechecking session lays its own pass mode over every
+    // representative, but it holds no consent from a seat it pauses on. Where
+    // that seat armed a reaction-aware Pass turn, the session ends there so the
+    // seat's own request decides the window (a response, a trigger come round,
+    // a stop), exactly as without the session.
+    if matches!(
+        decision,
+        StackResolutionSessionPriorityDecision::PauseRetained
+    ) && priority::overlaid_pass_turn(state, holder)
+    {
+        take_and_restore_stack_resolution_session(state);
+        return StackResolutionSessionPriorityDecision::NotActive;
+    }
+    decision
+}
+
+/// Why a stack-resolution session never auto-passes its holder's own window.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SessionHolderStop {
+    FullControl,
+    Interrupted,
+}
+
+/// The first gate of [`inspect_stack_resolution_session`], the single read of
+/// both reasons. CR 117.1: a Full Control holder is never auto-passed.
+/// CR 117.3d: an interrupted Auto-pass holder keeps the window for a fresh
+/// decision. Full Control is checked first.
+fn session_holder_stop(state: &GameState, holder: PlayerId) -> Option<SessionHolderStop> {
+    if priority::holds_full_control(state, holder) {
+        Some(SessionHolderStop::FullControl)
+    } else if priority::auto_pass_interrupted(state, holder) {
+        Some(SessionHolderStop::Interrupted)
+    } else {
+        None
+    }
+}
+
+/// The decision of [`stack_resolution_session_priority_decision`] without its
+/// teardown. `None` is an expired fence; only the executing caller may tear it
+/// down, so a recommendation or a candidate scan can ask without side effects.
+fn inspect_stack_resolution_session(
+    state: &GameState,
+    holder: PlayerId,
+    pass_kind: StackResolutionSessionPassKind,
+) -> Option<StackResolutionSessionPriorityDecision> {
     let canonical_holder = super::topology::priority_pass_representative(state, holder);
     let decision = {
         let Some(session) = state.stack_resolution_session.as_ref() else {
-            return StackResolutionSessionPriorityDecision::NotActive;
+            return Some(StackResolutionSessionPriorityDecision::NotActive);
         };
         // CR 117.1: a Full Control holder is never auto-passed by a session —
         // theirs or anyone else's. Scoped to `Automatic`: an EXPLICIT
@@ -10825,10 +11409,13 @@ fn stack_resolution_session_priority_decision(
         // `stack_resolution_session_participant_authorizes_pass` gives the same
         // answer for every window a multi-entry boundary skips. (The no-session
         // case is handled one layer out, by `priority_auto_pass_decision`.)
+        // Fresh explicit consent clears a legacy latch at ingress. Neither a
+        // representative's older consent nor another seat's session covers an
+        // object a legacy latch recorded (CR 117.3d).
         if matches!(pass_kind, StackResolutionSessionPassKind::Automatic)
-            && priority::holds_full_control(state, holder)
+            && session_holder_stop(state, holder).is_some()
         {
-            return StackResolutionSessionPriorityDecision::Pause;
+            return Some(StackResolutionSessionPriorityDecision::Pause);
         }
 
         let limit = stack_resolution_session_authorized_limit(state);
@@ -10843,15 +11430,18 @@ fn stack_resolution_session_priority_decision(
                             window_top,
                         )
                     }) {
-                        return StackResolutionSessionPriorityDecision::PauseRetained;
+                        return Some(StackResolutionSessionPriorityDecision::PauseRetained);
                     }
                 }
                 StackResolutionPolicy::Committed => {
+                    // CR 117.3d: a seat on a standing `AutoPass` is not paused for a
+                    // playable card or a held mana window; it passes every window.
                     if !session.representatives.contains(&canonical_holder)
+                        && !standing_auto_pass_passes(state, canonical_holder)
                         && (priority_player_has_meaningful_action(state)
                             || window_held_for_mana(state, canonical_holder))
                     {
-                        return StackResolutionSessionPriorityDecision::Pause;
+                        return Some(StackResolutionSessionPriorityDecision::Pause);
                     }
                 }
             }
@@ -10859,13 +11449,228 @@ fn stack_resolution_session_priority_decision(
         limit
     };
 
-    match decision {
-        Some(limit) => StackResolutionSessionPriorityDecision::Resolve { limit },
-        None => {
-            take_and_restore_stack_resolution_session(state);
+    decision.map(|limit| StackResolutionSessionPriorityDecision::Resolve { limit })
+}
+
+/// CR 117.1 + CR 117.4: whether `viewer`'s own committed Resolve All run waits
+/// on `viewer`'s explicit pass at the live window, read from
+/// `session_holder_stop`, the first gate of the decision the session runner
+/// applies there (`inspect_stack_resolution_session`). The gate is read for
+/// the seat the runner itself asks about: the window holder's representative
+/// (CR 805.5b), the seat `select_auto_pass_drive` passes to the decision.
+/// CR 723.5: a controller answers a controlled seat's window with its own
+/// mode, so the window may belong to another seat as long as the viewer is its
+/// authorized actor. Only a run the viewer owns qualifies: the run's overlay is
+/// keyed by its representative seat and each viewer's snapshot keeps only its
+/// own overlay, so a run submitted for a controlled seat (CR 723.5) or a
+/// teammate's seat-local request (CR 805.5b) has no overlay of the viewer's to
+/// pair with. Whether the pass can be sent now is the separate pass offer.
+pub(crate) fn stack_run_pause(
+    state: &GameState,
+    viewer: PlayerId,
+) -> Option<crate::game::derived_views::StackRunPause> {
+    let WaitingFor::Priority { player: holder } = state.waiting_for else {
+        return None;
+    };
+    let session = state.stack_resolution_session.as_ref()?;
+    let viewer_owns_run = session.policy == StackResolutionPolicy::Committed
+        && session.representatives.contains(&viewer)
+        && matches!(
+            state.auto_pass.get(&viewer),
+            Some(AutoPassMode::UntilStackEmpty {
+                policy: StackResolutionPolicy::Committed,
+                ..
+            })
+        );
+    if !viewer_owns_run {
+        return None;
+    }
+    // CR 805.5b: the seat the runner asks the session about. A passed
+    // representative is skipped by `select_auto_pass_drive`, and a passed seat
+    // has no pending binding, so the clause below also covers that case.
+    let runner_seat = super::topology::priority_pass_representative(state, holder);
+    // CR 723.5: the window may be a controlled seat's, answered by the viewer.
+    let viewer_answers_runner_seat = super::turn_control::pending_decision_bindings(state)
+        .iter()
+        .any(|binding| binding.semantic_owner == runner_seat && binding.authorized_actor == viewer);
+    if !viewer_answers_runner_seat {
+        return None;
+    }
+    // CR 117.1: the session's first gate (`session_holder_stop`, the one
+    // `inspect_stack_resolution_session` applies to an automatic pass) stops
+    // the run at the window of a seat whose answering player holds Full Control.
+    // The binding above makes that player the viewer, so this reads the viewer's
+    // own mode. The interruption latch is the gate's other reason and publishes
+    // no run pause.
+    match session_holder_stop(state, runner_seat)? {
+        SessionHolderStop::FullControl => {
+            Some(crate::game::derived_views::StackRunPause::FullControl)
+        }
+        SessionHolderStop::Interrupted => None,
+    }
+}
+
+/// A fence, a bounded session or a standing mode can decide a window before the
+/// ordinary client recommendation ladder is consulted. A paused, waiting,
+/// expired or finished bounded request alone does not veto that ladder:
+/// Standard can still recommend an ordinary pass when there is nothing
+/// meaningful to do. `None` leaves the window to that ladder.
+pub(crate) fn automatic_pass_authorization(state: &GameState, owner: PlayerId) -> Option<bool> {
+    pass_authorization(state, owner).pass
+}
+
+/// What [`pass_authorization`] decided for a window.
+pub(crate) struct PassAuthorization {
+    /// The authorization itself: see [`automatic_pass_authorization`].
+    pub(crate) pass: Option<bool>,
+    /// CR 117.3d: the stack object a reaction-aware Pass turn is held for, set
+    /// exactly when `pass` is `Some(false)` because the seat can respond to it,
+    /// or because it is a recurring opposing trigger (`pass_turn_hands_back`).
+    pub(crate) response_to: Option<ObjectId>,
+}
+
+/// The one evaluation behind [`automatic_pass_authorization`] and the
+/// published "held for a response" reason, so the two can never disagree about
+/// the same window. A reaction returns its `Some(false)` directly rather than
+/// through `stopped_request_authorization`, which would only send the window
+/// on to the ladder that has just been probed.
+pub(crate) fn pass_authorization(state: &GameState, owner: PlayerId) -> PassAuthorization {
+    super::perf_counters::record_pass_authorization_evaluation();
+    let decided = |pass| PassAuthorization {
+        pass,
+        response_to: None,
+    };
+    if priority::pass_priority_legality(state, owner).is_err()
+        || state.priority_passes.contains(&owner)
+    {
+        return decided(Some(false));
+    }
+    // CR 805.5b + CR 117.3d: a session records team representatives, so its
+    // consent speaks for the representative's own window only. A teammate's
+    // window is recommended from that seat's own preference only, because the
+    // published bit must not vary with another seat's private settings. The
+    // runner (`select_auto_pass_drive`) may hold a bounded request behind
+    // another holder; the seat's own client then records its pass and the
+    // holder's decision stays open (CR 805.5b: the team passes only when no
+    // member wishes to act).
+    let session = if super::topology::priority_pass_representative(state, owner) == owner {
+        inspect_stack_resolution_session(state, owner, StackResolutionSessionPassKind::Automatic)
+    } else {
+        Some(StackResolutionSessionPriorityDecision::NotActive)
+    };
+    // A window the seat took back by stopping its held Pass turn is not passed
+    // by the ordinary ladder. A stack-resolution session still passes the seat,
+    // including another player's Resolve All.
+    if !matches!(
+        session,
+        Some(StackResolutionSessionPriorityDecision::Resolve { .. })
+    ) && priority::window_kept_after_cancel(state, owner)
+    {
+        return decided(Some(false));
+    }
+    match session {
+        Some(StackResolutionSessionPriorityDecision::Resolve { .. }) => decided(Some(true)),
+        None
+        | Some(
             StackResolutionSessionPriorityDecision::Pause
+            | StackResolutionSessionPriorityDecision::PauseRetained,
+        ) => decided(stopped_request_authorization(state, owner)),
+        Some(StackResolutionSessionPriorityDecision::NotActive) => {
+            match auto_pass_decision_detail(state, owner) {
+                // The runner stops here, so nothing else may pass this window
+                // automatically either: it is held for the trigger like a
+                // window kept for a response.
+                (AutoPassDecision::Pass, _) if pass_turn_hands_back(state, owner) => {
+                    PassAuthorization {
+                        pass: Some(false),
+                        response_to: state.stack.back().map(|top| top.id),
+                    }
+                }
+                (AutoPassDecision::Pass, _) => decided(Some(true)),
+                (AutoPassDecision::Break, Some(top)) => PassAuthorization {
+                    pass: Some(false),
+                    response_to: Some(top),
+                },
+                (AutoPassDecision::Finish | AutoPassDecision::Break, _) => {
+                    decided(stopped_request_authorization(state, owner))
+                }
+                (AutoPassDecision::Exit, _) => decided(None),
+            }
         }
     }
+}
+
+/// The engine's recurrence rule, so that standing pass requests do not run a
+/// loop of triggers by themselves (CR 732.2a covers shortcuts through loops).
+/// When a reaction-aware Pass turn has passed the same opposing trigger for four
+/// rounds in the same step, with no spell, ability or land of a player's between
+/// (see `priority::note_pass`), the fifth is handed to `seat`'s player instead,
+/// however the trigger's controller passes. Anything short of that, one event
+/// that fires many triggers at once included, passes like any other object the
+/// seat can't answer.
+fn pass_turn_hands_back(state: &GameState, seat: PlayerId) -> bool {
+    // CR 117.3d: a standing `AutoPass` preference is a full pass and outranks
+    // the armed request's response holds and recurrence hand-backs alike. The
+    // record is kept, not downgraded, so a later preference change can still
+    // make it decide; a phase stop ends it through `AutoPassDecision::Finish`,
+    // which scrubs the request and the record together.
+    if priority::holds_auto_pass(state, seat) {
+        return false;
+    }
+    let Some(record) = priority::pass_turn_shortcut(state, seat) else {
+        return false;
+    };
+    let Some(trigger) = priority::opposing_trigger_on_top(state, seat) else {
+        return false;
+    };
+    state.stack.back().is_some_and(|top| {
+        record
+            .passed_triggers
+            .iter()
+            .any(|passed| passed.came_round(&trigger, top.id) && passed.rounds_spent())
+            && !state.is_priority_yielded(seat, top)
+    })
+}
+
+/// CR 117.1 + CR 117.3d: what a bounded request that is not passing this window
+/// leaves to decide it. Full Control, and an AutoPass held by a legacy latch or
+/// a CR 732.2c shortcut, keep the window for the player's answer. Other modes still use their ordinary
+/// recommendation; stopping a bounded runner is not a refusal of that pass.
+fn stopped_request_authorization(state: &GameState, owner: PlayerId) -> Option<bool> {
+    if priority::holds_full_control(state, owner) {
+        return Some(false);
+    }
+    // CR 117.3d: a standing `AutoPass` passes the window a paused or expired
+    // session leaves behind; only its legacy latch or a CR 732.2c shortcut holds.
+    priority::auto_pass_standing(state, owner)
+        .map(|standing| matches!(standing, priority::StandingAutoPass::Passes))
+}
+
+/// CR 805.5b: the unpassed members of `holder`'s side in the order the auto-pass
+/// runner considers them: the seat holding the window first.
+fn side_pass_candidates(state: &GameState, holder: PlayerId) -> Vec<PlayerId> {
+    let mut candidates = Vec::new();
+    if !state.priority_passes.contains(&holder) {
+        candidates.push(holder);
+    }
+    candidates.extend(
+        super::topology::team_members(state, holder)
+            .into_iter()
+            .filter(|member| *member != holder && !state.priority_passes.contains(member)),
+    );
+    candidates
+}
+
+/// CR 117.3d + CR 723.5: whether the seat's owner stands on `AutoPass` with
+/// nothing holding the window (no legacy latch, no CR 732.2c shortcut). A
+/// stack-resolution session that would pause or retain this window does not
+/// outrank it: `AutoPass` is a full pass, and the session only ever authorized
+/// less.
+fn standing_auto_pass_passes(state: &GameState, seat: PlayerId) -> bool {
+    matches!(
+        priority::auto_pass_standing(state, seat),
+        Some(priority::StandingAutoPass::Passes)
+    )
 }
 
 /// CR 117.1d + CR 605.3a + CR 117.3d: whether `player`'s own window over the
@@ -10904,7 +11709,10 @@ fn stack_resolution_session_participant_authorizes_pass(
         // entry, is never skipped, so the standing-pass ladder isn't read.)
         StackResolutionPolicy::Committed => super::topology::team_members(state, participant)
             .into_iter()
-            .all(|member| !priority::holds_full_control(state, member)),
+            .all(|member| {
+                !priority::holds_full_control(state, member)
+                    && !priority::auto_pass_interrupted(state, member)
+            }),
         // A verified AI pass authorizes later windows in this exact fenced
         // cohort; CR 117.3d + CR 732.2b: a representative's standing pass over
         // this window's top authorizes this window. CR 805.5b: passing for a
@@ -10918,6 +11726,16 @@ fn stack_resolution_session_participant_authorizes_pass(
                 && super::topology::team_members(state, participant)
                     .into_iter()
                     .all(|member| {
+                        // CR 117.3d: a member holding a legacy latch: its older consent
+                        // does not cover the object the latch recorded.
+                        if priority::auto_pass_interrupted(state, member) {
+                            return false;
+                        }
+                        // CR 117.3d: a member on a standing `AutoPass` authorizes its
+                        // own window, over an opposing top as well.
+                        if standing_auto_pass_passes(state, member) {
+                            return true;
+                        }
                         match priority::standing_priority_pass(state, member, Some(window_top)) {
                             // CR 117.1: Full Control is a standing refusal to give up any
                             // window — the session's own verified pass included.
@@ -11145,24 +11963,35 @@ enum AutoPassDrive {
 /// CR 805.5b + CR 117.4: select which living unpassed seat of the holder's
 /// team the auto-pass runner passes for on this beat, consulting only each
 /// candidate's own preference. An individual window drives the holder alone,
-/// exactly as before; a shared-team window scans holder-first across the
-/// living unpassed members.
+/// and a standing `AutoPass` holder is driven past a session that would pause
+/// it; a shared-team window scans holder-first across the living unpassed
+/// members.
 ///
 /// CR 732.2c: a seat whose divergence latch is set is skipped before its
 /// preference is read — a bare pass can never discharge that obligation.
 /// Skips count: a scan that skipped anyone and drove nobody stops without
 /// the all-Exit sweep, so a latched seat is never passed over.
 fn select_auto_pass_drive(state: &mut GameState, holder: PlayerId) -> AutoPassDrive {
-    // Individual seat: the holder is its own whole team. This block is the
-    // base runner arm moved verbatim, including the Exit fallthrough: the
-    // live-only holder removal on Finish is safe because NotActive implies no
-    // session is live.
+    // Individual seat: the holder is its own whole team, including the Exit
+    // fallthrough.
     if !super::topology::side_takes_shared_turn(state, holder) {
-        let stack_resolution_limit = match stack_resolution_session_priority_decision(
+        let session_decision = stack_resolution_session_priority_decision(
             state,
             holder,
             StackResolutionSessionPassKind::Automatic,
-        ) {
+        );
+        // CR 117.3d: a standing `AutoPass` outranks a session that would pause
+        // this window; it is driven like a window with no session.
+        let session_decision = match session_decision {
+            StackResolutionSessionPriorityDecision::Pause
+            | StackResolutionSessionPriorityDecision::PauseRetained
+                if standing_auto_pass_passes(state, holder) =>
+            {
+                StackResolutionSessionPriorityDecision::NotActive
+            }
+            other => other,
+        };
+        let stack_resolution_limit = match session_decision {
             StackResolutionSessionPriorityDecision::Resolve { limit } => Some(limit),
             StackResolutionSessionPriorityDecision::Pause
             | StackResolutionSessionPriorityDecision::PauseRetained => {
@@ -11186,8 +12015,11 @@ fn select_auto_pass_drive(state: &mut GameState, holder: PlayerId) -> AutoPassDr
                             return AutoPassDrive::Stop;
                         }
                     }
+                    // A standing `AutoPass` reaches here past a live session that
+                    // would pause it, so the finished request is dropped from the
+                    // session's teardown baseline as well.
                     AutoPassDecision::Finish => {
-                        state.auto_pass.remove(&holder);
+                        scrub_seat_auto_pass(state, holder);
                         return AutoPassDrive::Stop;
                     }
                     AutoPassDecision::Break => return AutoPassDrive::Stop,
@@ -11211,6 +12043,9 @@ fn select_auto_pass_drive(state: &mut GameState, holder: PlayerId) -> AutoPassDr
     // representative, never a teammate without its own preference passed on
     // the representative's consent.
     let representative = super::topology::priority_pass_representative(state, holder);
+    // The representative a live session paused: its session overlay request is the
+    // session's own consent, so the per-seat scan never passes it on that basis.
+    let mut paused_representative = None;
     if !state.priority_passes.contains(&representative) {
         match stack_resolution_session_priority_decision(
             state,
@@ -11223,6 +12058,22 @@ fn select_auto_pass_drive(state: &mut GameState, holder: PlayerId) -> AutoPassDr
                     limit: Some(limit),
                 };
             }
+            // CR 117.3d + CR 805.5b: a session that would pause the representative
+            // does not stop a member on a standing `AutoPass`, the representative
+            // itself or an unpassed teammate. The per-seat scan below drives that
+            // member from its own preference alone and never passes the paused
+            // representative on the session's behalf.
+            StackResolutionSessionPriorityDecision::Pause
+            | StackResolutionSessionPriorityDecision::PauseRetained
+                if super::topology::team_members(state, representative)
+                    .into_iter()
+                    .any(|member| {
+                        !state.priority_passes.contains(&member)
+                            && standing_auto_pass_passes(state, member)
+                    }) =>
+            {
+                paused_representative = Some(representative);
+            }
             StackResolutionSessionPriorityDecision::Pause
             | StackResolutionSessionPriorityDecision::PauseRetained => {
                 return AutoPassDrive::Stop;
@@ -11233,23 +12084,67 @@ fn select_auto_pass_drive(state: &mut GameState, holder: PlayerId) -> AutoPassDr
 
     // Per-candidate scan: living unpassed members, holder-first. Each
     // candidate's latch gates before its preference is read.
-    let mut candidates = Vec::new();
-    if !state.priority_passes.contains(&holder) {
-        candidates.push(holder);
-    }
-    for member in super::topology::team_members(state, holder) {
-        if member != holder && !state.priority_passes.contains(&member) {
-            candidates.push(member);
-        }
-    }
+    let candidates = side_pass_candidates(state, holder);
     let mut skipped = 0usize;
+    // While a teammate stands on Auto-pass, a scanned member that is not itself
+    // passing on standing Auto-pass and decides `Finish` or `Break` (Full
+    // Control, a stopped request, a legacy latch) does not stop that teammate's
+    // pass (CR 805.5b + CR 117.3d). In the same scan, `Pass` requests behind it
+    // wait and one that finishes at this window is dropped; once a holder's own
+    // finished request has been dropped, a later iteration of the loop may drive
+    // a waiting request. A standing member's own phase stop ends its request once
+    // the other standing members are passed, and this run does not pass that
+    // member's window. A paused representative without Full Control does not hold
+    // back requests behind it.
+    let teammate_on_standing_auto_pass = candidates
+        .iter()
+        .any(|member| standing_auto_pass_passes(state, *member));
+    // Read ahead of the scan: a drive can precede the stopped member in it.
+    let standing_request_stops_here = candidates.iter().any(|member| {
+        standing_auto_pass_passes(state, *member)
+            && matches!(
+                priority_auto_pass_decision(state, *member),
+                AutoPassDecision::Finish
+            )
+    });
+    let mut behind_held_window = false;
+    // Standing members whose phase stop ends their Pass turn request on this window.
+    let mut stopped_standing = Vec::new();
     for candidate in candidates {
+        if paused_representative == Some(candidate) && !standing_auto_pass_passes(state, candidate)
+        {
+            behind_held_window |= priority::holds_full_control(state, candidate);
+            continue;
+        }
         if super::precast_copy_shortcut::blocks_pass(state, candidate) {
             skipped += 1;
             continue;
         }
         match priority_auto_pass_decision(state, candidate) {
+            AutoPassDecision::Pass
+                if behind_held_window && !standing_auto_pass_passes(state, candidate) =>
+            {
+                skipped += 1;
+            }
+            AutoPassDecision::Pass
+                if teammate_on_standing_auto_pass && pass_turn_hands_back(state, candidate) =>
+            {
+                // CR 805.5b + CR 117.3d: handing this seat a recurring trigger
+                // keeps its window, not its standing-AutoPass teammate's pass.
+                // Without a standing teammate the runner's batch guard below
+                // still hands back the selected drive as before.
+                behind_held_window = true;
+                skipped += 1;
+            }
             AutoPassDecision::Pass => {
+                // A finished resolve-the-stack request would end the run after
+                // this pass, and a stopped Pass turn request must not outlive it
+                // (engine policy for request bookkeeping), so sweep first when a
+                // standing member's request stops on this window, wherever that
+                // member sits in the scan.
+                if standing_request_stops_here {
+                    finish_completed_or_interrupted_until_stack_empty_sessions(state);
+                }
                 // CR 117.4: one seat per boundary. The drive carries no
                 // session limit, so it records the seat's pass without
                 // consuming another seat's authorized entries.
@@ -11258,13 +12153,42 @@ fn select_auto_pass_drive(state: &mut GameState, holder: PlayerId) -> AutoPassDr
                     limit: None,
                 };
             }
+            // This member's request finishes here: it is dropped, and the scan
+            // goes on to the standing member.
+            AutoPassDecision::Finish
+                if teammate_on_standing_auto_pass
+                    && !standing_auto_pass_passes(state, candidate) =>
+            {
+                scrub_seat_auto_pass(state, candidate);
+                behind_held_window = true;
+            }
+            // CR 117.3d + CR 805.5b: a standing member's phase stop ends its own Pass turn
+            // request, and this run does not pass the member's window; teammates' standing
+            // passes are still taken. The request stays stored until nobody else is driven,
+            // so a later iteration cannot pass the member's window as an unarmed one.
+            AutoPassDecision::Finish if standing_auto_pass_passes(state, candidate) => {
+                stopped_standing.push(candidate);
+                behind_held_window = true;
+            }
             AutoPassDecision::Finish => {
                 scrub_seat_auto_pass(state, candidate);
                 return AutoPassDrive::Stop;
             }
+            AutoPassDecision::Break
+                if teammate_on_standing_auto_pass
+                    && !standing_auto_pass_passes(state, candidate) =>
+            {
+                behind_held_window = true;
+            }
             AutoPassDecision::Break => return AutoPassDrive::Stop,
             AutoPassDecision::Exit => {}
         }
+    }
+    if !stopped_standing.is_empty() {
+        for seat in stopped_standing {
+            scrub_seat_auto_pass(state, seat);
+        }
+        return AutoPassDrive::Stop;
     }
     if skipped > 0 {
         return AutoPassDrive::Stop;
@@ -11287,13 +12211,20 @@ fn run_auto_pass_loop(
     state: &mut GameState,
     result: &mut ActionResult,
 ) -> Result<bool, EngineError> {
+    run_auto_pass_loop_with_event_limit(state, result, 50_000)
+}
+
+fn run_auto_pass_loop_with_event_limit(
+    state: &mut GameState,
+    result: &mut ActionResult,
+    event_limit: usize,
+) -> Result<bool, EngineError> {
     // Per-dispatch resource ceilings for a runaway mandatory cascade.
     // Sized above the largest legitimate single-dispatch burst (a Scute Swarm
     // landfall copies every Scute in one resolution — tested boards reach ~2,936
     // permanents) yet far below the WASM linear-memory exhaustion threshold
     // (hundreds of thousands of objects). The iteration cap below is the
     // sustained-growth backstop; these deltas catch heavy-per-iteration loops.
-    const MAX_EVENT_GROWTH: usize = 50_000;
     const MAX_OBJECT_GROWTH: usize = 16_000;
     let events_baseline = result.events.len();
     let objects_baseline = state.objects.len();
@@ -11345,6 +12276,12 @@ fn run_auto_pass_loop(
                     AutoPassDrive::Stop => break,
                     AutoPassDrive::Drive { seat, limit } => (seat, limit),
                 };
+
+                // The window goes back to the player (see `pass_turn_hands_back`);
+                // this ends the batch, not the request.
+                if stack_resolution_limit.is_none() && pass_turn_hands_back(state, seat) {
+                    break;
+                }
 
                 let mut events = Vec::new();
                 let checkpoint = if priority_pass_needs_checkpoint(state) {
@@ -11413,7 +12350,7 @@ fn run_auto_pass_loop(
                         // A mandatory cascade growing the board or
                         // event stream past the resource ceiling cannot settle —
                         // halt gracefully rather than exhaust WASM memory.
-                        if result.events.len().saturating_sub(events_baseline) > MAX_EVENT_GROWTH
+                        if result.events.len().saturating_sub(events_baseline) > event_limit
                             || state.objects.len().saturating_sub(objects_baseline)
                                 > MAX_OBJECT_GROWTH
                         {
@@ -11590,11 +12527,20 @@ fn run_auto_pass_loop(
 /// CR 117.3d + CR 117.4: continues a live auto-pass preference after Resolve
 /// All has discharged its one-run consent. Resolve All is not an ordinary
 /// action boundary, so it owns the aggregation while this seam owns the normal
-/// priority progression.
+/// priority progression. Returns whether the drive advanced, so the caller that owns the public
+/// boundary can publish the new priority window exactly once.
 pub(crate) fn resume_auto_pass_after_resolve_all(
     state: &mut GameState,
     batch: &mut super::engine_resolve_batch::ResolveAllFastForwardResult,
-) -> Result<(), EngineError> {
+) -> Result<bool, EngineError> {
+    resume_auto_pass_remainder(state, batch, 50_000)
+}
+
+fn resume_auto_pass_remainder(
+    state: &mut GameState,
+    batch: &mut super::engine_resolve_batch::ResolveAllFastForwardResult,
+    event_limit: usize,
+) -> Result<bool, EngineError> {
     let before = state.clone();
     let batch_before = batch.clone();
     // This seam bypasses `finish_action_boundary`, so it owns its own life
@@ -11602,45 +12548,50 @@ pub(crate) fn resume_auto_pass_after_resolve_all(
     // than be reported as a successful (or unchanged) outcome.
     let prior_window = state.ingress_life_window.take();
     state.ingress_life_window = Some(crate::types::game_state::IngressLifeWindow::default());
-    let outcome = (|| -> Result<(), EngineError> {
-        let mut result = ActionResult::applied(Vec::new(), state.waiting_for.clone());
-        // CR 704.3: mirror the ordinary action-boundary reconciliation on both
-        // sides of the internal auto-pass drive. The resume seam bypasses
-        // `finish_action_boundary`, so without this a loss created by its final
-        // resolution could remain at Priority instead of becoming GameOver.
-        reconcile_terminal_result_completing_resolution(
-            state,
-            &mut result,
-            reconcile_terminal_result,
-        )?;
-        // CR 732.2a: a drive that did not advance re-runs only the terminal half.
-        let reconcile: fn(&mut GameState, &mut ActionResult) =
-            if run_auto_pass_loop(state, &mut result)? {
+    let outcome =
+        (|| -> Result<bool, EngineError> {
+            let mut result = ActionResult::applied(Vec::new(), state.waiting_for.clone());
+            // CR 704.3: mirror the ordinary action-boundary reconciliation on both
+            // sides of the internal auto-pass drive. The resume seam bypasses
+            // `finish_action_boundary`, so without this a loss created by its final
+            // resolution could remain at Priority instead of becoming GameOver.
+            reconcile_terminal_result_completing_resolution(
+                state,
+                &mut result,
+                reconcile_terminal_result,
+            )?;
+            // CR 732.2a: a drive that did not advance re-runs only the terminal half.
+            let advanced = run_auto_pass_loop_with_event_limit(state, &mut result, event_limit)?;
+            let reconcile: fn(&mut GameState, &mut ActionResult) = if advanced {
                 reconcile_terminal_result
             } else {
                 reconcile_terminal_sba
             };
-        reconcile_terminal_result_completing_resolution(state, &mut result, reconcile)?;
+            reconcile_terminal_result_completing_resolution(state, &mut result, reconcile)?;
 
-        let log_entries = super::log::resolve_log_entries(&result.events, &before, state);
-        batch.items_resolved = batch.items_resolved.saturating_add(
-            result
-                .events
-                .iter()
-                .filter(|event| matches!(event, GameEvent::StackResolved { .. }))
-                .count() as u32,
-        );
-        batch.events.extend(result.events);
-        batch.log_entries.extend(log_entries);
-        batch.waiting_for = state.waiting_for.clone();
-        Ok(())
-    })();
+            mark_public_state_from_events(state, &result.events);
+            finalize_action_rules_state(state, &mut result.events);
+            result.waiting_for = state.waiting_for.clone();
+            publish_applied_boundary(
+                &before,
+                state,
+                &mut result,
+                PublicFinalizeMode::DeferredDisplay,
+            );
+            batch.items_resolved = batch.items_resolved.saturating_add(
+                super::engine_resolve_batch::stack_resolved_count(&result.events),
+            );
+            batch.events.extend(result.events);
+            batch.log_entries.extend(result.log_entries);
+            batch.waiting_for = state.waiting_for.clone();
+            Ok(advanced)
+        })();
     let window = state.ingress_life_window.take();
     state.ingress_life_window = prior_window;
     let life_failure = window.and_then(|window| window.failed_player);
     match outcome {
-        Ok(()) if life_failure.is_none() => Ok(()),
-        Ok(()) => {
+        Ok(advanced) if life_failure.is_none() => Ok(advanced),
+        Ok(_) => {
             let player = life_failure.expect("the failure predicate just proved Some");
             *state = before;
             *batch = batch_before;
@@ -12115,6 +13066,104 @@ fn materialize_live_resolve_all_session(
     })
 }
 
+/// CR 732.2c: a direct auto-pass install by the seat holding the window is that
+/// seat's pass, so a shortened shortcut that obliges it to act differently
+/// refuses it. A teammate's install passes nothing and is never refused here.
+fn direct_auto_pass_legality(
+    state: &GameState,
+    holder: PlayerId,
+    auto_pass_owner: PlayerId,
+) -> Result<(), EngineError> {
+    if holder == auto_pass_owner
+        && super::precast_copy_shortcut::blocks_pass(state, auto_pass_owner)
+    {
+        return Err(EngineError::ActionNotAllowed(
+            "A shortened shortcut requires a different meaningful action before passing"
+                .to_string(),
+        ));
+    }
+    Ok(())
+}
+
+/// The exact standing request a reaction-aware "Pass turn" install carries.
+///
+/// One authority for the published interaction submission and the action it
+/// materializes into, so the engine-authored capability cannot drift from the
+/// request it becomes.
+pub(crate) fn pass_turn_request() -> AutoPassRequest {
+    AutoPassRequest::UntilTurnBoundary {
+        until: TurnBoundary::EndOfCurrentTurn,
+        first_pass: FirstPass::UnlessResponse,
+    }
+}
+
+pub(crate) fn pass_turn_action() -> GameAction {
+    GameAction::SetAutoPass {
+        mode: pass_turn_request(),
+    }
+}
+
+/// The semantic seat an explicit end-of-turn Pass turn install by `actor` binds
+/// to, or `None` when the live prompt does not admit it.
+///
+/// This is the same owner and authorization composition the `SetAutoPass`
+/// reducer applies: CR 805.5a/CR 805.8 on a shared Priority window, CR 723.5
+/// under turn-decision control, and the `WaitingFor` placeholder of the
+/// declaration boundaries where `SetAutoPass` is legal. Both publishing the
+/// bound submission and materializing its opaque choice ask this one predicate,
+/// so a capability the client could capture is exactly one admission would
+/// accept.
+pub(crate) fn pass_turn_install_seat(state: &GameState, actor: PlayerId) -> Option<PlayerId> {
+    // Cheap state dispatch first: most prompts admit no install at all.
+    let holder = match &state.waiting_for {
+        WaitingFor::Priority { player } => *player,
+        WaitingFor::DeclareAttackers { player, .. }
+        | WaitingFor::DeclareBlockers { player, .. } => *player,
+        _ => return None,
+    };
+    let action = pass_turn_action();
+    check_actor_authorization(state, actor, &action).ok()?;
+    match &state.waiting_for {
+        WaitingFor::Priority { player } => {
+            let owner = resolve_team_priority_owner(state, *player, actor, &action);
+            // CR 732.2c: a shortened shortcut that obliges the holder to act
+            // differently refuses the install, exactly as `SetAutoPass` does.
+            direct_auto_pass_legality(state, *player, owner).ok()?;
+            Some(owner)
+        }
+        WaitingFor::DeclareAttackers { .. } | WaitingFor::DeclareBlockers { .. } => Some(holder),
+        _ => None,
+    }
+}
+
+/// Why the live Priority window refuses an end-of-turn `SetAutoPass` that
+/// `actor` is otherwise authorized to submit (`None` for any other actor).
+/// Published to the viewer for the controls that send it; it asks the same owner
+/// resolution (CR 805.5a, CR 805.8) and the same guard the reducer applies.
+pub(crate) fn end_turn_auto_pass_refusal(
+    state: &GameState,
+    actor: PlayerId,
+) -> Option<AutoPassRefusal> {
+    let WaitingFor::Priority { player: holder } = state.waiting_for else {
+        return None;
+    };
+    let action = GameAction::SetAutoPass {
+        mode: AutoPassRequest::UntilTurnBoundary {
+            until: TurnBoundary::EndOfCurrentTurn,
+            first_pass: Default::default(),
+        },
+    };
+    let refused = check_actor_authorization(state, actor, &action).is_ok()
+        && direct_auto_pass_legality(
+            state,
+            holder,
+            resolve_team_priority_owner(state, holder, actor, &action),
+        )
+        .is_err();
+    // The guard has one cause: a shortened shortcut (CR 732.2c).
+    refused.then_some(AutoPassRefusal::ShortenedShortcut)
+}
+
 /// Installs one player's requested auto-pass mode and, when that player holds
 /// the current Priority window, consumes it through the ordinary pipeline.
 ///
@@ -12135,14 +13184,35 @@ fn install_auto_pass_and_pass_priority(
     // teammate and the boundary runner drives that seat from its own
     // preference instead.
     let pass_immediately = player == auto_pass_owner;
-    if pass_immediately && super::precast_copy_shortcut::blocks_pass(state, auto_pass_owner) {
-        return Err(EngineError::ActionNotAllowed(
-            "A shortened shortcut requires a different meaningful action before passing"
-                .to_string(),
+    direct_auto_pass_legality(state, player, auto_pass_owner)?;
+    store_direct_auto_pass_request(state, auto_pass_owner, mode);
+    // A reaction-aware Pass turn (a live record for the request just stored):
+    // the stop the request is installed at counts as held for the rest of the
+    // step, whoever holds the window (CR 805.5a + CR 805.5b: a teammate's
+    // install is judged exactly like the holder's), so the runner never hits
+    // that same stop a second time.
+    let reaction_aware = priority::pass_turn_shortcut(state, auto_pass_owner).is_some();
+    if reaction_aware {
+        let stop_held = state.phase_stop_hit(auto_pass_owner).then_some(state.phase);
+        if let Some(record) = state.pass_turn_shortcuts.get_mut(&auto_pass_owner) {
+            record.consumed_step = stop_held;
+        }
+    }
+    if !pass_immediately {
+        return Ok(ActionResult::applied(
+            std::mem::take(events),
+            state.waiting_for.clone(),
         ));
     }
-    store_direct_auto_pass_request(state, auto_pass_owner, mode);
-    if !pass_immediately {
+    // The first window is kept when the seat can respond to the top of the
+    // stack (CR 117.3d + CR 117.4: the window is passed only when the seat
+    // would not act in it).
+    if reaction_aware
+        && !matches!(
+            auto_pass_decision_detail(state, auto_pass_owner).0,
+            AutoPassDecision::Pass
+        )
+    {
         return Ok(ActionResult::applied(
             std::mem::take(events),
             state.waiting_for.clone(),
@@ -12200,27 +13270,80 @@ fn store_legacy_auto_pass_request(
             initial_stack_len: state.stack.len(),
             policy: StackResolutionPolicy::Committed,
         },
-        AutoPassRequest::UntilTurnBoundary { until } => AutoPassMode::UntilTurnBoundary { until },
+        AutoPassRequest::UntilTurnBoundary { until, .. } => {
+            AutoPassMode::UntilTurnBoundary { until }
+        }
     };
     state.auto_pass.insert(auto_pass_owner, stored_mode);
+    // Every direct install rewrites the seat's reaction-aware record (written
+    // for an explicit end-of-turn `UnlessResponse` request, whatever the
+    // standing mode; removed otherwise).
+    priority::record_pass_turn_shortcut(state, auto_pass_owner, mode);
 }
 
-/// Applies a cancellation to both the live map and a pending fresh Resolve All
-/// baseline. The baseline is the source restored by either consent rollback,
-/// so omitting this mirror would resurrect a preference the player withdrew
-/// while another representative was considering the authorization.
-fn cancel_pending_resolve_all_auto_pass(state: &mut GameState, actor: PlayerId) -> bool {
-    let Some(run) = state.resolve_all_consent_run.as_mut() else {
-        return false;
-    };
-    let Some(baseline) = run.auto_pass_baseline.as_mut() else {
-        return false;
-    };
-    // CR 805.5b: the pending-consent cancel mirrors the actor's own key in
-    // both representations, so rollback restores every seat but this one.
-    state.auto_pass.remove(&actor);
-    baseline.remove(&actor);
-    true
+/// CR 605.3a + CR 605.3b + CR 616.1: whether the current prompt belongs to a
+/// begun mana-ability activation: one of its own prompts
+/// (`WaitingFor::is_mana_ability_continuation`) or the replacement-ordering
+/// choice that paused its cost payment (the activation is parked as
+/// `PendingCostMoveResume::ManaAbilityPayment` while that choice is open, e.g.
+/// Basal Thrull's sacrifice under Rest in Peace).
+///
+/// CR 605.1b + CR 605.4a: a triggered mana ability resolves immediately, so a
+/// choice it asks for (Mana Flare's type) is part of producing mana too. Its
+/// prompt is an effect-resolution one; the parked continuation is what marks it.
+fn mana_ability_activation_continues(state: &GameState) -> bool {
+    state.waiting_for.is_mana_ability_continuation()
+        || state.pending_triggered_mana_resume.is_some()
+        || (matches!(state.waiting_for, WaitingFor::ReplacementChoice { .. })
+            && matches!(
+                state.pending_cost_move_resume,
+                Some(PendingCostMoveResume::ManaAbilityPayment { .. })
+            ))
+}
+
+/// What a `CancelAutoPass` leaves behind for `seat`: nothing, or the record
+/// marked with the window it keeps. CR 117.3d: where the engine published the
+/// window as held (a response, or a trigger come round), stopping the request
+/// gives the player that window, so the ordinary ladder must not pass it. It
+/// asks the same evaluation that publishes the hold, so the control that offers
+/// to stop and this cannot disagree.
+fn record_keeping_window(state: &GameState, seat: PlayerId) -> Option<PassTurnShortcut> {
+    let record = state.pass_turn_shortcuts.get(&seat)?;
+    if record.released_window.is_some() {
+        return Some(record.clone());
+    }
+    let pending = matches!(state.waiting_for, WaitingFor::Priority { .. })
+        && super::turn_control::pending_decision_bindings(state)
+            .iter()
+            .any(|binding| binding.semantic_owner == seat);
+    if !pending || pass_authorization(state, seat).response_to.is_none() {
+        return None;
+    }
+    Some(PassTurnShortcut {
+        released_window: priority::stack_top_ref(state),
+        held_for: None,
+        consumed_step: None,
+        passed_triggers: Vec::new(),
+        ..record.clone()
+    })
+}
+
+/// Withdraws one seat's standing preference everywhere it is stored: the live
+/// map, its reaction-aware record, a live stack-resolution session's teardown
+/// baseline, and a pending fresh Resolve All consent's rollback baseline. The
+/// consent baseline is what either consent rollback restores, so omitting this
+/// mirror would resurrect a preference the player withdrew while another
+/// representative was considering the authorization. CR 805.5b: the seat's own
+/// key only; every other seat is restored as it was.
+fn withdraw_auto_pass_seat(state: &mut GameState, seat: PlayerId) {
+    scrub_seat_auto_pass(state, seat);
+    if let Some(baseline) = state
+        .resolve_all_consent_run
+        .as_mut()
+        .and_then(|run| run.auto_pass_baseline.as_mut())
+    {
+        baseline.remove(&seat);
+    }
 }
 
 fn store_direct_auto_pass_request(
@@ -12346,6 +13469,7 @@ fn respond_resolve_all_consent(
     // baseline until the session materializes or rolls back.
     if legacy_grant {
         state.auto_pass.remove(&representative);
+        state.pass_turn_shortcuts.remove(&representative);
     }
     if matches!(decision, ResolveAllConsentDecision::Decline) {
         return restore_resolve_all_priority_snapshot(state);
@@ -12848,19 +13972,37 @@ fn apply_action(
             .is_some_and(|session| session.representatives.contains(&actor))
         {
             take_and_restore_stack_resolution_session(state);
-        } else if cancel_pending_resolve_all_auto_pass(state, actor) {
-            // A fresh consent run owns a complete rollback baseline. The helper
-            // changes both representations atomically; legacy runs intentionally
-            // retain their pre-session cancellation behavior below.
         } else {
-            state.auto_pass.remove(&actor);
-            if let Some(session) = state.stack_resolution_session.as_mut() {
-                // A nonrepresentative preference can be merged into the
-                // pre-overlay baseline while a session is live. Cancelling it
-                // must remove the same saved key, or later teardown would
-                // resurrect a preference the player explicitly withdrew.
-                session.auto_pass_overlay.baseline.remove(&actor);
+            // CR 723.5: a request a controlling player installed for the seat
+            // it controls is the controller's, so the controlled seat's own
+            // cancel leaves it, and the controller's cancel withdraws it with
+            // the controller's own. Only a live reaction-aware record
+            // delegates; every other request (a plain one, whatever installed
+            // it) is cancelled by its seat as ever: the known fence, unchanged
+            // from main.
+            // A pending fresh Resolve All consent keeps a rollback baseline of
+            // the sparse preference map, so each withdrawal is mirrored there
+            // (otherwise declining would resurrect what the player cancelled)
+            // under the same ownership rule.
+            let delegated_in = priority::pass_turn_record(state, actor)
+                .is_some_and(|record| record.installer != actor);
+            let delegated_out: Vec<PlayerId> = priority::pass_turn_cancel_seats(state, actor)
+                .into_iter()
+                .filter(|&seat| seat != actor)
+                .collect();
+            let mut withdrawn = delegated_out;
+            if !delegated_in {
+                withdrawn.push(actor);
             }
+            // Read before withdrawing, which deletes what says the window is held.
+            let kept: Vec<(PlayerId, PassTurnShortcut)> = withdrawn
+                .iter()
+                .filter_map(|&seat| Some((seat, record_keeping_window(state, seat)?)))
+                .collect();
+            for seat in withdrawn {
+                withdraw_auto_pass_seat(state, seat);
+            }
+            state.pass_turn_shortcuts.extend(kept);
         }
         return Ok(ActionResult::applied(vec![], state.waiting_for.clone()));
     }
@@ -12872,10 +14014,21 @@ fn apply_action(
     // holds priority (the previous "authorized_submitter" lookup rejected this
     // outright via the WrongPlayer guard, surfacing as an in-game dispatch error).
     if let GameAction::SetPhaseStops { stops } = &action {
+        let stops_changed =
+            state.phase_stops.get(&actor).map_or(&[][..], Vec::as_slice) != stops.as_slice();
         if stops.is_empty() {
             state.phase_stops.remove(&actor);
         } else {
             state.phase_stops.insert(actor, stops.clone());
+        }
+        if stops_changed {
+            // An edited stop list is a new decision about where to stop, so a
+            // stop its installer already held this step is eligible again.
+            for record in state.pass_turn_shortcuts.values_mut() {
+                if record.installer == actor {
+                    record.consumed_step = None;
+                }
+            }
         }
         return Ok(ActionResult::applied(vec![], state.waiting_for.clone()));
     }
@@ -12884,6 +14037,17 @@ fn apply_action(
     // be changed in any state and does not itself pass priority, advance the
     // game, emit events, clear yields, or disturb takeback/loop state.
     if let GameAction::SetPriorityPassingMode { mode } = &action {
+        // Selecting a different mode ends any interrupted AutoPass window; only
+        // an unchanged re-send (preference sync, reconnect) preserves it.
+        if state.priority_passing_mode(actor) != *mode {
+            state.priority_passing_interrupted.remove(&actor);
+        }
+        // Choosing AutoPass is asking to be passed, kept windows included.
+        if *mode == crate::types::game_state::PriorityPassingMode::AutoPass {
+            state
+                .pass_turn_shortcuts
+                .retain(|_, record| record.released_window.is_none() || record.installer != actor);
+        }
         if *mode == crate::types::game_state::PriorityPassingMode::Standard {
             state.priority_passing_modes.remove(&actor);
         } else {
@@ -12981,19 +14145,7 @@ fn apply_action(
         }
         let player = &mut state.players[actor.0 as usize];
 
-        if order.len() != player.hand.len() {
-            return Err(EngineError::StaleAction);
-        }
-
-        // Permutation check: same multiset. Sort copies and compare — O(n log n)
-        // is fine for hand sizes (typically <= 7, capped well under any realistic
-        // limit by CR 402.2 and our zone semantics). ObjectId is not Ord, so
-        // sort by the inner u64 key directly.
-        let mut current: Vec<ObjectId> = player.hand.iter().copied().collect();
-        let mut requested = order.clone();
-        current.sort_unstable_by_key(|id| id.0);
-        requested.sort_unstable_by_key(|id| id.0);
-        if current != requested {
+        if !player.hand_matches(order) {
             return Err(EngineError::StaleAction);
         }
 
@@ -13175,6 +14327,52 @@ fn apply_action(
         }
         _ => semantic_actor,
     };
+    // CR 605.3a + CR 605.3b: a mana ability may be activated while holding
+    // priority, is not a response and does not use the stack, so a reaction-aware Pass turn (and its consumed
+    // stop) survives the seat preparing mana for a response. Read before the
+    // action runs, while the record and the live request still agree.
+    // The rule is "until the mana ability completes": the activation itself, and
+    // every answer to a prompt that belongs to it (the colour choice, a cost
+    // choice, a mana payment inside it, cancelling it).
+    let keeps_pass_turn_for_mana = priority::pass_turn_shortcut(state, session_preference_owner)
+        .is_some()
+        && (crate::ai_support::activates_mana_ability(state, &action)
+            || mana_ability_activation_continues(state));
+    // A cast, an activation, a land or a special action taken from a priority
+    // window starts something new: a later trigger is not an earlier chain come
+    // round. Passes, pass authorisations and producing or undoing mana do not.
+    if matches!(state.waiting_for, WaitingFor::Priority { .. })
+        && !matches!(
+            action,
+            GameAction::PassPriority
+                | GameAction::SetAutoPass { .. }
+                | GameAction::BeginResolveAll { .. }
+                | GameAction::RespondResolveAllConsent { .. }
+                | GameAction::RevokeResolveAllConsent { .. }
+                | GameAction::UntapLandForMana { .. }
+        )
+        && !crate::ai_support::activates_mana_ability(state, &action)
+    {
+        for record in state.pass_turn_shortcuts.values_mut() {
+            record.passed_triggers.clear();
+        }
+    }
+    // CR 117.3d + CR 605.3a: starting a mana ability in a window the request is
+    // not passing keeps that window. Without this the runner would re-decide
+    // after the ability and could pass it for a seat whose new mana no longer
+    // pays for the response.
+    if keeps_pass_turn_for_mana
+        && matches!(state.waiting_for, WaitingFor::Priority { .. })
+        && matches!(
+            auto_pass_decision_detail(state, session_preference_owner).0,
+            AutoPassDecision::Break
+        )
+    {
+        let top = priority::stack_top_ref(state);
+        if let Some(record) = state.pass_turn_shortcuts.get_mut(&session_preference_owner) {
+            record.held_for = top;
+        }
+    }
     match &action {
         GameAction::SetAutoPass { .. }
         | GameAction::PassPriority
@@ -13182,6 +14380,18 @@ fn apply_action(
         | GameAction::BeginResolveAll { .. }
         | GameAction::RespondResolveAllConsent { .. }
         | GameAction::RevokeResolveAllConsent { .. } => {}
+        _ if keeps_pass_turn_for_mana => {
+            // A representative's session is still ended exactly as for any
+            // deliberate action; only the seat's own turn-boundary request and
+            // record are kept.
+            if state
+                .stack_resolution_session
+                .as_ref()
+                .is_some_and(|session| session.representatives.contains(&session_preference_owner))
+            {
+                take_and_restore_stack_resolution_session(state);
+            }
+        }
         _ => {
             if state
                 .stack_resolution_session
@@ -13207,6 +14417,13 @@ fn apply_action(
                 }
             }
             state.auto_pass.remove(&session_preference_owner);
+            if state
+                .pass_turn_shortcuts
+                .get(&session_preference_owner)
+                .is_some_and(|record| record.released_window.is_none())
+            {
+                state.pass_turn_shortcuts.remove(&session_preference_owner);
+            }
         }
     }
 
@@ -13269,6 +14486,7 @@ fn apply_action(
         {
             for member in super::topology::team_members(state, *player) {
                 state.priority_passes.insert(member);
+                super::priority::note_pass(state, member);
             }
         }
         // An explicit pass can be the final CR 117.4 pass. Route it through the
@@ -13429,53 +14647,19 @@ pub(super) fn auto_advance_settling_deferral(
     }
 }
 
-/// CR 117.3c + CR 117.5: the ordinary priority-window actor whose priority this
-/// pass must hand back when that actor is not the active player.
-///
-/// Returns `Some(actor)` only when all four hold:
-/// (a) the action settled into `actor`'s own `Priority` window — the pass handed
-///     priority back to the player who took the action;
-/// (b) the action itself was taken as the holder of that priority window, so a
-///     cast made during a resolution (cascade, discover, a free-cast window), a
-///     miracle/madness offer, or any other prompted step is excluded;
-/// (c) `actor` is not the active seat, so the active-player baseline is
-///     untouched (`living_priority_seat` already handles a departed active
-///     player, CR 800.4j);
-/// (d) the action is one of the ordinary priority actions with a direct
-///     `(WaitingFor::Priority, ..)` arm, each of which may grow the stack.
-///
-/// A cast or activation whose last step ran under
-/// `TargetSelection`/`ManaPayment`/`ChooseXValue` does not satisfy (b), so it
-/// supplies no actor here; the announcement settlement wrapper
-/// (`engine_priority::run_post_action_pipeline_after_announcement`) owns that
-/// seat instead. This gate still serves every action that appends no
-/// `Spell`/`ActivatedAbility`/`KeywordAction` entry — a mana-ability activation
-/// is the concrete witness (`ActivateAbility` with a mana ability pushes
-/// nothing), alongside `Transform`, `TurnFaceUp`, `UnlockRoomDoor`,
-/// `CompanionToHand`, `EndContinuousEffect`, and `RollPlanarDie`.
+/// CR 117.3c + CR 117.4 + CR 805.5a: a completed ordinary action by
+/// the member acting in the priority window starts a fresh pass sequence.
 fn ordinary_priority_actor(
     action: &GameAction,
     pre_action_play_window: PreActionPlayWindow,
     actor: PlayerId,
     produced: &WaitingFor,
-    state: &GameState,
 ) -> Option<PlayerId> {
-    // (a) CR 117.3c + CR 117.5: the pass handed priority back to the actor.
-    if !matches!(produced, WaitingFor::Priority { player } if *player == actor) {
+    if !pre_action_play_window.holds_priority()
+        || !matches!(produced, WaitingFor::Priority { player } if *player == actor)
+    {
         return None;
     }
-    // (b) CR 117.3c: the action answered that same player's priority window.
-    if pre_action_play_window.priority_holder != Some(actor) {
-        return None;
-    }
-    // (c) CR 117.3c + CR 800.4j: only a non-active actor changes the baseline.
-    if actor == living_priority_seat(state) {
-        return None;
-    }
-    // (d) just the ordinary priority actions, all of which have a direct
-    // `(WaitingFor::Priority, ..)` arm and may grow the stack. Miracle and
-    // madness casts reach the reducer only from their offers (CR 608.2g), so
-    // they are enumerated nowhere here.
     matches!(
         action,
         GameAction::CastSpell { .. }
@@ -13575,8 +14759,15 @@ fn apply_non_priority_pass_action(
     // whether that announcement was granted by a resolving effect (CR 608.2g).
     // `started_now` reads the stack depth this action began from.
     let pre_announcer = state.announcement_in_flight_recipient();
+    let recipient_on_entry = state.pending_trigger_construction_priority_recipient;
+    let turn_up_payment =
+        matches!(action, GameAction::TurnFaceUp { .. }) || state.has_turn_face_up_payment();
     let resolution_live = casting::announcement_resolution_live(state, &state.waiting_for);
     let stack_len_before = state.stack.len();
+    let cancelled_casts_before = state.cancelled_casts.clone();
+    // CR 116.2b + CR 702.37e: a turn-face-up payment (a special action's cost
+    // prompt) was open when this action began.
+    let face_up_payment_before = state.has_turn_face_up_payment();
 
     // CR 601.2c + CR 601.2f + CR 602.2: an activation whose cost lock waits for
     // its targets is accepted where that lock runs, which is inside whichever
@@ -13708,8 +14899,7 @@ fn apply_non_priority_pass_action(
                 &mut events,
             )?;
             // CR 605.4a: Triggered mana abilities coupled to this semantic
-            // land activation resolve immediately. This also consumes any
-            // engine-authored Aura color override before the public boundary.
+            // land activation resolve immediately.
             triggers::resolve_tap_mana_triggers_inline(state, &mut events, events_before);
             waiting_for
         }
@@ -14014,7 +15204,7 @@ fn apply_non_priority_pass_action(
             );
             if resolution_permission.is_none()
                 && casting::library_spell_face_choice(state, *object_id)
-                && !casting::library_spell_face_is_castable(
+                && !casting::spell_face_is_castable(
                     state,
                     *player,
                     *object_id,
@@ -14751,25 +15941,6 @@ fn apply_non_priority_pass_action(
                         &chosen,
                         &mut events,
                     )?,
-                    // CR 601.2h: A ChangeZone effect-as-cost carries the optional
-                    // any-number exile selection and its cast-time reduction.
-                    PayCostKind::ExileFromZone { zone }
-                        if paid_cost.as_ref().is_some_and(|payment| {
-                            casting_costs::is_exile_any_number_effect_cost(payment.cost)
-                        }) =>
-                    {
-                        casting_costs::handle_exile_any_number_for_cost(
-                            state,
-                            *player,
-                            *zone,
-                            *pending_cast.clone(),
-                            *count,
-                            choices,
-                            &chosen,
-                            paid_cost.as_ref().map(|payment| payment.cost),
-                            &mut events,
-                        )?
-                    }
                     PayCostKind::ExileFromZone { zone } => engine_casting::handle_exile_for_cost(
                         state,
                         *player,
@@ -15541,6 +16712,43 @@ fn apply_non_priority_pass_action(
             waiting_for.clone(),
             choice,
             scope,
+            &mut events,
+        )?,
+        // CR 605.3a + CR 608.2d: mana abilities function while a spell or
+        // ability is resolving, so an optional "you may pay {cost}" offer
+        // (Extort, Mentor of the Meek) lets the payer build their pool before
+        // answering. Only a prompt whose "may" pays mana accepts them.
+        (
+            waiting_for @ WaitingFor::OptionalEffectChoice { .. },
+            GameAction::TapLandForMana { selection },
+        ) => engine_payment_choices::handle_optional_effect_payment_tap_land_for_mana(
+            state,
+            waiting_for.clone(),
+            &selection,
+            &mut events,
+        )?,
+        (
+            waiting_for @ WaitingFor::OptionalEffectChoice { .. },
+            GameAction::UntapLandForMana { object_id },
+        ) => engine_payment_choices::handle_optional_effect_payment_untap_land_for_mana(
+            state,
+            waiting_for.clone(),
+            object_id,
+            &mut events,
+        )?,
+        (
+            waiting_for @ WaitingFor::OptionalEffectChoice { .. },
+            GameAction::ActivateAbility {
+                source_id,
+                ability_index,
+                payment_mode,
+            },
+        ) => engine_payment_choices::handle_optional_effect_payment_activate_ability(
+            state,
+            waiting_for.clone(),
+            source_id,
+            ability_index,
+            payment_mode,
             &mut events,
         )?,
         // CR 608.2d: Opponent decided on "any opponent may" effect.
@@ -16740,13 +17948,13 @@ fn apply_non_priority_pass_action(
         (
             WaitingFor::DeclareAttackers { player, .. },
             GameAction::SetAutoPass {
-                mode: AutoPassRequest::UntilTurnBoundary { until },
+                mode: AutoPassRequest::UntilTurnBoundary { until, first_pass },
             },
         ) => {
             store_direct_auto_pass_request(
                 state,
                 *player,
-                AutoPassRequest::UntilTurnBoundary { until },
+                AutoPassRequest::UntilTurnBoundary { until, first_pass },
             );
             state.waiting_for.clone()
         }
@@ -16765,13 +17973,13 @@ fn apply_non_priority_pass_action(
         (
             WaitingFor::DeclareBlockers { player, .. },
             GameAction::SetAutoPass {
-                mode: AutoPassRequest::UntilTurnBoundary { until },
+                mode: AutoPassRequest::UntilTurnBoundary { until, first_pass },
             },
         ) => {
             store_direct_auto_pass_request(
                 state,
                 *player,
-                AutoPassRequest::UntilTurnBoundary { until },
+                AutoPassRequest::UntilTurnBoundary { until, first_pass },
             );
             state.waiting_for.clone()
         }
@@ -17008,8 +18216,22 @@ fn apply_non_priority_pass_action(
             {
                 waiting_for
             } else {
-                let index = replacement::remember_replacement_choice(state, choice);
-                engine_replacement::handle_replacement_choice(state, index, &mut events)?
+                // CR 616.1 + CR 605.4a: the answer may finish a paused triggered mana ability.
+                engine_replacement::answer_replacement_choice(
+                    state,
+                    &mut events,
+                    |state, events| {
+                        if let Some(waiting_for) =
+                            engine_replacement::refresh_legacy_damage_replacement_order(
+                                state, events,
+                            )?
+                        {
+                            return Ok(waiting_for);
+                        }
+                        let index = replacement::remember_replacement_choice(state, choice);
+                        engine_replacement::handle_replacement_choice(state, index, events)
+                    },
+                )?
             }
         }
         (WaitingFor::ReplacementChoice { .. }, GameAction::ChooseReplacement { index }) => {
@@ -17018,7 +18240,14 @@ fn apply_non_priority_pass_action(
             {
                 waiting_for
             } else {
-                engine_replacement::handle_replacement_choice(state, index, &mut events)?
+                // CR 616.1 + CR 605.4a: the answer may finish a paused triggered mana ability.
+                engine_replacement::answer_replacement_choice(
+                    state,
+                    &mut events,
+                    |state, events| {
+                        engine_replacement::handle_replacement_choice(state, index, events)
+                    },
+                )?
             }
         }
         (
@@ -17090,9 +18319,11 @@ fn apply_non_priority_pass_action(
             },
             GameAction::ChooseTarget { target },
         ) => {
-            if turn_control::authorized_submitter(state) != Some(*player) {
-                return Err(EngineError::WrongPlayer);
-            }
+            // CR 723.5: a player's controller makes that player's decisions.
+            // CR 303.4f: the player under whose control the Aura enters chooses
+            // its host. check_actor_authorization checks authority once at the public
+            // boundary; admitted internal replay (apply_admitted_recorded_action,
+            // payment_transaction) deliberately re-runs admitted transcript entries.
             let chosen = match target {
                 Some(target) if legal_targets.contains(&target) => target.clone(),
                 _ => {
@@ -17618,6 +18849,7 @@ fn apply_non_priority_pass_action(
                 description: Some("Miracle — you may cast this card".to_string()),
                 may_trigger_origin: None,
                 subject_match_count: None,
+                damage_total: None,
                 die_result: None,
                 provenance: None,
             };
@@ -18768,11 +20000,42 @@ fn apply_non_priority_pass_action(
     // accepted. In particular, a rejected cast/land attempt must leave the
     // CR 732.2c divergence requirement armed; preference actions returned
     // earlier and priority passes never reach this successful-reducer seam.
-    super::precast_copy_shortcut::note_meaningful_action(
-        state,
-        semantic_actor,
-        &action_for_divergence,
-    );
+    //
+    // CR 732.2c + CR 733.1: the different choice must be made, not merely
+    // started. An action that opens, advances or reverses an announcement (a
+    // cancelled spell, ability, crew or station activation) has not committed
+    // one, so it leaves the requirement armed; the action that completes the
+    // announcement, or any other meaningful action, discharges it.
+    let announcement_step = AnnouncementStep {
+        stack_len_before,
+        pre_window: pre_action_play_window,
+        continued_pending_cast: pre_announcer.is_some() && !resolution_live,
+        // CR 733.1: a cancel reverses the whole action it answers, including a
+        // special action's cost prompt that has no pending cast to rewind.
+        reversed: state.cancelled_casts != cancelled_casts_before
+            || matches!(action_for_divergence, GameAction::CancelCast),
+        open_after: waiting_for.has_pending_cast()
+            || waiting_for.chooses_play_before_announcement()
+            || state.has_turn_face_up_payment(),
+    };
+    let announcement_open_before = pre_action_play_window.chooses_play_before_announcement
+        || pre_announcer.is_some()
+        || face_up_payment_before;
+    // CR 702.37e: the answer that pays a turn-face-up cost and turns the
+    // creature face up completes that special action.
+    let face_up_completed =
+        face_up_payment_before && !announcement_step.open_after && !announcement_step.reversed;
+    let commits_a_choice = announcement_step
+        .completed(state, |controller| controller == semantic_actor)
+        || face_up_completed
+        || !(announcement_step.open_after || announcement_open_before);
+    if commits_a_choice {
+        super::precast_copy_shortcut::note_meaningful_action(
+            state,
+            semantic_actor,
+            &action_for_divergence,
+        );
+    }
 
     // CR 510.2 + CR 510.3a + CR 603.3b: an answer to a parked combat damage batch's
     // choice finishes the batch here, before the pipeline below, so no player
@@ -18841,7 +20104,8 @@ fn apply_non_priority_pass_action(
         // CR 117.3c + CR 117.5 + CR 704.3: this action answers a pause the
         // settlement opened and the finisher has not already handed the seat
         // back inside its own handler.
-        let settlement_recipient = (pre_action_play_window.continues_settlement
+        let settlement_recipient = (recipient_on_entry.is_some()
+            && pre_action_play_window.continues_settlement
             && !state.trigger_construction_finisher_ran_this_action)
             .then_some(state.pending_trigger_construction_priority_recipient)
             .flatten();
@@ -18887,18 +20151,24 @@ fn apply_non_priority_pass_action(
                 owed,
             )?
         } else {
-            // CR 117.3c + CR 117.5: an ordinary priority action taken by a
-            // non-active player who is not the active seat hands that player
-            // the priority this pass settles back into. The predicate excludes
-            // every step that merely answers a prompt (and the resumed-
-            // resolution branch above).
-            let ordinary_action_actor = ordinary_priority_actor(
-                &action_for_divergence,
-                pre_action_play_window,
-                actor,
-                &waiting_for,
-                state,
-            );
+            // CR 116.3 + CR 117.5: a just-paid action starts ordinary settlement,
+            // even when a replacement choice supplied its last payment step.
+            let ordinary_action_actor = if turn_up_payment
+                && recipient_on_entry.is_none()
+                && !state.trigger_construction_finisher_ran_this_action
+            {
+                state.pending_trigger_construction_priority_recipient.take()
+            } else {
+                None
+            }
+            .or_else(|| {
+                ordinary_priority_actor(
+                    &action_for_divergence,
+                    pre_action_play_window,
+                    team_priority_acting,
+                    &waiting_for,
+                )
+            });
             engine_priority::run_post_action_pipeline_after_ordinary_action(
                 state,
                 &mut events,
@@ -19303,9 +20573,16 @@ fn apply_choose_objects_selection(
         .active_ability_continuation()
         .and_then(|continuation| continuation.trigger_context.as_ref())
         .and_then(|context| context.match_count);
-    resume_pending_continuation_if_priority(state, events)?;
+    let previous_damage_total = state.current_trigger_damage_total;
+    state.current_trigger_damage_total = state
+        .active_ability_continuation()
+        .and_then(|continuation| continuation.trigger_context.as_ref())
+        .and_then(|context| context.damage_total);
+    let result = resume_pending_continuation_if_priority(state, events);
     state.current_trigger_event = previous_trigger_event;
     state.current_trigger_match_count = previous_trigger_match_count;
+    state.current_trigger_damage_total = previous_damage_total;
+    result?;
     Ok(state.waiting_for.clone())
 }
 
@@ -19623,6 +20900,17 @@ pub(crate) fn validate_retarget_submission(
                 .unwrap_or(false)
         })
     };
+    // CR 115.7a + CR 601.2c: the announced group restriction ("controlled by
+    // the same player") binds the final target set too.
+    if positions_changed.iter().any(|changed| *changed)
+        && !crate::game::ability_utils::retarget_final_targets_satisfy_constraints(
+            state, &mutated, &written,
+        )
+    {
+        return Err(EngineError::InvalidAction(
+            "Retarget: targets do not satisfy the declaration's target restriction".into(),
+        ));
+    }
     if !crate::game::ability_utils::changed_target_runs_satisfy_shared_qualities(
         state, &mutated, &derived, &changed,
     ) {
@@ -19669,11 +20957,18 @@ pub(crate) fn validate_retarget_submission(
 /// `triggers::release_pending_trigger_construction`, the same authority
 /// `triggers::abandon_ceased_pending_trigger` uses on the error-recovery path.
 pub(super) fn drop_mid_construction_pending_trigger(state: &mut GameState) {
-    super::stack::pop_uncommitted_pending_trigger_entry(
+    let _ = remove_mid_construction_pending_trigger(state);
+}
+
+pub(super) fn remove_mid_construction_pending_trigger(
+    state: &mut GameState,
+) -> Option<super::stack::PoppedStackEntry> {
+    let removed = super::stack::pop_uncommitted_pending_trigger_entry(
         state,
         super::lifecycle::DelayedTerminalDisposition::NoLegalChoice,
     );
     super::triggers::release_pending_trigger_construction(state);
+    removed
 }
 
 /// Clear optionality after the controller accepts a "you may choose N" gate so
@@ -19718,102 +21013,53 @@ pub(super) fn begin_pending_trigger_target_selection(
     // CR 700.2b: Modal trigger — prompt for mode selection before stack.
     if let Some(ref modal) = trigger.modal {
         if !trigger.mode_abilities.is_empty() {
-            let player = trigger.controller;
-            let source_id = trigger.source_id;
-            // CR 400.7 + CR 603.10a: read the history of the incarnation the
-            // trigger came from, before any `&mut state` borrow.
-            let modal_history_source = trigger.modal_history_source(state);
-            let mode_abilities = trigger.mode_abilities.clone();
-            let trigger_event = trigger.trigger_event.clone();
-            // Clone optional-gate fields before any `&mut state` borrow so the
-            // `pending_trigger` imm borrow from `trigger` does not overlap.
-            let ability_optional = trigger.ability.optional;
-            let may_trigger_origin = trigger.may_trigger_origin.clone();
-            let trigger_description = trigger.description.clone();
+            let trigger = trigger.clone();
             let trigger_events = if state.pending_trigger_event_batch.is_empty() {
-                trigger_event.iter().cloned().collect::<Vec<_>>()
+                trigger.trigger_event.iter().cloned().collect::<Vec<_>>()
             } else {
                 state.pending_trigger_event_batch.clone()
             };
-            let subject_match_count = trigger.subject_match_count;
-            let modal = modal.clone();
-            // CR 603.3c + CR 603.3d: a triggered modal's mode choice is announced as
-            // the ability is put on the stack, by the same process as casting a spell
-            // (CR 601.2c-d). The triggering event must be live for the ENTIRE choice,
-            // including the "choose up to X" dynamic cap resolved by
-            // modal_choice_for_player -- push the event window BEFORE cap resolution,
-            // not just around target-legality filtering, so event-context quantity
-            // refs (e.g. EventContextSourceModesChosen, Riku of Many Paths) resolve
-            // against the triggering spell rather than an unset event.
-            let context_snapshot = super::triggers::push_trigger_event_context(
+            let requested_modal = modal.clone();
+            let offer = super::ability_utils::prepare_trigger_modal(
                 state,
-                trigger_event.as_ref(),
+                &trigger,
                 &trigger_events,
-                subject_match_count,
+                &requested_modal,
             );
-            let modal = modal_choice_for_player(
-                state,
-                player,
-                source_id,
-                &modal,
-                &crate::types::ability::SpellContext::default(),
-            );
-            let mut unavailable_modes =
-                compute_unavailable_modes(state, modal_history_source, &modal);
-            super::ability_utils::filter_modes_by_target_legality(
-                state,
-                source_id,
-                player,
-                &mode_abilities,
-                &modal,
-                &mut unavailable_modes,
-            );
-            super::triggers::restore_trigger_event_context(state, context_snapshot);
-            let Some(modal) = super::ability_utils::modal_choice_with_target_assignment_limit(
-                state,
-                source_id,
-                player,
-                &modal,
-                &mode_abilities,
-                &unavailable_modes,
-            ) else {
+            // Random triggers are chosen inline by the original dispatcher. This
+            // defensive path cannot ask the controller to choose them again.
+            // The guard reads the effective selection `prepare_trigger_modal`
+            // computed, the same authority the dispatcher reads: a conditional
+            // override (Typhoid Mary after a discard) can turn a printed random
+            // choice into a chosen one.
+            let effective_random = match &offer {
+                Ok((modal, _)) => modal.selection,
+                Err(refusal) => refusal.selection,
+            }
+            .is_random();
+            if effective_random {
+                debug_assert!(offer.is_err(), "random modal trigger bypassed dispatch");
                 drop_mid_construction_pending_trigger(state);
                 return Ok(None);
+            }
+            let (modal, unavailable_modes) = match offer {
+                Ok(offer) => offer,
+                Err(refusal) => {
+                    let removed = remove_mid_construction_pending_trigger(state);
+                    if let Some(removed) = removed.filter(|_| {
+                        refusal.reason == super::ability_utils::ModalPlacementFailure::NoLegalTarget
+                    }) {
+                        super::stack::report_trigger_without_legal_target(removed, events);
+                    }
+                    return Ok(None);
+                }
             };
-
-            // Ruling 2025-06-06 (Umaro, Raging Yeti; Summon: Magus Sisters): "you
-            // choose a mode at random", so the controller is the mode chooser
-            // and the draw faces a dilemma. "Choose ... at
-            // random" modal triggers (Cult of Skaro) are resolved inline by
-            // `dispatch_pending_trigger_context` via `state.rng` — they clear
-            // `modal` before this re-entry surfaces a `WaitingFor`, so reaching
-            // here with a `Random` selection means the dispatcher was bypassed.
-            // This router cannot thread `events` into the random resolver, so
-            // emitting `AbilityModeChoice` would (wrongly) prompt the controller.
-            // Drop the trigger defensively instead of prompting incorrectly.
-            debug_assert!(
-                !modal.selection.is_random(),
-                "random modal trigger reached begin_pending_trigger_target_selection; \
-                 dispatch_pending_trigger_context must resolve it inline",
-            );
-            if modal.selection.is_random() {
-                drop_mid_construction_pending_trigger(state);
-                return Ok(None);
-            }
-
-            // CR 700.2b + CR 603.3c: All modes unavailable (previously chosen
-            // OR no legal targets) — ability cannot remain on the stack.
-            // Under the "push first, choose second" contract, the entry may
-            // already have been pushed by `dispatch_pending_trigger_context`;
-            // remove it before clearing the cursor. The new flow filters this
-            // case BEFORE pushing in the modal branch, so this is normally a
-            // dead branch — kept as a defensive cleanup for any
-            // delayed-revalidation paths.
-            if unavailable_modes.len() >= modal.mode_count {
-                drop_mid_construction_pending_trigger(state);
-                return Ok(None);
-            }
-
+            let player = trigger.controller;
+            let source_id = trigger.source_id;
+            let mode_abilities = trigger.mode_abilities;
+            let ability_optional = trigger.ability.optional;
+            let may_trigger_origin = trigger.may_trigger_origin;
+            let trigger_description = trigger.description;
             // CR 608.2c: "you may choose N" (Shadrix Silverquill) — modes are
             // chosen as the triggered ability is put on the stack (CR 700.2b +
             // CR 603.3d). Offer the decline first so accepting still requires
@@ -19859,10 +21105,19 @@ pub(super) fn begin_pending_trigger_target_selection(
                         }
                     }
                 }
+                let source_display_name = crate::types::display_only::DisplayOnly::new(
+                    super::triggers::prompt_source_display_name(
+                        state,
+                        source_id,
+                        &trigger.ability,
+                        trigger_description.as_deref(),
+                    ),
+                );
                 return Ok(Some(WaitingFor::OptionalEffectChoice {
                     player,
                     decision_subject_id: None,
                     source_id,
+                    source_display_name,
                     description: trigger_description,
                     may_trigger_key,
                     same_card_may_trigger_choice_available,
@@ -19903,43 +21158,35 @@ pub(super) fn begin_pending_trigger_target_selection(
         state.pending_trigger_event_batch.clone()
     };
     let subject_match_count = trigger.subject_match_count;
+    let damage_total = trigger.damage_total;
     let context_snapshot = super::triggers::push_trigger_event_context(
         state,
         trigger_event.as_ref(),
         &trigger_events,
         subject_match_count,
+        damage_total,
     );
-    // CR 603.3d: "If a choice is required when the triggered ability goes on the
-    // stack but no legal choices can be made for it ... the ability is simply
-    // removed from the stack." `build_target_slots` returns `Err` ONLY to report
-    // exactly that — every error site in `collect_target_slots` is a
-    // `No legal targets available` `ActionNotAllowed`. A targeted trigger's
-    // targets can be legal at "push first" dispatch yet become illegal here at
-    // "choose second" when an effect earlier in the SAME simultaneous cascade
-    // removed the only legal target (e.g. the artifact a Schema Thief token would
-    // copy was destroyed by a damage trigger that resolved first). Map that to
-    // the no-prompt drop path below — never propagate it and abort the in-flight
-    // action, which would leave the game unable to pass priority (a soft-lock
-    // freeze). Errors from `begin_target_selection_for_ability` are genuine
-    // selection-invariant violations and MUST still propagate (via `?` below).
-    let selection_result = match build_target_slots(state, &ability) {
-        Ok(target_slots) if !target_slots.is_empty() => {
-            begin_target_selection_for_ability(state, &ability, &target_slots, &target_constraints)
-                .map(|selection| Some((target_slots, selection)))
+    // CR 603.3d: only proven target absence earns a removal report. Slot
+    // synthesis errors still go through the no-prompt cleanup; aborting
+    // the action would leave this construction blocking priority. Errors
+    // starting selection from successfully built slots propagate below.
+    let slots = super::ability_utils::build_trigger_target_slots(state, &ability);
+    let no_legal_target = matches!(slots, Ok(None));
+    let selection_result = match slots {
+        Ok(Some(slots)) if !slots.is_empty() => {
+            begin_target_selection_for_ability(state, &ability, &slots, &target_constraints)
+                .map(|selection| Some((slots, selection)))
         }
-        // Empty target slots (no targeting), or CR 603.3d no-legal-target: no
-        // prompt is needed/possible — fall through to the removal branch.
         Ok(_) | Err(_) => Ok(None),
     };
     super::triggers::restore_trigger_event_context(state, context_snapshot);
     let Some((target_slots, selection)) = selection_result? else {
-        // CR 603.3d: No target prompt is required — empty target slots, or
-        // `build_target_slots` reported no legal target at choose-time (mapped to
-        // `Ok(None)` above). Symmetric to the modal `all-modes-unavailable`
-        // branch above: if the "push first" dispatcher already pushed an
-        // in-construction entry for this trigger, pop it before clearing the
-        // cursor.
-        drop_mid_construction_pending_trigger(state);
+        // No prompt can be offered. Remove only the pending entry which the
+        // guarded construction pop actually found at the top of the stack.
+        let removed = remove_mid_construction_pending_trigger(state);
+        if let Some(removed) = removed.filter(|_| no_legal_target) {
+            super::stack::report_trigger_without_legal_target(removed, events);
+        }
         return Ok(None);
     };
     // CR 115.6 + CR 603.3d: every remaining declaration is an optional "up to N"
@@ -20006,6 +21253,7 @@ pub(super) fn begin_pending_trigger_target_selection(
             trigger_event.as_ref(),
             &trigger_events,
             subject_match_count,
+            damage_total,
         );
         let assignment = ability_utils::assign_selected_slots_in_chain(
             state,
@@ -20054,11 +21302,13 @@ fn with_departure_trigger_target_context<T>(
     let event = pending.trigger_event.clone();
     let batch = state.pending_trigger_event_batch.clone();
     let subject_match_count = pending.subject_match_count;
+    let damage_total = pending.damage_total;
     let snapshot = super::triggers::push_trigger_event_context(
         state,
         event.as_ref(),
         &batch,
         subject_match_count,
+        damage_total,
     );
     super::engine_stack::restamp_pending_die_result(state);
     let result = read(state);
@@ -20400,7 +21650,6 @@ fn finalize_committed_land_play(
     graveyard_permission_grant: Option<(ObjectId, Option<CastFrequency>)>,
     exile_play_authorization: Option<casting::ExileLandPlayAuthorization>,
     library_permission_source: Option<(ObjectId, CastFrequency)>,
-    events: &mut Vec<GameEvent>,
 ) {
     state.lands_played_this_turn += 1;
     record_land_played_from_zone(state, player, object_id, origin_zone);
@@ -20416,35 +21665,6 @@ fn finalize_committed_land_play(
         .expect("priority player exists");
     player_data.lands_played_this_turn += 1;
     priority::clear_priority_passes(state);
-    events.push(GameEvent::LandPlayed {
-        object_id,
-        player_id: player,
-        from_zone: origin_zone,
-    });
-}
-
-/// CR 305.1 + CR 603.2: Park a finalized `LandPlayed` event so it survives a
-/// paused land-entry continuation. The pre-entry shock/payment choice
-/// (`ReplacementResult::NeedsChoice`) and the delivery-tail counter-order choice
-/// (`ZoneDeliveryResult::NeedsChoice`) both hand back a non-`Priority` waiting
-/// state, so the `LandPlayed` occurrence `finalize_committed_land_play` emitted
-/// into the action's `events` is dropped before `process_triggers` can scan it.
-/// Parking a clone here lets the resume site flush it into the priority-time
-/// scan via `flush_deferred_entry_events_into_priority_scan` (issue #8738).
-fn park_land_played_for_deferred_entry(
-    state: &mut GameState,
-    player: PlayerId,
-    object_id: ObjectId,
-    origin_zone: Zone,
-) {
-    crate::game::engine_replacement::park_pending_entry(
-        state,
-        GameEvent::LandPlayed {
-            object_id,
-            player_id: player,
-            from_zone: origin_zone,
-        },
-    );
 }
 
 fn mark_land_played_from_zone(state: &mut GameState, object_id: ObjectId, zone: Zone) {
@@ -20747,6 +21967,13 @@ fn handle_play_land(
         ));
     }
 
+    // A land a player chose to play starts something new, like a spell they
+    // cast: a later trigger is not an earlier chain coming round. A refused
+    // play discards this state with the rest of the action.
+    for record in state.pass_turn_shortcuts.values_mut() {
+        record.passed_triggers.clear();
+    }
+
     // CR 305.2 + CR 505.6b: Validate land limit.
     // Base limit is max_lands_per_turn (normally 1), plus any additional drops
     // from static abilities like Exploration or Azusa.
@@ -20999,6 +22226,12 @@ fn commit_land_play(
     library_permission_src: Option<(ObjectId, CastFrequency)>,
     events: &mut Vec<GameEvent>,
 ) -> LandPlayCommit {
+    let land_played = GameEvent::LandPlayed {
+        object_id,
+        player_id: player,
+        from_zone: origin_zone,
+        linked_exile: super::exile_links::paired_suppliers_for_play(state, object_id, origin_zone),
+    };
     // Route through the replacement pipeline (handles ETB replacements like shock lands)
     let mut proposed = crate::types::proposed_event::ProposedEvent::zone_change(
         object_id,
@@ -21121,12 +22354,9 @@ fn commit_land_play(
                             gy_permission_grant,
                             exile_play_authorization,
                             library_permission_src,
-                            events,
                         );
-                        // CR 305.1 + CR 603.2: the delivery-tail counter-order
-                        // pause drops the `LandPlayed` occurrence emitted above,
-                        // so park a clone for the resume to replay (issue #8738).
-                        park_land_played_for_deferred_entry(state, player, object_id, origin_zone);
+                        // CR 305.1 + CR 603.2: the resumed entry publishes the parked play.
+                        engine_replacement::park_pending_entry(state, land_played);
                         return LandPlayCommit::AwaitingEntryChoice(Box::new(
                             state.waiting_for.clone(),
                         ));
@@ -21160,10 +22390,8 @@ fn commit_land_play(
                 // The pre-entry `ReplacementResult::NeedsChoice` return (shock
                 // lands, "as this enters you may pay 2 life…") and the
                 // delivery-tail `ZoneDeliveryResult::NeedsChoice` return (entry
-                // counter-order pause) also emit `LandPlayed` and hand back a
-                // non-`Priority` waiting state, but they have no post-replacement
-                // drain, so no deferred capture runs here for them — each arm
-                // parks its own `LandPlayed` via `park_land_played_for_deferred_entry`.
+                // counter-order pause) park `LandPlayed` directly for their
+                // resume paths because there is no post-replacement drain.
                 finalize_committed_land_play(
                     state,
                     player,
@@ -21172,8 +22400,8 @@ fn commit_land_play(
                     gy_permission_grant,
                     exile_play_authorization,
                     library_permission_src,
-                    events,
                 );
+                events.push(land_played);
                 if let Some(next_waiting_for) =
                     engine_replacement::apply_pending_post_replacement_effect(
                         state,
@@ -21192,7 +22420,7 @@ fn commit_land_play(
             // Land play was prevented — don't increment counters
             return LandPlayCommit::Prevented;
         }
-        super::replacement::ReplacementResult::NeedsChoice(player) => {
+        super::replacement::ReplacementResult::NeedsChoice(chooser) => {
             // A replacement needs player choice (e.g., shock land "pay 2 life?").
             // Increment counters now — the land play is committed, only the ETB
             // effect is pending.
@@ -21204,15 +22432,12 @@ fn commit_land_play(
                 gy_permission_grant,
                 exile_play_authorization,
                 library_permission_src,
-                events,
             );
-            // CR 305.1 + CR 603.2: the pre-entry shock/payment pause drops the
-            // `LandPlayed` occurrence emitted above, so park a clone for the
-            // resume to replay once the land actually enters (issue #8738).
-            park_land_played_for_deferred_entry(state, player, object_id, origin_zone);
+            // CR 305.1 + CR 603.2: the resumed entry publishes the parked play.
+            engine_replacement::park_pending_entry(state, land_played);
 
             return LandPlayCommit::AwaitingEntryChoice(Box::new(
-                super::replacement::replacement_choice_waiting_for(player, state),
+                super::replacement::replacement_choice_waiting_for(chooser, state),
             ));
         }
     }
@@ -21225,8 +22450,9 @@ fn commit_land_play(
         gy_permission_grant,
         exile_play_authorization,
         library_permission_src,
-        events,
     );
+
+    events.push(land_played);
 
     // Player retains priority after playing a land
     LandPlayCommit::Entered
@@ -21255,16 +22481,9 @@ pub(super) fn handle_untap_land_for_mana(
     object_id: ObjectId,
     events: &mut Vec<GameEvent>,
 ) -> Result<(), EngineError> {
-    // Validate: object_id is in this player's lands_tapped_for_mana
-    let tracked = state
-        .lands_tapped_for_mana
-        .get(&player)
-        .is_some_and(|ids| ids.contains(&object_id));
-    if !tracked {
-        return Err(EngineError::InvalidAction(
-            "Land was not manually tapped for mana".to_string(),
-        ));
-    }
+    // CR 605.3b: the tap is on record and some of its mana is unspent — the
+    // same check that publishes the undo affordance.
+    super::mana_sources::check_mana_tap_undoable(state, player, object_id)?;
 
     // CR 605.3: Mana abilities resolve immediately — once consumed, irreversible.
     // CR 605.1b: Aura/Equipment with a `TapsForMana` trigger that fired off this
@@ -21287,11 +22506,10 @@ pub(super) fn handle_untap_land_for_mana(
         .find(|p| p.id == player)
         .expect("player exists");
     let removed = player_data.mana_pool.remove_from_source(object_id);
-    if removed == 0 {
-        return Err(EngineError::InvalidAction(
-            "Mana from this source was already spent".to_string(),
-        ));
-    }
+    debug_assert!(
+        removed > 0,
+        "check_mana_tap_undoable admitted only a tap with unspent mana"
+    );
     for aura_id in &aura_sources {
         player_data.mana_pool.remove_from_source(*aura_id);
     }
@@ -24575,6 +25793,188 @@ mod stage2_injector_tests {
         );
     }
 
+    #[test]
+    fn optional_life_loss_pin_omits_both_surviving_ascension_entries_after_restore() {
+        use crate::database::card_db::CardDatabase;
+        use crate::game::printed_cards::{
+            rehydrate_game_from_card_db_with_finalization, CardDbRehydrationFinalization,
+        };
+        use crate::types::game_state::{PersistedGameState, PersistedRestoreFinalization};
+        let db = std::sync::Arc::new(
+            CardDatabase::from_mtgjson(
+                &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("tests/fixtures/optional_loss_cards.json"),
+            )
+            .unwrap(),
+        );
+        let mut frames: std::collections::HashMap<String, PersistedGameState> =
+            serde_json::from_reader(flate2::read::GzDecoder::new(
+                &include_bytes!("../../tests/fixtures/optional_loss_legacy_prompt.json.gz")[..],
+            ))
+            .unwrap();
+        let saved = frames.remove("priority").unwrap();
+        let state = saved
+            .prepare_for_restore(PersistedRestoreFinalization::DeferUntilRehydrated)
+            .unwrap()
+            .finalize_after_rehydration(|state| {
+                rehydrate_game_from_card_db_with_finalization(
+                    state,
+                    &db,
+                    CardDbRehydrationFinalization::Defer,
+                );
+                crate::game::install_card_db(state, db);
+                crate::game::combat::refresh_combat_declaration_waiting_for(state);
+                Ok(())
+            })
+            .unwrap();
+        assert!(state.players[1].is_eliminated);
+        assert!(state.current_trigger_event.is_none());
+        let mut count = 0;
+        for entry in &state.stack {
+            if state.objects[&entry.source_id].name != "Bloodchief Ascension" {
+                continue;
+            }
+            count += 1;
+            assert!(entry_publishes_pin_slots(&state, entry, P0).is_none());
+        }
+        assert_eq!(count, 2);
+    }
+
+    #[test]
+    fn optional_life_loss_pin_reads_the_pending_ascension_event() {
+        use crate::database::card_db::CardDatabase;
+        use crate::game::scenario::{GameScenario, P0, P1};
+        use crate::game::scenario_db::GameScenarioDbExt;
+        use crate::types::ability::{Effect, TargetFilter, TargetRef};
+        use crate::types::counter::CounterType;
+        use crate::types::game_state::{CastPaymentMode, StackEntryKind};
+        use crate::types::phase::Phase;
+        use crate::types::zones::Zone;
+        let db = CardDatabase::from_mtgjson(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/fixtures/optional_loss_cards.json"),
+        )
+        .unwrap();
+        for lock in [Some(P1), Some(P0), None] {
+            let mut s = GameScenario::new_n_player(3, 11666);
+            s.at_phase(Phase::PreCombatMain);
+            let asc = s.add_real_card(P0, "Bloodchief Ascension", Zone::Battlefield, &db);
+            s.with_counter(asc, CounterType::Generic("quest".into()), 3);
+            if let Some(player) = lock {
+                s.add_real_card(player, "Platinum Emperion", Zone::Battlefield, &db);
+            }
+            s.add_real_card(P0, "Island", Zone::Battlefield, &db);
+            for p in [P0, P1] {
+                for _ in 0..3 {
+                    s.add_real_card(p, "Forest", Zone::Library, &db);
+                }
+            }
+            let spell = s.add_real_card(P0, "Thought Scour", Zone::Hand, &db);
+            let mut r = s.build();
+            r.act(GameAction::CastSpell {
+                object_id: spell,
+                card_id: r.state().objects[&spell].card_id,
+                targets: vec![],
+                payment_mode: CastPaymentMode::Auto,
+            })
+            .unwrap();
+            let mut pinned = std::collections::HashSet::new();
+            let mut answered = 0;
+            for _ in 0..100 {
+                let state = r.state();
+                let action = match &state.waiting_for {
+                    WaitingFor::Priority { .. } if state.stack.is_empty() => break,
+                    WaitingFor::Priority { .. } => {
+                        for entry in state.stack.iter().filter(|entry| entry.source_id == asc) {
+                            let StackEntryKind::TriggeredAbility {
+                                ability,
+                                trigger_event,
+                                ..
+                            } = &entry.kind
+                            else {
+                                panic!("expected Ascension trigger")
+                            };
+                            assert!(ability.optional && ability.targets.is_empty());
+                            assert!(matches!(
+                                &ability.effect,
+                                Effect::LoseLife {
+                                    target: Some(TargetFilter::ParentTargetOwner),
+                                    ..
+                                }
+                            ));
+                            assert!(
+                                matches!(trigger_event,Some(GameEvent::ZoneChanged{record,..}) if record.arrival.owner==P1)
+                            );
+                            assert!(state.current_trigger_event.is_none());
+                            let has_gate = |entry| {
+                                entry_publishes_pin_slots(state, entry, P0)
+                                    .and_then(|pins| pins.may)
+                                    .is_some()
+                            };
+                            assert_eq!(has_gate(entry), lock != Some(P1));
+                            // The exported card form uses TriggeringPlayer for the same event.
+                            let mut exported = entry.clone();
+                            if let StackEntryKind::TriggeredAbility { ability, .. } =
+                                &mut exported.kind
+                            {
+                                if let Effect::LoseLife { target, .. } = &mut ability.effect {
+                                    *target = Some(TargetFilter::TriggeringPlayer);
+                                }
+                            }
+                            assert_eq!(has_gate(&exported), lock != Some(P1));
+                            // One unresolved trigger must never borrow another entry's
+                            // owner. Change only the owner snapshot for this probe.
+                            if lock == Some(P1) {
+                                let mut other = entry.clone();
+                                if let StackEntryKind::TriggeredAbility {
+                                    trigger_event: Some(GameEvent::ZoneChanged { record, .. }),
+                                    ..
+                                } = &mut other.kind
+                                {
+                                    record.arrival.owner = P0;
+                                }
+                                assert!(has_gate(&other));
+                                assert!(!has_gate(entry));
+                            }
+                            pinned.insert(entry.id);
+                        }
+                        GameAction::PassPriority
+                    }
+                    WaitingFor::TargetSelection { .. }
+                    | WaitingFor::TriggerTargetSelection { .. } => GameAction::ChooseTarget {
+                        target: Some(TargetRef::Player(P1)),
+                    },
+                    WaitingFor::OrderTriggers { triggers, .. } => GameAction::OrderTriggers {
+                        order: (0..triggers.len()).collect(),
+                    },
+                    WaitingFor::OptionalEffectChoice {
+                        player, source_id, ..
+                    } => {
+                        assert_eq!((*player, *source_id), (P0, asc));
+                        assert!(!pinned.is_empty());
+                        answered += 1;
+                        GameAction::DecideOptionalEffect {
+                            accept: answered == 1,
+                        }
+                    }
+                    other => panic!("unexpected decision {other:?}"),
+                };
+                r.act(action).unwrap();
+            }
+            assert!(r.state().stack.is_empty());
+            assert_eq!(pinned.len(), 2);
+            assert_eq!(answered, if lock == Some(P1) { 0 } else { 2 });
+            assert_eq!(
+                r.state().players[1].life,
+                if lock == Some(P1) { 20 } else { 18 }
+            );
+            assert_eq!(
+                r.state().players[0].life,
+                if lock.is_none() { 22 } else { 20 }
+            );
+        }
+    }
+
     /// CR 732.2a + CR 603.5: `bounded_cycle_pin_slots_for_window` publishes the per-iteration TARGET
     /// choice for a proposer-controlled player-targeting trigger, plus a second `MayChoice`
     /// point (disambiguated by `slot.point`) when that trigger is optional.
@@ -24622,6 +26022,7 @@ mod stage2_injector_tests {
                     description: None,
                     source_name: String::new(),
                     subject_match_count: None,
+                    damage_total: None,
                     die_result: None,
                     provenance: None,
                 },
@@ -24805,6 +26206,7 @@ mod stage2_injector_tests {
                     description: None,
                     source_name: String::new(),
                     subject_match_count: None,
+                    damage_total: None,
                     die_result: None,
                     provenance: None,
                 },
@@ -25005,6 +26407,7 @@ mod stage2_injector_tests {
                     description: None,
                     source_name: String::new(),
                     subject_match_count: None,
+                    damage_total: None,
                     die_result: None,
                     provenance: None,
                 },
@@ -25251,7 +26654,13 @@ mod stage2_injector_tests {
     /// A 3-seat board plus one battlefield source object, shared by every U2 mint row so a
     /// row's verdict cannot come from board differences.
     fn u2_board() -> (GameState, ObjectId) {
-        let mut state = GameScenario::new_n_player(3, 7).build().state().clone();
+        // CR 608.2d: each seat controls a creature, so the synthetic optional
+        // `PutCounter` below has a legal recipient and is really offerable.
+        let mut scenario = GameScenario::new_n_player(3, 7);
+        for seat in [P0, P1, PlayerId(2)] {
+            scenario.add_creature(seat, "Recipient", 1, 1);
+        }
+        let mut state = scenario.build().state().clone();
         let src = place(&mut state, 930, crate::types::zones::Zone::Battlefield);
         (state, src)
     }
@@ -25294,6 +26703,7 @@ mod stage2_injector_tests {
                 description: None,
                 source_name: String::new(),
                 subject_match_count: None,
+                damage_total: None,
                 die_result: None,
                 provenance: None,
             },
@@ -25553,7 +26963,9 @@ mod stage2_injector_tests {
             }
             if test_file || spans.iter().any(|(a, b)| (*a..=*b).contains(&n)) {
                 in_test.push(rel.to_string());
-            } else if code.contains("waiting_for = ")
+            // A constructor can be bound locally before publication, as in scoped
+            // search's offer_acceptance, which passes the prompt to sync_waiting_for.
+            } else if code[..open].ends_with(" = ")
                 || code.contains("Ok(Some(")
                 // `install_direct_choice_frame` owns the actual `state.waiting_for`
                 // write, so its typed prompt argument is a mint, not a read. The
@@ -25583,7 +26995,7 @@ mod stage2_injector_tests {
     /// (`file::fn {fields}`, whitespace stripped), and the qualifying
     /// `.install_direct_choice_frame(` look-back is bounded by that same function. NO line
     /// coordinate is asserted, so movement above a producer is not an event and a REPLACEMENT
-    /// inside a pinned function is. The pin is a sorted MULTISET, so a sixth mint in one of them
+    /// inside a pinned function is. The pin is a sorted MULTISET, so a fifth mint in one of them
     /// still fails here; comment text is never a site (`source_census::code`).
     ///
     /// **NOT THE SAME BOUNDARY AS THE CONJUNCT CENSUS.** The retained
@@ -25618,8 +27030,24 @@ mod stage2_injector_tests {
     /// `#[cfg(test)]`-only: the producer multiset and the reader multiset are byte-identical
     /// to the previous pin, so no PRODUCER appeared and no production READER moved — only
     /// the in-test column moved, from 43 to 46 (partition `4 / 9 / 46`).
+    ///
+    /// The issue #11696 delta is two production readers and two in-test sites, all of
+    /// them the CR 605.3a mana-ability resumption of a parked optional offer. The
+    /// production readers are the parked-prompt unpacker
+    /// (`engine_payment_choices.rs::optional_effect_payment_resume`, which reads the live
+    /// offer into its `ManaAbilityResume::OptionalEffectPayment` root) and `mana_abilities.rs::resume_waiting_for`'s restore arm — the single restoration
+    /// authority every other restore delegates to (the untap reconstruction and
+    /// `finish_mana_root_after_deferred_life_payment` no longer rebuild the prompt). The
+    /// in-test sites are the grouped-map gate test's no-frame prompt in
+    /// `ai_support/mod.rs` and the prompt-owner gate test in `types/resolution.rs`. None
+    /// mints a production prompt: the unpacker reads the live offer and the restore arm
+    /// rebuilds it verbatim (the `..`-guarded predicates in the same change —
+    /// `optional_effect_pays_mana`, `hand_offer_prompt_to_mana_ability_child` — are
+    /// invisible to this census by construction). The producer multiset is byte-identical
+    /// to the previous pin, so no PRODUCER appeared; with #11781's fixture merged in, the
+    /// partition is `4 / 11 / 49`.
     #[test]
-    fn the_cr_603_5_prompt_census_is_pinned_so_a_sixth_producer_is_a_counted_event() {
+    fn the_cr_603_5_prompt_census_is_pinned_so_a_fifth_producer_is_a_counted_event() {
         /// Every `.rs` under the crate's `src`.
         fn rs_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
             for entry in std::fs::read_dir(dir).expect("readable source dir") {
@@ -25660,7 +27088,7 @@ mod stage2_injector_tests {
 
         assert_eq!(
             producers.len() + readers.len() + in_test.len(),
-            59,
+            69,
             "CR 603.5 prompt census drifted. A new PRODUCER must have its recipient bound \
              somewhere — the mint's conjunct (a) covers exactly ONE of them. A new READER is \
              the benign case (U4's own consumption arm was one).\n\
@@ -25668,15 +27096,21 @@ mod stage2_injector_tests {
         );
         assert_eq!(
             (producers.len(), readers.len(), in_test.len()),
-            (4, 9, 46),
-            "the partition, not just the total: four PRODUCTION producers, nine PRODUCTION \
-             readers (including the two optional-subject projection reads), and 46 \
+            (4, 13, 52),
+            "the partition, not just the total: four PRODUCTION producers (including scoped \
+             search's offer_acceptance), 13 PRODUCTION \
+             readers (including the two optional-subject projection reads, the two \
+             source-display-name projection reads and the two optional-payment \
+             mana-resumption sites), and 52 \
              `#[cfg(test)]` sites, including the ChooseOneOf, retained optional/outer, \
              retained repeat/choice restore fixtures, and the `phase_out` suspension fixture \
              that parks a typed prompt on a clone, and the legacy-placement predicate fixture that \
              constructs each accepted triggered-mana pause (both test-only: neither mints a producer), \
              plus the three `announcement_in_flight_recipient` accessor fixtures in \
-             `types/game_state.rs`.\n\
+             `types/game_state.rs`, the pending Ascension event fixture's prompt read, the \
+             grouped-map gate test in `ai_support/mod.rs`, the prompt-owner gate test in \
+             `types/resolution.rs`, and the three source-display-name projection unit cases in \
+             `game/visibility.rs`.\n\
              producers={producers:#?}\nreaders={readers:#?}"
         );
         // The one delta against the first pin, named rather than counted away: the `phase_out`
@@ -25695,10 +27129,10 @@ mod stage2_injector_tests {
         assert_eq!(
             producers,
             vec![
-                "game/effects/mod.rs::offer_repeated_payment {player,decision_subject_id:None,source_id:payment_unit.source_id,description:payment_unit.description.clone(),may_trigger_key:None,same_card_may_trigger_choice_available:false}".to_string(),
-                "game/effects/mod.rs::resolve_chain_body {player:prompt_player,decision_subject_id,source_id:ability.source_id,description,may_trigger_key,same_card_may_trigger_choice_available}".to_string(),
-                "game/effects/scoped_library_search.rs::advance_acceptance {player,decision_subject_id:None,source_id,description,may_trigger_key:None,same_card_may_trigger_choice_available:false}".to_string(),
-                "game/engine.rs::begin_pending_trigger_target_selection {player,decision_subject_id:None,source_id,description:trigger_description,may_trigger_key,same_card_may_trigger_choice_available}".to_string(),
+                "game/effects/mod.rs::offer_repeated_payment {player,decision_subject_id:None,source_id:payment_unit.source_id,source_display_name:crate::types::display_only::DisplayOnly::new(crate::game::triggers::prompt_source_display_name(state,payment_unit.source_id,payment_unit,payment_unit.description.as_deref(),),),description:payment_unit.description.clone(),may_trigger_key:None,same_card_may_trigger_choice_available:false}".to_string(),
+                "game/effects/mod.rs::resolve_chain_body {player:prompt_player,decision_subject_id,source_id:ability.source_id,source_display_name,description,may_trigger_key,same_card_may_trigger_choice_available}".to_string(),
+                "game/effects/scoped_library_search.rs::offer_acceptance {player,decision_subject_id:None,source_id,source_display_name,description,may_trigger_key:None,same_card_may_trigger_choice_available:false}".to_string(),
+                "game/engine.rs::begin_pending_trigger_target_selection {player,decision_subject_id:None,source_id,source_display_name,description:trigger_description,may_trigger_key,same_card_may_trigger_choice_available}".to_string(),
             ],
             "the four production producers, each keyed by its ENCLOSING FUNCTION and the \
              CONSTRUCTION it mints, compared as a sorted MULTISET, so a fifth mint inside one \
@@ -26168,13 +27602,16 @@ mod stage2_injector_tests {
             trigger_event: None,
             trigger_events: Vec::new(),
             trigger_match_count: None,
+            damage_total: None,
             return_result_occurrence: None,
             replacement_action: None,
+            prompt_owner: crate::types::OptionalEffectPromptOwner::Frame,
         });
         state.waiting_for = WaitingFor::OptionalEffectChoice {
             player: asked,
             decision_subject_id: None,
             source_id: src,
+            source_display_name: Default::default(),
             description: None,
             may_trigger_key: None,
             same_card_may_trigger_choice_available: false,
@@ -27119,6 +28556,7 @@ mod resolving_carrier_settle_tests {
             description: None,
             source_name: "Test Trigger".to_string(),
             subject_match_count: None,
+            damage_total: None,
             die_result: None,
             provenance: None,
         }
@@ -28370,7 +29808,7 @@ mod resolving_carrier_settle_tests {
             events
                 .iter()
                 .filter(|event| matches!(event,
-                    GameEvent::StackResolved { object_id } if *object_id == hymn))
+                    GameEvent::StackResolved { object_id, .. } if *object_id == hymn))
                 .count(),
             1
         );
@@ -28531,7 +29969,7 @@ mod resolving_carrier_settle_tests {
             events
                 .iter()
                 .filter(|event| matches!(event,
-                    GameEvent::StackResolved { object_id } if *object_id == hymn))
+                    GameEvent::StackResolved { object_id, .. } if *object_id == hymn))
                 .count(),
             1
         );
@@ -28661,7 +30099,7 @@ mod resolving_carrier_settle_tests {
             events
                 .iter()
                 .filter(|event| matches!(event,
-                    GameEvent::StackResolved { object_id } if *object_id == consider))
+                    GameEvent::StackResolved { object_id, .. } if *object_id == consider))
                 .count(),
             1
         );
@@ -29008,6 +30446,7 @@ mod resolving_carrier_settle_tests {
                 description: None,
                 source_name: String::new(),
                 subject_match_count: None,
+                damage_total: None,
                 die_result: None,
                 provenance: None,
             },
@@ -29363,14 +30802,17 @@ mod cost_move_drain_priority_boundary_tests {
                 cost: AbilityCost::Mana {
                     cost: ManaCost::generic(2),
                 },
-                pending_effect: Box::new(ResolvedAbility::new(
-                    Effect::TargetOnly {
-                        target: TargetFilter::Any,
-                    },
-                    vec![],
-                    ObjectId(60),
-                    PlayerId(0),
-                )),
+                pending_effect: Box::new(
+                    ResolvedAbility::new(
+                        Effect::TargetOnly {
+                            target: TargetFilter::Any,
+                        },
+                        vec![],
+                        ObjectId(60),
+                        PlayerId(0),
+                    )
+                    .into(),
+                ),
                 trigger_event: None,
                 effect_description: None,
                 remaining: Vec::new(),
@@ -29907,6 +31349,7 @@ mod damage_history_priority_cost_tests {
                 description: None,
                 source_name: String::new(),
                 subject_match_count: None,
+                damage_total: None,
                 die_result: None,
                 provenance: None,
             },
@@ -30009,6 +31452,7 @@ mod damage_history_priority_cost_tests {
                         description: None,
                         source_name: String::new(),
                         subject_match_count: None,
+                        damage_total: None,
                         die_result: None,
                         provenance: None,
                     },
@@ -30056,6 +31500,208 @@ mod damage_history_priority_cost_tests {
                 LOOP_DAMAGE_JOURNAL_VISITS.with(std::cell::Cell::get),
                 0,
                 "auto-pass sampling must defer unread full-history ranking"
+            );
+        }
+    }
+}
+
+#[cfg(all(test, feature = "test-support"))]
+mod pt_publication_work_tests {
+    use super::*;
+    use crate::game::scenario::{GameScenario, P0, P1};
+    use crate::game::scenario_db::GameScenarioDbExt;
+
+    #[test]
+    fn mass_pump_presentation_cannot_exhaust_the_auto_pass_rules_budget() {
+        // Shield Wall: "Creatures you control get +0/+2 until end of turn."
+        let db = crate::database::card_db::CardDatabase::from_integration_fixture().unwrap();
+        let mut s = GameScenario::new();
+        s.at_phase(Phase::PreCombatMain);
+        let bears: Vec<_> = (0..8)
+            .map(|_| {
+                s.add_real_card(
+                    P0,
+                    "Grizzly Bears",
+                    crate::types::zones::Zone::Battlefield,
+                    &db,
+                )
+            })
+            .collect();
+        let wall = s.add_real_card(P0, "Shield Wall", crate::types::zones::Zone::Hand, &db);
+        for _ in 0..2 {
+            s.add_basic_land(P0, crate::types::mana::ManaColor::White);
+        }
+        let mut runner = s.build();
+        runner.cast(wall).commit();
+        let drive = |limit| {
+            let mut state = runner.state().clone();
+            install_until_stack_empty_auto_pass(&mut state, P0);
+            let mut batch = super::super::engine_resolve_batch::ResolveAllFastForwardResult {
+                waiting_for: state.waiting_for.clone(),
+                events: Vec::new(),
+                log_entries: Vec::new(),
+                items_resolved: 0,
+                total: 1,
+                recorded_actions: Vec::new(),
+            };
+            super::super::perf_counters::reset_pt_publication_scans();
+            resume_auto_pass_remainder(&mut state, &mut batch, limit).unwrap();
+            if limit > 0 {
+                assert_eq!(super::super::perf_counters::pt_publication_scans(), 1);
+            }
+            (state, batch)
+        };
+        let (ordinary, batch) = drive(50_000);
+        assert!(ordinary.stack.is_empty());
+        let glows = |events: &[GameEvent]| {
+            events.iter().filter(|event| matches!(event,
+            GameEvent::PowerToughnessChanged { kind: crate::types::events::PowerToughnessChangeKind::BoundaryPresentation, .. }
+        )).count()
+        };
+        assert_eq!(glows(&batch.events), bears.len());
+        assert!(bears
+            .iter()
+            .all(|id| ordinary.objects[id].power == Some(2)
+                && ordinary.objects[id].toughness == Some(4)));
+        let rules = batch.events.len() - bears.len();
+        assert!(rules > 0);
+        let (bounded, bounded_batch) = drive(rules + 1);
+        assert_eq!(bounded.stack, ordinary.stack);
+        assert_eq!(bounded_batch.events, batch.events);
+        assert!(drive(0)
+            .1
+            .events
+            .iter()
+            .any(|e| matches!(e, GameEvent::ResolutionHalted { .. })));
+    }
+
+    #[test]
+    fn unchanged_priority_shares_objects_and_live_growth_scans_once_at_bounded_sizes() {
+        // Giant Growth: "Target creature gets +3/+3 until end of turn."
+        let db = crate::database::card_db::CardDatabase::from_integration_fixture().unwrap();
+        for count in [32, 256] {
+            let mut s = GameScenario::new();
+            s.at_phase(Phase::PreCombatMain);
+            let bears: Vec<_> = (0..count)
+                .map(|_| {
+                    s.add_real_card(
+                        P0,
+                        "Grizzly Bears",
+                        crate::types::zones::Zone::Battlefield,
+                        &db,
+                    )
+                })
+                .collect();
+            let growth = s.add_real_card(P0, "Giant Growth", crate::types::zones::Zone::Hand, &db);
+            s.add_basic_land(P0, crate::types::mana::ManaColor::Green);
+            let mut runner = s.build();
+            runner.cast(growth).target_object(bears[0]).commit();
+            let state = runner.state_mut();
+            let before = state.clone();
+            super::super::perf_counters::reset_pt_publication_scans();
+            let started = std::time::Instant::now();
+            apply(state, P0, GameAction::PassPriority).unwrap();
+            assert!(before.objects.ptr_eq(&state.objects));
+            assert_eq!(super::super::perf_counters::pt_publication_scans(), 0);
+            eprintln!(
+                "P/T no-change count={count} elapsed={:?} scans=0 layers={:?}",
+                started.elapsed(),
+                super::super::perf_counters::snapshot()
+            );
+            let started = std::time::Instant::now();
+            let result = apply(state, P1, GameAction::PassPriority).unwrap();
+            assert_eq!(state.objects[&bears[0]].power, Some(5));
+            assert_eq!(super::super::perf_counters::pt_publication_scans(), 1);
+            assert_eq!(result.events.iter().filter(|e| matches!(e,
+                GameEvent::PowerToughnessChanged { kind: crate::types::events::PowerToughnessChangeKind::BoundaryPresentation, .. }
+            )).count(), 1);
+            eprintln!(
+                "P/T one-pump count={count} elapsed={:?} scans=1 layers={:?}",
+                started.elapsed(),
+                super::super::perf_counters::snapshot()
+            );
+        }
+    }
+    #[test]
+    fn power_toughness_boundary_readings_keep_exact_signed_extremes() {
+        // Grizzly Bears is textless; cached signed endpoints are representation-only snapshots.
+        let db = crate::database::card_db::CardDatabase::from_integration_fixture().unwrap();
+        for (old, new) in [
+            (-1, i32::MAX),
+            (i32::MAX, -2),
+            (i32::MIN, i32::MAX),
+            (i32::MAX, i32::MIN),
+        ] {
+            let mut s = GameScenario::new();
+            let bear = s.add_real_card(
+                P0,
+                "Grizzly Bears",
+                crate::types::zones::Zone::Battlefield,
+                &db,
+            );
+            let mut before = s.build().state().clone();
+            super::super::layers::flush_layers(&mut before);
+            before.objects.get_mut(&bear).unwrap().power = Some(old);
+            before.objects.get_mut(&bear).unwrap().toughness = Some(new);
+            let mut after = before.clone();
+            after.objects.get_mut(&bear).unwrap().power = Some(new);
+            after.objects.get_mut(&bear).unwrap().toughness = Some(old);
+            let mut events = Vec::new();
+            emit_power_toughness_presentation(&before, &after, &mut events);
+            assert_eq!(events.len(), 1);
+            let event = serde_json::to_value(&events[0]).unwrap();
+            assert_eq!(
+                event["data"]["power_delta"],
+                i64::from(new) - i64::from(old)
+            );
+            assert_eq!(
+                event["data"]["toughness_delta"],
+                i64::from(old) - i64::from(new)
+            );
+            assert_eq!(
+                event["data"]["incarnation"],
+                after.objects[&bear].incarnation
+            );
+        }
+    }
+
+    #[test]
+    fn recorded_payment_replay_settles_growth_without_nested_publication() {
+        // Giant Growth: "Target creature gets +3/+3 until end of turn."
+        let db = crate::database::card_db::CardDatabase::from_integration_fixture().unwrap();
+        for admitted in [false, true] {
+            let mut s = GameScenario::new();
+            s.at_phase(Phase::PreCombatMain);
+            let bear = s.add_real_card(
+                P0,
+                "Grizzly Bears",
+                crate::types::zones::Zone::Battlefield,
+                &db,
+            );
+            let growth = s.add_real_card(P0, "Giant Growth", crate::types::zones::Zone::Hand, &db);
+            s.add_basic_land(P0, crate::types::mana::ManaColor::Green);
+            let mut r = s.build();
+            r.cast(growth).target_object(bear).commit();
+            apply(r.state_mut(), P0, GameAction::PassPriority).unwrap();
+            let result = if admitted {
+                apply_admitted_recorded_action(r.state_mut(), P1, P1, GameAction::PassPriority)
+            } else {
+                apply_recorded_action(r.state_mut(), P1, GameAction::PassPriority)
+            }
+            .unwrap();
+            assert_eq!(r.state().objects[&bear].power, Some(5));
+            assert!(result.events.iter().all(
+                |e| serde_json::to_value(e).unwrap()["data"]["kind"] != "BoundaryPresentation"
+            ));
+            let mut before = r.state().clone();
+            before.objects.get_mut(&bear).unwrap().power = Some(2);
+            before.objects.get_mut(&bear).unwrap().toughness = Some(2);
+            let mut outer = Vec::new();
+            emit_power_toughness_presentation(&before, r.state(), &mut outer);
+            assert_eq!(
+                outer.len(),
+                1,
+                "the accepted outer boundary remains publishable"
             );
         }
     }

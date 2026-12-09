@@ -1,10 +1,10 @@
 /**
- * Native engine and shipped WASM must agree.
+ * Historical native/WASM parity evidence (not a certification of the current pin).
  *
- * Two independent runs of the same seed and the same deck list:
+ * These retained reports compare two independent runs of the same seed and deck list:
  *  - `docs/packcheck-10e.json` — `packcheck`, native Rust, `CardDatabase::from_json_str`.
- *  - `docs/wasm-packcheck.json` — `scripts/wasm-packcheck.ts`, the exact `.wasm`
- *    the browser downloads, driven through `mtg_request`/`mtg_alloc`.
+ *  - `docs/wasm-packcheck.json` — the historical browser `.wasm` driven through
+ *    `mtg_request`/`mtg_alloc`. It must not be attributed to a newer engine.
  *
  * If the bridge, the ABI or the pack merge changed behaviour, the step count,
  * the action mix or the winner would drift. They are compared here, not assumed.
@@ -51,7 +51,7 @@ const trace = readJson('docs/parity-trace.json') as {
 const normalizeOutcome = (report: Report) =>
   report.outcome ? report.outcome.winner ?? null : report.game_over ? report.game_over.winner : null;
 
-describe('native engine and shipped WASM resolve the same game', () => {
+describe('historical native engine and WASM resolved the same game', () => {
   test('both loaded every card the decks asked for', () => {
     expect(native.resolved).toEqual({ player: 40, opponent: 40 });
     expect(wasm.resolved_after_init).toEqual([40, 40]);

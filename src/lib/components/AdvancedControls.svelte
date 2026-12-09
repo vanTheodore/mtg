@@ -10,7 +10,7 @@
   import { session } from '#lib/game/session.svelte.ts';
   import type { GameAction } from '#lib/engine/types.ts';
   import type { ProjectedAction } from '#lib/game/decisionProjection.ts';
-  import type { PriorityMode, TurnBoundary } from '#lib/game/priority.ts';
+  import { endTurnAutoPassRefused, priorityPassOffered, type PriorityMode, type TurnBoundary } from '#lib/game/priority.ts';
 
   let {
     modes = [], disabled = false, onplay
@@ -23,33 +23,40 @@
   const MODE_LABELS: Record<string, string> = {
     Standard: 'Estándar',
     SkipLowUseWindows: 'Saltar ventanas de poco uso',
+    AutoPass: 'Pase automático',
     FullControl: 'Control total'
   };
   const MODE_DESCRIPTIONS: Record<string, string> = {
     Standard: 'Phase decide qué ventanas recomienda pasar. Mesa nunca calcula esa recomendación.',
     SkipLowUseWindows: 'Phase puede omitir ventanas de poco uso; el motor decide cuáles.',
+    AutoPass: 'Phase recomienda pasar automáticamente las ventanas de este asiento, respetando sus paradas e interrupciones.',
     FullControl: 'Conserva todas las ventanas de prioridad de este asiento, también con la pila ocupada. Sólo dura esta partida.'
   };
   const MODE_OPTIONS: readonly (PriorityMode | 'FullControl')[] = [
-    'Standard', 'SkipLowUseWindows', 'FullControl'
+    'Standard', 'SkipLowUseWindows', 'AutoPass', 'FullControl'
   ];
 
   const stops = $derived(Object.keys(session.stops ?? {}).length);
   const snapshot = $derived(session.snapshot);
   const waitingForPriority = $derived(snapshot?.state.waiting_for.type === 'Priority');
-  const canRequestPass = $derived(!!snapshot?.legal.actions.some((action) => action.type === 'PassPriority'));
+  const canRequestPass = $derived(!!snapshot && priorityPassOffered(snapshot) && snapshot.legal.actions.some((action) => action.type === 'PassPriority'));
   const canResolveStack = $derived(waitingForPriority && (snapshot?.state.stack.length ?? 0) > 0);
   const publishedModes = $derived(new Set(modes.map((entry) => String(entry.action.data?.mode ?? ''))));
   const unrecognizedModes = $derived(modes.filter((entry) => !MODE_OPTIONS.includes(String(entry.action.data?.mode ?? '') as PriorityMode | 'FullControl')));
 
   function openStops() {
-    // The phone sheet has a touch-sized step list and may be present even while
-    // the desktop row is hidden. On desktop, leave `details` expanded so the
-    // visible PhaseStopBar is the destination (do not click its display:none
-    // mobile chip).
     const chip = document.querySelector<HTMLButtonElement>('.phase-chip .chip');
     if (chip && chip.getClientRects().length > 0) {
       chip.click();
+      return;
+    }
+    const phaseDisclosure = document.querySelector<HTMLDetailsElement>('details.desktop-phase-track');
+    if (phaseDisclosure && phaseDisclosure.getClientRects().length > 0) phaseDisclosure.open = true;
+    const directCurrent = document.querySelector<HTMLButtonElement>('.stop-bar button[data-step][aria-current="step"]');
+    const directFirst = document.querySelector<HTMLButtonElement>('.stop-bar button[data-step]');
+    const directTarget = directCurrent ?? directFirst;
+    if (directTarget && directTarget.getClientRects().length > 0) {
+      directTarget.focus();
       return;
     }
     const details = document.querySelector<HTMLDetailsElement>('details[data-advanced-controls]');
@@ -86,6 +93,7 @@
   <p class="state" data-auto-pass={session.autoPass} data-stops={stops} data-paused={session.autoPassPaused}>
     Modo: {MODE_LABELS[session.effectivePriorityMode]} · Paradas configuradas: {stops}
     {#if snapshot?.auto_pass_recommended}· Phase recomienda pasar esta ventana{/if}
+    {#if snapshot?.state.priority_passing_interrupted?.includes(snapshot.viewer)}· Pase automático interrumpido por Phase{/if}
   </p>
   <p class="explanation">
     La recomendación y la legalidad pertenecen a Phase. Una parada sólo retiene; no crea ventanas ni fuerza pases.
@@ -125,16 +133,18 @@
     <button type="button" class="link" data-open-phase-stops onclick={openStops}>Abrir paradas de fase</button>
   </div>
 
-  {#if waitingForPriority && canRequestPass}
+  {#if (waitingForPriority && canRequestPass) || session.canRequestPassTurn}
     <section class="session" aria-label="Automatización explícita de Phase">
       <h3>Pasar hasta una frontera</h3>
-      <p>Estas opciones pasan ahora y siguen pasando tus ventanas hasta la frontera elegida. Phase aún puede detenerse ante respuestas o paradas aplicables.</p>
-      <button type="button" data-auto-pass-until="EndOfCurrentTurn" disabled={disabled} onclick={() => passUntil('EndOfCurrentTurn')}>
+      <p>Phase gestiona el pase hasta la frontera elegida y puede detenerse ante respuestas o paradas aplicables.</p>
+      <button type="button" data-auto-pass-until="EndOfCurrentTurn" disabled={disabled || !session.canRequestPassTurn || (!!snapshot && endTurnAutoPassRefused(snapshot))} onclick={() => passUntil('EndOfCurrentTurn')}>
         Pasar hasta el inicio del siguiente turno
       </button>
-      <button type="button" data-auto-pass-until="MyNextTurnStart" disabled={disabled} onclick={() => passUntil('MyNextTurnStart')}>
-        Pasar hasta que vuelva a empezar mi turno
-      </button>
+      {#if waitingForPriority && canRequestPass}
+        <button type="button" data-auto-pass-until="MyNextTurnStart" disabled={disabled} onclick={() => passUntil('MyNextTurnStart')}>
+          Pasar hasta que vuelva a empezar mi turno
+        </button>
+      {/if}
     </section>
   {/if}
 
@@ -148,7 +158,7 @@
     </section>
   {/if}
 
-  {#if session.prioritySyncFailed}
+  {#if session.prioritySyncFailed && !session.transportUncertain}
     <p class="warning" role="status">Phase no confirmó la sincronización de estas preferencias; no se reintentará en silencio.</p>
     <button type="button" class="retry" disabled={disabled} onclick={() => session.retryPrioritySync()}>
       Reintentar sincronización

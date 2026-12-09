@@ -95,3 +95,12 @@ test('las raíces del árbol retenido sólo declaran módulos vendorizados', () 
     expect({ root, missing }).toEqual({ root, missing: [] });
   }
 });
+
+test('el módulo retenido de Polukranos incluye todas sus partidas binarias upstream', () => {
+  const dir = 'crates/phase-engine/tests/integration';
+  const file = `${dir}/unpreventable_damage_prevention_effects.rs`;
+  const source = readFileSync(file, 'utf8');
+  const paths = [...source.matchAll(/include_bytes!\(\s*"(\.\.\/fixtures\/polukranos_unpreventable\/[^"\n]+)"\s*\)/g)].map(match => match[1]!);
+  expect(paths.length).toBeGreaterThan(0);
+  for (const path of paths) expect(statSync(join(dir, path)).size).toBeGreaterThan(0);
+});

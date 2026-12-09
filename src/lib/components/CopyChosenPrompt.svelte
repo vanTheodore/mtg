@@ -17,7 +17,7 @@
   import { counterLabel, distinctTargetLabels, objectPropertyLabel, objectTarget } from '#lib/game/interaction.ts';
 
   const prompt = $derived(session.copyChosenPrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const objects = $derived(session.snapshot?.state.objects ?? {});
   const labels = $derived(distinctTargetLabels((prompt?.eligible ?? []).map((id) => objectTarget(id)), objects));
   const nameOf = (id: number) => {
@@ -132,7 +132,7 @@
     border-radius: 8px;
     background: var(--surface-1);
   }
-  .rank { font-size: .78rem; font-weight: 800; color: var(--accent); }
+  .rank { font-size: .78rem; font-weight: 800; color: var(--ink); }
   .name { flex: 1; font-size: .82rem; font-weight: 650; color: var(--ink); }
   .role { font-size: .7rem; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2); }
   .empty { padding: .25rem 0; font-size: .78rem; color: var(--ink-2); }
@@ -153,7 +153,7 @@
     cursor: pointer;
   }
   .chip[aria-pressed='true'] { border-color: var(--accent); background: var(--surface-1); }
-  .chip-rank { font-size: .72rem; font-weight: 800; color: var(--accent); }
+  .chip-rank { font-size: .72rem; font-weight: 800; color: var(--ink); }
   .chip:disabled { opacity: .55; cursor: not-allowed; }
   .chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .primary {

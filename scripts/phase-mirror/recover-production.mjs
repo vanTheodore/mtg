@@ -1,0 +1,23 @@
+// Recover only a verified production binary built for this exact checkout.
+import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {mkdirSync,readFileSync,writeFileSync,copyFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {downloadBundle} from './git-object-bundle.mjs';
+const tree=process.argv[2]; if(!/^[a-f0-9]{40}$/.test(tree ?? '')) throw Error('Usage: recover-production.mjs TREE');
+const {manifest,bundle}=downloadBundle(tree);
+const head=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+if(manifest.kind!=='wasm-prod'||manifest.head!==head||!/^\d+$/.test(manifest.run)) throw Error('Production recovery provenance mismatch');
+const run=JSON.parse(execFileSync('gh',['run','view',manifest.run,'--repo','vanTheodore/mtg','--json','headSha,workflowName,jobs'],{encoding:'utf8',maxBuffer:8*1024*1024}));
+if(run.headSha!==head||run.workflowName!=='Mesa CI'||run.jobs.find(j=>j.name==='Verified production WASM recovery')?.conclusion!=='success') throw Error('Producing job is not successful at this head');
+const dir=resolve('.cache/phase-production-recovery',head); mkdirSync(dir,{recursive:true});
+writeFileSync(`${dir}/wasm.tar.gz`,bundle);
+const names=execFileSync('tar',['-tzf',`${dir}/wasm.tar.gz`],{encoding:'utf8'}).trim().split('\n').sort();
+const expected=['mtg_engine_wasm.wasm','manifest.json','mtg_engine_wasm.wasm.sha256','Cargo.lock.sha256','rustc-version.txt'].sort();
+if(JSON.stringify(names)!==JSON.stringify(expected)) throw Error('Unexpected archive members');
+execFileSync('tar',['-xzf',`${dir}/wasm.tar.gz`,'-C',dir]);
+const hash=createHash('sha256').update(readFileSync(`${dir}/mtg_engine_wasm.wasm`)).digest('hex');
+if(hash!==manifest.wasmSha256 || JSON.parse(readFileSync(`${dir}/manifest.json`,'utf8')).inputKey!==manifest.inputKey) throw Error('Production binary digest or input mismatch');
+execFileSync('bun',['scripts/engine-cache.ts','verify','--kind','wasm-prod','--dir',dir,'--require-ci'],{stdio:'inherit'});
+mkdirSync('static/wasm',{recursive:true}); for(const name of expected) copyFileSync(`${dir}/${name}`,`static/wasm/${name}`);
+console.log(JSON.stringify({...manifest,tree,verifiedDirectory:dir},null,2));

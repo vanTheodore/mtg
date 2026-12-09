@@ -14,7 +14,7 @@
   import { typeSlotOffers } from '#lib/game/interaction.ts';
 
   const prompt = $derived(session.typeSlotPrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const objects = $derived(session.snapshot?.state.objects ?? {});
   const offers = $derived(typeSlotOffers(session.snapshot?.legal.actions ?? []));
   const card = $derived(prompt?.objectId != null ? objects[String(prompt.objectId)] : undefined);

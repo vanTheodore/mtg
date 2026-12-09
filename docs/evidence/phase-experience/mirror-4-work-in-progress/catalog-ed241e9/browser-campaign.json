@@ -1,0 +1,67 @@
+{
+  "mesaSourceCommit": "41daf86a3636bfa13625f35d8c75231b5e543863",
+  "phaseCommit": "ed241e9a2f79e0483a4bd0963d1d3a247ce59d69",
+  "wasmSha256": "882ad9090606f18c77d67797212d8d1a990180ba8d1fbae806fa1d23acb05e00",
+  "catalogIndexSha256": "ea7149794cbf53ba58d045ce96916cd9168f7019152cc116fc65d5324eb91c95",
+  "browser": "local Chromium / Playwright custom",
+  "scope": "Three synthetic demo-deck games via visible controls. Not a differential Phase comparison.",
+  "cases": [
+    {
+      "scenario": {
+        "name": "practice-42",
+        "mode": "Duelo de práctica",
+        "seed": 42,
+        "block": false
+      },
+      "status": "terminal",
+      "driverSteps": 33,
+      "clicks": 90,
+      "errors": [],
+      "terminal": {
+        "winner": 0,
+        "turn": 9,
+        "revision": 213,
+        "actionsApplied": 213,
+        "phase": "CombatDamage"
+      }
+    },
+    {
+      "scenario": {
+        "name": "practice-19",
+        "mode": "Duelo de práctica",
+        "seed": 19,
+        "block": true
+      },
+      "status": "terminal",
+      "driverSteps": 53,
+      "clicks": 161,
+      "errors": [],
+      "terminal": {
+        "winner": 1,
+        "turn": 20,
+        "revision": 427,
+        "actionsApplied": 427,
+        "phase": "CombatDamage"
+      }
+    },
+    {
+      "scenario": {
+        "name": "sparks-7",
+        "mode": "Duelo de chispas",
+        "seed": 7,
+        "block": false
+      },
+      "status": "terminal",
+      "driverSteps": 36,
+      "clicks": 107,
+      "errors": [],
+      "terminal": {
+        "winner": 0,
+        "turn": 21,
+        "revision": 336,
+        "actionsApplied": 336,
+        "phase": "PreCombatMain"
+      }
+    }
+  ]
+}

@@ -105,7 +105,11 @@ test('partida completa y victoria desde controles Svelte', async ({ page }) => {
       const attackers = page.locator('section[aria-label^="Tu campo de batalla"] [data-card-id][data-targetable="true"]');
       const ids = await attackers.evaluateAll((cards) => cards.map((c) => (c as HTMLElement).dataset.cardId).filter(Boolean));
       if (ids.length) sawAttackerSelection = true;
-      for (const id of ids) await clickCard(page.locator(`section[aria-label^="Tu campo de batalla"] [data-card-id="${id}"]`));
+      // Phase groups identical creatures. Use the published bulk control
+      // rather than clicking the obscured centers of overlapping tiles.
+      const all = decision.getByRole('button', { name: 'Atacar con todas' });
+      if (ids.length && await all.isEnabled().catch(() => false)) await all.click();
+      else for (const id of ids) await clickCard(page.locator(`section[aria-label^="Tu campo de batalla"] [data-card-id="${id}"]`));
       const confirm = decision.locator('button').filter({ hasText: /^Confirmar ataque/ }).first();
       await press((await confirm.count()) ? confirm : decision.locator('button').filter({ hasText: 'No atacar' }).first());
       continue;
@@ -170,16 +174,23 @@ test('partida completa y victoria desde controles Svelte', async ({ page }) => {
   expect(boardDriver.handoffsEncountered()).toBeGreaterThan(0);
   checkpoint('ui-game: assert the discard path remained available');
   expect(discards).toBeGreaterThanOrEqual(0);
+  // The announcer is outside the collapsed menu and remains exposed before
+  // opening the log; the menu's copy must not announce the same event twice.
+  const announcer = page.locator('[data-history-announcer]');
+  await expect(announcer).toHaveAttribute('aria-live', 'polite');
+  await expect(announcer).not.toBeEmpty();
+  await page.locator('.game-menu > summary').click();
   const history = page.locator('section[aria-label="Registro de la partida"]');
   checkpoint('ui-game: assert the game log records combat damage');
   await expect(history).toContainText(/daño|vidas/);
   checkpoint('ui-game: assert the compact game-log layout');
   await expect(history).toHaveAttribute('data-compact', 'true');
   // Latest event remains announced; all twelve remain on-demand in Arena.
-  const latest = history.locator('.latest[aria-live="polite"]');
-  checkpoint('ui-game: assert the latest game event is announced');
+  const latest = history.locator('.latest');
+  checkpoint('ui-game: assert the visible latest event matches the live announcement');
   await expect(latest).toBeVisible();
   await expect(latest).not.toBeEmpty();
+  await expect(announcer).toHaveText(await latest.innerText());
   const more = history.locator('details.history-entries');
   checkpoint('ui-game: assert detailed history starts collapsed');
   await expect(more).toBeVisible();
@@ -225,6 +236,7 @@ test('la interfaz explica objetivos, maná y combate sin nombres internos', asyn
   }
   const texts = await decision.innerText();
   expect(texts).not.toMatch(/PassPriority|DeclareAttackers|ManaPayment|TargetSelection|SelectTargets|DiscardToHandSize/);
+  await page.locator('.game-menu > summary').click();
   await expect(page.getByRole('checkbox', { name: 'Pase recomendado por Phase (se desactiva con Control total)' })).toBeVisible();
   const card = page.locator('section[aria-label^="Tu campo de batalla"] [data-card-id]').first();
   if (await card.count()) expect(await card.getAttribute('aria-label')).toContain('Plains');

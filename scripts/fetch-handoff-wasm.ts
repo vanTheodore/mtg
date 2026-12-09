@@ -40,7 +40,7 @@ async function main(): Promise<void> {
     'crates/phase-engine', 'crates/phase-ast', 'crates/phase-parser', 'crates/mtg-engine-wasm']);
   if (dirty) throw new Error('Hay cambios locales en el motor o Cargo.lock; usa un checkout limpio.');
 
-  git(['fetch', '--depth', '1', 'origin', `refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}`]);
+  git(['fetch', '--depth', '1', 'origin', `+refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}`]);
   const manifest = JSON.parse(git(['show', `origin/${BRANCH}:manifest.json`])) as {
     commit: string; run: number; engine_sha256: string;
     e2e_engine_sha256?: string; scenarios_sha256?: string;

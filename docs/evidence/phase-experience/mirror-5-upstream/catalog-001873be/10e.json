@@ -1,0 +1,60 @@
+{
+  "action_kinds": {
+    "ActivateAbility": 111,
+    "CastSpell": 18,
+    "ChooseOption": 1,
+    "DeclareAttackers": 27,
+    "DeclareBlockers": 15,
+    "MulliganDecision": 2,
+    "PassPriority": 870,
+    "PlayLand": 18,
+    "SelectCards": 1
+  },
+  "decks": "docs/packcheck-10e-decks.json",
+  "engine_source": "phase 001873be20c735bc84321999b35ae14bf25cf18e",
+  "exercised_names": [
+    "aven cloudchaser",
+    "benalish knight",
+    "honor guard",
+    "plains",
+    "serra angel",
+    "skyhunter skirmisher",
+    "soul warden",
+    "steadfast guard",
+    "suntail hawk",
+    "true believer",
+    "voice of all",
+    "wild griffin",
+    "youthful knight"
+  ],
+  "faces": 452,
+  "game_over": {
+    "winner": 1
+  },
+  "library_counts": [
+    18,
+    17
+  ],
+  "loaded": true,
+  "pack": "/home/runner/work/_temp/new-catalog/packs/fixture.json,/home/runner/work/_temp/new-catalog/packs/10e.json",
+  "requested": {
+    "opponent": 40,
+    "player": 40
+  },
+  "resolved": {
+    "opponent": 40,
+    "player": 40
+  },
+  "seed": 7,
+  "steps": 1063,
+  "timing_ms": {
+    "deck_resolve": 0.3,
+    "engine_start": 119.4,
+    "game": 4976.2,
+    "pack_parse": 54.1,
+    "per_step": 4.681,
+    "total": 5101.0
+  },
+  "trace": null,
+  "unresolved_names": []
+}

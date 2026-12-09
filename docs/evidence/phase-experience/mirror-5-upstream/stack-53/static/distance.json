@@ -1,0 +1,305 @@
+{
+  "pin": "7799bb6fca248b98a1ae7812edbf4e9d77c203aa",
+  "fixtureSha256": "c4ecb5a8c271a81841c3d906aa7d143029787171931cf489ad6f6559b52eb1db",
+  "mesaWasmSha256": "411f8654eabd0fc59d24841e4d5836cf34cb5b2a5856de8c0068d7eb6ce6d16a",
+  "browser": "133.0.6943.0",
+  "measurement": {
+    "theme": "dark",
+    "phaseTheme": "upstream-default",
+    "artwork": "blocked",
+    "locale": "es-419",
+    "reducedMotion": true
+  },
+  "beforeCommit": "c12845ced53f758ea386677e6b284f64369953c2",
+  "afterCommit": "be92ca1607bd0a613148cce7daeb8b33c4c71694",
+  "beforeSource": "working tree (same checkout as runner)",
+  "afterSource": "working tree (same checkout as runner)",
+  "afterDirty": true,
+  "rows": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "beforeMae": 0.0890076,
+      "afterMae": 0.0702279,
+      "delta": -0.01877970000000001,
+      "beforeGrid": {
+        "cells": [
+          0.024641503267973857,
+          0.04001329883805374,
+          0.04927180464778504,
+          0.026242583514887438,
+          0.07721830973129994,
+          0.18617128721859114,
+          0.11188740014524327,
+          0.12102192265795207,
+          0.1645999183006536
+        ],
+        "worst": 0.18617128721859114,
+        "worstCell": 5
+      },
+      "afterGrid": {
+        "cells": [
+          0.024641503267973857,
+          0.04001329883805374,
+          0.03128307915758896,
+          0.026242583514887438,
+          0.07721830973129994,
+          0.054759059549745824,
+          0.11188740014524327,
+          0.12102192265795207,
+          0.14498422294843863
+        ],
+        "worst": 0.14498422294843863,
+        "worstCell": 8
+      },
+      "worstGridDelta": -0.04118706427015251,
+      "beforeSemantic": {
+        "publicDifferences": 0,
+        "matched": 1,
+        "total": 1,
+        "missing": 0,
+        "visibilityMismatches": 0,
+        "centerHitMismatches": 0,
+        "meanAbsolute": {
+          "cx": 0,
+          "cy": 0.0050000000000000044,
+          "w": 0,
+          "h": 0
+        },
+        "p95Absolute": {
+          "cx": 0,
+          "cy": 0.0050000000000000044,
+          "w": 0,
+          "h": 0
+        },
+        "maxAbsolute": {
+          "cx": 0,
+          "cy": 0.0050000000000000044,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "afterSemantic": {
+        "publicDifferences": 0,
+        "matched": 1,
+        "total": 1,
+        "missing": 0,
+        "visibilityMismatches": 0,
+        "centerHitMismatches": 0,
+        "meanAbsolute": {
+          "cx": 0,
+          "cy": 0.0050000000000000044,
+          "w": 0,
+          "h": 0
+        },
+        "p95Absolute": {
+          "cx": 0,
+          "cy": 0.0050000000000000044,
+          "w": 0,
+          "h": 0
+        },
+        "maxAbsolute": {
+          "cx": 0,
+          "cy": 0.0050000000000000044,
+          "w": 0,
+          "h": 0
+        }
+      }
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "beforeMae": 0.213649,
+      "afterMae": 0.117479,
+      "delta": -0.09617,
+      "beforeGrid": {
+        "cells": [
+          0.03663860452346059,
+          0.19242682270216688,
+          0.22382992986247052,
+          0.13897740061441127,
+          0.27079116636160805,
+          0.3213416495350764,
+          0.22360978263008824,
+          0.3171600743591533,
+          0.19873152874618227
+        ],
+        "worst": 0.3213416495350764,
+        "worstCell": 5
+      },
+      "afterGrid": {
+        "cells": [
+          0.03236139191082871,
+          0.0994687804199694,
+          0.06583104236420882,
+          0.04074384202079408,
+          0.13854845779903346,
+          0.10043033839140182,
+          0.17381455657361036,
+          0.17086441621086795,
+          0.23579537992768054
+        ],
+        "worst": 0.23579537992768054,
+        "worstCell": 8
+      },
+      "worstGridDelta": -0.08554626960739584,
+      "beforeSemantic": {
+        "publicDifferences": 0,
+        "matched": 1,
+        "total": 1,
+        "missing": 0,
+        "visibilityMismatches": 0,
+        "centerHitMismatches": 1,
+        "meanAbsolute": {
+          "cx": 0,
+          "cy": 0.005331753554502383,
+          "w": 0,
+          "h": 0
+        },
+        "p95Absolute": {
+          "cx": 0,
+          "cy": 0.005331753554502383,
+          "w": 0,
+          "h": 0
+        },
+        "maxAbsolute": {
+          "cx": 0,
+          "cy": 0.005331753554502383,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "afterSemantic": {
+        "publicDifferences": 0,
+        "matched": 1,
+        "total": 1,
+        "missing": 0,
+        "visibilityMismatches": 0,
+        "centerHitMismatches": 0,
+        "meanAbsolute": {
+          "cx": 0,
+          "cy": 0.005331753554502383,
+          "w": 0,
+          "h": 0
+        },
+        "p95Absolute": {
+          "cx": 0,
+          "cy": 0.005331753554502383,
+          "w": 0,
+          "h": 0
+        },
+        "maxAbsolute": {
+          "cx": 0,
+          "cy": 0.005331753554502383,
+          "w": 0,
+          "h": 0
+        }
+      }
+    },
+    {
+      "viewport": {
+        "width": 844,
+        "height": 390
+      },
+      "beforeMae": 0.141455,
+      "afterMae": 0.124533,
+      "delta": -0.016921999999999993,
+      "beforeGrid": {
+        "cells": [
+          0.025938762484444586,
+          0.0997619648279058,
+          0.2158574651687484,
+          0.02894372951944917,
+          0.14567151360955002,
+          0.27068617610380225,
+          0.12831873174801836,
+          0.14603597365581875,
+          0.2127416806671569
+        ],
+        "worst": 0.27068617610380225,
+        "worstCell": 5
+      },
+      "afterGrid": {
+        "cells": [
+          0.025938762484444586,
+          0.07783517531476501,
+          0.15638155764176281,
+          0.02894372951944917,
+          0.10551413557484313,
+          0.23160532394361158,
+          0.12831873174801836,
+          0.13775637894540974,
+          0.2291789182138774
+        ],
+        "worst": 0.23160532394361158,
+        "worstCell": 5
+      },
+      "worstGridDelta": -0.039080852160190666,
+      "beforeSemantic": {
+        "publicDifferences": 0,
+        "matched": 1,
+        "total": 1,
+        "missing": 0,
+        "visibilityMismatches": 0,
+        "centerHitMismatches": 0,
+        "meanAbsolute": {
+          "cx": 0,
+          "cy": 0.011538461538461553,
+          "w": 0,
+          "h": 0
+        },
+        "p95Absolute": {
+          "cx": 0,
+          "cy": 0.011538461538461553,
+          "w": 0,
+          "h": 0
+        },
+        "maxAbsolute": {
+          "cx": 0,
+          "cy": 0.011538461538461553,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "afterSemantic": {
+        "publicDifferences": 0,
+        "matched": 1,
+        "total": 1,
+        "missing": 0,
+        "visibilityMismatches": 0,
+        "centerHitMismatches": 0,
+        "meanAbsolute": {
+          "cx": 0,
+          "cy": 0.011538461538461553,
+          "w": 0,
+          "h": 0
+        },
+        "p95Absolute": {
+          "cx": 0,
+          "cy": 0.011538461538461553,
+          "w": 0,
+          "h": 0
+        },
+        "maxAbsolute": {
+          "cx": 0,
+          "cy": 0.011538461538461553,
+          "w": 0,
+          "h": 0
+        }
+      }
+    }
+  ],
+  "worst": {
+    "beforeMae": 0.213649,
+    "afterMae": 0.124533,
+    "beforeGrid": 0.3213416495350764,
+    "afterGrid": 0.23579537992768054,
+    "largestViewportRegression": -0.016921999999999993,
+    "largestGridRegression": -0.039080852160190666
+  },
+  "limitations": "Full-image RGB MAE normalized by ImageMagick quantum range; 3×3 cell MAEs use 8-bit RGB normalized by 255. Lower is closer in pixels, not proof of perceptual, semantic or interactive parity. Backgrounds and blocked art dominate. Reference screenshots are separate captures; transitions, fonts and runtime differences can affect numbers. Examine captures, geometry, hit tests and action traces independently."
+}

@@ -1,0 +1,329 @@
+name: Recover verified 7799 browser scenarios
+
+# Reuse scenarios already recorded by Playwright, avoiding a second native Rust
+# build when iterating on the Svelte bridge. This is not production provenance.
+# Historical pre-adoption probe. Its inputs were deliberately tied to the old
+# pin; after adoption use the normal CI engine and regenerate fixtures there.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify successful source job and exact source commit
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47985008180" > "$RUNNER_TEMP/run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47985008180/jobs?per_page=100" > "$RUNNER_TEMP/jobs.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          t = Path(os.environ['RUNNER_TEMP'])
+          run = json.loads((t/'run.json').read_text())
+          assert run['head_sha'] == '3434cf361b5f387d3e1b9f73aae904d7036b6219'
+          assert run['path'] == '.github/workflows/phase-upstream-candidate.yml' and run['conclusion'] == 'success'
+          jobs = json.loads((t/'jobs.json').read_text())['jobs']
+          job, = (j for j in jobs if j['name'] == 'Mesa bridge against 7799 (disposable)')
+          assert job['conclusion'] == 'success'
+          for name in ('Verify imported source and record candidate artifact identity', 'Generate fresh scenarios using the candidate engine', 'Exercise candidate WASM through the Svelte client', 'Save candidate provenance and gameplay traces', 'Verify original tracked Phase files were not modified'):
+              step, = (s for s in job['steps'] if s['name'] == name)
+              assert step['conclusion'] == 'success', name
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-7799-mesa-candidate-evidence
+          run-id: 47985008180
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/evidence
+      - name: Extract exact scenarios and verify blocker result
+        shell: bash
+        run: |
+          set +e
+          set -o pipefail
+          python3 - <<'PY' 2>&1 | tee "$RUNNER_TEMP/recovery.log"
+          import hashlib, json, os, re, shutil, zipfile
+          from pathlib import Path
+          from urllib.parse import urlsplit
+          root = Path(os.environ['RUNNER_TEMP'])/'evidence'
+          out = Path(os.environ['RUNNER_TEMP'])/'recovered'
+          out.mkdir()
+          provenance = (root/'candidate-evidence/provenance.txt').read_text()
+          assert 'mesa_head=3434cf361b5f387d3e1b9f73aae904d7036b6219\n' in provenance
+          assert 'phase_commit=7799bb6fca248b98a1ae7812edbf4e9d77c203aa\n' in provenance
+          assert 'phase_tree=e9a2019200258fb5a42854974e788af4e002e20e\n' in provenance
+          shutil.copy(root/'candidate-evidence/provenance.txt', out/'provenance.txt')
+          found = {}
+          results = []
+          for trace in root.rglob('trace.zip'):
+              with zipfile.ZipFile(trace) as z:
+                  for record in z.read('test.trace').splitlines():
+                      for attachment in json.loads(record).get('attachments', []):
+                          if attachment.get('name') == 'candidate-blocker-blink.json':
+                              results.append(json.loads(z.read(attachment['file'])))
+                  for network in (n for n in z.namelist() if n.endswith('.network')):
+                      for line in z.read(network).splitlines():
+                          entry = json.loads(line).get('snapshot', {})
+                          url = urlsplit(entry.get('request', {}).get('url', '')).path
+                          if not re.fullmatch(r'/e2e-scenarios/[a-z0-9-]+\.json', url): continue
+                          response = entry.get('response', {})
+                          if response.get('status') != 200: continue
+                          name = Path(url).name
+                          resource = response.get('content', {}).get('_file')
+                          assert resource and resource in z.namelist(), (name, resource)
+                          data = z.read(resource)
+                          assert json.loads(data)['id'] == name[:-5]
+                          if name in found: assert found[name] == data, name
+                          found[name] = data
+          assert 'candidate-blocker-blink.json' in found
+          for name, data in found.items(): (out/name).write_bytes(data)
+          assert len(results) == 1, len(results)
+          result = results[0]
+          print('::notice title=Raw blocker observation::'+json.dumps({k: result.get(k) for k in ('fixtureHash','wasm','initial','returned','final')}, separators=(',',':')))
+          assert result['fixtureHash'] == hashlib.sha256(found['candidate-blocker-blink.json']).hexdigest()
+          fixture = json.loads(found['candidate-blocker-blink.json'])
+          raw_blocker = fixture['state']['objects'][str(result['initial']['id'])]
+          # GameObject's serde default is zero, and its zero is omitted on the wire.
+          old_epoch = raw_blocker.get('incarnation', 0)
+          assert type(old_epoch) is int and old_epoch >= 0
+          assert result['initial'].get('incarnation', 0) == old_epoch
+          assert result['initial']['controller'] == raw_blocker['controller'] == 1 and result['initial']['life'] == [20,20]
+          assert result['returned']['controller'] == 0 and type(result['returned']['incarnation']) is int and result['returned']['incarnation'] != old_epoch
+          assert result['final']['life'] == [20,19] and result['final']['stack'] == 0
+          result['initial']['incarnation'] = old_epoch
+          def find_stamps(value):
+              if isinstance(value, dict):
+                  if 'blocker_incarnations' in value: yield value['blocker_incarnations']
+                  for child in value.values(): yield from find_stamps(child)
+              elif isinstance(value, list):
+                  for child in value: yield from find_stamps(child)
+          print('::notice title=Blocker stamps in genuine fixture::'+json.dumps(list(find_stamps(fixture)), separators=(',',':')))
+          wasm = json.loads((root/'candidate-evidence/wasm-e2e-manifest.json').read_text())
+          assert result['wasm'] == wasm['outputs']
+          (out/'blocker-result.json').write_text(json.dumps(result, indent=2)+'\n')
+          hashes = {name: hashlib.sha256(data).hexdigest() for name, data in sorted(found.items())}
+          (out/'fixture-hashes.json').write_text(json.dumps(hashes, indent=2)+'\n')
+          print('::notice title=Candidate blocker result::'+json.dumps({k: result[k] for k in ('fixtureHash','wasm','initial','returned','final')}, separators=(',',':')))
+          print('::notice title=Reusable candidate fixtures::'+json.dumps(hashes, separators=(',',':')))
+          gameplay = (root/'candidate-evidence/gameplay.log').read_text().splitlines()
+          print('::notice title=Candidate gameplay tail::'+('\n'.join(gameplay[-12:])).replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
+          PY
+          result=${PIPESTATUS[0]}
+          if (( result != 0 )); then
+            python3 -c 'import os; from pathlib import Path; s=(Path(os.environ["RUNNER_TEMP"])/"recovery.log").read_text()[-5000:]; print("::error title=Scenario recovery::"+s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
+          fi
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase-7799-recovered-scenarios
+          path: ${{ runner.temp }}/recovered/
+          if-no-files-found: error
+          retention-days: 14
+
+  browser:
+    name: Recheck blocker and priority with existing candidate WASM
+    needs: recover
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MESA_PHASE_CANDIDATE: '7799'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - run: bun install --frozen-lockfile
+      - name: Refuse reuse if engine build inputs changed
+        run: |
+          set -euo pipefail
+          source=3434cf361b5f387d3e1b9f73aae904d7036b6219
+          git merge-base --is-ancestor "$source" HEAD
+          git diff --exit-code "$source" HEAD -- Cargo.toml Cargo.lock .cargo crates data/bracket_lists.json docs/PHASE-UPSTREAM-PIN.json scripts/build-engine.ts scripts/engine-cache.ts scripts/phase-candidate-prepare.py ':(exclude)crates/mtg-engine-wasm/src/bin/**'
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-7799-mesa-candidate-wasm
+          run-id: 47985008180
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/candidate
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-7799-recovered-scenarios
+          path: ${{ runner.temp }}/fixtures
+      - name: Verify hashes and install into disposable checkout
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, shutil
+          from pathlib import Path
+          t=Path(os.environ['RUNNER_TEMP']); c=t/'candidate'; f=t/'fixtures'
+          sha=lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+          provenance=(c/'candidate-evidence/provenance.txt').read_text()
+          assert provenance == (f/'provenance.txt').read_text()
+          assert 'mesa_head=3434cf361b5f387d3e1b9f73aae904d7036b6219\n' in provenance
+          assert 'phase_commit=7799bb6fca248b98a1ae7812edbf4e9d77c203aa\n' in provenance
+          assert 'phase_tree=e9a2019200258fb5a42854974e788af4e002e20e\n' in provenance
+          assert f'{sha(Path("Cargo.lock"))}  mesa/Cargo.lock\n' in provenance
+          for d,kind,name in [('wasm','wasm-prod','mtg_engine_wasm.wasm'),('wasm-e2e','wasm-e2e','mtg_engine_wasm_e2e.wasm')]:
+              src=c/'static'/d; dest=Path('static')/d; dest.mkdir(parents=True,exist_ok=True)
+              for file in (name,'manifest.json'):
+                  assert f'{sha(src/file)}  mesa/static/{d}/{file}\n' in provenance
+                  shutil.copy2(src/file,dest/file)
+              m=json.loads((src/'manifest.json').read_text())
+              assert m['artifactKind']==kind and m['inputs']['phasePinCommit']=='7799bb6fca248b98a1ae7812edbf4e9d77c203aa'
+              output,=(x for x in m['outputs'] if x['path']==name)
+              assert output['sha256']==sha(src/name) and output['bytes']==(src/name).stat().st_size
+          hashes=json.loads((f/'fixture-hashes.json').read_text())
+          assert hashes['candidate-blocker-blink.json']=='c05133c8d0e06900e865d52e67bb870e01325a1cb280a4435180203a5f5892db'
+          assert hashes['priority-resolve-own.json']=='3731f5d1c6c1abbb165485916f49cb416de4503d71ed9657f010a09b438eec36'
+          dest=Path('static/e2e-scenarios'); dest.mkdir(parents=True,exist_ok=True)
+          for name,digest in hashes.items():
+              assert sha(f/name)==digest
+              shutil.copy2(f/name,dest/name)
+          pin=Path('docs/PHASE-UPSTREAM-PIN.json'); p=json.loads(pin.read_text())
+          assert p['commit']=='ed241e9a2f79e0483a4bd0963d1d3a247ce59d69'
+          p['commit']='7799bb6fca248b98a1ae7812edbf4e9d77c203aa'; pin.write_text(json.dumps(p,indent=2)+'\n')
+          print(provenance)
+          PY
+          bun run engine:verify-no-e2e-op
+      - run: bunx playwright install --with-deps chromium
+      - name: Exercise live mobile hand and discard with candidate WASM
+        shell: bash
+        run: |
+          set +e
+          set -o pipefail
+          bun run test:e2e tests/e2e/arena-hand-sheet.spec.ts tests/e2e/phase-drawer-engine.spec.ts tests/e2e/phase-mobile-hand-drawer.spec.ts --workers=1 --grep 'contrato de despacho \(motor real|descarte de limpieza real|drawer de mano de Phase' --trace on 2>&1 | tee "$RUNNER_TEMP/hand.log"
+          result=${PIPESTATUS[0]}
+          python3 -c 'import os; from pathlib import Path; s="\n".join((Path(os.environ["RUNNER_TEMP"])/"hand.log").read_text().splitlines()[-35:]); print("::notice title=Candidate hand tail::"+s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
+          exit "$result"
+      - name: Exercise candidate blocker and priority contracts
+        shell: bash
+        run: |
+          set +e
+          set -o pipefail
+          bun run test:e2e tests/e2e/phase-7799-blocker.spec.ts tests/e2e/phase-7799-priority.spec.ts tests/e2e/phase-7799-contracts.spec.ts --workers=1 --trace on 2>&1 | tee "$RUNNER_TEMP/recheck.log"
+          result=${PIPESTATUS[0]}
+          python3 -c 'import os; from pathlib import Path; s="\n".join((Path(os.environ["RUNNER_TEMP"])/"recheck.log").read_text().splitlines()[-45:]); print("::notice title=Candidate recheck tail::"+s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase-7799-rechecked-browser
+          path: |
+            test-results/
+            ${{ runner.temp }}/candidate/candidate-evidence/provenance.txt
+            ${{ runner.temp }}/fixtures/fixture-hashes.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  shortcut:
+    name: Genuine 7799 shortened-shortcut refusal
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MESA_PHASE_CANDIDATE: '7799'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - run: bun install --frozen-lockfile
+      - name: Wait for the one native scenario build, without recompiling WASM
+        shell: bash
+        run: |
+          set +e
+          gh run watch 47996269129 --exit-status > "$RUNNER_TEMP/scenario-watch.log" 2>&1
+          result=$?
+          if (( result != 0 )); then
+            python3 -c 'import os; from pathlib import Path; s=(Path(os.environ["RUNNER_TEMP"])/"scenario-watch.log").read_text()[-7000:]; print("::error title=Native candidate scenario::"+s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
+          fi
+          exit "$result"
+      - name: Verify source identities and unchanged build inputs
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47996269129" > "$RUNNER_TEMP/scenario-run.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          r=json.loads((Path(os.environ['RUNNER_TEMP'])/'scenario-run.json').read_text())
+          assert r['head_sha']=='652b1014bdd6caef700834a48731424d0b4de794'
+          assert r['path']=='.github/workflows/phase-7799-shortcut-scenario.yml' and r['conclusion']=='success'
+          PY
+          git merge-base --is-ancestor 652b1014bdd6caef700834a48731424d0b4de794 HEAD
+          git diff --exit-code 652b1014bdd6caef700834a48731424d0b4de794 HEAD -- Cargo.toml Cargo.lock .cargo crates data/bracket_lists.json docs/PHASE-UPSTREAM-PIN.json scripts/e2e-scenarios.ts scripts/derive-combat-fixtures.ts scripts/build-native-bins.ts scripts/phase-candidate-prepare.py static/data/cards.json
+          git diff --exit-code 3434cf361b5f387d3e1b9f73aae904d7036b6219 HEAD -- Cargo.toml Cargo.lock .cargo crates data/bracket_lists.json docs/PHASE-UPSTREAM-PIN.json scripts/build-engine.ts scripts/engine-cache.ts scripts/phase-candidate-prepare.py ':(exclude)crates/mtg-engine-wasm/src/bin/**'
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-7799-native-scenarios
+          run-id: 47996269129
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/native
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-7799-mesa-candidate-wasm
+          run-id: 47985008180
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/candidate
+      - name: Verify and install scenario and candidate WASM
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib,json,os,shutil
+          from pathlib import Path
+          t=Path(os.environ['RUNNER_TEMP']); n=t/'native'; c=t/'candidate'
+          sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
+          np=(n/'candidate-scenarios/provenance.txt').read_text(); wp=(c/'candidate-evidence/provenance.txt').read_text()
+          for p in (np,wp):
+              assert 'phase_commit=7799bb6fca248b98a1ae7812edbf4e9d77c203aa\n' in p
+              assert 'phase_tree=e9a2019200258fb5a42854974e788af4e002e20e\n' in p
+              assert f'{sha(Path("Cargo.lock"))}  mesa/Cargo.lock\n' in p
+          assert 'mesa_head=652b1014bdd6caef700834a48731424d0b4de794\n' in np
+          assert 'mesa_head=3434cf361b5f387d3e1b9f73aae904d7036b6219\n' in wp
+          generator=Path('crates/mtg-engine-wasm/src/bin/e2e_scenarios.rs')
+          assert f'{sha(generator)}  mesa/{generator}\n' in np
+          fixture=n/'static/e2e-scenarios/candidate-shortcut-start.json'
+          assert f'{sha(fixture)}  mesa/static/e2e-scenarios/{fixture.name}\n' in np
+          dest=Path('static/e2e-scenarios'); dest.mkdir(parents=True,exist_ok=True); shutil.copy2(fixture,dest/fixture.name)
+          for d,kind,name in [('wasm','wasm-prod','mtg_engine_wasm.wasm'),('wasm-e2e','wasm-e2e','mtg_engine_wasm_e2e.wasm')]:
+              src=c/'static'/d; dest=Path('static')/d; dest.mkdir(parents=True,exist_ok=True)
+              for file in (name,'manifest.json'):
+                  assert f'{sha(src/file)}  mesa/static/{d}/{file}\n' in wp
+                  shutil.copy2(src/file,dest/file)
+              m=json.loads((src/'manifest.json').read_text())
+              assert m['artifactKind']==kind and m['inputs']['phasePinCommit']=='7799bb6fca248b98a1ae7812edbf4e9d77c203aa'
+              output,=(x for x in m['outputs'] if x['path']==name)
+              assert output['sha256']==sha(src/name) and output['bytes']==(src/name).stat().st_size
+          pin=Path('docs/PHASE-UPSTREAM-PIN.json'); p=json.loads(pin.read_text())
+          assert p['commit']=='ed241e9a2f79e0483a4bd0963d1d3a247ce59d69'
+          p['commit']='7799bb6fca248b98a1ae7812edbf4e9d77c203aa'; pin.write_text(json.dumps(p,indent=2)+'\n')
+          print(np); print(wp)
+          PY
+      - run: bunx playwright install --with-deps chromium
+      - name: Exercise real refusal, UI protection and divergence
+        shell: bash
+        run: |
+          set +e
+          set -o pipefail
+          bun run test:e2e tests/e2e/phase-7799-shortcut.spec.ts --workers=1 --trace on 2>&1 | tee "$RUNNER_TEMP/shortcut.log"
+          result=${PIPESTATUS[0]}
+          python3 -c 'import os; from pathlib import Path; s="\n".join((Path(os.environ["RUNNER_TEMP"])/"shortcut.log").read_text().splitlines()[-55:]); print("::notice title=Real shortcut test::"+s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase-7799-shortcut-evidence
+          path: |
+            test-results/
+            ${{ runner.temp }}/native/candidate-scenarios/provenance.txt
+            ${{ runner.temp }}/candidate/candidate-evidence/provenance.txt
+          if-no-files-found: warn
+          retention-days: 14

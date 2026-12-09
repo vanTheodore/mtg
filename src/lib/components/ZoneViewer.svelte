@@ -7,15 +7,15 @@
    * Phase decision when it is selectable (otherwise it just opens large, never
    * a fabricated action).
    *
-   * What it deliberately does not do: invent a library order. Phase sends a
-   * count; a private top card only appears when the engine marks it visible.
+   * What it deliberately does not do: infer a hidden library order. Only cards
+   * whose identity Phase marked visible appear in the library viewer.
    * The graveyard and exile are public zones and are listed in append order,
    * top last, exactly as the seat bar counts them.
    */
   import CardView from './CardView.svelte';
   import { session } from '#lib/game/session.svelte.ts';
-  import { revealedLibraryCards, zoneCards, zoneCount, ZONE_LABELS, type TableZone } from '#lib/game/zones.ts';
-  import { canSelectObject, objectSelectLabel } from '#lib/game/interaction.ts';
+  import { directZoneAction, revealedLibraryCards, zoneCards, zoneCount, zoneSurfaceActions, ZONE_LABELS, type TableZone } from '#lib/game/zones.ts';
+  import { manaActions, objectTarget, objectSelectLabel, targetAction } from '#lib/game/interaction.ts';
 
   let { zone, playerId, onclose }: { zone: TableZone; playerId: number; onclose: () => void } = $props();
 
@@ -33,7 +33,16 @@
    * as the board (only a published `ChooseTarget` makes it selectable), and it
    * says so on its face and to a screen reader.
    */
-  const targetables = $derived(cards.filter((card) => canSelectObject(snapshot, card.id)).length);
+  function isTarget(id: number) {
+    return Boolean(targetAction(snapshot, objectTarget(id)) || session.boardChoice?.eligible.includes(id));
+  }
+  function canDelve(id: number) {
+    const waiting = snapshot?.state.waiting_for;
+    const data = waiting?.data as { convoke_mode?: unknown; player?: unknown } | undefined;
+    return zone === 'graveyard' && waiting?.type === 'ManaPayment' && data?.convoke_mode === 'Delve'
+      && (typeof data.player !== 'number' || data.player === snapshot?.viewer) && manaActions(snapshot, id).length > 0;
+  }
+  const targetables = $derived(cards.filter((card) => isTarget(card.id)).length);
 
   $effect(() => {
     const element = dialog;
@@ -49,8 +58,15 @@
   function choose(id: number) {
     // A card the engine accepts as the current answer dispatches exactly that
     // decision. Everything else opens the inspector; the viewer never guesses.
-    if (canSelectObject(session.snapshot, id)) session.selectObject(id);
-    else session.inspect = id;
+    if (isTarget(id) || canDelve(id)) { session.selectObject(id); return; }
+    if (zoneSurfaceActions(session.snapshot, id).length) {
+      const action = directZoneAction(session.snapshot, id);
+      onclose();
+      if (action) void session.dispatch(action);
+      else session.selected = id;
+      return;
+    }
+    session.inspect = id;
   }
 
   function backdrop(event: MouseEvent) {
@@ -77,7 +93,7 @@
       {#if cards.length}
         El motor reveló {cards.length} de {count} carta(s) de esta biblioteca. Se muestran sólo esas; el orden del resto es información oculta.
       {:else}
-        Phase no envía el orden de la biblioteca: hay {count} carta(s), ninguna revelada a este asiento.
+        El orden oculto no está disponible: hay {count} carta(s), ninguna revelada a este asiento.
       {/if}
     </p>
   {/if}
@@ -88,7 +104,8 @@
         <CardView
           object={card}
           compact
-          targetable={canSelectObject(snapshot, card.id)}
+          targetable={isTarget(card.id) || canDelve(card.id)}
+          playable={zoneSurfaceActions(snapshot, card.id).length > 0}
           selectLabel={objectSelectLabel(snapshot, card.id)}
           onselect={choose}
           oninspect={(id) => { session.inspect = id; }}
@@ -97,7 +114,7 @@
     </div>
   {:else}
     <p class="empty">
-      {#if zone === 'library'}La biblioteca está vacía.{:else}No hay cartas en {ZONE_LABELS[zone].toLowerCase()}.{/if}
+      {#if zone === 'library' && count > 0}No hay cartas reveladas en esta biblioteca.{:else if zone === 'library'}La biblioteca está vacía.{:else}No hay cartas en {ZONE_LABELS[zone].toLowerCase()}.{/if}
     </p>
   {/if}
 

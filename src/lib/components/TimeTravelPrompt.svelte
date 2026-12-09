@@ -17,7 +17,7 @@
   import { distinctTargetLabels, targetKey } from '#lib/game/interaction.ts';
 
   const prompt = $derived(session.timeTravelPrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const objects = $derived(session.snapshot?.state.objects ?? {});
   const labels = $derived(distinctTargetLabels(prompt?.eligible ?? [], objects));
   const removing = $derived(prompt?.phase !== 'add');

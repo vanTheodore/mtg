@@ -1,0 +1,388 @@
+{
+  "identity": {
+    "pin": "4aafdda3b33db2d34685cfcd9cb644b54f57f8d2",
+    "phaseWasmSha256": "0f79f90759d4cb85676788d06385776b3bde7b7c87d6c358031dc014ee31a974",
+    "phaseReferenceRun": "47575566943",
+    "mesaCommit": "3357d7205706307030f3f3d0ddc95f79d188e308",
+    "mesaTree": "92a58b637ce29636ac93eedbe192511ffa3b395d",
+    "workspaceSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "mesaWasmSha256": "39d9a30a63a1976685255b7ab9ada7b25decc87644957fe99e4204df5e66ef0f",
+    "mesaWasmInputKey": "eda618075bb3faa17b58c82e774f48070bde8f13eab03ea09ecdcba731142117",
+    "browser": "159.0.8154.6",
+    "runtime": {
+      "node": "v24.22.3",
+      "os": "linux",
+      "arch": "x64",
+      "kernel": "7.0.0-1020-azure",
+      "runnerImage": "20261129.15.1",
+      "mesaLockSha256": "647de25c72d034c62119acde220e7598db8ca07afe20a57605ad6446a5d115ee",
+      "phaseLockSha256": "14fb9a588e48f08d5650fc07e9e53fb0e07c3e9d26aca0e9723f65738b039add"
+    }
+  },
+  "settings": {
+    "phaseTheme": "upstream-default",
+    "artwork": "blocked",
+    "locale": "es-419",
+    "reducedMotion": true
+  },
+  "fixtures": {
+    "developed": "0f6dfab22bec9be891accf644676f17670c4a760a3c25adbe518576736fb153c",
+    "sacrifice": "60bacf8ea2c38bcdab2e5d1b8d8f206f5639921bf13ea4213fb9e62420f6c9df"
+  },
+  "rows": [
+    {
+      "scene": "developed",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "mae": 0.0437857,
+      "cells": [
+        0.03232896695715323,
+        0.06270730755265069,
+        0.027829212055192447,
+        0.00015669934640522875,
+        0.05551149237472767,
+        0.0001522785039941903,
+        0.07602548111837328,
+        0.05738547567175018,
+        0.08197409222948439
+      ],
+      "worstCell": 0.08197409222948439,
+      "worstCellIndex": 8,
+      "publicDifferencePaths": [],
+      "matched": 18,
+      "total": 18,
+      "missing": 0,
+      "visibilityMismatches": 0,
+      "centerHitMismatches": 0
+    },
+    {
+      "scene": "developed",
+      "theme": "dark",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "mae": 0.0975054,
+      "cells": [
+        0.06944820626923255,
+        0.09882556186686349,
+        0.03727954102171874,
+        0.08331699793705237,
+        0.11562340202072252,
+        0.057170559071333615,
+        0.1473353265021676,
+        0.14402437606121926,
+        0.12483452583515385
+      ],
+      "worstCell": 0.1473353265021676,
+      "worstCellIndex": 6,
+      "publicDifferencePaths": [],
+      "matched": 18,
+      "total": 18,
+      "missing": 0,
+      "visibilityMismatches": 0,
+      "centerHitMismatches": 0
+    },
+    {
+      "scene": "developed",
+      "theme": "dark",
+      "viewport": {
+        "width": 320,
+        "height": 844
+      },
+      "mae": 0.107201,
+      "cells": [
+        0.08311224094153691,
+        0.08664677333340265,
+        0.041465397435123744,
+        0.11915875894597924,
+        0.13133683357712436,
+        0.03574548555293556,
+        0.20510502579098402,
+        0.14260613170890024,
+        0.11884764917851919
+      ],
+      "worstCell": 0.20510502579098402,
+      "worstCellIndex": 6,
+      "publicDifferencePaths": [],
+      "matched": 18,
+      "total": 18,
+      "missing": 0,
+      "visibilityMismatches": 0,
+      "centerHitMismatches": 0
+    },
+    {
+      "scene": "developed",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "mae": 0.0440117,
+      "cells": [
+        0.03232896695715323,
+        0.06270730755265069,
+        0.027829212055192447,
+        0.00015669934640522875,
+        0.05551149237472767,
+        0.0001522785039941903,
+        0.07602548111837328,
+        0.05738547567175018,
+        0.08400868736383442
+      ],
+      "worstCell": 0.08400868736383442,
+      "worstCellIndex": 8,
+      "publicDifferencePaths": [],
+      "matched": 18,
+      "total": 18,
+      "missing": 0,
+      "visibilityMismatches": 0,
+      "centerHitMismatches": 0
+    },
+    {
+      "scene": "developed",
+      "theme": "light",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "mae": 0.0972565,
+      "cells": [
+        0.06586459570189232,
+        0.08164857068486606,
+        0.034078959097732564,
+        0.07067905508767974,
+        0.11912941104902587,
+        0.04697104537590198,
+        0.18055057263346985,
+        0.15015478369466226,
+        0.12662397635393238
+      ],
+      "worstCell": 0.18055057263346985,
+      "worstCellIndex": 6,
+      "publicDifferencePaths": [],
+      "matched": 18,
+      "total": 18,
+      "missing": 0,
+      "visibilityMismatches": 0,
+      "centerHitMismatches": 0
+    },
+    {
+      "scene": "developed",
+      "theme": "light",
+      "viewport": {
+        "width": 320,
+        "height": 844
+      },
+      "mae": 0.10793,
+      "cells": [
+        0.08796951537292852,
+        0.10619132343951919,
+        0.04581097615905277,
+        0.09668520261177053,
+        0.14241783763538118,
+        0.05500215261018797,
+        0.16560522458448462,
+        0.14907543088409742,
+        0.12196412842985849
+      ],
+      "worstCell": 0.16560522458448462,
+      "worstCellIndex": 6,
+      "publicDifferencePaths": [],
+      "matched": 18,
+      "total": 18,
+      "missing": 0,
+      "visibilityMismatches": 0,
+      "centerHitMismatches": 0
+    },
+    {
+      "scene": "sacrifice",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "mae": 0.0326735,
+      "cells": [
+        0.029522648874364562,
+        0.02803341503267974,
+        0.01947097857661583,
+        0.0000824527959331881,
+        0.057785729847494555,
+        0.00008112745098039216,
+        0.0470112381989833,
+        0.05356721132897604,
+        0.05850632716049382
+      ],
+      "worstCell": 0.05850632716049382,
+      "worstCellIndex": 8,
+      "publicDifferencePaths": [],
+      "matched": 6,
+      "total": 6,
+      "missing": 0,
+      "visibilityMismatches": 0,
+      "centerHitMismatches": 0
+    },
+    {
+      "scene": "sacrifice",
+      "theme": "dark",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "mae": 0.0679675,
+      "cells": [
+        0.07263641517709102,
+        0.056835645696722045,
+        0.023320104546637715,
+        0.07849403033409733,
+        0.0686613026449744,
+        0.05537559781646029,
+        0.09030124760918147,
+        0.1040279186772802,
+        0.06223732307048196
+      ],
+      "worstCell": 0.1040279186772802,
+      "worstCellIndex": 7,
+      "publicDifferencePaths": [],
+      "matched": 6,
+      "total": 6,
+      "missing": 0,
+      "visibilityMismatches": 0,
+      "centerHitMismatches": 0
+    },
+    {
+      "scene": "sacrifice",
+      "theme": "dark",
+      "viewport": {
+        "width": 320,
+        "height": 844
+      },
+      "mae": 0.0617109,
+      "cells": [
+        0.05083556765097944,
+        0.03799431705693038,
+        0.02726788114773096,
+        0.07640696127233057,
+        0.05965996203250649,
+        0.05130352505826969,
+        0.08734088639945951,
+        0.09686862738576656,
+        0.06760064933782552
+      ],
+      "worstCell": 0.09686862738576656,
+      "worstCellIndex": 7,
+      "publicDifferencePaths": [],
+      "matched": 6,
+      "total": 6,
+      "missing": 0,
+      "visibilityMismatches": 0,
+      "centerHitMismatches": 0
+    },
+    {
+      "scene": "sacrifice",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "mae": 0.0326732,
+      "cells": [
+        0.029522648874364562,
+        0.02803341503267974,
+        0.019469952795933186,
+        0.0000824527959331881,
+        0.057785729847494555,
+        0.00008112745098039216,
+        0.04701046659404503,
+        0.05356652142338417,
+        0.05850632716049382
+      ],
+      "worstCell": 0.05850632716049382,
+      "worstCellIndex": 8,
+      "publicDifferencePaths": [],
+      "matched": 6,
+      "total": 6,
+      "missing": 0,
+      "visibilityMismatches": 0,
+      "centerHitMismatches": 0
+    },
+    {
+      "scene": "sacrifice",
+      "theme": "light",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "mae": 0.0710637,
+      "cells": [
+        0.07263641517709102,
+        0.056835645696722045,
+        0.023320104546637715,
+        0.07849403033409733,
+        0.0686613026449744,
+        0.05537559781646029,
+        0.11443247469623856,
+        0.10779572345408645,
+        0.06223732307048196
+      ],
+      "worstCell": 0.11443247469623856,
+      "worstCellIndex": 6,
+      "publicDifferencePaths": [],
+      "matched": 6,
+      "total": 6,
+      "missing": 0,
+      "visibilityMismatches": 0,
+      "centerHitMismatches": 0
+    },
+    {
+      "scene": "sacrifice",
+      "theme": "light",
+      "viewport": {
+        "width": 320,
+        "height": 844
+      },
+      "mae": 0.0640038,
+      "cells": [
+        0.05083556765097944,
+        0.03799431705693038,
+        0.02726788114773096,
+        0.07640696127233057,
+        0.05965996203250649,
+        0.05130352505826969,
+        0.10375251263463667,
+        0.10105531198188968,
+        0.0675988061242089
+      ],
+      "worstCell": 0.10375251263463667,
+      "worstCellIndex": 6,
+      "publicDifferencePaths": [],
+      "matched": 6,
+      "total": 6,
+      "missing": 0,
+      "visibilityMismatches": 0,
+      "centerHitMismatches": 0
+    }
+  ],
+  "aggregate": {
+    "count": 12,
+    "mean": 0.06898190833333333,
+    "median": 0.06598565,
+    "p95": 0.10793,
+    "worst": 0.10793,
+    "worstCell": {
+      "scene": "developed",
+      "theme": "dark",
+      "viewport": {
+        "width": 320,
+        "height": 844
+      },
+      "index": 6,
+      "mae": 0.20510502579098402
+    }
+  },
+  "limitations": "RGB full-image and 3×3 cell MAE, blocked artwork and upstream default Phase appearance; not perceptual or semantic parity. Cases are not weighted by play frequency. Source captures contain synthetic hands and remain separate."
+}

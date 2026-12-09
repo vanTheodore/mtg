@@ -17,6 +17,7 @@ export type ImageResult =
 const CACHE_KEY = 'mesa:scryfall:v3';
 const TTL = 7 * 24 * 60 * 60 * 1000;
 const NEGATIVE_TTL = 60_000;
+const CACHE_LIMIT = 300;
 const REQUEST_GAP_MS = 110;
 const API = 'https://api.scryfall.com';
 const normalize = (value: string) => value.normalize('NFKC').trim().toLocaleLowerCase('en-US');
@@ -47,7 +48,9 @@ export function selectCardImage(card: ScryfallCard, lookup: CardImageLookup): { 
     if (!face) return null;
     uris = face.image_uris ?? uris;
   }
-  const url = uris?.normal ?? uris?.large ?? uris?.small;
+  const url = lookup.crop === 'art_crop'
+    ? (uris?.art_crop ?? uris?.normal ?? uris?.large ?? uris?.small)
+    : (uris?.normal ?? uris?.large ?? uris?.small);
   return isScryfallImageUrl(url) ? { url, faceName: face?.name ?? card.name } : null;
 }
 
@@ -105,6 +108,8 @@ export class CardImageResolver {
   private queue: Promise<void> = Promise.resolve();
   private nextRequestAt = 0;
   private cooldownUntil = 0;
+  private cacheEpoch = 0;
+  private activeRequests = new Set<AbortController>();
 
   constructor(options: ResolverOptions = {}) {
     this.fetcher = options.fetcher ?? globalThis.fetch.bind(globalThis);
@@ -115,7 +120,9 @@ export class CardImageResolver {
 
   static key(lookup: CardImageLookup): string {
     const identity = lookup.tokenRef?.scryfall_id ?? lookup.oracleId ?? normalize(lookup.name);
-    return JSON.stringify([lookup.kind, identity, normalize(lookup.faceName ?? ''), lookup.faceIndex, lookup.tokenArt ?? null, lookup.language ?? 'en']);
+    const base: unknown[] = [lookup.kind, identity, normalize(lookup.faceName ?? ''), lookup.faceIndex, lookup.tokenArt ?? null, lookup.language ?? 'en'];
+    if (lookup.crop === 'art_crop') base.push('art_crop');
+    return JSON.stringify(base);
   }
 
   resolve(lookup: CardImageLookup, fresh = false): Promise<ImageResult> {
@@ -126,8 +133,11 @@ export class CardImageResolver {
     if (cached && !fresh) return Promise.resolve(cached);
     const existing = this.pending.get(key);
     if (existing && !fresh) return existing;
-    const promise = this.lookup(lookup).then((result) => {
-      this.writeCache(key, result);
+    const epoch = this.cacheEpoch;
+    const promise = this.lookup(lookup, epoch).then((result) => {
+      // A response from a previous viewer must not repopulate either cache
+      // after a privacy boundary, even if the network request finishes later.
+      if (epoch === this.cacheEpoch) this.writeCache(key, result);
       return result;
     }).finally(() => { if (this.pending.get(key) === promise) this.pending.delete(key); });
     this.pending.set(key, promise);
@@ -135,11 +145,15 @@ export class CardImageResolver {
   }
 
   clear() {
-    this.memory.clear(); this.pending.clear(); this.cooldownUntil = 0;
+    this.cacheEpoch += 1;
+    for (const request of this.activeRequests) request.abort();
+    this.activeRequests.clear();
+    // A privacy reset must not evade a server-enforced rate limit.
+    this.memory.clear(); this.pending.clear();
     try { this.storage?.removeItem(CACHE_KEY); } catch { /* storage is optional */ }
   }
 
-  private async lookup(lookup: CardImageLookup): Promise<ImageResult> {
+  private async lookup(lookup: CardImageLookup, epoch: number): Promise<ImageResult> {
     try {
       if (this.now() < this.cooldownUntil) throw new ImageLookupError('rate-limit', this.cooldownUntil - this.now());
       const attempts: Array<{ url: string; source: Extract<ImageResult, { status: 'ready' }>['source']; search?: boolean }> = [];
@@ -163,7 +177,7 @@ export class CardImageResolver {
       }
       if (!attempts.length) return { status: 'unavailable', reason: 'no-identity' };
       for (const attempt of attempts) {
-        const payload = await this.request(attempt.url);
+        const payload = await this.request(attempt.url, epoch);
         const cards: ScryfallCard[] = attempt.search ? ((payload as { data?: ScryfallCard[] } | null)?.data ?? []) : (payload ? [payload as ScryfallCard] : []);
         for (const card of cards) {
           if ((attempt.source === 'oracle' || attempt.source === 'spanish-print') && lookup.oracleId && card.oracle_id !== lookup.oracleId && !card.card_faces?.some((f) => f.oracle_id === lookup.oracleId)) continue;
@@ -184,19 +198,23 @@ export class CardImageResolver {
     }
   }
 
-  private async request(url: string): Promise<unknown | null> {
+  private async request(url: string, epoch: number): Promise<unknown | null> {
     const previous = this.queue;
     let release!: () => void;
     this.queue = new Promise<void>((resolve) => { release = resolve; });
     await previous;
     try {
+      if (epoch !== this.cacheEpoch) throw new ImageLookupError('network');
       const wait = Math.max(0, this.nextRequestAt - this.now());
       if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+      if (epoch !== this.cacheEpoch) throw new ImageLookupError('network');
       this.nextRequestAt = this.now() + this.gap;
       const controller = new AbortController();
+      this.activeRequests.add(controller);
       const timeout = setTimeout(() => controller.abort(), 8_000);
       try {
         const response = await this.fetcher(url, { headers: { Accept: 'application/json' }, signal: controller.signal });
+        if (epoch !== this.cacheEpoch) throw new ImageLookupError('network');
         if (response.status === 404) return null;
         if (response.status === 429) {
           const delay = retryAfterMs(response.headers.get('Retry-After'), this.now());
@@ -207,11 +225,18 @@ export class CardImageResolver {
         const payload: unknown = await response.json();
         if (!payload || typeof payload !== 'object') throw new ImageLookupError('invalid-response');
         return payload;
-      } finally { clearTimeout(timeout); }
+      } finally { clearTimeout(timeout); this.activeRequests.delete(controller); }
     } catch (error) {
       if (error instanceof ImageLookupError) throw error;
       throw new ImageLookupError('network');
     } finally { release(); }
+  }
+
+  private remember(key: string, entry: CacheEntry) {
+    // Map order is recency order; both negative and positive results count.
+    this.memory.delete(key);
+    this.memory.set(key, entry);
+    while (this.memory.size > CACHE_LIMIT) this.memory.delete(this.memory.keys().next().value!);
   }
 
   private readCache(key: string): ImageResult | null {
@@ -219,6 +244,7 @@ export class CardImageResolver {
     if (!entry) return null;
     const ttl = entry.result.status === 'ready' ? TTL : entry.result.reason === 'rate-limit' ? (entry.result.retryAfterMs ?? 2_000) : NEGATIVE_TTL;
     if (this.now() - entry.t >= ttl) { this.memory.delete(key); return null; }
+    this.remember(key, entry);
     return entry.result;
   }
 
@@ -227,20 +253,19 @@ export class CardImageResolver {
       const data = JSON.parse(this.storage?.getItem(CACHE_KEY) ?? '{}') as Record<string, CacheEntry>;
       const entry = data[key];
       if (!entry || typeof entry.t !== 'number' || entry.result?.status !== 'ready' || !isScryfallImageUrl(entry.result.url)) return null;
-      this.memory.set(key, entry);
       return entry;
     } catch { return null; }
   }
 
   private writeCache(key: string, result: ImageResult) {
     const entry = { result, t: this.now() };
-    this.memory.set(key, entry);
+    this.remember(key, entry);
     if (result.status !== 'ready') return;
     try {
       const data = JSON.parse(this.storage?.getItem(CACHE_KEY) ?? '{}') as Record<string, CacheEntry>;
       data[key] = entry;
       const keys = Object.keys(data).sort((a, b) => (data[a]?.t ?? 0) - (data[b]?.t ?? 0));
-      while (keys.length > 300) delete data[keys.shift()!];
+      while (keys.length > CACHE_LIMIT) delete data[keys.shift()!];
       this.storage?.setItem(CACHE_KEY, JSON.stringify(data));
     } catch { /* private mode / quota: the in-memory cache still works */ }
   }

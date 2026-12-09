@@ -1,3 +1,7 @@
+import { boardChoiceView } from './board-choice.ts';
+import { canDecideFor } from './authority.ts';
+import { phasePaymentAction } from './phase-payment.ts';
+import { clearImageCache } from './scryfall.ts';
 import { tick } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { EngineClient, isSnapshot } from '#lib/engine/client.ts';
@@ -6,7 +10,7 @@ import {
   attackDeclaration, attackTargets, blockDeclaration, blockTargets, canSelectObject, cancelCastAction, chooseXAction,
   decideOptionalEffect, decideTribute, defaultOrder, defaultX, digPrompt as readDigPrompt, digReady as isDigReady,
   discardSelection,
-  discardPrompt as readDiscardPrompt, manaActions,
+  discardPrompt as readDiscardPrompt, manaActions, undoManaAction,
   modeChoicePrompt as readModeChoice, modeConfirmable, modeSelectAction, modeSingleChoice,
   modeToggle, moveInOrder, nextBlockAssignment, objectTarget, orderTriggersAction, parseX,
   optionalEffectPrompt as readOptionalEffect, playerTarget, rememberOptionalEffect,
@@ -49,14 +53,12 @@ import {
   type DamageWindow
 } from './resolution.ts';
 import {
-  autoPassUntilBoundaryAction, cancelAutoPassAction, nextPhaseStopScope, phaseStopApplies, phaseStopsAction, PRIORITY_PHASES,
-  priorityModeAction, priorityWindowMatches, PriorityPassGate, readSeatPriorityPreferences,
-  resolveAllOwnAction, type AutoPassResult, type PhaseStopScope, type PriorityMode,
+  autoPassUntilBoundaryAction, cancelAutoPassAction, endTurnAutoPassRefused, nextPhaseStopScope, phaseStopApplies, phaseStopsAction, PRIORITY_PHASES,
+  passTurnOffer, samePassTurnOffer, priorityModeAction, priorityPassOffered, priorityWindowMatches, PriorityPassGate, readSeatPriorityPreferences,
+  resolveAllOwnAction, type AutoPassResult, type PassTurnOffer, type PhaseStopScope, type PriorityMode,
   type PriorityWindowAnchor, type SeatPriorityPreferences, type TurnBoundary
 } from './priority.ts';
-
 export type Theme = 'light' | 'dark' | 'system';
-export type BoardStyle = 'arena' | 'classic';
 export type CardImageLanguage = 'en' | 'es';
 
 class GameSession {
@@ -66,6 +68,9 @@ class GameSession {
   modeLabel = $state<string>('');
   busy = $state(false);
   error = $state<string | null>(null);
+  /** A sent action may have applied without its reply reaching the client. */
+  transportUncertain = $state(false);
+  private recoveryHold = false;
   selected = $state<number | null>(null);
   /** Stable Phase stack-object id selected for read-only inspection. */
   selectedStackEntryId = $state<number | null>(null);
@@ -76,10 +81,10 @@ class GameSession {
   revealedTurn = $state<number | null>(null);
   handoffMode = $state<'turn' | 'every'>('turn');
   theme = $state<Theme>('system');
-  boardStyle = $state<BoardStyle>('arena');
   cardImageLanguage = $state<CardImageLanguage>('en');
   cardScale = $state(1);
-  density = $state<'comfortable' | 'compact'>('comfortable');
+  /** Phase's per-game Manual mana override; never persisted. */
+  manualManaOverride = $state(false);
   lastMetrics = $state<EngineSnapshot['metrics'] | null>(null);
   attacks = $state<Record<string, AttackTarget>>({});
   /**
@@ -138,6 +143,8 @@ class GameSession {
     this.autoPassDispatchPending = pending;
   });
   private gameGeneration = 0;
+  /** Presentation caches must not survive a restore or a new game. */
+  get presentationGameId(): number { return this.gameGeneration; }
   /** Latest engine initialization request; rejects overlapping start replies. */
   private startRequestGeneration = 0;
   /** Generation already reset by Board.prepareStart(); start must not reset it twice. */
@@ -148,18 +155,6 @@ class GameSession {
   private readonly syncedPreferences = new SvelteMap<string, string>();
   private readonly failedPreferenceSync = new SvelteMap<string, string>();
   private preferenceSyncInFlight: string | null = null;
-  /**
-   * Phone hand drawer. On a touch-sized screen the hand is a fixed sheet over
-   * the board instead of an inline row: thirty cards inline pushed the
-   * battlefield off screen (measured on /stress at 390×844: 3261px of
-   * document height, of which the hand alone was ~1500px).
-   *
-   * This is presentation state only. The hand still renders exactly the
-   * viewer's own cards and Phase's legality marks; nothing about the game
-   * changes when the sheet opens or closes.
-   */
-  handDrawerOpen = $state(false);
-  setHandDrawer(open: boolean) { this.handDrawerOpen = open; }
   autoPasses = $state(0);
   /** Reactive mirror used by the board driver while a recommended pass is queued or in flight. */
   autoPassDispatchPending = $state(false);
@@ -174,14 +169,10 @@ class GameSession {
     if (typeof localStorage !== 'undefined') {
       const saved = localStorage.getItem('mesa:theme') as Theme | null;
       if (saved) this.theme = saved;
-      const savedBoard = localStorage.getItem('mesa:boardStyle');
-      if (savedBoard === 'arena' || savedBoard === 'classic') this.boardStyle = savedBoard;
       const imageLanguage = localStorage.getItem('mesa:cardImageLanguage');
       if (imageLanguage === 'es' || imageLanguage === 'en') this.cardImageLanguage = imageLanguage;
       const scale = Number(localStorage.getItem('mesa:cardScale'));
       if (scale >= 0.7 && scale <= 1.6) this.cardScale = scale;
-      const density = localStorage.getItem('mesa:density');
-      if (density === 'compact' || density === 'comfortable') this.density = density;
       if (localStorage.getItem('mesa:handoffMode') === 'every') this.handoffMode = 'every';
       const savedPreferences = localStorage.getItem('mesa:priorityPreferences');
       try {
@@ -217,10 +208,8 @@ class GameSession {
     const dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   }
-  setBoardStyle(style: BoardStyle) { this.boardStyle = style; localStorage.setItem('mesa:boardStyle', style); }
   setCardImageLanguage(lang: CardImageLanguage) { this.cardImageLanguage = lang; localStorage.setItem('mesa:cardImageLanguage', lang); }
   setCardScale(scale: number) { this.cardScale = scale; localStorage.setItem('mesa:cardScale', String(scale)); }
-  setDensity(density: 'comfortable' | 'compact') { this.density = density; localStorage.setItem('mesa:density', density); }
   setHandoffMode(mode: 'turn' | 'every') {
     this.handoffMode = mode;
     localStorage.setItem('mesa:handoffMode', mode);
@@ -253,12 +242,15 @@ class GameSession {
   /** Turno en el que cada asiento ya confirmó su relevo (privacidad por turno). */
   private readonly revealedSeats = new Map<number, number>();
 
+  /** Phase's current actor can differ from the semantic owner under turn control. */
+  canDecideFor(owner: PlayerId | null | undefined): boolean { return canDecideFor(this.snapshot, owner); }
+
   private get preferenceSeat(): number { return this.snapshot?.viewer ?? 0; }
   private preferencesFor(seat: number): SeatPriorityPreferences {
     return this.priorityPreferences[String(seat)] ?? { mode: 'Standard', stops: {} };
   }
   get priorityMode(): PriorityMode { return this.preferencesFor(this.preferenceSeat).mode; }
-  get effectivePriorityMode(): 'Standard' | 'SkipLowUseWindows' | 'FullControl' {
+  get effectivePriorityMode(): PriorityMode | 'FullControl' {
     return this.fullControlSeats.includes(this.preferenceSeat)
       || (!this.snapshot && (this.fullControlOnNextStart || this.legacyFullControlOnNextStart))
       ? 'FullControl'
@@ -290,7 +282,20 @@ class GameSession {
   get currentAutoPass(): StoredAutoPassMode | null {
     return this.snapshot?.state.auto_pass?.[String(this.preferenceSeat)] ?? null;
   }
-  get canCancelAutoPass(): boolean { return this.currentAutoPass !== null; }
+  get canRequestPassTurn(): boolean {
+    const snapshot = this.snapshot;
+    if (!snapshot || snapshot.outcome || this.needsHandoff || endTurnAutoPassRefused(snapshot)) return false;
+    if (this.effectivePriorityMode === 'SkipLowUseWindows') return !!passTurnOffer(snapshot);
+    const authority = snapshot.viewer_interaction;
+    return !!authority?.canSubmit && authority.authorizedSubmitters.includes(snapshot.viewer);
+  }
+  get canCancelAutoPass(): boolean {
+    // Turn-control can make the installer and semantic owner different. Only
+    // Phase's actor-scoped projection says which turn requests this viewer may
+    // cancel; its stack session remains visible in the existing filtered map.
+    return this.currentAutoPass?.type === 'UntilStackEmpty'
+      || (this.snapshot?.viewer_interaction?.passTurnCancelSeats?.length ?? 0) > 0;
+  }
 
   private persistPreferences(): void {
     try { localStorage.setItem('mesa:priorityPreferences', JSON.stringify(this.priorityPreferences)); } catch { /* private mode */ }
@@ -397,9 +402,11 @@ class GameSession {
       && !this.tutorialAutomationActive
       && !this.needsHandoff
       && !this.autoPassGate.paused
+      && !this.autoPassGate.held
       && this.preferenceSyncIsCurrent(snapshot.viewer)
       && this.effectivePriorityMode !== 'FullControl'
       && snapshot.state.waiting_for.type === 'Priority'
+      && priorityPassOffered(snapshot)
       && snapshot.auto_pass_recommended === true
       && snapshot.legal.actions.some((action) => action.type === 'PassPriority');
   }
@@ -416,6 +423,7 @@ class GameSession {
       preferencesVersion: this.preferencesVersion,
       waitingFor: snapshot.state.waiting_for.type,
       recommended: snapshot.auto_pass_recommended === true
+        && priorityPassOffered(snapshot)
         && snapshot.legal.actions.some((action) => action.type === 'PassPriority'),
       outcome: !!snapshot.outcome
     };
@@ -481,10 +489,11 @@ class GameSession {
       } catch (error) {
         if (this.gameGeneration === game) {
           failed = true;
+          this.transportUncertain = true;
           this.error = error instanceof Error ? error.message : String(error);
         }
       } finally {
-        this.busy = false;
+        if (this.gameGeneration === game) this.busy = false;
         if (this.preferenceSyncInFlight === pendingKey) this.preferenceSyncInFlight = null;
         if (failed && this.gameGeneration === game) {
           this.failedPreferenceSync.set(syncKey, fingerprint);
@@ -509,14 +518,27 @@ class GameSession {
 
   passUntilBoundary(until: TurnBoundary): void {
     const snapshot = this.snapshot;
-    if (!snapshot || snapshot.outcome || snapshot.state.waiting_for.type !== 'Priority'
-      || !snapshot.legal.actions.some((action) => action.type === 'PassPriority')) return;
-    // This is an explicit player command, separate from Phase's one-window
-    // recommendation. SetAutoPass includes an immediate pass by its owner.
-    // Full Control is a standing refusal of *automatic* passes, so leave it
-    // before explicitly requesting this Phase-managed pass session.
+    if (!snapshot || snapshot.outcome || this.needsHandoff
+      || (until === 'EndOfCurrentTurn' && endTurnAutoPassRefused(snapshot))) return;
+    const action = autoPassUntilBoundaryAction(until);
+    if (until === 'EndOfCurrentTurn' && this.effectivePriorityMode === 'SkipLowUseWindows') {
+      // Fewer stops answers the exact decision shown. Never reconstruct it,
+      // substitute an ordinary pass, or fall back to an unconditional request.
+      const offer = passTurnOffer(snapshot);
+      if (!offer) return;
+      void this.dispatchPlayerAction(action, { passTurn: { actor: snapshot.viewer, offer: structuredClone(offer) } });
+      return;
+    }
+    if (until === 'EndOfCurrentTurn') {
+      if (!this.canRequestPassTurn) return;
+      void this.dispatch(action, {viewer:snapshot.viewer, revision:snapshot.revision,
+        window:snapshot.state.waiting_for.type, game:this.gameGeneration});
+      return;
+    }
+    if (snapshot.state.waiting_for.type !== 'Priority'
+      || !snapshot.legal.actions.some((entry) => entry.type === 'PassPriority')) return;
     if (this.fullControl) this.setFullControl(false);
-    void this.dispatch(autoPassUntilBoundaryAction(until));
+    void this.dispatch(action);
   }
   beginResolveAllOwn(): void {
     const snapshot = this.snapshot;
@@ -545,8 +567,36 @@ class GameSession {
     };
     void this.enqueueDispatch(cancelAutoPassAction(), { actor }).then(settle, settle);
   }
+  /** Explicitly re-read the current actor, never replay the uncertain action.
+   * Keep automatic passing paused even on success; the player may then resume
+   * it separately after seeing the reconciled, privacy-filtered state. */
+  async reconcileUncertainAction(): Promise<void> {
+    if (!this.transportUncertain || !this.snapshot || this.busy) return;
+    const game = this.gameGeneration;
+    const previousViewer = this.snapshot.viewer;
+    this.busy = true;
+    try {
+      const reply = await this.client.snapshot();
+      if (game !== this.gameGeneration) return;
+      if (!isSnapshot(reply)) {
+        this.error = 'No se pudo recuperar el estado del motor; inicia una partida nueva.';
+        return;
+      }
+      if (reply.viewer !== previousViewer) this.automaticHandoffViewer = reply.viewer;
+      this.transportUncertain = false;
+      this.recoveryHold = true;
+      this.error = null;
+      await this.apply(reply);
+    } catch (error) {
+      if (game === this.gameGeneration) this.error = error instanceof Error ? error.message : String(error);
+    } finally {
+      if (game === this.gameGeneration) this.busy = false;
+    }
+  }
+
   retryPrioritySync(): void {
-    if (!this.snapshot) return;
+    if (!this.snapshot || this.transportUncertain) return;
+    this.recoveryHold = false;
     const seat = this.snapshot.viewer;
     this.failedPreferenceSync.delete(this.preferenceSyncKey(seat));
     this.autoPassGate.resume();
@@ -554,6 +604,8 @@ class GameSession {
     this.maybeAutoPass();
   }
   resumeAutoPass(): void {
+    if (this.transportUncertain) return;
+    this.recoveryHold = false;
     this.autoPassGate.resume();
     this.error = null;
     this.maybeAutoPass();
@@ -565,6 +617,9 @@ class GameSession {
       this.autoPassGate.invalidate();
       return;
     }
+    // A transport failure makes the displayed revision uncertain. In contrast,
+    // a normal paused auto-pass may still sync another seat's preferences.
+    if (this.transportUncertain || this.recoveryHold) return;
     // Keep Phase's ordinary per-seat preference sync intact, but do not let the
     // session act on its auto-pass recommendation in a guided lesson. That
     // window belongs exclusively to TutorialController for both seats.
@@ -597,7 +652,11 @@ class GameSession {
         if (result === 'accepted') {
           this.autoPasses += 1;
           this.maybeAutoPass();
-        } else if (result !== 'unavailable') {
+        } else if (result === 'unavailable') {
+          // A manual decision may have invalidated an unsent automatic pass
+          // while both were queued. Reconsider only the latest published view.
+          if (!this.busy && !this.autoPassGate.held) this.maybeAutoPass();
+        } else {
           this.error = result === 'stale'
             ? 'La prioridad cambió antes del pase automático. Phase actualizó la vista y pausó la automatización; no se reintentará.'
             : result === 'failed'
@@ -610,8 +669,15 @@ class GameSession {
 
   /** Advance the local game identity and clear actor-scoped engine sync state. */
   private resetPriorityAutomationForNewGame(): void {
+    clearImageCache();
+    // Object ids are scoped to a game. A menu from the old game must never
+    // attach to a coincidentally reused id in the new one.
+    this.cardMenu = null;
+    this.transportUncertain = false;
+    this.recoveryHold = false;
     const initialFullControl = this.fullControlOnNextStart || this.legacyFullControlOnNextStart;
     this.gameGeneration += 1;
+    this.manualManaOverride = false;
     this.preferencesVersion += 1;
     this.autoPassGate.reset();
     this.fullControlSeats = initialFullControl ? [0] : [];
@@ -716,7 +782,9 @@ class GameSession {
    * and the next {@link start} builds a fresh one.
    */
   reset() {
+    clearImageCache();
     this.client.terminate();
+    this.manualManaOverride = false;
     this.gameGeneration += 1;
     this.startRequestGeneration += 1;
     this.preparedStartGeneration = null;
@@ -736,9 +804,12 @@ class GameSession {
     this.snapshot = null;
     this.status = 'idle';
     this.error = null;
+    this.transportUncertain = false;
+    this.recoveryHold = false;
     this.modeLabel = '';
     this.selected = null;
     this.selectedStackEntryId = null;
+    this.cardMenu = null;
     this.inspect = null;
     this.revealedViewer = null;
     this.revealedTurn = null;
@@ -798,6 +869,7 @@ class GameSession {
       autoGuard?: () => boolean;
       actor?: number;
       expectedSnapshot?: DispatchExpectation;
+      passTurn?: { actor: number; offer: PassTurnOffer };
     } = {}
   ): Promise<DispatchOutcome> {
     const game = this.gameGeneration;
@@ -813,11 +885,24 @@ class GameSession {
         busy: this.busy,
         action: action.type
       });
-      if (game !== this.gameGeneration || !current || current.outcome || this.busy
+      if (game !== this.gameGeneration || !current || current.outcome || this.busy || this.transportUncertain
         || (options.autoGuard && !options.autoGuard())
         || (anchor && !priorityWindowMatches(anchor, this.currentPriorityAnchor()))) {
         trace('queue/dropped', { busy: this.busy, game, gameNow: this.gameGeneration, hasSnapshot: !!current });
         return outcome;
+      }
+      if (options.passTurn && (current.viewer !== options.passTurn.actor
+        || !samePassTurnOffer(options.passTurn.offer, passTurnOffer(current)))) {
+        return { kind: 'stale', code: 'pass_turn_offer_changed', revision: current.revision };
+      }
+      if (action.type === 'PassPriority' && !priorityPassOffered(current)) {
+        return { kind: 'unavailable', message: 'Phase no ofrece un pase en esta ventana.' };
+      }
+      const passMode = action.type === 'SetAutoPass' ? action.data?.mode : undefined;
+      if (passMode && typeof passMode === 'object' && 'type' in passMode && 'until' in passMode
+        && passMode.type === 'UntilTurnBoundary' && passMode.until === 'EndOfCurrentTurn'
+        && endTurnAutoPassRefused(current)) {
+        return { kind: 'unavailable', message: 'Phase no permite pasar hasta el final del turno en esta ventana.' };
       }
       const expected = options.expectedSnapshot;
       const boundary = combatBoundaryRefusal({
@@ -865,7 +950,9 @@ class GameSession {
       let failure: unknown;
       try {
         trace('engine/send', { actor: options.actor ?? current.viewer, revision: actionRevision, action: action.type });
-        reply = await this.client.action(options.actor ?? current.viewer, action, actionRevision);
+        const passSubmission = action.type === 'PassPriority' && current.state.waiting_for.type === 'Priority'
+          ? current.derived?.pass_submission : undefined;
+        reply = await this.client.action(options.actor ?? current.viewer, action, actionRevision, passSubmission, options.passTurn?.offer);
         trace('engine/reply', {
           ok: reply.ok,
           code: (reply as { code?: string }).code ?? null,
@@ -892,13 +979,19 @@ class GameSession {
         if (game !== this.gameGeneration) return outcome;
         failure = e;
         this.error = e instanceof Error ? e.message : String(e);
-      } finally { this.busy = false; }
+      } finally { if (game === this.gameGeneration) this.busy = false; }
       if (game !== this.gameGeneration) return outcome;
       outcome = {
         ...classifyDispatch({ actionRevision, snapshotBefore: actionRevision, reply, reViewed, error: failure }),
         actionRevision
       };
-      if (anchor && (outcome.kind === 'failed' || outcome.kind === 'rejected')) this.autoPassGate.pause();
+      // A transport failure says nothing about whether Phase applied the
+      // action. Do not act automatically on the now potentially stale view,
+      // including when the failed action was manual rather than an auto-pass.
+      if (outcome.kind === 'failed') {
+        this.transportUncertain = true;
+        this.autoPassGate.pause();
+      } else if (anchor && outcome.kind === 'rejected') this.autoPassGate.pause();
       // A rejection or a stale re-view leaves a sentence on screen: the player
       // has to know the card did not resolve, and be able to try again.
       if (outcome.kind === 'stale' || outcome.kind === 'failed') this.error = outcome.message ?? this.error;
@@ -944,9 +1037,32 @@ class GameSession {
     // microtask is first scheduled. Tutorial actions also carry their source
     // snapshot through this same boundary so a changed viewer/revision is
     // rejected locally before Phase receives the old proposal.
-    this.autoPassGate.invalidate();
+    // Bind a manual pass to the snapshot the player actually saw. The queue
+    // must never replay it against a newer priority window or another seat.
+    if (action.type === 'PassPriority' && this.snapshot?.state.waiting_for.type === 'Priority') {
+      const shown = this.snapshot;
+      expectedSnapshot ??= { viewer: shown.viewer, revision: shown.revision,
+        window: shown.state.waiting_for.type, game: this.gameGeneration };
+    }
+    return this.dispatchPlayerAction(phasePaymentAction(action, this.manualManaOverride), { expectedSnapshot });
+  }
+
+  private dispatchPlayerAction(action: GameAction, options: {
+    expectedSnapshot?: DispatchExpectation;
+    passTurn?: { actor: number; offer: PassTurnOffer };
+  }): Promise<DispatchOutcome> {
+    if (this.transportUncertain) return Promise.resolve({kind:'unavailable', message:'Actualiza el estado antes de tomar otra decisión.'});
+    this.recoveryHold = false;
     this.autoPassGate.resume();
-    return this.enqueueDispatch(action, { expectedSnapshot });
+    const game = this.gameGeneration;
+    const release = this.autoPassGate.hold();
+    return this.enqueueDispatch(action, options)
+      .finally(() => {
+        release();
+        // apply() can publish a new recommendation while this decision still
+        // owns the gate. Re-evaluate after it settles, never against an old game.
+        if (game === this.gameGeneration) this.maybeAutoPass();
+      });
   }
 
   /**
@@ -1135,10 +1251,29 @@ class GameSession {
     if (id !== undefined && this.selected === id) this.selected = null;
   }
 
+  /** Replace the selected members of one Phase pile; destination is only
+   * assigned when the engine publishes exactly one valid target for each. */
+  setSingleTargetGroupAttackers(groupIds: readonly ObjectId[], eligibleIds: readonly ObjectId[], count: number) {
+    const s = this.snapshot;
+    if (!s || s.state.waiting_for.type !== 'DeclareAttackers' || !combatAuthority(s).canAct || this.busy) return;
+    const group = new Set(groupIds);
+    const legal = eligibleIds.filter(id => group.has(id) && attackTargets(s, id).length === 1);
+    const next = Object.fromEntries(Object.entries(this.attacks).filter(([id]) => !group.has(Number(id))));
+    for (const id of legal.slice(0, Math.max(0, Math.min(count, legal.length)))) next[String(id)] = attackTargets(s, id)[0];
+    this.attacks = next;
+    if (legal.length && count > 0) this.noteCombatDraftAnchor();
+  }
+
   selectObject(id: ObjectId) {
     const s = this.snapshot;
     if (!s || this.busy) return;
     if (this.discardPrompt) { this.toggleChoice(id); return; }
+    // A board choice is a single projection of the engine's candidate IDs.
+    // It owns the gesture for the whole window, including non-candidates.
+    if (this.boardChoice) {
+      this.toggleBoardChoice(id);
+      return;
+    }
     const target = targetAction(s, objectTarget(id));
     if (target) { void this.dispatch(target); return; }
     const w = s.state.waiting_for;
@@ -1162,10 +1297,15 @@ class GameSession {
     if (w.type === 'DeclareAttackers' && attackTargets(s, id).length) {
       const destinations = attackTargets(s, id);
       const declared = Object.prototype.hasOwnProperty.call(this.attacks, String(id));
+      // Phase alterna la declaración con cada toque. No consumir el segundo
+      // toque sólo para cerrar la selección: eso deja el ataque activo.
+      if (declared && destinations.length === 1) {
+        this.removeAttack(id);
+        if (this.selected === id) this.selected = null;
+        return;
+      }
       if (this.selected === id) { this.selected = null; return; }
-      // Un atacante ya declarado con un único destino se deselecciona con el
-      // mismo gesto; con varios destinos el gesto reabre la elección de destino.
-      if (declared && destinations.length === 1) { this.removeAttack(id); return; }
+      // Con varios destinos el gesto reabre la elección de destino.
       this.selected = id;
       if (destinations.length === 1 && !declared) {
         this.attacks = { ...this.attacks, [id]: destinations[0] };
@@ -1174,7 +1314,14 @@ class GameSession {
       return;
     }
     const mana = manaActions(s, id);
-    if (mana.length === 1) { void this.dispatch(mana[0]); return; }
+    // At priority a source can offer both mana and non-mana actions. A single
+    // mana option is not an unambiguous click when another option exists.
+    const offers = s.legal.by_object[String(id)] ?? [];
+    if (mana.length === 1 && (w.type !== 'Priority' || offers.length <= 1)) { void this.dispatch(mana[0]); return; }
+    // Like Phase, a live object activation wins over undo. Only its derived,
+    // viewer-filtered list authorizes an undo when no activation is offered.
+    const undo = undoManaAction(s, id);
+    if (undo && mana.length === 0 && !offers.some(action => action.type !== 'UntapLandForMana')) { void this.dispatch(undo); return; }
     // A second activation on the same card commits the single obvious action
     // (play the land, cast the only option). Ambiguity keeps it a selection.
     if (this.selected === id) {
@@ -2141,7 +2288,7 @@ class GameSession {
   }
   toggleSelectFromList(id: ObjectId) {
     const prompt = this.selectFromListPrompt;
-    if (!prompt || !prompt.cards.includes(id)) return;
+    if (!prompt || !this.canDecideFor(prompt.player) || this.busy || !prompt.cards.includes(id)) return;
     if (this.selectFromList.includes(id)) {
       this.selectFromList = this.selectFromList.filter((value) => value !== id);
       return;
@@ -2153,11 +2300,13 @@ class GameSession {
   }
   confirmSelectFromList() {
     const prompt = this.selectFromListPrompt;
-    if (!prompt) return;
+    if (!prompt || !this.canDecideFor(prompt.player) || this.busy) return;
     const action = selectFromListAction(prompt, this.selectFromList);
     if (!action) return;
+    const s = this.snapshot!;
     this.selectFromList = [];
-    void this.dispatch(action);
+    void this.dispatch(action, { viewer: s.viewer, revision: s.revision,
+      window: s.state.waiting_for.type, game: this.gameGeneration });
   }
 
   /**
@@ -2496,6 +2645,30 @@ class GameSession {
     void this.dispatch(copyChosenAction(ids));
   }
 
+  /** Candidates and selections for direct battlefield choices. The prompt,
+   * count/power rules and draft remain authoritative in the existing session
+   * methods; cards and the accessible fallback both use this same projection. */
+  get boardChoice() {
+    const view = boardChoiceView(this.snapshot);
+    if (!view) return null;
+    const selected = view.kind === 'keep-exact' ? this.keepExactPick
+      : view.kind === 'keep-power' ? this.keepPowerPick : this.selectFromList;
+    return { ...view, selected };
+  }
+  toggleBoardChoice(id: ObjectId) {
+    const choice = this.boardChoice;
+    if (!choice || this.busy || !choice.eligible.includes(id)) return;
+    if (choice.kind === 'keep-exact') this.toggleKeepExact(id);
+    else if (choice.kind === 'keep-power') this.toggleKeepPower(id);
+    else if (choice.selection.type === 'count' && choice.selection.immediate) {
+      const prompt = this.selectFromListPrompt;
+      const action = prompt && selectFromListAction(prompt, [id]);
+      const s = this.snapshot;
+      if (action && s) void this.dispatch(action, { viewer: s.viewer, revision: s.revision,
+        window: s.state.waiting_for.type, game: this.gameGeneration });
+    } else this.toggleSelectFromList(id);
+  }
+
   /** CR 107.1c: keep a subset whose combined power fits the cap. */
   get keepPowerPrompt() {
     return readKeepPower(this.snapshot);
@@ -2532,7 +2705,7 @@ class GameSession {
   }
   toggleKeepPower(id: ObjectId) {
     const prompt = this.keepPowerPrompt;
-    if (!prompt) return;
+    if (!prompt || !this.canDecideFor(prompt.player) || this.busy) return;
     if (this.keepPowerPick.includes(id)) {
       this.keepPowerPick = this.keepPowerPick.filter((entry) => entry !== id);
       return;
@@ -2543,7 +2716,7 @@ class GameSession {
   /** Zero is a legal answer, and it sacrifices everything: nothing blocks here. */
   confirmKeepPower() {
     const prompt = this.keepPowerPrompt;
-    if (!prompt) return;
+    if (!prompt || !this.canDecideFor(prompt.player) || this.busy) return;
     const kept = this.keepPowerPick;
     this.keepPowerPick = [];
     void this.dispatch(keepPowerAction(kept));
@@ -2564,7 +2737,7 @@ class GameSession {
   }
   toggleKeepExact(id: ObjectId) {
     const prompt = this.keepExactPrompt;
-    if (!prompt) return;
+    if (!prompt || !this.canDecideFor(prompt.player) || this.busy) return;
     if (this.keepExactPick.includes(id)) {
       this.keepExactPick = this.keepExactPick.filter((entry) => entry !== id);
       return;
@@ -2583,7 +2756,7 @@ class GameSession {
     return picked >= prompt.minimumCount && picked <= prompt.requiredCount;
   }
   confirmKeepExact() {
-    if (!this.keepExactReady) return;
+    if (!this.keepExactReady || !this.canDecideFor(this.keepExactPrompt?.player) || this.busy) return;
     const kept = this.keepExactPick;
     this.keepExactPick = [];
     void this.dispatch(keepExactAction(kept));
@@ -3115,10 +3288,14 @@ class GameSession {
       return;
     }
     const start = performance.now();
+    const game = this.gameGeneration;
     if (this.snapshot && this.snapshot.viewer !== reply.viewer) {
       // Seat-specific controls are private too: do not carry an old viewer's
       // selection, inspector, context menu or attack picker across a handoff.
+      // The image cache contains name-based lookups from private zones too.
+      clearImageCache();
       this.selected = null;
+      this.selectedStackEntryId = null;
       this.inspect = null;
       this.cardMenu = null;
       this.attackPicker = null;
@@ -3132,7 +3309,7 @@ class GameSession {
       // La identidad de la ventana anterior no autoriza nada en la nueva.
       this.damageConfirmedIdentity = null;
       this.damageDraftAnchor = null;
-      this.choosing = []; this.searched = []; this.dug = []; this.zonePick = [];
+      this.choosing = []; this.searched = []; this.dug = []; this.zonePick = []; this.selectFromList = [];
       this.optionalRemember = false; this.optionalSameCard = false; this.payEntry = null; this.revealPick = null; this.revealPicks = []; this.pairPick = null; this.untapSubsetPick = []; this.payCostPick = []; this.phyrexianPick = [];
       this.scryKeep = [];
       this.tapPick = [];
@@ -3162,13 +3339,14 @@ class GameSession {
     // background tab would leave every control disabled forever.
     this.busy = false;
     await tick();
+    if (game !== this.gameGeneration || this.snapshot !== reply) return;
     const commit = performance.now();
     this.lastMetrics = { ...this.lastMetrics, svelte_commit_ms: commit - start };
     // Two frames: the DOM commit happened, then the browser reached the next
     // presentation opportunity. This is a presentation-latency proxy, not a
     // measurement of the GPU's internal paint duration.
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (this.snapshot?.revision !== reply.revision) return;
+      if (game !== this.gameGeneration || this.snapshot !== reply) return;
       this.lastMetrics = { ...this.lastMetrics, presentation_ms: performance.now() - start };
     }));
     this.maybeAutoPass();

@@ -19,14 +19,20 @@
   import AdvancedControls from './AdvancedControls.svelte';
 
   let {
-    projection, disabled = false, onplay
+    projection, disabled = false, excludeActionType, onplay
   }: {
     projection: DecisionProjection;
     disabled?: boolean;
+    /** The external board choice owns this response and its draft. */
+    excludeActionType?: string;
     onplay: (action: GameAction) => void;
   } = $props();
 
-  const tiers = $derived(projection.tiers);
+  const tiers = $derived.by(() => {
+    const include = (action: ProjectedAction) => action.action.type !== excludeActionType;
+    return { strategic: projection.tiers.strategic.filter(include), secondary: projection.tiers.secondary.filter(include),
+      advanced: projection.tiers.advanced.filter(include), cancel: projection.tiers.cancel.filter(include) };
+  });
   /** Con especialista activo, sus propios controles ya están a la vista: el
    * desplegable es un rescate/auditoría y nace cerrado. Si no hay principal ni
    * especialista (ventanas de objetivos o de carta seleccionada), nace abierto
@@ -37,7 +43,7 @@
    * Phase snapshot update can close a panel the player deliberately opened.
    * DecisionPanel is removed behind a privacy handoff, so the next seat gets a
    * fresh instance and its own initial default. */
-  let tiersOpen = $state(openByDefault);
+  let tiersOpen = $state((() => !projection.specialistActive && projection.primary === null)());
   const deferredCount = $derived(tiers.strategic.length + tiers.secondary.length + tiers.advanced.length);
   const modeActions = $derived(tiers.advanced.filter((a) => a.action.type === 'SetPriorityPassingMode'));
   const otherAdvanced = $derived(tiers.advanced.filter((a) => a.action.type !== 'SetPriorityPassingMode' && a.panel !== 'phase-stops'));
@@ -97,8 +103,8 @@
 {/if}
 
 <details class="tiers" data-decision-tiers bind:open={tiersOpen} data-open-by-default={openByDefault}>
-  <summary aria-controls="decision-tier-body" aria-label={`Más opciones: ${deferredCount} acciones legales bajo demanda`}>
-    Más opciones <span class="count">{deferredCount}</span>
+  <summary aria-controls="decision-tier-body" aria-label={`Acciones: ${deferredCount} disponibles`}>
+    Acciones <span class="count">{deferredCount}</span>
   </summary>
   <div class="body" id="decision-tier-body">
     {#each ORDER as tier (tier)}
@@ -116,7 +122,7 @@
                 data-tier={tier}
                 data-decision-action={action.key}
                 data-card-consuming={action.confirmation ? 'true' : undefined} data-starts-cast={action.startsCast ? 'true' : undefined} data-bound-object={action.boundObjectId ?? undefined} data-bound-cast={action.boundCastKey ?? undefined}
-                disabled={disabled}
+                disabled={disabled || action.unavailable}
                 onclick={() => activate(action)}
               >
                 <span>{action.label}{action.confirmation ? ' · consume su carta' : ''}</span>

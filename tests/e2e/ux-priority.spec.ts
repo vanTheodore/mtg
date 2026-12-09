@@ -1,6 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { createBoardDriver } from './support/board-driver';
 import { checkpoint } from './support/e2e-checkpoint';
+import { ENGINE_ACTION_OP, installEngineWorkerTrace, readEngineWorkerTrace, type WorkerTraceRequest, type WorkerTraceResponse } from './support/engine-worker-trace';
 
 /**
  * UX-PRIORITY 1.0 · Phase-owned priority controls, seat-scoped preferences,
@@ -57,6 +58,36 @@ async function waitForPrioritySync(page: Page, mode: string, stops?: number) {
   // Wait for the controls' disabled guard to clear before issuing the next mode.
   await expect(page.locator('.app')).toHaveAttribute('data-busy', 'false', { timeout: 30_000 });
 }
+
+test('UP-144: el pase usa la oferta ligada de Phase y recibe su respuesta', async ({ page }) => {
+  await installEngineWorkerTrace(page);
+  await openScenario(page, 'priority-empty');
+  await openMoreOptions(page);
+  await waitForPrioritySync(page, 'FullControl', 0);
+  const pass = page.locator('[data-decision-primary]');
+  await expect(pass).toBeEnabled();
+  const before = await applied(page);
+  const previous = await readEngineWorkerTrace(page);
+  const offered = [...previous].reverse().find((entry) => entry.kind === 'response' && entry.reply?.waiting === 'Priority') as WorkerTraceResponse | undefined;
+  expect(offered?.reply?.pass_submission, 'Phase debe emitir una oferta ligada en esta ventana').toBeTruthy();
+  const start = previous.length;
+  await pass.click();
+  await expect.poll(() => applied(page), { timeout: 30_000 }).toBeGreaterThan(before);
+  const trace = (await readEngineWorkerTrace(page)).slice(start);
+  const requests = trace.filter((entry): entry is WorkerTraceRequest => entry.kind === 'request'
+    && entry.op === ENGINE_ACTION_OP
+    && (entry.payload as { action?: { type?: string } })?.action?.type === 'PassPriority');
+  expect(requests).toHaveLength(1);
+  const request = requests[0]!;
+  const payload = request.payload as { expected_revision?: number; pass_submission?: { interactionId?: unknown; response?: unknown } };
+  expect(payload.expected_revision).toEqual(expect.any(Number));
+  expect(payload.pass_submission?.interactionId).toBeTruthy();
+  expect(payload.pass_submission?.response).toBeTruthy();
+  expect(payload.pass_submission).toEqual(offered?.reply?.pass_submission);
+  const replies = trace.filter((entry) => entry.kind === 'response' && entry.id === request.id && entry.workerId === request.workerId);
+  expect(replies).toHaveLength(1);
+  expect(replies[0]?.kind === 'response' && replies[0].reply?.ok).toBe(true);
+});
 
 test('modos temporales y alcances por asiento se sincronizan con Phase', async ({ page }) => {
   test.setTimeout(180_000);
@@ -153,7 +184,7 @@ test('pasar hasta una frontera es explícito y protege la mano del siguiente asi
   await page.locator('.handoff button').click();
   await expect(page.locator('.handoff')).toHaveCount(0);
   await expect(page.locator('.app')).toHaveAttribute('data-viewer', '1');
-  await expect(page.locator('section[aria-label^="Tu mano"] .fallback-name')).toContainText('Spectral Sailor');
+  await expect(page.getByRole('region', { name: 'Tu mano · Jugador 2' }).getByRole('button', { name: /^Spectral Sailor/ })).toBeVisible();
 });
 
 test('handoff estricto oculta y después identifica la mano privada del asiento siguiente', async ({ page }) => {
@@ -184,7 +215,7 @@ test('handoff estricto oculta y después identifica la mano privada del asiento 
   await expect(incomingTiers).toHaveAttribute('data-open-by-default', 'false');
   await expect(incomingTiers).toHaveJSProperty('open', false);
   checkpoint('handoff estricto: verificar la superficie privada entrante');
-  await expect(page.locator('section[aria-label^="Tu mano"] .fallback-name')).toContainText('Spectral Sailor');
+  await expect(page.getByRole('region', { name: 'Tu mano · Jugador 2' }).getByRole('button', { name: /^Spectral Sailor/ })).toBeVisible();
 });
 
 async function putCounterspellOnStack(page: Page) {
@@ -214,12 +245,13 @@ async function putCounterspellOnStack(page: Page) {
   await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
   await expect(page.locator('.app')).toHaveAttribute('data-viewer', '1');
   await expect(page.locator('[data-resolve-all]')).toHaveCount(0);
-  await expect(page.locator('section[aria-label="Pila"] ol li')).toHaveCount(1);
   const handoff = page.locator('.handoff');
   await expect(handoff, 'Resolve All Own pasa P0 pero no revela la mano privada de P1').toBeVisible();
   await expect(page.locator('.app main[data-board-region]')).toHaveAttribute('aria-hidden', 'true');
   await expect(page.locator('section[aria-label^="Tu mano"]')).toHaveCount(0);
+  await expect(page.locator('section[aria-label="Pila"]')).toHaveCount(0);
   await handoff.locator('button').click();
+  await expect(page.locator('section[aria-label="Pila"] ol li')).toHaveCount(1);
   const responseCard = driver.hand.locator('[data-card-id]').filter({ hasText: 'Counterspell' }).first();
   await expect(responseCard).toBeVisible();
   await openMoreOptions(page);
@@ -248,8 +280,8 @@ async function putCounterspellOnStack(page: Page) {
   const stackPanel = page.locator('section[aria-label="Pila"]');
   const stack = stackPanel.locator('ol li');
   await expect(stack).toHaveCount(2);
-  await expect(stack.nth(0).getByRole('button')).toHaveAttribute('aria-label', /Se resolverá primero: Counterspell/);
-  await expect(stack.nth(1).getByRole('button')).toHaveAttribute('aria-label', /Posición 2: Lightning Bolt/);
+  await expect(stack.nth(0).getByRole('button')).toHaveAccessibleName(/Se resolverá primero: Counterspell/);
+  await expect(stack.nth(1).getByRole('button')).toHaveAccessibleName(/Posición 2: Lightning Bolt/);
   await expect(stackPanel).toHaveAttribute('data-empty', 'false');
   return stackPanel;
 }
@@ -267,6 +299,7 @@ async function expectPointerSurface(page: Page, locator: import('@playwright/tes
       belongsToTarget: !!actual && (actual === element || element.contains(actual)),
       actual: actual ? `${actual.tagName.toLowerCase()}.${typeof actual.className === 'string' ? actual.className : ''}` : null,
       center: centerRect ? { x: centerRect.x, y: centerRect.y, width: centerRect.width, height: centerRect.height, scrollHeight: center!.scrollHeight } : null,
+      rail: (() => { const n = element.closest('.right-floating-dock') as HTMLElement | null; const r = n?.getBoundingClientRect(); return n && r ? { top: r.top, bottom: r.bottom, height: r.height, scrollHeight: n.scrollHeight, scrollTop: n.scrollTop, overflow: getComputedStyle(n).overflowY } : null; })(),
       target: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
     };
   });
@@ -294,7 +327,7 @@ async function inspectStackResponse(page: Page, stackPanel: import('@playwright/
   expect(new Set(entryIdentities).size, 'visible stack rows must keep distinct Phase identities').toBe(entryIdentities.length);
   await expect(responseRow).toHaveAttribute('aria-pressed', 'true');
   await expect(responseRow).toHaveAttribute('data-stack-entry-id', selectedEntryId!);
-  const details = stackPanel.locator('.inspection[aria-label="Detalles de Counterspell"]');
+  const details = page.locator('.inspection[aria-label="Detalles de Counterspell"]');
   await expect(details).toHaveAttribute('data-stack-entry-id', selectedEntryId!);
   await expect(details.locator('[aria-label="Objetivos publicados por Phase"]')).toBeVisible();
   const target = details.getByRole('button', { name: 'Inspeccionar objetivo Lightning Bolt' });
@@ -327,7 +360,7 @@ async function inspectStackResponse(page: Page, stackPanel: import('@playwright/
     expect(box).not.toBeNull();
     await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
   }
-  const closeDetails = stackPanel.getByRole('button', { name: 'Cerrar detalles' });
+  const closeDetails = page.getByRole('button', { name: 'Cerrar detalles' });
   await expectPointerSurface(page, closeDetails, 'cierre de los detalles de Counterspell');
   if (input === 'touch') await closeDetails.scrollIntoViewIfNeeded();
   if (input === 'mouse') {
@@ -370,7 +403,7 @@ async function capturePriorityContext(page: Page) {
       priorityPassPending: app?.dataset.priorityPassPending ?? null,
       handoff: !!document.querySelector('.handoff'),
       stack: {
-        count: Number(stack?.dataset.count ?? 0),
+        count: stack ? Number(stack.dataset.count) : null,
         objects: Array.from(stack?.querySelectorAll<HTMLElement>('[data-stack-entry-id]') ?? []).map((row) => ({
           id: row.dataset.stackEntryId ?? null,
           label: row.getAttribute('aria-label')
@@ -468,11 +501,17 @@ async function resolveCounterspellAndContinue(page: Page, testInfo?: TestInfo) {
 
   // Resolution is Phase's: the stack drains, then any handoff produced by the
   // seat change is confirmed before the next legal action is offered.
-  await expect.poll(async () => (await capturePriorityContext(page)).stack.count, { timeout: 30_000 })
-    .toBe(0);
-  await confirmHandoffs(page);
-  await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
-  const afterResolution = await capturePriorityContext(page);
+  let afterResolution: Awaited<ReturnType<typeof capturePriorityContext>> | undefined;
+  await expect.poll(async () => {
+    await confirmHandoffs(page);
+    const current = await capturePriorityContext(page);
+    if (!current.handoff && current.decision?.published === 'Priority' && current.stack.count === 0) {
+      afterResolution = current;
+      return true;
+    }
+    return false;
+  }, { timeout: 30_000 }).toBe(true);
+  if (!afterResolution) throw new Error('Phase did not publish the resolved stack and a visible priority decision together');
   // The proof window starts when P1's pass handed priority to P0: seat 0's
   // window may be answered by Mesa or filled by Phase before the UI settles.
   const provenAdvance = afterResolution.revision > afterP1Pass.revision
@@ -484,6 +523,17 @@ async function resolveCounterspellAndContinue(page: Page, testInfo?: TestInfo) {
   expect(afterResolution.stack.count).toBe(0);
 
   const history = page.locator('section[aria-label="Registro de la partida"]');
+  // The compact log itself lives inside the game-menu disclosure.
+  const gameMenu = page.locator('.game-menu');
+  // A later accepted automatic pass can replace this surface with a privacy
+  // handoff even after the resolved snapshot was read. Cross the real dialog
+  // and retry a bounded click rather than waiting behind an overlay forever.
+  await expect.poll(async () => {
+    await confirmHandoffs(page);
+    if (await gameMenu.getAttribute('open') !== null) return true;
+    await gameMenu.locator(':scope > summary').click({ timeout: 2_000 }).catch(() => {});
+    return await gameMenu.getAttribute('open') !== null;
+  }, { timeout: 30_000, message: 'Open the game menu through any privacy handoff after resolution' }).toBe(true);
   await history.locator('details summary').click();
   await expect(history).toContainText('Lightning Bolt fue contrarrestado.');
   if (testInfo) await page.screenshot({ path: testInfo.outputPath('stack-counterspell-resolved-1440.png'), animations: 'disabled' });
@@ -513,7 +563,7 @@ test('Resolve All propio no solicita consentimiento compartido', async ({ page }
   checkpoint('stack inspect: Enter activó la inspección de la respuesta');
   await expect(responseEntry).toHaveAttribute('aria-pressed', 'true');
   checkpoint('stack inspect: la selección accesible quedó marcada');
-  const responseDetails = stackPanel.locator('.inspection[aria-label="Detalles de Counterspell"]');
+  const responseDetails = page.locator('.inspection[aria-label="Detalles de Counterspell"]');
   await expect(responseDetails).toBeVisible();
   await expect(responseDetails.locator('[aria-label="Objetivos publicados por Phase"]')).toBeVisible();
   await expect(responseEntry).toHaveAttribute('data-stack-entry-id', /^\d+$/);
@@ -537,7 +587,7 @@ test('Resolve All propio no solicita consentimiento compartido', async ({ page }
   await inspection.getByRole('button', { name: 'Cerrar' }).click();
   expect(await applied(page)).toBe(beforeInspect);
   await expect(responseDetails).toBeVisible();
-  await stackPanel.getByRole('button', { name: 'Cerrar detalles' }).click();
+  await page.getByRole('button', { name: 'Cerrar detalles' }).click();
   expect(await applied(page)).toBe(beforeInspect);
   await expect(responseDetails).toHaveCount(0);
   await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority');
@@ -557,7 +607,7 @@ for (let repetition = 1; repetition <= 20; repetition += 1) {
     await expect(page.locator('.app')).toHaveAttribute('data-viewer', '1');
     await expect(stackPanel.locator('ol li')).toHaveCount(2);
     await expect(stackPanel.locator('ol li').first().getByRole('button'))
-      .toHaveAttribute('aria-label', /Se resolverá primero: Counterspell/);
+      .toHaveAccessibleName(/Se resolverá primero: Counterspell/);
     await inspectStackResponse(page, stackPanel, 'mouse');
     await resolveCounterspellAndContinue(page);
   });
@@ -577,6 +627,9 @@ test.describe('inspección táctil de la respuesta', () => {
 });
 
 test('pila activa e hit-testing en la matriz responsive 320–1920 px', async ({ page }, testInfo) => {
+  // Eight full inspections, resolution, and an eleven-entry stack share this
+  // journey; retain the per-interaction limits but allow the sharded runner time.
+  test.setTimeout(240_000);
   const stackPanel = await putCounterspellOnStack(page);
   const viewports = [
     { width: 320, height: 844 }, { width: 375, height: 812 },
@@ -586,10 +639,12 @@ test('pila activa e hit-testing en la matriz responsive 320–1920 px', async ({
   ];
   for (const [index, { width, height }] of viewports.entries()) {
     const theme = index % 2 === 0 ? 'light' : 'dark';
-    await page.getByRole('button', { name: 'Ajustes' }).click();
+    await page.getByLabel('Menú de partida').click();
+    await page.getByRole('button', { name: 'Ajustes' }).click({ timeout: 5_000 });
     await page.getByRole('combobox', { name: 'Tema' }).selectOption(theme);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await page.getByRole('button', { name: 'Cerrar' }).click();
+    await page.getByLabel('Menú de partida').click();
     await page.setViewportSize({ width, height });
     await expect(stackPanel).toBeVisible();
     await expect(stackPanel.locator('ol li')).toHaveCount(2);
@@ -601,19 +656,32 @@ test('pila activa e hit-testing en la matriz responsive 320–1920 px', async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   await resolveCounterspellAndContinue(page);
 
-  // The extended view is seeded by Phase GameScenario using eleven accepted
-  // real casts. It stresses the same rail's own scrollport without inventing
-  // stack entries or bypassing the engine's legality checks.
+  // Phase's scenario has eleven real casts, now grouped into four visual rows.
+  // Check that projection first; suppress only the grouping DTO synthetically
+  // afterwards to stress scrolling eleven individually addressable entries.
   const longDriver = await openScenario(page, 'priority-long-stack');
   const longStack = page.locator('section[aria-label="Pila"]');
   await expect(longStack).toHaveAttribute('data-count', '11');
-  await expect(longStack.locator('ol li')).toHaveCount(3);
-  await longStack.getByRole('button', { name: 'Ver los 11 objetos' }).click();
+  await expect(longStack.locator('ol li')).toHaveCount(4);
+  const ids = await longStack.locator('ol li > button[data-stack-entry-id]').evaluateAll((buttons) =>
+    buttons.flatMap((button) => (button.getAttribute('data-stack-member-ids') ?? '').split(' ').filter(Boolean)));
+  expect(new Set(ids).size).toBe(11);
+  await page.evaluate(async () => {
+    const path = '/src/lib/game/session.svelte.ts';
+    const { session } = await import(/* @vite-ignore */ path);
+    const snapshot = session.snapshot!;
+    session.snapshot = { ...snapshot, derived: { ...snapshot.derived, stack_display_groups: [] } };
+  });
   const longRows = longStack.locator('ol li');
   await expect(longRows).toHaveCount(11);
-  const lastRow = longRows.last().getByRole('button');
-  await expectPointerSurface(page, lastRow, 'última fila de la pila extensa');
-  const rail = await page.locator('.middle').evaluate((node) => ({ client: node.clientHeight, scroll: node.scrollHeight, top: node.scrollTop }));
+  // The next-to-resolve entry is drawn at the bottom of Phase's fan, even
+  // though accessible DOM order starts with it.
+  const topRow = longRows.first().getByRole('button');
+  // Ungrouping moves the keyed rows; wait for the actual scroll extent rather
+  // than measuring midway through the layout transition.
+  await expect.poll(async () => longStack.locator('.stack-list').evaluate(node => node.scrollHeight > node.clientHeight), { timeout: 3_000 }).toBe(true);
+  await expectPointerSurface(page, topRow, 'siguiente entrada de la pila extensa');
+  const rail = await longStack.locator('.stack-list').evaluate((node) => ({ client: node.clientHeight, scroll: node.scrollHeight, top: node.scrollTop }));
   expect(rail.scroll).toBeGreaterThan(rail.client);
   expect(rail.top).toBeGreaterThan(0);
   const longName = longRows.filter({ hasText: 'Swords to Plowshares' }).getByRole('button').first();
@@ -622,9 +690,9 @@ test('pila activa e hit-testing en la matriz responsive 320–1920 px', async ({
   const beforeInspection = await applied(page);
   await longName.click();
   await expect(longName).toHaveAttribute('aria-pressed', 'true');
-  await expect(longStack.locator('.inspection[aria-label="Detalles de Swords to Plowshares"]')).toBeVisible();
+  await expect(page.locator('.inspection[aria-label="Detalles de Swords to Plowshares"]')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('stack-long-names-expanded-1440.png'), animations: 'disabled' });
-  await longStack.getByRole('button', { name: 'Cerrar detalles' }).click();
+  await page.getByRole('button', { name: 'Cerrar detalles' }).click();
   expect(await applied(page)).toBe(beforeInspection);
   expect(await longDriver.app.getAttribute('data-waiting')).toBe('Priority');
 });

@@ -14,7 +14,7 @@
   import { manaText, typeLine } from '#lib/game/cards.ts';
 
   const prompt = $derived(session.untapSubsetPrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const objects = $derived(session.snapshot?.state.objects ?? {});
   const picked = $derived(session.untapSubsetPick);
   const nameOf = (id: number) => objects[String(id)]?.name ?? `Objeto ${id}`;

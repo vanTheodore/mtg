@@ -14,7 +14,7 @@
   import { giftRecipientOffers, type GiftKindName } from '#lib/game/interaction.ts';
 
   const prompt = $derived(session.giftRecipientPrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const objects = $derived(session.snapshot?.state.objects ?? {});
   const offers = $derived(giftRecipientOffers(session.snapshot?.legal.actions ?? []));
   const spell = $derived.by(() => {

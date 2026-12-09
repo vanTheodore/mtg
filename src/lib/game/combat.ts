@@ -9,6 +9,7 @@ import type {
   PlayerId
 } from '#lib/engine/types.ts';
 import { dispatchExpectationMatches } from './dispatchOutcome.ts';
+import { canDecideFor } from './authority.ts';
 
 /**
  * UX-COMBAT-DECLARATION · contrato de combate, en un solo sitio.
@@ -94,7 +95,7 @@ export function combatAuthority(s: EngineSnapshot | null): CombatAuthority {
   // Fail-closed: sin actor publicado no hay ninguna base para decidir de quién
   // es la ventana, así que se queda inerte hasta recibir un contrato válido.
   if (actor === null) return { window, actor, viewer, canAct: false, reason: 'unknown-actor' };
-  if (viewer !== actor) return { window, actor, viewer, canAct: false, reason: 'other-seat' };
+  if (!canDecideFor(s, actor)) return { window, actor, viewer, canAct: false, reason: 'other-seat' };
   return { window, actor, viewer, canAct: true, reason: 'actor' };
 }
 

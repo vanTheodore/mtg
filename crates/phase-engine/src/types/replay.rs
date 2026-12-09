@@ -20,13 +20,23 @@ use crate::game::deck_loading::DeckList;
 /// Version 6 selects sticker sheets after companions and uses the game RNG
 /// to sample constructed registrations. It also rebuilds registered Attraction
 /// and Contraption decks when starting the next game of a match.
-pub const REPLAY_FORMAT_VERSION: u32 = 6;
+/// Version 7 preserves the remainder in fresh fixed-team starting-life deals.
+/// Versions 2–6 reconstruct the floor shares their writers actually dealt.
+/// Version 8 makes `PriorityPassingMode::AutoPass` pass over new opposing stack
+/// objects. Versions 2–7 stopped there, so `ReplayPlayer` rejects an older
+/// recording that selects Auto-pass instead of replaying it into other windows.
+pub const REPLAY_FORMAT_VERSION: u32 = 8;
+
+/// First format version recorded with Auto-pass as a full pass.
+pub const FULL_AUTO_PASS_FORMAT_VERSION: u32 = 8;
 
 pub const STICKER_SELECTION_FORMAT_VERSION: u32 = 6;
 
 /// First version that loads registered Attraction and Contraption decks again
 /// when starting the next game of a match.
 pub const SUPPLEMENTARY_DECK_RESTART_FORMAT_VERSION: u32 = 6;
+
+pub const EXACT_TEAM_DEAL_VERSION: u32 = 7;
 
 /// First format version recorded with the CR 510.3 priority window between the
 /// two combat damage steps of a first-strike or double-strike combat.

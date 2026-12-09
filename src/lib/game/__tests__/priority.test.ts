@@ -5,6 +5,8 @@ import {
   phaseStopApplies,
   phaseStopsAction,
   priorityModeAction,
+  passTurnOffer,
+  samePassTurnOffer,
   priorityWindowMatches,
   PriorityPassGate,
   cancelAutoPassAction,
@@ -28,6 +30,14 @@ const anchor: PriorityWindowAnchor = {
 };
 
 describe('UX-PRIORITY · preferencias y gate', () => {
+
+  test('UP-144: AutoPass persistente conserva la preferencia por asiento', () => {
+    expect(readSeatPriorityPreferences({ 0: { mode: 'AutoPass', stops: {} }, 1: { mode: 'Standard', stops: {} } })).toEqual({
+      0: { mode: 'AutoPass', stops: {} }, 1: { mode: 'Standard', stops: {} }
+    });
+    expect(priorityModeAction('AutoPass')).toEqual({ type: 'SetPriorityPassingMode', data: { mode: 'AutoPass' } });
+  });
+
   test('migra las paradas booleanas sólo al asiento 0 y no inventa fases o modos', () => {
     expect(readSeatPriorityPreferences({
       0: { mode: 'SkipLowUseWindows', stops: { DeclareBlockers: true, Cleanup: 'OwnTurn', NotAPhase: true } },
@@ -227,6 +237,72 @@ describe('UX-PRIORITY · preferencias y gate', () => {
     await idle();
     expect(manualActions).toBe(1);
     expect(automaticSends).toBe(0);
+  });
+
+  test('la oferta de pasar turno se lee opaca y compara ambas identidades', () => {
+    const offer = {interactionId:'i1', response:{type:'choose', data:{choiceId:'c1'}}} as const;
+    const snapshot = (value: unknown) => ({derived:{pass_turn_submission:value}}) as any;
+    expect(passTurnOffer(snapshot(offer))).toEqual(offer);
+    expect(samePassTurnOffer(offer, passTurnOffer(snapshot(offer)))).toBe(true);
+    expect(samePassTurnOffer(offer, passTurnOffer(snapshot({...offer, interactionId:'i2'})))).toBe(false);
+    expect(samePassTurnOffer(offer, passTurnOffer(snapshot({...offer, response:{type:'choose', data:{choiceId:'c2'}}})))).toBe(false);
+    for (const invalid of [undefined, null, {}, {interactionId:'i', response:{type:'cancel'}},
+      {interactionId:'i', response:{type:'choose',data:{choiceId:''}}}]) {
+      expect(passTurnOffer(snapshot(invalid))).toBeUndefined();
+    }
+  });
+
+  test('los holds de decisiones bloquean pases hasta que todas terminan y no sobreviven al reinicio', async () => {
+    const gate = new PriorityPassGate();
+    let sends = 0;
+    const schedule = () => gate.schedule(anchor, () => anchor, async () => { sends++; return 'accepted'; }, () => {});
+    schedule();
+    const releaseFirst = gate.hold();
+    const releaseSecond = gate.hold();
+    await idle();
+    expect(sends).toBe(0);
+    schedule();
+    await idle();
+    expect(sends).toBe(0);
+    releaseFirst();
+    releaseFirst(); // idempotent; does not release the other decision
+    schedule();
+    await idle();
+    expect(sends).toBe(0);
+    releaseSecond();
+    schedule();
+    await idle();
+    expect(sends).toBe(1);
+
+    const releaseOld = gate.hold();
+    gate.reset();
+    const releaseNew = gate.hold();
+    releaseOld();
+    schedule();
+    await idle();
+    expect(sends).toBe(1);
+    releaseNew();
+    schedule();
+    await idle();
+    expect(sends).toBe(2);
+  });
+
+  test('un hold invalida un pase ya en cola antes de cruzar el límite de envío', async () => {
+    const gate = new PriorityPassGate();
+    let guard: (() => boolean) | undefined;
+    let finish: ((result: 'unavailable') => void) | undefined;
+    gate.schedule(anchor, () => anchor, async (_, current) => {
+      guard = current;
+      return new Promise<'unavailable'>(resolve => { finish = resolve; });
+    }, () => {});
+    await idle();
+    expect(guard?.()).toBe(true);
+    const release = gate.hold();
+    expect(guard?.()).toBe(false);
+    finish?.('unavailable');
+    await idle();
+    expect(gate.paused).toBe(false);
+    release();
   });
 
   test('un envío de una partida anterior no limpia ni resuelve el gate nuevo', async () => {

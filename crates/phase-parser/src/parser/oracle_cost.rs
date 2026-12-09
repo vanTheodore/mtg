@@ -23,8 +23,9 @@ use super::oracle_nom::target::{
 };
 use super::oracle_static::parse_dynamic_x_clause;
 use super::oracle_target::{
-    distribute_shared_properties, fold_article_led_type_union, parse_shared_quality, parse_target,
-    parse_target_with_syntax, parse_type_phrase_folding, target_filter_has_meaningful_content,
+    distribute_shared_properties, fold_article_led_type_union, parse_shared_quality,
+    parse_synthetic_target, parse_synthetic_target_with_ctx, parse_target,
+    parse_type_phrase_folding, target_filter_has_meaningful_content,
 };
 use super::oracle_util::parse_count_expr;
 use super::oracle_util::parse_creature_subtype;
@@ -37,7 +38,8 @@ use crate::types::ability::{
     Comparator, ControllerRef, CostObjectCount, CostReduction, CounterCostSelection, FilterProp,
     ObjectProperty, PlayerFilter, PlayerRelation, PlayerScope, QuantityExpr, QuantityRef,
     SacrificeCost, SacrificeRequirement, TapCreaturesRequirement, TargetFilter, TypedFilter,
-    EXILE_COST_X, REMOVE_COUNTER_COST_ALL, REMOVE_COUNTER_COST_ANY_NUMBER, REMOVE_COUNTER_COST_X,
+    EXILE_COST_ANY_NUMBER, EXILE_COST_X, REMOVE_COUNTER_COST_ALL, REMOVE_COUNTER_COST_ANY_NUMBER,
+    REMOVE_COUNTER_COST_X,
 };
 use crate::types::counter::parse_counter_match;
 use crate::types::zones::Zone;
@@ -584,7 +586,7 @@ fn fixup_bare_noun_continuations(costs: &mut [AbilityCost]) {
                 if stripped.is_empty() {
                     continue;
                 }
-                let (filter, _) = parse_target(&format!("target {}", stripped));
+                let (filter, _) = parse_synthetic_target(&format!("target {}", stripped));
                 if matches!(filter, TargetFilter::Any) {
                     continue;
                 }
@@ -952,7 +954,7 @@ fn tap_x_head(input: &str) -> OracleResult<'_, bool> {
 
 fn tap_cost_filter(text: &str, count_word: CountWord) -> Option<TargetFilter> {
     let target_text = format!("target {text}");
-    let (filter, remainder) = parse_target(&target_text);
+    let (filter, remainder) = parse_synthetic_target(&target_text);
     remainder.trim().is_empty().then(|| match count_word {
         CountWord::SourceExclusion => distribute_shared_properties(filter, &[FilterProp::Another]),
         CountWord::Plain => filter,
@@ -992,7 +994,7 @@ pub(super) fn parse_minimum_sacrifice_quantifier(input: &str) -> OracleResult<'_
 pub(super) fn parse_ranged_sacrifice_filter(filter_text: &str) -> Option<TargetFilter> {
     let phrase = format!("target {filter_text}");
     let mut ctx = ParseContext::default();
-    let (filter, remainder, _) = parse_target_with_syntax(&phrase, &mut ctx);
+    let (filter, remainder) = parse_synthetic_target_with_ctx(&phrase, &mut ctx);
     (take_until::<_, _, OracleError<'_>>(". ")
         .parse(filter_text)
         .is_err()
@@ -1100,7 +1102,7 @@ pub(crate) fn parse_single_cost_in(text: &str, channel: CostChannel) -> AbilityC
         }) {
             let filter_text = rest_after_any.trim().trim_end_matches('.');
             let target_phrase = format!("target {filter_text}");
-            let (filter, remainder) = parse_target(&target_phrase);
+            let (filter, remainder) = parse_synthetic_target(&target_phrase);
             if remainder.trim().is_empty() {
                 return AbilityCost::Sacrifice(SacrificeCost::new(
                     filter,
@@ -1410,6 +1412,52 @@ pub(crate) fn parse_single_cost_in(text: &str, channel: CostChannel) -> AbilityC
                         filter: Some(filter),
                     };
                 }
+            }
+        }
+        // CR 601.2b + CR 602.2b: "Exile any number of <filter>" — the count is
+        // chosen while the spell is cast or the ability activated (March
+        // cycle, Gorex). Lowers to the typed exile cost with the any-number
+        // sentinel so the quantity survives into card data; previously this
+        // fell through to the EffectCost fallback and the engine had to
+        // re-derive "any number" from the ChangeZone shape. Ordered before
+        // the generic typed arm, whose fold cannot consume the "any number
+        // of" prefix. The aggregate-threshold sibling below
+        // (`try_parse_exile_with_aggregate_cost`) still wins its own shape:
+        // its trailing threshold clause leaves a non-empty remainder here.
+        if let Some(((), rest_after_any)) = nom_on_lower(rest, &rest_lower, |i| {
+            value((), tag("any number of ")).parse(i)
+        }) {
+            // CR 118.8: bare-zone sibling first — "card(s) from your
+            // graveyard" without a type filter (Painbringer) lowers with no
+            // filter, mirroring the counted bare-graveyard arm, so the fold
+            // below never sees the bare shape.
+            let after_any_lower = rest_after_any.to_lowercase();
+            if nom_on_lower(rest_after_any, &after_any_lower, |i| {
+                value(
+                    (),
+                    all_consuming(alt((
+                        tag("card from your graveyard"),
+                        tag("cards from your graveyard"),
+                    ))),
+                )
+                .parse(i)
+            })
+            .is_some()
+            {
+                return AbilityCost::Exile {
+                    count: EXILE_COST_ANY_NUMBER,
+                    zone: Some(Zone::Graveyard),
+                    filter: None,
+                };
+            }
+            let (filter, remainder) = parse_type_phrase_folding(rest_after_any);
+            if remainder.trim().is_empty() {
+                let zone = extract_filter_zone(&filter);
+                return AbilityCost::Exile {
+                    count: EXILE_COST_ANY_NUMBER,
+                    zone,
+                    filter: Some(filter),
+                };
             }
         }
         // CR 118.8: "Exile N card(s) from your graveyard" without a type filter.
@@ -1801,7 +1849,7 @@ pub(crate) fn parse_single_cost_in(text: &str, channel: CostChannel) -> AbilityC
                 .or_else(|| filter_raw.strip_suffix(" cards"))
                 .unwrap_or(filter_raw)
                 .trim();
-            let (filter, _) = parse_target(&format!("target {filter_raw}"));
+            let (filter, _) = parse_synthetic_target(&format!("target {filter_raw}"));
             return AbilityCost::Reveal {
                 count: QuantityExpr::Fixed { value: 1 },
                 filter: Some(filter),
@@ -2060,7 +2108,7 @@ pub(crate) fn parse_discard_cost_body(text: &str, body: &str) -> Option<AbilityC
     // leading count token ("a "/"two ") and the remainder is the typed noun
     // phrase. Ordered before the plain `parse_number` arm so "two creature
     // cards" is not swallowed as an untyped count.
-    let (count, after_count) = parse_count_expr(body)?;
+    let (count, after_count) = parse_count_expr(body).ok()??;
     let noun = after_count.trim_start();
     if let Some(filter) = parse_discard_card_filter(noun) {
         return Some(AbilityCost::Discard {
@@ -2433,7 +2481,7 @@ fn ensure_another_sacrifice_filter(filter: TargetFilter, phrase: &str) -> Target
 /// channel, and the corpus proves it.
 fn parse_sacrifice_cost_filter(filter_text: &str) -> Option<TargetFilter> {
     let phrase = format!("target {filter_text}");
-    let (base, rest) = parse_target(&phrase);
+    let (base, rest) = parse_synthetic_target(&phrase);
     let lower = filter_text.to_ascii_lowercase();
     if let Ok((suffix, _)) = parse_comma_type_list(&lower) {
         // Only the bare list is modeled here. The target grammar can consume
@@ -2805,7 +2853,7 @@ fn try_parse_return_to_hand_cost(rest_lower: &str) -> Option<AbilityCost> {
     }
 
     let target_text = format!("target {filter_text}");
-    let (filter, rem) = parse_target(&target_text);
+    let (filter, rem) = parse_synthetic_target(&target_text);
     let filter = if rem.trim().is_empty() {
         filter
     } else {
@@ -5400,6 +5448,98 @@ mod tests {
     }
 
     #[test]
+    fn cost_exile_any_number_of_colored_cards_from_hand() {
+        // March of Otherworldly Light's cost phrase, verbatim: the "any
+        // number" quantity must survive as the typed sentinel, not fall
+        // through to the EffectCost fallback.
+        match parse_oracle_cost("Exile any number of white cards from your hand") {
+            AbilityCost::Exile {
+                count,
+                zone,
+                filter,
+            } => {
+                assert_eq!(count, EXILE_COST_ANY_NUMBER);
+                assert_eq!(zone, Some(crate::types::zones::Zone::Hand));
+                let Some(TargetFilter::Typed(typed)) = filter else {
+                    panic!("expected a typed exile filter");
+                };
+                assert_eq!(
+                    typed.controller,
+                    Some(crate::types::ability::ControllerRef::You)
+                );
+                assert!(typed.properties.iter().any(|p| matches!(
+                    p,
+                    FilterProp::HasColor {
+                        color: crate::types::mana::ManaColor::White
+                    }
+                )));
+            }
+            other => panic!("Expected Exile, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn cost_exile_any_number_of_subtype_cards_from_graveyard() {
+        // Gorex, the Tombshell's cost phrase, verbatim: the graveyard sibling
+        // of the March shape lowers to the same sentinel with its own zone
+        // and filter.
+        match parse_oracle_cost("Exile any number of creature cards from your graveyard") {
+            AbilityCost::Exile {
+                count,
+                zone,
+                filter,
+            } => {
+                assert_eq!(count, EXILE_COST_ANY_NUMBER);
+                assert_eq!(zone, Some(crate::types::zones::Zone::Graveyard));
+                let Some(TargetFilter::Typed(typed)) = filter else {
+                    panic!("expected a typed exile filter");
+                };
+                assert!(typed
+                    .type_filters
+                    .iter()
+                    .any(|t| matches!(t, crate::types::ability::TypeFilter::Creature)));
+            }
+            other => panic!("Expected Exile, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn cost_exile_any_number_bare_graveyard() {
+        // Painbringer's cost, verbatim: the bare-zone sibling lowers with no
+        // filter, mirroring the counted bare-graveyard arm.
+        match parse_oracle_cost("{T}, Exile any number of cards from your graveyard") {
+            AbilityCost::Composite { costs } => {
+                assert!(
+                    costs.iter().any(|cost| matches!(
+                        cost,
+                        AbilityCost::Exile {
+                            count,
+                            zone: Some(crate::types::zones::Zone::Graveyard),
+                            filter: None,
+                        } if *count == EXILE_COST_ANY_NUMBER
+                    )),
+                    "expected a bare any-number exile leg, got {costs:?}"
+                );
+            }
+            other => panic!("Expected Composite, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn cost_exile_any_number_matches_across_cost_channels() {
+        // The any-number exile production lives in the shared single-cost
+        // authority, so a resolution-time ("unless") phrasing of the March
+        // shape lowers identically rather than falling back to EffectCost.
+        assert_eq!(
+            parse_oracle_cost_in(
+                "Exile any number of white cards from your hand",
+                CostChannel::ResolutionPayment
+            ),
+            parse_oracle_cost("Exile any number of white cards from your hand")
+        );
+    }
+
+    #[test]
     fn cost_blight() {
         assert_eq!(
             parse_oracle_cost("Blight 2"),
@@ -6755,7 +6895,8 @@ mod tests {
                 reduction.count,
                 QuantityExpr::Ref {
                     qty: QuantityRef::Power {
-                        scope: ObjectScope::Source
+                        scope: ObjectScope::Source,
+                        ..
                     }
                 }
             ),

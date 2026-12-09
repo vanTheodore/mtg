@@ -177,3 +177,16 @@ describe('UP-139 · ChooseDrawStepOrder', () => {
     expect(actionsForViewer(actions, priority, 1)).toEqual(actions);
   });
 });
+
+test('shortcut actions belong only to the engine-named proposer or responder', () => {
+  const action: GameAction = {type:'PrecastCopyShortcut',data:{epoch:7,response:{type:'Decline'}}};
+  for (const waiting of [
+    {type:'PrecastCopyShortcutOffer',data:{proposer:0}},
+    {type:'RespondToPrecastCopyShortcut',data:{player:0}}
+  ]) {
+    const s=snapshot(value => {value.state.waiting_for=waiting as EngineSnapshot['state']['waiting_for'];});
+    expect(promptActor(s)).toBe(0);
+    expect(actionsForViewer([action],s,0)).toEqual([action]);
+    expect(actionsForViewer([action],s,1)).toEqual([]);
+  }
+});

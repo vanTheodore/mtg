@@ -98,6 +98,7 @@ test('sin decisiones de Phase no se inventa ninguna línea', async ({ page }) =>
 test('una pila de zona abre su visor, se lee con teclado y devuelve el foco', async ({ page }) => {
   await page.goto('/ux?scene=combat');
 
+  // The pile is a separate surface beside the HUD, as on the game board.
   const pile = page.getByRole('button', { name: /Cementerio 2 · Cementerio de Jugador 1/ });
   await expect(pile).toBeVisible();
   await pile.focus();
@@ -112,14 +113,10 @@ test('una pila de zona abre su visor, se lee con teclado y devuelve el foco', as
   await expect(dialog).toHaveCount(0);
   await expect(pile).toBeFocused();
 
-  // The library is a count, never a reconstructed order.
-  await page.getByRole('button', { name: /Biblioteca 33 · Biblioteca de Jugador 1/ }).click();
-  const library = page.getByRole('dialog', { name: /Biblioteca · Jugador 1/ });
-  await expect(library).toBeVisible();
-  await expect(library.locator('[data-card-id]')).toHaveCount(0);
-  await expect(library).toContainText('Phase no envía el orden de la biblioteca');
-  await page.keyboard.press('Escape');
-  await expect(library).toHaveCount(0);
+  // The hidden library has a public count but Phase does not open it.
+  const library = page.getByRole('button', { name: /Biblioteca 33 · Biblioteca de Jugador 1/ });
+  await expect(library).toBeDisabled();
+  await expect(page.getByRole('dialog', { name: /Biblioteca · Jugador 1/ })).toHaveCount(0);
 });
 
 test('el laboratorio y su visor no tienen violaciones axe críticas o serias', async ({ page }) => {
@@ -152,51 +149,46 @@ for (const [width, height] of [[320, 800], [390, 844], [768, 1024]] as const) {
     await page.setViewportSize({ width, height });
     await page.goto('/ux?scene=targets');
     await expect(page.locator('.board-overlay .arc')).toHaveCount(4);
-    await expect(page.locator('[data-zone-pile]')).toHaveCount(6);
+    // Phase hides an empty exile pile. The fixture has two libraries, two
+    // graveyards and just the first player's nonempty exile.
+    await expect(page.locator('[data-zone-pile="library"]')).toHaveCount(2);
+    await expect(page.locator('[data-zone-pile="graveyard"]')).toHaveCount(2);
+    await expect(page.locator('[data-zone-pile="exile"][data-zone-owner="0"]')).toHaveCount(1);
+    await expect(page.locator('[data-zone-pile="exile"][data-zone-owner="1"]')).toHaveCount(0);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(1);
   });
 }
 
-test('el cromo de mesa nombra la prioridad, la mano y el paso, y el control conmuta el auto-paso', async ({ page }) => {
+test('la mesa real muestra turno, mano y prioridad y permite cambiar el auto-paso', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/ux?scene=idle');
-
-  const dock = page.getByRole('group', { name: 'Estado de la mesa' });
-  await expect(dock).toBeVisible();
-  await expect(dock).toContainText('Tu prioridad');
-  await expect(dock).toContainText('Mano 3');
-  await expect(dock).toContainText('Principal 1');
-
-  const control = dock.getByRole('button', { name: /Control total/ });
-  await expect(control).toHaveAttribute('aria-pressed', 'false');
-  await control.click();
-  await expect(control).toHaveAttribute('aria-pressed', 'true');
-  // Full Control is an in-game override, not a persisted seat preference or
-  // the removed device-wide `mesa:autoPass` compatibility key.
-  expect(await page.evaluate(() => localStorage.getItem('mesa:autoPass'))).toBeNull();
-  expect(await page.evaluate(() => localStorage.getItem('mesa:priorityPreferences'))).toBeNull();
-
-  await page.reload();
-  await expect(page.getByRole('group', { name: 'Estado de la mesa' }).getByRole('button', { name: /Control total/ }))
-    .toHaveAttribute('aria-pressed', 'false');
+  await page.route('**/api.scryfall.com/**', route => route.abort());
+  await page.addInitScript(() => { localStorage.setItem('mesa:autoPass', 'off'); localStorage.setItem('mesa:handoffMode', 'turn'); });
+  await page.goto('/?e2e-scenario=priority-empty');
+  await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority', { timeout: 30_000 });
+  await expect(page.locator('section[aria-label^="Tu mano"]')).toBeVisible();
+  await expect(page.locator('[data-decision-context]')).toContainText('Turno');
+  await expect(page.locator('.player-bar.has-priority')).toBeVisible();
+  await page.getByLabel('Menú de partida').click();
+  const auto = page.getByRole('checkbox', { name: /Pase recomendado por Phase/ });
+  await expect(auto).not.toBeChecked();
+  await auto.check();
+  await expect(auto).toBeChecked();
+  // Enabling the recommended mode may advance to the next seat immediately.
 });
 
-test('el aviso de flujo explica el auto-paso, se descarta y no vuelve', async ({ page }) => {
+test('la mesa explica el auto-paso y el atajo de control total funciona', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/ux?scene=idle');
-
-  const tip = page.getByRole('complementary', { name: 'Consejo de flujo' });
-  await expect(tip).toBeVisible();
-  await expect(tip).toContainText('Los saltos de fase son automáticos');
-  await expect(tip.getByRole('link', { name: 'Conocer el flujo' })).toHaveAttribute('href', '/aprender');
-
-  await tip.getByRole('button', { name: 'Descartar' }).click();
-  await expect(tip).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem('mesa:coach:autoPass'))).toBe('off');
-
-  await page.reload();
-  await expect(page.getByRole('complementary', { name: 'Consejo de flujo' })).toHaveCount(0);
+  await page.route('**/api.scryfall.com/**', route => route.abort());
+  await page.addInitScript(() => { localStorage.setItem('mesa:autoPass', 'off'); localStorage.setItem('mesa:handoffMode', 'turn'); });
+  await page.goto('/?e2e-scenario=priority-empty');
+  await expect(page.locator('.app')).toHaveAttribute('data-waiting', 'Priority', { timeout: 30_000 });
+  await page.getByLabel('Menú de partida').click();
+  const auto = page.getByRole('checkbox', { name: /Pase recomendado por Phase/ });
+  await expect(auto).not.toBeChecked();
+  await expect(auto.locator('..')).toHaveAttribute('title', 'Pase recomendado por Phase');
+  await page.keyboard.press('f');
+  await expect(auto).toBeChecked();
 });
 
 test('la mano oculta del rival se dibuja en abanico y anuncia su recuento', async ({ page }) => {
@@ -258,11 +250,12 @@ test('en el teléfono la ficha de fase sustituye a la barra y abre las paradas e
 
   const chip = page.locator('.phase-chip .chip');
   await expect(chip).toBeVisible();
-  await expect(page.locator('.stop-bar')).toBeHidden();
+  // The lab renders both controls in isolation; the production board chooses one.
+  await expect(page.locator('.stop-bar')).toBeVisible();
   await expect(chip).toContainText('Turno 4');
   await expect(chip).toContainText('Principal');
   await expect(chip).toContainText('Sin paradas');
-  expect(await chip.evaluate((node) => Math.round(node.getBoundingClientRect().height))).toBeLessThanOrEqual(40);
+  expect(await chip.evaluate((node) => Math.round(node.getBoundingClientRect().height))).toBeGreaterThanOrEqual(44);
 
   await chip.click();
   const sheet = page.getByRole('dialog', { name: 'Paradas del turno' });
@@ -302,12 +295,13 @@ test('una parada en el paso actual aparece en el estado de la mesa', async ({ pa
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/ux?scene=idle');
 
-  const dock = page.getByRole('group', { name: 'Estado de la mesa' });
-  await expect(dock).not.toContainText('Parada');
+  const state = page.locator('.stop-bar .state');
+  await expect(state).toHaveAttribute('data-active', 'false');
   const currentPhase = page.locator('.stop-bar button[data-step="PreCombatMain"]');
   await currentPhase.click();
   await expect(currentPhase).toHaveAttribute('data-stop-scope', 'AllTurns');
-  await expect(dock).toContainText('Parada');
+  await expect(state).toHaveAttribute('data-active', 'true');
+  await expect(state).toContainText('Parada activa');
 });
 
 test('el descarte de un efecto pide exactamente las cartas que publica el motor', async ({ page }) => {
@@ -3483,7 +3477,7 @@ test('el menú también se abre con el botón derecho y respeta un diálogo abie
   await page.keyboard.press('Escape');
 
   // With a modal open the background menu must not open over it.
-  await page.getByRole('button', { name: /Biblioteca 33 · Biblioteca de Jugador 1/ }).click();
+  await page.getByRole('button', { name: /Cementerio 2 · Cementerio de Jugador 1/ }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);

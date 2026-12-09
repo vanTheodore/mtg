@@ -1,0 +1,312 @@
+name: Phase 001873 upstream candidate (unmodified)
+
+# An experiment, NOT an adopted production pin or a parity gate. The Mesa
+# compatibility probe runs only in an ephemeral checkout.
+# Dispatch explicitly after a relevant candidate change; the exact SHA and
+# input provenance are recorded by each probe, so UI-only commits need not
+# rebuild the original and both WASM artifacts again.
+on:
+  workflow_dispatch:
+    inputs:
+      bridge_only:
+        description: 'Rebuild only the changed Mesa bridge; reuse the prior original-engine evidence'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phase-candidate-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
+  cancel-in-progress: true
+
+env:
+  PHASE_CANDIDATE: 001873be20c735bc84321999b35ae14bf25cf18e
+
+jobs:
+  original:
+    if: ${{ !inputs.bridge_only }}
+    name: Original 001873 WASM and client
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: phase-rs/phase
+          ref: 001873be20c735bc84321999b35ae14bf25cf18e
+          path: phase
+      - name: Verify original checkout
+        run: test "$(git -C phase rev-parse HEAD)" = "$PHASE_CANDIDATE" && test -z "$(git -C phase status --porcelain)"
+      - name: Copy original source for build without changing the checkout
+        run: cp -a phase phase-build
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: nightly-2026-11-19
+          target: wasm32-unknown-unknown
+          rustflags: ''
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@0.2.121
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install original client
+        working-directory: phase-build/client
+        run: pnpm install --frozen-lockfile
+      - name: Build original WASM engines
+        working-directory: phase-build
+        run: ./scripts/build-wasm.sh wasm-dev
+      - name: Record provenance and verify tracked source
+        run: |
+          git -C phase diff --exit-code
+          git -C phase diff --cached --exit-code
+          test -z "$(git -C phase status --porcelain)"
+          sha256sum phase-build/client/src/wasm/{engine_wasm.js,engine_wasm_bg.wasm,draft_wasm.js,draft_wasm_bg.wasm}
+          printf '{"phaseCommit":"%s","referenceRun":"%s"}\n' "$PHASE_CANDIDATE" "$GITHUB_RUN_ID" > phase-build/client/src/wasm/mirror-provenance.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase-001873-original-wasm
+          path: |
+            phase-build/client/src/wasm/*.wasm
+            phase-build/client/src/wasm/*.js
+            phase-build/client/src/wasm/mirror-provenance.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Build original client
+        working-directory: phase-build/client
+        run: pnpm build
+
+  mesa-candidate:
+    name: Mesa bridge against 001873 (disposable)
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: mesa
+      - uses: actions/checkout@v4
+        with:
+          repository: phase-rs/phase
+          ref: 001873be20c735bc84321999b35ae14bf25cf18e
+          path: phase
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2025-03-02
+          targets: wasm32-unknown-unknown
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Install Mesa dependencies and audit its current production pin
+        working-directory: mesa
+        run: bun install --frozen-lockfile && bun run phase:audit
+      - name: Prepare candidate trees in disposable checkout
+        env:
+          PHASE_CANDIDATE_DISPOSABLE: '1'
+        run: python3 mesa/scripts/phase-candidate-prepare.py phase mesa
+      - name: Verify candidate trees before compilation
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C phase rev-parse HEAD)" = "$PHASE_CANDIDATE"
+          git -C phase diff --exit-code && git -C phase diff --cached --exit-code
+          for pair in 'engine/src phase-engine/src' 'engine/data phase-engine/data' 'phase-ast/src phase-ast/src' 'phase-ast/data phase-ast/data' 'phase-parser/src phase-parser/src'; do
+            read -r upstream local <<< "$pair"
+            diff -qr "phase/crates/$upstream" "mesa/crates/$local"
+          done
+      - name: Compile candidate bridge
+        working-directory: mesa
+        env:
+          RUSTFLAGS: '-Zcrate-attr=feature(if_let_guard) -Zcrate-attr=feature(let_chains) -Zcrate-attr=feature(slice_as_chunks) -Zthreads=1 -Zshare-generics -Zmir-opt-level=0'
+          CARGO_BUILD_JOBS: '2'
+        shell: bash
+        run: |
+          set +e
+          set -o pipefail
+          cargo check --locked -p mtg-engine-wasm 2>&1 | tee "$RUNNER_TEMP/phase-candidate-check.log"
+          result=${PIPESTATUS[0]}
+          if (( result != 0 )); then
+            echo '### Candidate bridge compilation errors' >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -120 "$RUNNER_TEMP/phase-candidate-check.log" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -80 "$RUNNER_TEMP/phase-candidate-check.log" | sed -E 's/\x1B\[[0-9;]*[mK]//g' | python3 -c 'import sys; s=sys.stdin.read()[-9000:]; print("::error::"+s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
+          fi
+          exit "$result"
+      - name: Build candidate production and E2E WASM
+        working-directory: mesa
+        shell: bash
+        run: |
+          set +e
+          set -o pipefail
+          for build in engine:build engine:build-e2e; do
+            bun run "$build" 2>&1 | tee "$RUNNER_TEMP/phase-candidate-build.log"
+            result=${PIPESTATUS[0]}
+            if (( result != 0 )); then
+              tail -80 "$RUNNER_TEMP/phase-candidate-build.log" | sed -E 's/\x1B\[[0-9;]*[mK]//g' | python3 -c 'import sys; s=sys.stdin.read()[-9000:]; print("::error::"+s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
+              exit "$result"
+            fi
+          done
+      - name: Verify imported source and record candidate artifact identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C phase rev-parse HEAD)" = "$PHASE_CANDIDATE"
+          git -C phase diff --exit-code && git -C phase diff --cached --exit-code
+          for pair in 'engine/src phase-engine/src' 'engine/data phase-engine/data' 'phase-ast/src phase-ast/src' 'phase-ast/data phase-ast/data' 'phase-parser/src phase-parser/src'; do
+            read -r upstream local <<< "$pair"
+            diff -qr "phase/crates/$upstream" "mesa/crates/$local"
+          done
+          mkdir -p mesa/candidate-evidence
+          {
+            echo "mesa_head=$(git -C mesa rev-parse HEAD)"
+            echo "phase_commit=$PHASE_CANDIDATE"
+            echo "phase_tree=$(git -C phase rev-parse HEAD^{tree})"
+            echo "mesa_import_diff_sha256=$(git -C mesa diff --binary | sha256sum | cut -d' ' -f1)"
+            rustc --version --verbose
+            sha256sum mesa/Cargo.lock mesa/static/wasm/mtg_engine_wasm.wasm mesa/static/wasm-e2e/mtg_engine_wasm_e2e.wasm
+            sha256sum mesa/static/wasm/manifest.json mesa/static/wasm-e2e/manifest.json
+          } | tee mesa/candidate-evidence/provenance.txt
+          cp mesa/static/wasm/manifest.json mesa/candidate-evidence/wasm-prod-manifest.json
+          cp mesa/static/wasm-e2e/manifest.json mesa/candidate-evidence/wasm-e2e-manifest.json
+      - name: Save candidate WASM and provenance
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase-001873-mesa-candidate-wasm
+          path: |
+            mesa/static/wasm/mtg_engine_wasm.wasm
+            mesa/static/wasm/manifest.json
+            mesa/static/wasm-e2e/mtg_engine_wasm_e2e.wasm
+            mesa/static/wasm-e2e/manifest.json
+            mesa/candidate-evidence/provenance.txt
+          if-no-files-found: error
+          retention-days: 14
+      - name: Generate fresh scenarios using the candidate engine
+        working-directory: mesa
+        env:
+          PHASE_CANDIDATE_SCENARIOS: '7799'
+        shell: bash
+        run: |
+          set +e
+          set -o pipefail
+          bun run e2e:scenarios static/e2e-scenarios 2>&1 | tee "$RUNNER_TEMP/phase-candidate-scenarios.log"
+          result=${PIPESTATUS[0]}
+          if (( result != 0 )); then
+            tail -80 "$RUNNER_TEMP/phase-candidate-scenarios.log" | sed -E 's/\x1B\[[0-9;]*[mK]//g' | python3 -c 'import sys; s=sys.stdin.read()[-9000:]; print("::error::"+s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
+          fi
+          exit "$result"
+      - name: Install browser for candidate gameplay
+        working-directory: mesa
+        run: bunx playwright install --with-deps chromium
+      - name: Exercise candidate WASM through the Svelte client
+        working-directory: mesa
+        env:
+          MESA_E2E_WORKERS: '1'
+          MESA_PHASE_CANDIDATE: '7799'
+          MESA_EXPECTED_PHASE: ${{ env.PHASE_CANDIDATE }}
+          PLAYWRIGHT_JSON_OUTPUT_NAME: candidate-evidence/gameplay-report.json
+        run: |
+          set -o pipefail
+          bun run test:e2e tests/e2e/engine-gameplay.spec.ts tests/e2e/phase-7799-blocker.spec.ts tests/e2e/phase-manual-payment.spec.ts tests/e2e/phase-combat-hit.spec.ts tests/e2e/phase-7799-priority.spec.ts tests/e2e/stack-panel.spec.ts tests/e2e/phase-stack-projection.spec.ts tests/e2e/phase-candidate-pass-turn.spec.ts tests/e2e/phase-candidate-pass-turn-ui.spec.ts tests/e2e/phase-candidate-delegated-pass.spec.ts --workers=1 --trace on --reporter=list,json 2>&1 | tee candidate-evidence/gameplay.log
+      - name: Annotate candidate gameplay failures
+        if: failure()
+        working-directory: mesa
+        run: bun scripts/e2e-annotations.ts candidate-evidence/gameplay-report.json
+      - name: Save candidate provenance and gameplay traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase-001873-mesa-candidate-evidence
+          path: |
+            mesa/candidate-evidence/
+            mesa/test-results/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Verify original tracked Phase files were not modified
+        if: always()
+        run: git -C phase diff --exit-code && git -C phase diff --cached --exit-code
+
+  candidate-priority-regressions:
+    if: ${{ !inputs.bridge_only }}
+    name: Original 001873 priority regressions (disposable)
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      CARGO_BUILD_JOBS: '1'
+      CARGO_INCREMENTAL: '0'
+      RUSTFLAGS: '-Zcrate-attr=feature(if_let_guard) -Zcrate-attr=feature(let_chains) -Zcrate-attr=feature(slice_as_chunks) -Zthreads=1 -Zshare-generics -Zmir-opt-level=0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: mesa
+      - uses: actions/checkout@v4
+        with:
+          repository: phase-rs/phase
+          ref: 001873be20c735bc84321999b35ae14bf25cf18e
+          path: phase
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2025-03-02
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Audit production pin and prepare disposable candidate
+        run: |
+          cd mesa
+          bun install --frozen-lockfile
+          bun run phase:audit
+          cd ..
+          PHASE_CANDIDATE_DISPOSABLE=1 python3 mesa/scripts/phase-candidate-prepare.py phase mesa
+      - name: Assemble exact upstream priority modules and fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          modules=(support pass_turn_reaction_gate pass_turn_siblings pass_turn_teams pass_turn_envelopes stack_run_pause_projection priority_window_identity precast_copy_shortcut)
+          for module in "${modules[@]}"; do
+            cp "phase/crates/engine/tests/integration/$module.rs" "mesa/crates/phase-engine/tests/integration/$module.rs"
+            cmp "phase/crates/engine/tests/integration/$module.rs" "mesa/crates/phase-engine/tests/integration/$module.rs"
+          done
+          rm -rf mesa/crates/phase-engine/tests/fixtures/integration_cards
+          cp -a phase/crates/engine/tests/fixtures/integration_cards mesa/crates/phase-engine/tests/fixtures/integration_cards
+          diff -qr phase/crates/engine/tests/fixtures/integration_cards mesa/crates/phase-engine/tests/fixtures/integration_cards
+          mkdir -p mesa/client/src/test-fixtures
+          cp -a phase/client/src/test-fixtures/pass-turn-envelopes mesa/client/src/test-fixtures/
+          diff -qr phase/client/src/test-fixtures/pass-turn-envelopes mesa/client/src/test-fixtures/pass-turn-envelopes
+          cp phase/scripts/audit-resolution-face-casting.sh mesa/scripts/audit-resolution-face-casting.sh
+          {
+            echo '#![recursion_limit = "512"]'
+            for module in "${modules[@]}"; do
+              printf '#[path = "integration/%s.rs"] mod %s;\n' "$module" "$module"
+            done
+          } > mesa/crates/phase-engine/tests/mesa_phase_001873_priority.rs
+          test -z "$(git -C phase status --porcelain)"
+      - name: Compile selected original regressions
+        working-directory: mesa
+        shell: bash
+        run: |
+          set +e
+          set -o pipefail
+          cargo test --locked -p phase-engine --test mesa_phase_001873_priority --no-run 2>&1 | tee "$RUNNER_TEMP/candidate-priority-build.log"
+          result=${PIPESTATUS[0]}
+          if (( result != 0 )); then bun scripts/rust-annotations.ts "$RUNNER_TEMP/candidate-priority-build.log"; fi
+          exit "$result"
+      - name: Run and count original priority and delegation regressions
+        working-directory: mesa
+        run: |
+          bun scripts/phase-source-run.ts mesa_phase_001873_priority \
+            pass_turn_reaction_gate:: pass_turn_siblings:: pass_turn_teams:: pass_turn_envelopes:: \
+            stack_run_pause_projection:: priority_window_identity:: precast_copy_shortcut::
+          node -e 'const r=require("./test-results/phase/mesa_phase_001873_priority.json"); if(r.pin!=="001873be20c735bc84321999b35ae14bf25cf18e" || r.totals.ignored || r.totals.passed!==r.totals.selected) process.exit(1)'
+      - name: Verify upstream checkout remains pristine
+        if: always()
+        run: test -z "$(git -C phase status --porcelain)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase-001873-priority-regression-report
+          path: mesa/test-results/phase/
+          if-no-files-found: warn

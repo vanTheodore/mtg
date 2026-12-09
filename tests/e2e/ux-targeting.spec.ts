@@ -271,8 +271,9 @@ test('teclado: Tab y Enter eligen un objetivo real', async ({ page }) => {
 test('pila: una carta en la pila es un objetivo y Phase pregunta cuál', async ({ page }) => {
   test.setTimeout(180_000);
   const driver = await openScenario(page, 'target-counter-spell');
-  // El objetivo existe antes del anuncio: dos hechizos del rival en la pila.
-  await expect(page.locator('section[aria-label="Pila"] [data-stack-entry-id]')).toHaveCount(2);
+  // Son dos objetos, aunque Phase pueda agruparlos visualmente hasta que
+  // ambos sean opciones distintas de objetivo.
+  await expect(page.locator('section[aria-label="Pila"]')).toHaveAttribute('data-count', '2');
   await castAndReachTargets(page, driver, 'Counterspell');
 
   await expect(prompt(page)).toHaveAttribute('data-target-slot', '1/1');
@@ -285,15 +286,15 @@ test('pila: una carta en la pila es un objetivo y Phase pregunta cuál', async (
   await expect(choices).toHaveCount(2);
 
   const before = await appliedNumber(page);
-  checkpoint('targeting: contrarrestar desde la lista');
-  await answerWith(page, choices.first(), 'pila');
+  checkpoint('targeting: contrarrestar desde la pila');
+  await answerWith(page, page.locator('[data-stack-target-id]').first(), 'pila');
   await expectEngineTookTarget(page, before);
 });
 
 test('cementerio: una carta del cementerio se elige en su visor y vuelve al motor', async ({ page }) => {
   test.setTimeout(180_000);
   const driver = await openScenario(page, 'target-graveyard');
-  const pile = page.locator('.player-bar[data-player-id="0"] [data-zone-pile="graveyard"]');
+  const pile = page.locator('[data-zone-owner="0"][data-zone-pile="graveyard"]');
   await expect(pile).toHaveAttribute('data-count', '2');
   await castAndReachTargets(page, driver, 'Raise Dead');
 
@@ -319,7 +320,7 @@ test('cementerio: una carta del cementerio se elige en su visor y vuelve al moto
 test('exilio: una carta del exilio se elige en su visor y vuelve al motor', async ({ page }) => {
   test.setTimeout(180_000);
   const driver = await openScenario(page, 'target-exile');
-  const pile = page.locator('.player-bar[data-player-id="0"] [data-zone-pile="exile"]');
+  const pile = page.locator('[data-zone-owner="0"][data-zone-pile="exile"]');
   await expect(pile).toHaveAttribute('data-count', '2');
   await castAndReachTargets(page, driver, 'Pull from Eternity');
 
@@ -393,20 +394,15 @@ test.describe('táctil', () => {
   test('un toque en el asiento elige el objetivo y no hace falta abrir la lista', async ({ page }) => {
     test.setTimeout(180_000);
     await openScenario(page, 'target-cast');
-    // At 375×812 the hand lives behind its own sheet: the thumb opens it and
-    // presses the card's own play control, which is the path the hand sheet
-    // exposes. Nothing here reaches into the session directly.
-    checkpoint('targeting: abrir la hoja de mano');
-    const trigger = page.locator('.hand-trigger');
-    await expect(trigger).toBeVisible({ timeout: 30_000 });
-    if (!(await page.locator('.hand-sheet').count())) await trigger.tap();
-    await expect(page.locator('.hand-sheet')).toBeVisible();
-    const cell = page.locator('.hand-sheet .sheet-cell').filter({ hasText: 'Lightning Bolt' }).first();
-    const play = cell.locator('.sheet-play');
-    await expect(play, 'Phase no publicó el lanzamiento').toHaveCount(1);
+    // En teléfonos el abanico abre el drawer Phase; una acción inequívoca se
+    // despacha con un toque en la carta, sin inventar un segundo botón.
+    checkpoint('targeting: abrir la mano');
+    await page.getByRole('button', {name: /ver toda la mano/}).tap();
+    const card = page.getByRole('dialog', {name: /Mano \(/}).locator('[data-card-id]').filter({hasText:'Lightning Bolt'}).first();
+    await expect(card).toBeVisible();
     const beforeCast = await appliedNumber(page);
-    checkpoint('targeting: lanzar desde la hoja');
-    await play.tap();
+    checkpoint('targeting: lanzar desde el drawer');
+    await card.tap();
     await expect.poll(() => appliedNumber(page), { timeout: 20_000 }).toBeGreaterThan(beforeCast);
     await expect(prompt(page)).toBeVisible({ timeout: 30_000 });
     const button = page.locator('section[aria-label="Jugador 2"] [data-player-target-button="true"]');

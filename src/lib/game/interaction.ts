@@ -1,6 +1,7 @@
 import type { AttackTarget, EngineSnapshot, GameAction, GameObject, ObjectId, PlayerId, TargetRef } from '#lib/engine/types.ts';
 import { combatAuthority, blockPairsOf, type BlockDraft } from './combat.ts';
-import { manaText } from './cards.ts';
+import { canDecideFor } from './authority.ts';
+import { isHidden, manaText } from './cards.ts';
 
 /** Presentation of Phase's legal-action DTO. This module never evaluates rules. */
 export type NormalizedTarget = { kind: 'player'; id: PlayerId } | { kind: 'object'; id: ObjectId };
@@ -49,6 +50,8 @@ export function targetWindowPlayer(s: EngineSnapshot | null): PlayerId | null {
 const SEAT_SCOPED_ACTIONS: Record<string, string[]> = {
   LibraryTopArrangement: ['ArrangeLibraryTop'],
   ChooseDrawStepOrder: ['ChooseDrawStepPlayer'],
+  PrecastCopyShortcutOffer: ['PrecastCopyShortcut'],
+  RespondToPrecastCopyShortcut: ['PrecastCopyShortcut'],
   // UX-COMBAT-DECLARATION · P0: las cuatro ventanas de combate pertenecen al
   // asiento que Phase nombra en `data.player`, y sólo a él. Sin esta entrada el
   // asiento contrario recibía un primario habilitado («No atacar», «No
@@ -61,8 +64,8 @@ const SEAT_SCOPED_ACTIONS: Record<string, string[]> = {
 export function promptActor(s: EngineSnapshot | null): PlayerId | null {
   const waiting = s?.state.waiting_for;
   if (!s || !waiting || !(waiting.type in SEAT_SCOPED_ACTIONS)) return null;
-  const data = waiting.data as { chooser?: unknown; player?: unknown } | undefined;
-  const actor = waiting.type === 'LibraryTopArrangement' ? data?.chooser : data?.player;
+  const data = waiting.data as { chooser?: unknown; player?: unknown; proposer?: unknown } | undefined;
+  const actor = waiting.type === 'LibraryTopArrangement' ? data?.chooser : waiting.type === 'PrecastCopyShortcutOffer' ? data?.proposer : data?.player;
   return typeof actor === 'number' ? actor : null;
 }
 /**
@@ -77,11 +80,29 @@ export function actionsForViewer(actions: GameAction[], s: EngineSnapshot | null
   const scoped = SEAT_SCOPED_ACTIONS[waiting.type];
   if (!scoped) return actions;
   const actor = promptActor(s);
-  if (actor === null || actor === viewer) return actions;
+  if (actor === null || (s?.viewer === viewer && canDecideFor(s, actor))) return actions;
   return actions.filter((a) => !scoped.includes(a.type));
+}
+/** Phase computes this list using the live reducer and viewer-filtered state.
+ * Never infer undoability from tapped status or mana pool locally. */
+export function undoManaAction(s: EngineSnapshot | null, id: ObjectId): GameAction | undefined {
+  const ids = s?.derived.undoable_mana_taps;
+  if (!s || !Array.isArray(ids) || !ids.includes(id) || !s.state.battlefield.includes(id)) return undefined;
+  return { type: 'UntapLandForMana', data: { object_id: id } };
 }
 export const isManaPrompt = (s: EngineSnapshot | null) => ['ManaPayment', 'ManaAbilityManaPayment', 'ManaSourceSelection', 'UnlessPayment'].includes(s?.state.waiting_for.type ?? '');
 export const isManaAction = (a: GameAction) => ['TapLandForMana', 'ActivateManaSource', 'ActivateAbility'].includes(a.type);
+/** A generic activation is mana in a payment window, or when the engine's
+ * grouped map offers it during an optional effect. At that prompt Phase's
+ * grouped extension is gated by optional_effect_pays_mana; the flat AI list
+ * is intentionally unchanged. Never infer eligibility from card text. */
+export const isManaActionInWindow = (s: EngineSnapshot | null, a: GameAction) => {
+  if (!isManaAction(a)) return false;
+  if (a.type !== 'ActivateAbility' || isManaPrompt(s)) return true;
+  if (s?.state.waiting_for.type !== 'OptionalEffectChoice') return false;
+  const id = actionObjectId(a);
+  return id !== undefined && (s.legal.by_object[String(id)] ?? []).some(offer => JSON.stringify(offer) === JSON.stringify(a));
+};
 export function actionObjectId(a: GameAction): ObjectId | undefined {
   const d = a.data ?? {};
   const selection = d.selection as { source?: { object_id?: ObjectId } } | undefined;
@@ -95,9 +116,7 @@ export function manaActions(s: EngineSnapshot | null, id?: ObjectId): GameAction
   const groups = id === undefined ? Object.values(s.legal.by_object).flat() : (s.legal.by_object[String(id)] ?? []);
   const seen = new Set<string>();
   return [...s.legal.actions, ...groups].filter((a) => {
-    if (!isManaAction(a) || (id !== undefined && actionObjectId(a) !== id)) return false;
-    // Generic ActivateAbility is shown as mana only during a mana window.
-    if (a.type === 'ActivateAbility' && !isManaPrompt(s)) return false;
+    if (!isManaActionInWindow(s, a) || (id !== undefined && actionObjectId(a) !== id)) return false;
     const key = JSON.stringify(a);
     if (seen.has(key)) return false;
     seen.add(key); return true;
@@ -108,7 +127,7 @@ export function targetAction(s: EngineSnapshot | null, target: TargetRef): GameA
   // A window belongs to the seat Phase named. Without this gate a snapshot
   // projected for another seat would mark its cards, stack rows and life totals
   // as selectable — the surface would offer a choice the engine would reject.
-  if (targetWindowPlayer(s) !== s!.viewer) return undefined;
+  if (!canDecideFor(s, targetWindowPlayer(s))) return undefined;
   return s!.legal.actions.find((a) => a.type === 'ChooseTarget' && sameTarget(a.data?.target, target));
 }
 export function attackTargets(s: EngineSnapshot | null, id: ObjectId): AttackTarget[] {
@@ -144,10 +163,14 @@ export function nextBlockAssignment(
   return { selected: selected === clicked ? null : clicked };
 }
 export function canSelectObject(s: EngineSnapshot | null, id: ObjectId): boolean {
-  if (!s || isHiddenObject(s.state.objects[String(id)])) return false;
-  return !!targetAction(s, objectTarget(id)) || manaActions(s, id).length > 0 || attackTargets(s, id).length > 0 || blockTargets(s, id).length > 0;
+  if (!s) return false;
+  const object = s.state.objects[String(id)];
+  // Face-down battlefield permanents still exist publicly and Phase can offer
+  // them as targets, attackers or blockers without revealing their identities.
+  if (!object || (isHiddenObject(object) && object.zone !== 'Battlefield')) return false;
+  return !!targetAction(s, objectTarget(id)) || manaActions(s, id).length > 0 || !!undoManaAction(s, id) || attackTargets(s, id).length > 0 || blockTargets(s, id).length > 0;
 }
-export function isHiddenObject(o?: GameObject) { return !!o && (o.face_down === true || o.display_visible_to_viewer === false); }
+export function isHiddenObject(o?: GameObject) { return !!o && isHidden(o); }
 
 /**
  * The cleanup step (CR 514.1) asks the active player to discard down to the
@@ -3020,6 +3043,7 @@ export type CastingVariantOption = {
   manaCost: unknown | null;
   additionalCost: unknown | null;
   authority: CastingAuthority | null;
+  libraryPermission: { sourceId: ObjectId | null; frequency: string } | null;
 };
 export type CastingVariantPrompt = {
   player: PlayerId;
@@ -3040,13 +3064,19 @@ export function castingVariantPrompt(snapshot: EngineSnapshot | null): CastingVa
     paymentMode: paymentModeOf(data.payment_mode),
     options: raw.map((entry, index) => {
       const option = entry && typeof entry === 'object' ? entry as Record<string, unknown> : {};
+      const permission = option.library_permission && typeof option.library_permission === 'object'
+        ? option.library_permission as Record<string, unknown> : null;
       return {
         index,
         variant: castingVariantName(option.variant),
         face: faceName(option.face),
         manaCost: option.mana_cost === undefined ? null : option.mana_cost,
         additionalCost: option.additional_cost === undefined || option.additional_cost === null ? null : option.additional_cost,
-        authority: castingAuthority(option.authority)
+        authority: castingAuthority(option.authority),
+        libraryPermission: permission ? {
+          sourceId: typeof permission.source === 'number' ? permission.source as ObjectId : null,
+          frequency: typeof permission.frequency === 'string' ? permission.frequency : ''
+        } : null
       };
     })
   };
@@ -5247,9 +5277,12 @@ export function secondActivation(
 ): { action: GameAction; kind: 'play-land' | 'cast' } | { action: null; reason: 'no-action' | 'ambiguous' | 'not-a-priority' } {
   if (!s) return { action: null, reason: 'no-action' };
   if (s.state.waiting_for.type !== 'Priority') return { action: null, reason: 'not-a-priority' };
-  const committing = (s.legal.by_object[String(id)] ?? []).filter((a) => a.type === 'PlayLand' || a.type === 'CastSpell');
+  const offered = s.legal.by_object[String(id)] ?? [];
+  const committing = offered.filter((a) => a.type === 'PlayLand' || a.type === 'CastSpell');
   if (!committing.length) return { action: null, reason: 'no-action' };
-  if (committing.length > 1) return { action: null, reason: 'ambiguous' };
+  // An activation is a choice too: filtering it out here would silently cast
+  // instead of letting the player choose (e.g. a card with cycling).
+  if (offered.length !== 1) return { action: null, reason: 'ambiguous' };
   const action = committing[0]!;
   return { action, kind: action.type === 'PlayLand' ? 'play-land' : 'cast' };
 }
@@ -5258,6 +5291,7 @@ export function objectSelectLabel(s: EngineSnapshot | null, id: ObjectId): strin
   if (!s) return undefined;
   if (targetAction(s, objectTarget(id))) return 'Elegir como objetivo';
   if (manaActions(s, id).length) return 'Producir maná';
+  if (undoManaAction(s, id)) return 'Deshacer giro para maná';
   if (attackTargets(s, id).length) return 'Seleccionar atacante';
   if (blockTargets(s, id).length) return 'Seleccionar bloqueadora';
   if (s.state.waiting_for.type === 'DeclareBlockers' && s.state.combat?.attackers.some((a) => a.object_id === id)) return 'Elegir atacante para bloquear';

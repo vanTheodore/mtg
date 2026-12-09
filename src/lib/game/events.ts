@@ -1,5 +1,6 @@
 import type { GameObject } from '#lib/engine/types.ts';
 import { targetLabel } from './interaction.ts';
+import { isHidden } from './cards.ts';
 
 export interface HistoryEntry { id: number; revision: number; text: string; kind: 'damage' | 'life' | 'stack' | 'cast' | 'combat' }
 /** Summarize public events already filtered by Phase; never infer a rules result. */
@@ -54,10 +55,21 @@ export function summarizeEvents(events: unknown[], objects: Record<string, GameO
     } else if (e.type === 'BlockersDeclared') {
       // CR 509: `assignments` is (blocker, attacker) in Phase's order.
       const pairs = (Array.isArray(d.assignments) ? d.assignments : []) as unknown[];
-      for (const pair of pairs) {
+      const incarnations = Array.isArray(d.blocker_incarnations) ? d.blocker_incarnations : [];
+      for (const [index, pair] of pairs.entries()) {
         if (!Array.isArray(pair) || pair.length < 2) continue;
-        const blocker = objects[String(pair[0])]?.name ?? 'una criatura';
-        const attacker = objects[String(pair[1])]?.name ?? 'una criatura';
+        const blockerObject = objects[String(pair[0])];
+        const attackerObject = objects[String(pair[1])];
+        const stamp = incarnations[index];
+        // Phase serializes GameObject.incarnation with serde(default,
+        // skip_serializing_if = "is_default"): an omitted field is epoch 0,
+        // not an unknown epoch. A missing object or malformed value cannot be
+        // matched. Null/absent event stamps are the legacy event format.
+        const incarnation = blockerObject?.incarnation === undefined ? 0 : blockerObject.incarnation;
+        const sameBlocker = stamp == null || (!!blockerObject && Number.isSafeInteger(stamp) &&
+          stamp >= 0 && Number.isSafeInteger(incarnation) && incarnation >= 0 && stamp === incarnation);
+        const blocker = sameBlocker && blockerObject && !isHidden(blockerObject) ? blockerObject.name : 'una criatura';
+        const attacker = attackerObject && !isHidden(attackerObject) ? attackerObject.name : 'una criatura';
         push({ kind: 'combat', text: `${blocker} bloquea a ${attacker}.` });
       }
     }

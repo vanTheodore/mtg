@@ -1314,6 +1314,7 @@ fn push_trigger(
             description: None,
             source_name: String::new(),
             subject_match_count: None,
+            damage_total: None,
             die_result: None,
             provenance: None,
         },
@@ -1329,6 +1330,7 @@ fn spell_cast(spell: ObjectId) -> GameEvent {
         cast_mana_value: None,
         cast_mana_spent: None,
         cast_incarnation: None,
+        linked_exile: Vec::new(),
     }
 }
 

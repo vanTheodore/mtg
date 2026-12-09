@@ -1,0 +1,166 @@
+{
+  "mesaCommit": "7bb3fc191730425804f2b4969b35366f249f1af3",
+  "mesaDirty": false,
+  "pin": "ed241e9a2f79e0483a4bd0963d1d3a247ce59d69",
+  "fixtureSha256": "34580b19ccb094d62ed7fa7d5efe57f38daba60a294f927b521eda05b39d94ff",
+  "wasmSha256": "587e7b91f824ebf612c516613a2d0919be7d2fecda20a744f6c59bbae859b2e1",
+  "browser": "153.0.8010.0",
+  "settings": {
+    "locale": "es-419",
+    "reducedMotion": true,
+    "artwork": "blocked",
+    "theme": "default",
+    "priority": "FullControl",
+    "fixture": "restored engine state"
+  },
+  "rows": [
+    {
+      "viewport": {
+        "width": 320,
+        "height": 844
+      },
+      "geometry": {
+        "x": 87.84375,
+        "y": 613.6875,
+        "width": 52.34375,
+        "height": 18.5,
+        "points": [
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" title=\"Maná manual: solo en esta partida. Gira tus propias tierras y elige el maná para pagar.\" class=\"manual-toggle svelte-ix13td\" aria-pressed=\"false\">Manual</button>"
+          },
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" title=\"Maná manual: solo en esta partida. Gira tus propias tierras y elige el maná para pagar.\" class=\"manual-toggle svelte-ix13td\" aria-pressed=\"false\">Manual</button>"
+          },
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" title=\"Maná manual: solo en esta partida. Gira tus propias tierras y elige el maná para pagar.\" class=\"manual-toggle svelte-ix13td\" aria-pressed=\"false\">Manual</button>"
+          },
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" title=\"Maná manual: solo en esta partida. Gira tus propias tierras y elige el maná para pagar.\" class=\"manual-toggle svelte-ix13td\" aria-pressed=\"false\">Manual</button>"
+          },
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" title=\"Maná manual: solo en esta partida. Gira tus propias tierras y elige el maná para pagar.\" class=\"manual-toggle svelte-ix13td\" aria-pressed=\"false\">Manual</button>"
+          }
+        ]
+      },
+      "clickError": null,
+      "pressed": "true",
+      "image": "320x844-mesa.png"
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "geometry": {
+        "x": 122.84375,
+        "y": 613.6875,
+        "width": 52.34375,
+        "height": 18.5,
+        "points": [
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" title=\"Maná manual: solo en esta partida. Gira tus propias tierras y elige el maná para pagar.\" class=\"manual-toggle svelte-ix13td\" aria-pressed=\"false\">Manual</button>"
+          },
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" title=\"Maná manual: solo en esta partida. Gira tus propias tierras y elige el maná para pagar.\" class=\"manual-toggle svelte-ix13td\" aria-pressed=\"false\">Manual</button>"
+          },
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" title=\"Maná manual: solo en esta partida. Gira tus propias tierras y elige el maná para pagar.\" class=\"manual-toggle svelte-ix13td\" aria-pressed=\"false\">Manual</button>"
+          },
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" title=\"Maná manual: solo en esta partida. Gira tus propias tierras y elige el maná para pagar.\" class=\"manual-toggle svelte-ix13td\" aria-pressed=\"false\">Manual</button>"
+          },
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" title=\"Maná manual: solo en esta partida. Gira tus propias tierras y elige el maná para pagar.\" class=\"manual-toggle svelte-ix13td\" aria-pressed=\"false\">Manual</button>"
+          }
+        ]
+      },
+      "clickError": null,
+      "pressed": "true",
+      "image": "390x844-mesa.png"
+    },
+    {
+      "viewport": {
+        "width": 844,
+        "height": 390
+      },
+      "geometry": {
+        "x": 445.90625,
+        "y": 332.40625,
+        "width": 52.34375,
+        "height": 18.5,
+        "points": [
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" title=\"Maná manual: solo en esta partida. Gira tus propias tierras y elige el maná para pagar.\" class=\"manual-toggle svelte-ix13td\" aria-pressed=\"false\">Manual</button>"
+          },
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" title=\"Maná manual: solo en esta partida. Gira tus propias tierras y elige el maná para pagar.\" class=\"manual-toggle svelte-ix13td\" aria-pressed=\"false\">Manual</button>"
+          },
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" title=\"Maná manual: solo en esta partida. Gira tus propias tierras y elige el maná para pagar.\" class=\"manual-toggle svelte-ix13td\" aria-pressed=\"false\">Manual</button>"
+          },
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" title=\"Maná manual: solo en esta partida. Gira tus propias tierras y elige el maná para pagar.\" class=\"manual-toggle svelte-ix13td\" aria-pressed=\"false\">Manual</button>"
+          },
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" title=\"Maná manual: solo en esta partida. Gira tus propias tierras y elige el maná para pagar.\" class=\"manual-toggle svelte-ix13td\" aria-pressed=\"false\">Manual</button>"
+          }
+        ]
+      },
+      "clickError": null,
+      "pressed": "true",
+      "image": "844x390-mesa.png"
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "geometry": {
+        "x": 865,
+        "y": 740.796875,
+        "width": 52.34375,
+        "height": 18.5,
+        "points": [
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" title=\"Maná manual: solo en esta partida. Gira tus propias tierras y elige el maná para pagar.\" class=\"manual-toggle svelte-ix13td\" aria-pressed=\"false\">Manual</button>"
+          },
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" title=\"Maná manual: solo en esta partida. Gira tus propias tierras y elige el maná para pagar.\" class=\"manual-toggle svelte-ix13td\" aria-pressed=\"false\">Manual</button>"
+          },
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" title=\"Maná manual: solo en esta partida. Gira tus propias tierras y elige el maná para pagar.\" class=\"manual-toggle svelte-ix13td\" aria-pressed=\"false\">Manual</button>"
+          },
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" title=\"Maná manual: solo en esta partida. Gira tus propias tierras y elige el maná para pagar.\" class=\"manual-toggle svelte-ix13td\" aria-pressed=\"false\">Manual</button>"
+          },
+          {
+            "own": true,
+            "interceptor": "<button type=\"button\" title=\"Maná manual: solo en esta partida. Gira tus propias tierras y elige el maná para pagar.\" class=\"manual-toggle svelte-ix13td\" aria-pressed=\"false\">Manual</button>"
+          }
+        ]
+      },
+      "clickError": null,
+      "pressed": "true",
+      "image": "1440x900-mesa.png"
+    }
+  ]
+}

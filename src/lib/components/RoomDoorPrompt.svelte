@@ -14,7 +14,7 @@
   import { doorName, opName, roomDoorKey, roomDoorOffers } from '#lib/game/interaction.ts';
 
   const prompt = $derived(session.roomDoorPrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const offers = $derived(roomDoorOffers(session.snapshot?.legal?.actions ?? []));
   const objects = $derived(session.snapshot?.state.objects ?? {});
   const roomName = $derived(

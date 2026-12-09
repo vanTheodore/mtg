@@ -1,0 +1,50 @@
+{
+  "antes-320x720-phase.jpg": {
+    "sourcePngSha256": "daabbf9eaa15b4c5381dac243158a512e8b5b0553b70db8ec95094fded782170",
+    "jpegSha256": "5e01bd62275c69c6be863990918330745bb039bc858f090ecc1f3ee580e3c4fb"
+  },
+  "antes-320x720-mesa.jpg": {
+    "sourcePngSha256": "1d46a2fb51c0a9ef1a253f362089d6cbc018dcaf6368489d95ee800de121b772",
+    "jpegSha256": "700e5149578b99c5279405b910707530d6c602d34778f970bc185812224358d0"
+  },
+  "antes-390x844-phase.jpg": {
+    "sourcePngSha256": "3ed03491300a9b9e6639f740bbd280c8b1b10ed85f0042ba86f89bd6d73f51a8",
+    "jpegSha256": "770dc0f1f28c37fc873915ca731384b8456687d7752a27ff84393f1de12e8609"
+  },
+  "antes-390x844-mesa.jpg": {
+    "sourcePngSha256": "87b6bf8a1b4e618bdc19acc44f30225497adc84c47f9f333f0c8ee900e35eb0e",
+    "jpegSha256": "0c12caf5019a163abb0b248a410ce593cc705df1f2fdd65e5ad2a7a3fb06aac7"
+  },
+  "antes-1440x900-phase.jpg": {
+    "sourcePngSha256": "9ac4cd86c89d89dad907634210348d4c9b8ef1e77ffe357458fc773dff4abbe0",
+    "jpegSha256": "7b58a193848d8f86cf04269b1e16179e5e12c10848c6e408d1b1308bde5867a2"
+  },
+  "antes-1440x900-mesa.jpg": {
+    "sourcePngSha256": "d290fa65c9d1cef6d3f80f85228860ff4dfd50c50f3a08b13f29bab225f20d6e",
+    "jpegSha256": "7aed69d5d24fbea22964b971bad227aa0a217750f95e129b68193461a79371e2"
+  },
+  "despues-320x720-phase.jpg": {
+    "sourcePngSha256": "5bdfbe2e4a9df3bc359027c6c56759adadcff61a230f035466f888adb4a43f31",
+    "jpegSha256": "f9d34432a431b8f6fbd82d8a250f9b60c046db89a7482225c153b9e5952c1644"
+  },
+  "despues-320x720-mesa.jpg": {
+    "sourcePngSha256": "82cafc4f80589cecd93ff5b390f7f3507079fd9dc211e23354a95d80a2567b48",
+    "jpegSha256": "9d0f54916357a383a47cb80497e5bb72241feab672b5b873575d203c1ee630d4"
+  },
+  "despues-390x844-phase.jpg": {
+    "sourcePngSha256": "2bee99270e608ce3643943dc3a47fb5f0b03a3cb1c79076f1f7ec4f4e9e9e388",
+    "jpegSha256": "9bff3591c9cc2687d8da2b5dd0e663c27d338f7a413a5d501cbdfbf8bda176f9"
+  },
+  "despues-390x844-mesa.jpg": {
+    "sourcePngSha256": "02fa3eea032202f0abacea967a6f21b9e302560259a9f3918ba1642449dadd40",
+    "jpegSha256": "650573bfae23411583b2d4b585a94d15625aa8223dcdebe975f3555a0bbf303f"
+  },
+  "despues-1440x900-phase.jpg": {
+    "sourcePngSha256": "7a15d7cb3fbaf6a5091e594d0be97fd659d132b8602f22d45c79865ad045484e",
+    "jpegSha256": "20aa20a57a4a1a94916db5653c8bb048d5871b1568511dce73d65764dfb84219"
+  },
+  "despues-1440x900-mesa.jpg": {
+    "sourcePngSha256": "93707ab4ae54db09ed33189d4b180a2106e707c21c02492f6390bb1fe7550137",
+    "jpegSha256": "fdadbf5617a24f6d5146ffe8b715184acb8352c42fac7503c93e6b4d78929a0c"
+  }
+}

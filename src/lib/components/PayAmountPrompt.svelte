@@ -19,7 +19,7 @@
   import AmountField from './AmountField.svelte';
 
   const prompt = $derived(session.payAmountPrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer && prompt.max >= prompt.min);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player) && prompt.max >= prompt.min);
   const source = $derived(
     prompt ? session.snapshot?.state.objects[String(prompt.sourceId)]?.name : undefined
   );

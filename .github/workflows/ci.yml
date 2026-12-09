@@ -64,7 +64,9 @@ jobs:
       - name: Svelte & TypeScript check
         run: bun run check
       - name: Unit & CI contract tests
-        run: bun test src/lib
+        run: |
+          bun test src/lib
+          bun test scripts/e2e-timeline-reporter.test.ts
       - name: Dependency audit (native, no extra tooling)
         # TECH-DEPS: `bun audit` is built in, so security advisories cost one step
         # and zero dependencies.
@@ -155,6 +157,33 @@ jobs:
           if-no-files-found: error
           retention-days: ${{ github.ref == 'refs/heads/main' && 30 || 7 }}
 
+  recover-production:
+    name: Verified production WASM recovery
+    needs: [wasm]
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'arena/287b719b-mtg') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/287b719b-mtg')
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: mtg-engine-wasm
+          path: static/wasm
+      - name: Offer verified production binary via temporary Git objects
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIRROR_EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          MESA_HEAD_REPO_FULL_NAME: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+        run: node scripts/phase-mirror/transfer-production-ci.mjs
+
   wasm-e2e:
     name: E2E WASM (content-addressed)
     needs: [scope]
@@ -231,6 +260,33 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  recover-e2e:
+    name: Verified E2E WASM recovery
+    needs: [wasm-e2e]
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'arena/287b719b-mtg') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/287b719b-mtg')
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: mtg-engine-wasm-e2e
+          path: static/wasm-e2e
+      - name: Offer verified E2E binary via temporary Git objects
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIRROR_EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          MESA_HEAD_REPO_FULL_NAME: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+        run: node scripts/phase-mirror/transfer-current-ci.mjs
+
   scenario-fixtures:
     name: GameScenario fixtures (content-addressed)
     needs: [scope]
@@ -277,7 +333,7 @@ jobs:
           MESA_CARGO_JOBS: "4"
         run: |
           set -euo pipefail
-          bun run e2e:scenarios static/e2e-scenarios 2> >(tee build-scenarios-gen.stderr >&2)
+          bun run e2e:scenarios static/e2e-scenarios 2>&1 | tee build-scenarios-gen.stderr
           bun scripts/engine-cache.ts pack \
             --kind game-scenario-fixtures \
             --source-dir static/e2e-scenarios \
@@ -285,7 +341,11 @@ jobs:
 
       - name: Annotate GameScenario generator errors
         if: failure()
-        run: '[ -f build-scenarios-gen.stderr ] && bun scripts/rust-annotations.ts build-scenarios-gen.stderr || true'
+        run: |
+          if [ -f build-scenarios-gen.stderr ]; then
+            bun scripts/rust-annotations.ts build-scenarios-gen.stderr || true
+            node -e 'const s=require("fs").readFileSync("build-scenarios-gen.stderr","utf8").split("\n").slice(-35).join("\n").replace(/%/g,"%25").replace(/\r/g,"%0D").replace(/\n/g,"%0A"); console.log("::error title=GameScenario generator tail::"+s)'
+          fi
 
       - name: Verify certified GameScenario fixtures
         run: bun scripts/engine-cache.ts verify --kind game-scenario-fixtures --dir static/e2e-scenarios --require-ci
@@ -309,6 +369,63 @@ jobs:
           path: static/e2e-scenarios/
           if-no-files-found: error
           retention-days: 7
+
+  recover-fixtures:
+    name: Verified scenario fixture recovery
+    needs: [scenario-fixtures]
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'arena/287b719b-mtg') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/287b719b-mtg')
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: e2e-scenario-fixtures
+          path: static/e2e-scenarios
+      - name: Offer verified fixtures via temporary Git objects
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIRROR_EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          MESA_HEAD_REPO_FULL_NAME: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+        run: node scripts/phase-mirror/transfer-fixtures-ci.mjs
+
+  bridge-projection:
+    name: Bridge projection and privacy regressions
+    needs: [scope]
+    if: needs.scope.outputs.heavy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - name: Execute bridge unit tests against this checkout
+        env:
+          CARGO_BUILD_JOBS: "2"
+          RUSTFLAGS: "-Zcrate-attr=feature(if_let_guard) -Zcrate-attr=feature(let_chains) -Zcrate-attr=feature(slice_as_chunks) -Zthreads=1 -Zshare-generics -Zmir-opt-level=0"
+        run: |
+          set -o pipefail
+          cargo test --locked -p mtg-engine-wasm --lib 2>&1 | tee bridge-test.log
+      - name: Confirm named bridge regressions executed
+        run: |
+          node -e 'const s=require("fs").readFileSync("bridge-test.log","utf8").replace(/\u001b\[[0-9;]*[A-Za-z]/g,""); const names=["library_projection_preserves_only_phase_viewer_filtered_order_and_faces","revealed_companion_projection_is_small_and_does_not_fabricate_an_object"]; for(const n of names){if(!s.includes("test projection_tests::"+n+" ... ok")) throw Error("Bridge regression did not pass: "+n)} if(!s.includes("test result: ok.")) throw Error("Missing successful test result"); console.log("::notice title=Bridge projection tests::"+names.join(", ")+" passed on "+process.env.GITHUB_SHA)'
+      - name: Annotate bridge failures for restricted clients
+        if: failure()
+        run: |
+          bun scripts/rust-annotations.ts bridge-test.log
+          node -e 'const s=require("fs").readFileSync("bridge-test.log","utf8").replace(/\u001b\[[0-9;]*[A-Za-z]/g,"").split("\n").slice(-45).join("\n").replace(/%/g,"%25").replace(/\r/g,"%0D").replace(/\n/g,"%0A"); console.log("::error title=Bridge test tail::"+s)'
 
   native-integration:
     name: Native parity and explicit mechanics scenarios
@@ -387,7 +504,7 @@ jobs:
           rm -f docs/parity-report.json docs/scenarios-report.json
           EXEC_START=$(date +%s%3N)
           bun run engine:parity
-          bun run engine:scenarios
+          bun run engine:scenarios 2>&1 | tee "$RUNNER_TEMP/native-scenarios.log"
           EXEC_END=$(date +%s%3N)
 
           pin="phase $(jq -r .commit docs/PHASE-UPSTREAM-PIN.json)"
@@ -401,6 +518,12 @@ jobs:
           echo "::notice title=Native parity::$(jq -c '[.reports[] | {seed,steps,mismatches}]' docs/parity-report.json)"
           echo "::notice title=Native Validation::Fresh parity + scenarios executed in $((EXEC_END - EXEC_START))ms (native_bins_hit=${NATIVE_BINS_HIT})"
 
+      - name: Annotate native scenario failure
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/native-scenarios.log" ]; then
+            node -e 'const s=require("fs").readFileSync(process.env.RUNNER_TEMP+"/native-scenarios.log","utf8").split("\n").slice(-35).join("\n").replace(/%/g,"%25").replace(/\r/g,"%0D").replace(/\n/g,"%0A"); console.log("::error title=Native scenarios tail::"+s)'
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: engine-reports
@@ -469,13 +592,13 @@ jobs:
         run: |
           set -o pipefail
           failed=0
-          # `mesa_phase_up140` and `mesa_phase_up142` are the selections the
+          # `mesa_phase_up140`, `mesa_phase_up142` and `mesa_phase_up143` are the selections the
           # historical-regressions workflow runs against the previous and the
           # current pin. Their modules are not declared by any upstream root, so
           # without these targets a pin bump could leave them uncompiled until
           # the (slower) source workflow reached them; compiling here keeps the
           # mandatory gate honest and the feedback loop short.
-          for target in integration integration_2 integration_3 integration_4 integration_5 mesa_phase_up140 mesa_phase_up142; do
+          for target in integration integration_2 integration_3 integration_4 integration_5 mesa_phase_up140 mesa_phase_up142 mesa_phase_up143 mesa_phase_up144; do
             echo "::group::cargo test -p phase-engine --test $target --no-run"
             if ! cargo test --locked -p phase-engine --test "$target" --no-run 2>&1 | tee "/tmp/$target-build.log"; then
               # Keep going: a broken module can be shared by several roots, and
@@ -493,7 +616,10 @@ jobs:
     needs: [scope, static, wasm, wasm-e2e, scenario-fixtures]
     if: needs.scope.outputs.heavy == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The full balanced suites exceeded 20 minutes on hosted runners (shards
+    # 1 and 4 timed out in run 47713763140). Keep every test and its own timeout;
+    # allow time for the slow shard and failure artifacts instead of cancelling it.
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -532,6 +658,8 @@ jobs:
           bun scripts/engine-cache.ts verify --kind wasm-prod --dir static/wasm --require-ci
           bun scripts/engine-cache.ts verify --kind wasm-e2e --dir static/wasm-e2e --require-ci
           bun scripts/engine-cache.ts verify --kind game-scenario-fixtures --dir static/e2e-scenarios --require-ci
+          node scripts/phase-mirror/verify-fixed-fixture.mjs
+          node scripts/phase-mirror/verify-developed-four.mjs
 
       - name: Cache Playwright browsers
         id: pw_cache
@@ -551,7 +679,11 @@ jobs:
             --out-dir .cache/shard-plan
 
       - name: Run Playwright shard ${{ matrix.shard }}/${{ env.MESA_E2E_SHARDS }} (${{ env.MESA_E2E_WORKERS }} workers)
+        # Reserve job time to upload partial diagnostics on a stuck run. This is
+        # still a failure, not a skip or a substitute for the full JSON gate.
+        timeout-minutes: 32
         env:
+          MESA_E2E_TIMELINE: .cache/shards/timeline-${{ matrix.shard }}.jsonl
           PLAYWRIGHT_JSON_OUTPUT_NAME: .cache/shards/shard-${{ matrix.shard }}-of-${{ env.MESA_E2E_SHARDS }}.json
         run: |
           mkdir -p .cache/shards
@@ -559,7 +691,7 @@ jobs:
           bun --bun playwright test \
             --test-list ".cache/shard-plan/shard-${{ matrix.shard }}-of-${{ env.MESA_E2E_SHARDS }}.txt" \
             --workers "${{ env.MESA_E2E_WORKERS }}" \
-            --reporter=list,json
+            --reporter=list,json,./scripts/e2e-timeline-reporter.ts
           PW_EXIT=$?
           set -e
           mkdir -p test-results/shards
@@ -572,6 +704,18 @@ jobs:
       - name: Annotate shard failures
         if: failure()
         run: bun scripts/e2e-annotations.ts "test-results/shards/shard-${{ matrix.shard }}-of-${{ env.MESA_E2E_SHARDS }}.json" || true
+
+      - name: Upload partial timeline and shard plan
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-timeline-shard-${{ matrix.shard }}
+          path: |
+            .cache/shards/timeline-${{ matrix.shard }}.jsonl
+            .cache/shard-plan/shard-${{ matrix.shard }}-of-${{ env.MESA_E2E_SHARDS }}.txt
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Upload shard JSON report
         if: always()
@@ -708,6 +852,19 @@ jobs:
           bun scripts/engine-cache.ts verify --kind wasm-prod --dir static/wasm --require-ci
           bun scripts/engine-cache.ts verify --kind wasm-e2e --dir static/wasm-e2e --require-ci
           bun scripts/engine-cache.ts verify --kind game-scenario-fixtures --dir static/e2e-scenarios --require-ci
+      - name: Smoke test actual production bundle with real engine and UI
+        run: |
+          set -euo pipefail
+          bun run build
+          bun run preview --port 4176 --strictPort > /tmp/mesa-production-preview.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:4176/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4176/ >/dev/null
+          MESA_PRODUCTION_EVIDENCE="$GITHUB_WORKSPACE/evidence/production-smoke" node scripts/production-game-smoke.mjs
       - name: Prepare the fixed baseline worktree
         run: |
           set -euo pipefail
@@ -862,6 +1019,62 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  campaign-evidence:
+    name: Phase gameplay campaign (${{ matrix.scenario }})
+    needs: [scope, static, wasm]
+    if: needs.scope.outputs.heavy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [practice-42, practice-19, sparks-7]
+    env:
+      MESA_HEAD_REPO_FULL_NAME: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+      MESA_CAMPAIGN: ${{ matrix.scenario }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: mtg-engine-wasm
+          path: static/wasm
+      - name: Verify production engine identity
+        run: bun scripts/engine-cache.ts verify --kind wasm-prod --dir static/wasm --require-ci
+      - name: Cache Playwright browsers
+        id: pw_cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      - name: Install Playwright Chromium
+        env:
+          PLAYWRIGHT_CACHE_HIT: ${{ steps.pw_cache.outputs.cache-hit }}
+        run: bun scripts/install-playwright-ci.ts
+      - name: Play a complete game through the UI
+        run: |
+          set -o pipefail
+          bun --bun playwright test --config tests/campaign/playwright.config.ts --workers=1 2>&1 | tee "$RUNNER_TEMP/campaign-test.log"
+      - name: Annotate campaign failure for restricted clients
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/campaign-test.log" ]; then
+            node -e 'const s=require("fs").readFileSync(process.env.RUNNER_TEMP+"/campaign-test.log","utf8").split("\n").slice(-35).join("\n").replace(/%/g,"%25").replace(/\r/g,"%0D").replace(/\n/g,"%0A"); console.log("::error title=Gameplay campaign tail::"+s)'
+          fi
+      - name: Save observed campaign and failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: campaign-${{ matrix.scenario }}
+          path: |
+            test-results/campaign-evidence/
+            test-results/campaign/
+          if-no-files-found: warn
+          retention-days: 14
+
   required-ci:
     name: Required CI gate
     needs:
@@ -870,6 +1083,7 @@ jobs:
       - wasm
       - wasm-e2e
       - scenario-fixtures
+      - bridge-projection
       - native-integration
       - browser
       - browser-gate
@@ -887,6 +1101,7 @@ jobs:
       WASM: ${{ needs.wasm.result }}
       WASM_E2E: ${{ needs.wasm-e2e.result }}
       FIXTURES: ${{ needs.scenario-fixtures.result }}
+      BRIDGE_PROJECTION: ${{ needs.bridge-projection.result }}
       NATIVE: ${{ needs.native-integration.result }}
       BROWSER: ${{ needs.browser.result }}
       BROWSER_GATE: ${{ needs.browser-gate.result }}
@@ -936,6 +1151,7 @@ jobs:
               "wasm:$WASM" \
               "wasm-e2e:$WASM_E2E" \
               "scenario-fixtures:$FIXTURES" \
+              "bridge-projection:$BRIDGE_PROJECTION" \
               "native-integration:$NATIVE" \
               "browser:$BROWSER" \
               "browser-gate:$BROWSER_GATE" \
@@ -954,6 +1170,7 @@ jobs:
               "wasm:$WASM" \
               "wasm-e2e:$WASM_E2E" \
               "scenario-fixtures:$FIXTURES" \
+              "bridge-projection:$BRIDGE_PROJECTION" \
               "native-integration:$NATIVE" \
               "browser:$BROWSER" \
               "browser-gate:$BROWSER_GATE" \

@@ -733,6 +733,7 @@ pub(crate) fn node_modifiers_offer_choice(a: &ResolvedAbility) -> bool {
         coin_branches: _, // CR 705.1 + CR 601.2c: announced outcome carriers, classified by chain_offers_choice
         // ---- choice-bearing: folded into the verdict below ----
         optional,
+        accepted_counter_placement: _, // records an answered choice
         optional_player: _, // selects the optional actor; `optional` already records the choice
         optional_for,
         optional_targeting,
@@ -756,10 +757,12 @@ pub(crate) fn node_modifiers_offer_choice(a: &ResolvedAbility) -> bool {
         targets: _,   // concrete announced target refs (already resolved)
         declares_chosen_group: _, // announce-time identity, no resolution prompt
         reads_chosen_group: _, // bound selected targets, no new choice
+        linked_exile_role: _, // the linked operand is deterministic
         declares_return_result: _, // publication itself does not prompt
+        instruction_card_type: _,
         reads_return_result: _, // consumes a settled value without a prompt
-        source_id: _, // object id
-        cast_occurrence: _, // finalized-cast provenance, no resolution-time choice
+        source_id: _,           // object id
+        cast_occurrence: _,     // finalized-cast provenance, no resolution-time choice
         cycling_occurrence: _,
         source_incarnation: _, // self-transform epoch latch, no resolution-time choice
         announced_source_incarnation: _, // announcement-time source epoch, no resolution-time choice

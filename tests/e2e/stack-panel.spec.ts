@@ -22,11 +22,11 @@ test('pila vacía compacta conserva a mano decisión, campo y acceso a mano en l
     await open(page, 'priority-empty', width, height);
     const stack = page.locator('section[aria-label="Pila"]');
     await expect(stack).toHaveAttribute('data-empty', 'true');
-    await expect(stack).toBeVisible();
+    await expect(stack).toBeHidden(); // La pila vacía no ocupa espacio en el riel flotante.
     await expect(page.locator('section[aria-label="Decisión pendiente"]')).toBeVisible();
     await expect(page.locator('[data-board-region] section[aria-label^="Tu campo de batalla"]')).toBeVisible();
-    if (width <= 390) await expect(page.getByRole('button', { name: /Mano.*Toca para abrir la mano/ })).toBeVisible();
-    const layout = await page.locator('.layout').evaluate((node) => ({
+    await expect(page.locator('section[aria-label^="Tu mano"]')).toBeVisible();
+    const layout = await page.locator('.app').evaluate((node) => ({
       clientWidth: node.clientWidth,
       scrollWidth: node.scrollWidth,
       stackHeight: node.querySelector('.stack')?.getBoundingClientRect().height ?? 0,
@@ -63,17 +63,32 @@ test('una respuesta real de Phase se inspecciona con teclado sin despachar una a
   await expect(rows).toHaveCount(1);
   const pending = rows.getByRole('button', { name: /Se resolverá primero: Lightning Bolt/ });
   await expect(pending).toBeVisible();
+  const panelBounds = await stack.boundingBox();
+  expect(panelBounds!.x).toBeGreaterThanOrEqual(0);
+  expect(panelBounds!.x + panelBounds!.width).toBeLessThanOrEqual(1440);
   const before = Number(await driver.app.getAttribute('data-actions-applied'));
   await pending.focus();
   await page.keyboard.press('Enter');
   await expect(pending).toHaveAttribute('aria-pressed', 'true');
-  const publishedTargets = stack.locator('.inspection[aria-label="Detalles de Lightning Bolt"] [aria-label="Objetivos publicados por Phase"]');
+  const publishedTargets = page.locator('.inspection[aria-label="Detalles de Lightning Bolt"] [aria-label="Objetivos publicados por Phase"]');
   await expect(publishedTargets).toBeVisible();
   // Phase publishes the target identity in its own vocabulary: Mesa asked to
   // target its second seat, which Phase names `Player 1` (zero-based) until a
   // game log sets player names. The panel shows that label verbatim instead of
   // inventing a translation, so the expectation follows the DTO.
   await expect(publishedTargets.locator('.target')).toHaveText('Player 1');
+  // Visibility alone does not detect an absolutely positioned callout clipped
+  // by the scroll rail. Its center must actually be hit-testable.
+  const callout = page.locator('[data-stack-callout]');
+  await expect(callout).toHaveAttribute('data-placement', 'board');
+  const panelBox = await stack.boundingBox();
+  const calloutBox = await callout.boundingBox();
+  expect(calloutBox!.x + calloutBox!.width).toBeLessThanOrEqual(panelBox!.x);
+  await expect.poll(() => callout.evaluate((node) => {
+    const r = node.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !!hit && (hit === node || node.contains(hit));
+  })).toBe(true);
   await expect(page.locator('.board-overlay .arc[data-kind="stack"]')).toHaveCount(1, { timeout: 10_000 });
   expect(Number(await driver.app.getAttribute('data-actions-applied'))).toBe(before);
 
@@ -81,5 +96,11 @@ test('una respuesta real de Phase se inspecciona con teclado sin despachar una a
   await pending.focus();
   await page.keyboard.press('Space');
   await expect(pending).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('Enter');
+  await expect(callout).toBeVisible();
+  await page.getByRole('button', { name: 'Cerrar detalles' }).focus();
+  await page.keyboard.press('Escape');
+  await expect(callout).toHaveCount(0);
+  await expect(pending).toBeFocused();
   expect(Number(await driver.app.getAttribute('data-actions-applied'))).toBe(before);
 });

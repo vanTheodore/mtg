@@ -17,7 +17,7 @@
   import type { TargetRef } from '#lib/engine/types.ts';
 
   const prompt = $derived(session.distributePrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const objects = $derived(session.snapshot?.state.objects ?? {});
   // Same key the session writes with: a `TargetRef` is not a key of its own.
   const amountOf = (target: TargetRef) => session.splitAmount[targetKey(target)] ?? 0;

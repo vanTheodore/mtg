@@ -15,7 +15,7 @@
   import ManaCost from './ManaCost.svelte';
 
   const prompt = $derived(session.modalFacePrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const objects = $derived(session.snapshot?.state.objects ?? {});
   const offers = $derived(modalFaceOffers(session.snapshot?.legal.actions ?? []));
   const object = $derived(prompt?.objectId != null ? objects[String(prompt.objectId)] : undefined);

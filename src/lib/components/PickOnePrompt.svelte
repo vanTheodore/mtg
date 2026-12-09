@@ -16,7 +16,7 @@
   import { typeLine } from '#lib/game/cards.ts';
 
   const prompts = $derived(session.pickOnePrompt);
-  const mine = $derived(prompts !== null && prompts.player === session.snapshot?.viewer);
+  const mine = $derived(prompts !== null && session.canDecideFor(prompts.player));
   const objects = $derived(session.snapshot?.state.objects ?? {});
 
   function nameOf(id: number) {

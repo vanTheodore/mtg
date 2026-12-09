@@ -139,7 +139,7 @@ const applied = (page: Page) => page.locator('.app').getAttribute('data-actions-
 
 /** Botón principal en cualquiera de las dos UI (la base no publica la clave). */
 function primaryLocator(page: Page) {
-  return page.locator('[data-decision-primary], section[aria-label="Decisión pendiente"] button.primary-action, section[aria-label="Decisión pendiente"] .confirmations > button').first();
+  return page.locator('[data-decision-primary], section[aria-label="Decisión pendiente"] button.primary-action, section[aria-label="Decisión pendiente"] .confirmations > button:not(.combat-secondary)').first();
 }
 
 async function measure(page: Page, scenario: string, viewport: string, theme: string): Promise<Metrics> {
@@ -148,7 +148,15 @@ async function measure(page: Page, scenario: string, viewport: string, theme: st
     const board = document.querySelector('section[aria-label^="Tu campo de batalla"]') as HTMLElement | null;
     const app = document.querySelector('.app') as HTMLElement | null;
     if (!panel || !board || !app) throw new Error('falta el panel, el tablero o la app');
-    const controls = [...panel.querySelectorAll('button, summary, input, select')] as HTMLElement[];
+    // Board choices are no longer descendants of the legacy decision panel.
+    // Measure the actual direct field targets and the overlay controls too;
+    // identities, hit testing and minimum touch size remain required.
+    const externalChoice = document.querySelector('[data-board-choice].overlay');
+    const controls = [...new Set([
+      ...panel.querySelectorAll('button, summary, input, select'),
+      ...(externalChoice ? externalChoice.querySelectorAll('button, summary, input, select') : []),
+      ...(externalChoice ? document.querySelectorAll('section.battlefield [data-card-id][data-targetable="true"]') : [])
+    ])] as HTMLElement[];
 
     const cssVisible = (el: HTMLElement): boolean => {
       const rect = el.getBoundingClientRect();
@@ -196,6 +204,8 @@ async function measure(page: Page, scenario: string, viewport: string, theme: st
     const identityOf = (el: HTMLElement): string => {
       const keyed = el.getAttribute('data-decision-action') ?? el.getAttribute('data-decision-primary') ?? el.getAttribute('data-decision-cancel');
       if (keyed) return keyed;
+      const objectId = el.getAttribute('data-card-id');
+      if (objectId !== null) return `board-object:${objectId}`;
       return `label:${(el.textContent ?? '').trim().split('\n')[0].slice(0, 80)}`;
     };
     return {
@@ -311,20 +321,44 @@ async function executeFlow(page: Page, scenario: string): Promise<number> {
   } else if (scenario === 'optional-decision') {
     await click(panel.locator('[data-optional-effect] button').first());
   } else if (scenario === 'obligatory-decision') {
-    const choices = panel.locator('[data-keep-exact-object]');
-    await click(choices.nth(0));
-    await click(choices.nth(1));
-    await click(panel.locator('[data-keep-exact] button.primary'));
+    // The reconstructed client projects these IDs directly onto the board;
+    // the historical baseline still exposes the same choice as a list.
+    const choices = VARIANT === 'baseline'
+      ? panel.locator('[data-keep-exact-object]')
+      : page.locator('section.battlefield [data-card-id][data-targetable="true"]');
+    if (VARIANT === 'baseline') {
+      await click(choices.nth(0));
+      await click(choices.nth(1));
+    } else {
+      // Earlier cards in Phase's stagger are reached through their exposed
+      // 20px strips; their centers belong to later members.
+      await choices.nth(0).click({ position: { x: 10, y: 35 }, timeout: 15_000 }); interactions++;
+      await choices.nth(1).click({ position: { x: 10, y: 35 }, timeout: 15_000 }); interactions++;
+    }
+    await click(VARIANT === 'baseline'
+      ? panel.locator('[data-keep-exact] button.primary')
+      : page.locator('[data-board-choice] button.primary'));
   } else if (scenario === 'target-cast' || scenario === 'manual-payment') {
-    const card = page.locator('.hand-zone [data-card-id], .hand [data-card-id]').first();
-    // La carta del abanico queda parcialmente solapada por la siguiente: el
-    // clic que recibe el componente es el de su propio elemento.
-    await card.evaluate((el) => (el as HTMLElement).click());
-    interactions += 1;
-    const castButton = scenario === 'manual-payment'
-      ? panel.locator('button').filter({ hasText: 'maná manualmente' }).first()
-      : panel.locator('button').filter({ hasText: /^Lanzar/ }).first();
-    await click(castButton);
+    if (VARIANT === 'baseline') {
+      const card = page.locator('.hand-zone [data-card-id], .hand [data-card-id]').first();
+      // Baseline's fan overlaps its first card; this preserves its historical path.
+      await card.evaluate((el) => (el as HTMLElement).click());
+      interactions += 1;
+      const castButton = scenario === 'manual-payment'
+        ? panel.locator('button').filter({ hasText: 'maná manualmente' }).first()
+        : panel.locator('button').filter({ hasText: /^Lanzar/ }).first();
+      await click(castButton);
+    } else {
+      // The drawer exposes a one-shot manual cast for an unambiguous offered
+      // spell. It does not change Phase's separate per-game Manual preference.
+      await click(page.getByRole('button', { name: /ver toda la mano/ }));
+      const drawer = page.locator('dialog.hand-drawer[open]');
+      if (scenario === 'manual-payment') {
+        await click(drawer.getByRole('button', { name: 'Lanzar Lightning Bolt con maná manual' }).first());
+      } else {
+        await click(drawer.locator('[data-card-id]').filter({ hasText: 'Lightning Bolt' }).first());
+      }
+    }
     // Objetivos/pago reales si el motor los pide tras el lanzamiento.
     for (let step = 0; step < 6; step += 1) {
       const waiting = await page.locator('.app').getAttribute('data-waiting');
@@ -397,6 +431,7 @@ test.describe('MESA_EVIDENCE_UX_DECISION · flujos ejecutados (interacciones rea
 
 test.describe('MESA_EVIDENCE_UX_DECISION · matriz de viewports con motor real', () => {
   test('mide y captura los escenarios representativos en seis tamaños', async ({ page }) => {
+    test.setTimeout(360_000); // 48 independent real-engine loads and screenshots
     for (const viewport of VIEWPORTS) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       for (const scenario of SCENARIOS) {

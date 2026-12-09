@@ -173,6 +173,8 @@ export interface GameObject {
   controller: PlayerId;
   zone: string;
   name: string;
+  /** Phase object incarnation, when the viewer projection supplies it. */
+  incarnation?: number;
   display_visible_to_viewer?: boolean;
   tapped?: boolean;
   face_down?: boolean;
@@ -220,16 +222,26 @@ export interface GameOutcome { winner: number | null; draw: boolean }
 export type StoredAutoPassMode =
   | { type: 'UntilStackEmpty'; initial_stack_len: number; policy?: string }
   | { type: 'UntilTurnBoundary'; until: 'EndOfCurrentTurn' | 'MyNextTurnStart' };
-export type EnginePriorityPassingMode = 'Standard' | 'SkipLowUseWindows' | 'FullControl';
+export type EnginePriorityPassingMode = 'Standard' | 'SkipLowUseWindows' | 'AutoPass' | 'FullControl';
 export type EnginePhaseStopScope = 'AllTurns' | 'OwnTurn' | 'OpponentsTurns';
 export interface EnginePhaseStop { phase: string; scope: EnginePhaseStopScope }
 
+/** Revealed companion, outside the game until the special action succeeds. */
+export interface CompanionInfo {
+  card: { card: { name: string; scryfall_oracle_id?: string | null }; count: number };
+  used: boolean;
+  printing?: unknown;
+}
+
 export interface PlayerView {
   id: PlayerId;
+  companion?: CompanionInfo | null;
   life: number;
   mana_pool: ManaPoolSummary;
   hand: ObjectId[];
   library_count: number;
+  /** Phase viewer-filtered library; hidden members are in canonical, not game order. */
+  library?: ObjectId[];
   graveyard: ObjectId[];
   exile: ObjectId[];
   is_eliminated: boolean;
@@ -257,6 +269,8 @@ export interface EngineSnapshot {
     auto_pass?: Record<string, StoredAutoPassMode>;
     phase_stops?: Record<string, EnginePhaseStop[]>;
     priority_passing_modes?: Record<string, EnginePriorityPassingMode>;
+    priority_passing_interrupted?: PlayerId[];
+    ring_bearer?: Record<string, ObjectId | null>;
     battlefield: ObjectId[];
     stack: unknown[];
     exile: ObjectId[];
@@ -264,6 +278,14 @@ export interface EngineSnapshot {
     combat?: CombatView | null;
   };
   derived: Record<string, unknown>;
+  /** Minimal viewer-safe authority/presentation fields published by Phase. */
+  viewer_interaction?: {
+    canSubmit: boolean;
+    authorizedSubmitters: PlayerId[];
+    autoPassRecommended: boolean;
+    passTurnResponseTo?: ObjectId;
+    passTurnCancelSeats?: PlayerId[];
+  };
   legal: {
     actions: GameAction[];
     spell_costs: Record<string, unknown>;

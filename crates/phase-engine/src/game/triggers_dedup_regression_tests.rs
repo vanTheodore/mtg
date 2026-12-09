@@ -248,6 +248,7 @@ fn spell_cast_observer_fires_once_per_event() {
         cast_mana_value: None,
         cast_mana_spent: None,
         cast_incarnation: None,
+        linked_exile: Vec::new(),
     };
 
     process_triggers(&mut state, &[event]);
@@ -1448,6 +1449,7 @@ fn veyran_doubles_trigger_caused_by_controller_casting_instant() {
         cast_mana_value: None,
         cast_mana_spent: None,
         cast_incarnation: None,
+        linked_exile: Vec::new(),
     };
 
     process_triggers(&mut state, &[event]);
@@ -1548,6 +1550,7 @@ fn veyran_does_not_double_opponent_cast_trigger() {
         cast_mana_value: None,
         cast_mana_spent: None,
         cast_incarnation: None,
+        linked_exile: Vec::new(),
     };
 
     process_triggers(&mut state, &[event]);
@@ -3430,6 +3433,7 @@ fn order_triggers_distinct_event_context_still_prompt() {
             description: Some("Twin: draw a card.".to_string()),
             may_trigger_origin: None,
             subject_match_count: Some(count),
+            damage_total: None,
             die_result: None,
             provenance: None,
         })
@@ -3491,6 +3495,7 @@ fn order_triggers_event_context_ability_still_prompts_on_distinct_events() {
             description: Some("Twin: tap the triggering source.".to_string()),
             may_trigger_origin: None,
             subject_match_count: None,
+            damage_total: None,
             die_result: None,
             provenance: None,
         })
@@ -3543,6 +3548,7 @@ fn archenemy_hero_team_orders_triggers_from_multiple_heroes_together() {
             description: Some(description.to_string()),
             may_trigger_origin: None,
             subject_match_count: None,
+            damage_total: None,
             die_result: None,
             provenance: None,
         })
@@ -3807,6 +3813,7 @@ fn queued_context_for(event: GameEvent) -> PendingTriggerContext {
         description: None,
         may_trigger_origin: None,
         subject_match_count: None,
+        damage_total: None,
         die_result: None,
         provenance: None,
     })
@@ -4219,6 +4226,7 @@ fn continuation_pending(
         description: Some(description.to_string()),
         may_trigger_origin: None,
         subject_match_count: None,
+        damage_total: None,
         die_result: None,
         provenance: None,
     }
@@ -4494,7 +4502,7 @@ fn begin_empty_continuation_batch(state: &mut GameState, ordinary: PendingTrigge
         "the ordinary trigger fixture must reach trigger construction"
     );
     state.waiting_for =
-        crate::game::engine::begin_pending_trigger_target_selection(state, &mut Vec::new())
+        crate::game::engine::begin_pending_trigger_target_selection(state, &mut events)
             .expect("a real pending trigger must begin construction")
             .expect("the interactive trigger fixture must surface its public prompt");
     assert!(

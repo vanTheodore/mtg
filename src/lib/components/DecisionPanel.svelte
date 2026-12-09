@@ -33,8 +33,7 @@
   import TimeTravelPrompt from './TimeTravelPrompt.svelte';
   import CategoryPrompt from './CategoryPrompt.svelte';
   import CopyChosenPrompt from './CopyChosenPrompt.svelte';
-  import KeepPowerPrompt from './KeepPowerPrompt.svelte';
-  import KeepExactPrompt from './KeepExactPrompt.svelte';
+  import BoardChoicePrompt from './BoardChoicePrompt.svelte';
   import RemoveCountersPrompt from './RemoveCountersPrompt.svelte';
   import CopyRetargetPrompt from './CopyRetargetPrompt.svelte';
   import VotePrompt from './VotePrompt.svelte';
@@ -83,42 +82,30 @@
   import PlayDrawPrompt from './PlayDrawPrompt.svelte';
   import BottomOrderPrompt from './BottomOrderPrompt.svelte';
   import { manaText } from '#lib/game/cards.ts';
-  import { actionObjectId, isManaAction, isManaPrompt, isTargetPrompt, manaActions, manualCast, targetLabel } from '#lib/game/interaction.ts';
+  import { actionObjectId, attackTargets, isManaActionInWindow, isManaPrompt, isTargetPrompt, manaActions, manualCast, targetLabel } from '#lib/game/interaction.ts';
   import CombatDeclaration from './CombatDeclaration.svelte';
   import { projectDecision } from '#lib/game/decisionProjection.ts';
+  import { boardChoiceHasExtraActions, boardChoiceResponseType } from '#lib/game/board-choice.ts';
   import { combatAuthority } from '#lib/game/combat.ts';
   import type { GameAction } from '#lib/engine/types.ts';
   import DecisionContext from './DecisionContext.svelte';
   import PrimaryAction from './PrimaryAction.svelte';
   import DecisionTiers from './DecisionTiers.svelte';
+  import { surfaceModeForWaiting } from '#lib/game/waiting-for-registry.ts';
 
+  let { boardChoiceExternal = false }: { boardChoiceExternal?: boolean } = $props();
   const s = $derived(session.snapshot);
 
-  /**
-   * En el teléfono este panel se fija al borde de la pantalla (arena.css, «un
-   * teléfono es una pantalla»), así que deja de ocupar su fila en el flujo. La
-   * mesa que hay detrás necesita saber cuánto mide para reservar ese alto: si
-   * no, lo último del campo quedaría siempre debajo del panel.
-   *
-   * Se publica como `--decision-h` en el elemento raíz, medido de verdad y no
-   * estimado, y se recalcula con cada cambio de contenido (la guía de Phase
-   * pasa de dos a tres líneas según lo que pregunte).
-   */
-  let root = $state<HTMLElement | null>(null);
-  $effect(() => {
-    const element = root;
-    if (!element || typeof ResizeObserver === 'undefined') return;
-    const publish = () => {
-      const height = Math.ceil(element.getBoundingClientRect().height);
-      document.documentElement.style.setProperty('--decision-h', `${height}px`);
-    };
-    publish();
-    const observer = new ResizeObserver(publish);
-    observer.observe(element);
-    return () => observer.disconnect();
-  });
   const waiting = $derived(s?.state.waiting_for);
   const kind = $derived(waiting?.type);
+  const surfaceMode = $derived(session.boardChoice ? 'floating-rail' : surfaceModeForWaiting(kind));
+  const choiceHasExtras = $derived(session.boardChoice ? boardChoiceHasExtraActions(session.boardChoice, s?.legal.actions ?? []) : false);
+  let peeking = $state(false);
+  $effect(() => {
+    void s?.revision;
+    void kind;
+    peeking = false;
+  });
 
   /**
    * UX-DECISION: el orquestador sigue siendo este panel, pero la *decisión* de
@@ -185,7 +172,7 @@
   const selectedActions = $derived(selected ? actionsForObject(s?.legal.by_object ?? {}, selected.id) : []);
   const casts = $derived(selectedActions.filter((a) => a.type === 'CastSpell'));
   const selectedMana = $derived(selected ? manaActionsFor(selected.id) : []);
-  const otherSelected = $derived(selectedActions.filter((a) => a.type !== 'CastSpell' && !isManaAction(a)));
+  const otherSelected = $derived(selectedActions.filter((a) => a.type !== 'CastSpell' && !isManaActionInWindow(s, a)));
   const targetPrompt = $derived(isTargetPrompt(s));
   const manaPrompt = $derived(isManaPrompt(s));
   const progress = $derived(waiting?.data?.selection);
@@ -253,9 +240,7 @@
   // CR 707.2: an ordered pick — the first is copied, the second scales the copy.
   const copyChosen = $derived(session.copyChosenPrompt);
   // CR 107.1c: a keep window measured in combined power, not in count.
-  const keepPower = $derived(session.keepPowerPrompt);
   // CR 609.3: the exact number the engine resolved and capped.
-  const keepExact = $derived(session.keepExactPrompt);
   // CR 107.1c + CR 608.2d: counters leaving the source, with the engine's budget.
   const removeCounters = $derived(session.removeCountersPrompt);
   // CR 707.10c: the copy target walk, one slot at a time.
@@ -320,86 +305,130 @@
     const warning = penalty && penalty !== 'None' ? ' · tiene un coste adicional' : '';
     return `Producir ${output}${warning}`;
   }
+  const combatRail = $derived(kind === 'DeclareAttackers' || kind === 'DeclareBlockers');
+  const attackIds = $derived(kind === 'DeclareAttackers' ? (waiting?.data?.valid_attacker_ids ?? []) as number[] : []);
+  const attackCount = $derived(Object.keys(session.attacks).length);
+  const canAttackAll = $derived(attackIds.length > 0 && attackIds.every(id => attackTargets(s, id).length === 1));
+  function selectAllAttackers() {
+    if (!canAttackAll || !combatAuthority(s ?? null).canAct) return;
+    for (const id of attackIds) session.chooseAttackDestination(id, attackTargets(s, id)[0]!);
+  }
+  let compactCombat = $state(typeof window !== 'undefined' && window.innerWidth <= 640);
 </script>
 
-<section class="decision" id="decision-pendiente" tabindex="-1" aria-label="Decisión pendiente" data-waiting={kind ?? 'none'} bind:this={root}>
+<svelte:window onresize={() => { compactCombat = window.innerWidth <= 640; }} />
+
+<section
+  class="decision phase-glass-plate"
+  class:mode-rail={surfaceMode === 'floating-rail' && (session.selected === null || combatRail)}
+  class:mode-mana={surfaceMode === 'mana-bar'}
+  class:mode-banner={surfaceMode === 'board-banner'}
+  class:mode-modal={surfaceMode === 'modal' || (surfaceMode === 'floating-rail' && session.selected !== null && !combatRail)}
+  class:combat-rail={combatRail}
+  class:priority-rail={kind === 'Priority' && session.selected === null}
+  class:board-choice-panel={Boolean(session.boardChoice)}
+  class:empty-board-choice={Boolean(session.boardChoice) && boardChoiceExternal && !choiceHasExtras}
+  class:is-peeking={peeking}
+  id="decision-pendiente"
+  tabindex="-1"
+  aria-label="Decisión pendiente"
+  data-waiting={kind ?? 'none'}
+  data-surface-mode={surfaceMode}
+  data-peeking={peeking}
+>
+  {#if surfaceMode !== 'floating-rail'}
+    <div class="peek-bar">
+      <button
+        type="button"
+        class="peek-btn"
+        data-peek-toggle
+        aria-pressed={peeking}
+        onclick={() => { peeking = !peeking; }}
+      >
+        {peeking ? '↩ Volver a la decisión' : '👁 Ver mesa'}
+      </button>
+    </div>
+  {/if}
+
+  <div class="decision-inner" hidden={peeking}>
   <!-- UX-DECISION: la cabecera es información contextual pura (turno, fase,
        prioridad, datos necesarios y consecuencia). Conserva los aria-label que
        el HUD y las pruebas de accesibilidad ya conocen. -->
-  {#if projection}
+  {#if projection && (!combatRail || inertCombat) && !session.boardChoice}
     <DecisionContext {projection} guide={decisionGuide(kind, s?.state.phase, s?.state.priority_player)} />
-  {:else}
-    <div class="decision-head"><h2>Tu siguiente decisión</h2></div>
+  {:else if !projection}
+    <div class="decision-head"><h2>Decisión</h2></div>
   {/if}
   {#if s}
 
-    {#if tapPower && tapPower.player === s.viewer}
+    {#if tapPower && session.canDecideFor(tapPower.player)}
       <TapPowerPrompt />
-    {:else if equip && equip.player === s.viewer}
+    {:else if equip && session.canDecideFor(equip.player)}
       <EquipPrompt />
-    {:else if station && station.player === s.viewer}
+    {:else if station && session.canDecideFor(station.player)}
       <StationPrompt />
-    {:else if multiTarget && multiTarget.player === s.viewer}
+    {:else if multiTarget && session.canDecideFor(multiTarget.player)}
       <MultiTargetPrompt />
-    {:else if distribute && distribute.player === s.viewer}
+    {:else if distribute && session.canDecideFor(distribute.player)}
       <DistributePrompt />
-    {:else if moveCounters && moveCounters.player === s.viewer}
+    {:else if moveCounters && session.canDecideFor(moveCounters.player)}
       <MoveCountersPrompt />
-    {:else if retarget && retarget.player === s.viewer}
+    {:else if retarget && session.canDecideFor(retarget.player)}
       <RetargetPrompt />
-    {:else if chooseObjects && chooseObjects.player === s.viewer}
+    {:else if chooseObjects && session.canDecideFor(chooseObjects.player)}
       <ChooseObjectsPrompt />
-    {:else if proliferate && proliferate.player === s.viewer}
+    {:else if proliferate && session.canDecideFor(proliferate.player)}
       <ProliferatePrompt />
-    {:else if timeTravel && timeTravel.player === s.viewer}
+    {:else if timeTravel && session.canDecideFor(timeTravel.player)}
       <TimeTravelPrompt />
-    {:else if category && category.player === s.viewer}
+    {:else if category && session.canDecideFor(category.player)}
       <CategoryPrompt />
-    {:else if copyChosen && copyChosen.player === s.viewer}
+    {:else if copyChosen && session.canDecideFor(copyChosen.player)}
       <CopyChosenPrompt />
-    {:else if keepPower && keepPower.player === s.viewer}
-      <KeepPowerPrompt />
-    {:else if keepExact && keepExact.player === s.viewer}
-      <KeepExactPrompt />
-    {:else if removeCounters && removeCounters.player === s.viewer}
+    {:else if session.boardChoice}
+      {#if !boardChoiceExternal}<BoardChoicePrompt />{/if}
+      {#if projection && (!boardChoiceExternal || choiceHasExtras)}
+        <details class="board-choice-extra"><summary>Otras acciones</summary><DecisionTiers {projection} disabled={session.busy} excludeActionType={boardChoiceExternal ? boardChoiceResponseType(session.boardChoice) : undefined} onplay={play} /></details>
+      {/if}
+    {:else if removeCounters && session.canDecideFor(removeCounters.player)}
       <RemoveCountersPrompt />
-    {:else if copyRetarget && copyRetarget.player === s.viewer}
+    {:else if copyRetarget && session.canDecideFor(copyRetarget.player)}
       <CopyRetargetPrompt />
-    {:else if vote && vote.voter === s.viewer}
+    {:else if vote && session.canDecideFor(vote.voter)}
       <VotePrompt />
-    {:else if explore && explore.player === s.viewer}
+    {:else if explore && session.canDecideFor(explore.player)}
       <ExploreChoicePrompt />
-    {:else if piles && piles.player === s.viewer}
+    {:else if piles && session.canDecideFor(piles.player)}
       <SeparatePilesPrompt />
-    {:else if miracle && miracle.player === s.viewer}
+    {:else if miracle && session.canDecideFor(miracle.player)}
       <MiracleRevealPrompt />
-    {:else if castOffer && castOffer.player === s.viewer}
+    {:else if castOffer && session.canDecideFor(castOffer.player)}
       <CastOfferPrompt />
-    {:else if meld && meld.player === s.viewer}
+    {:else if meld && session.canDecideFor(meld.player)}
       <MeldPairPrompt />
-    {:else if meldAttack && meldAttack.player === s.viewer}
+    {:else if meldAttack && session.canDecideFor(meldAttack.player)}
       <MeldAttackPrompt />
-    {:else if entryAttack && entryAttack.player === s.viewer}
+    {:else if entryAttack && session.canDecideFor(entryAttack.player)}
       <EntryAttackPrompt />
-    {:else if replacementOrder && replacementOrder.player === s.viewer}
+    {:else if replacementOrder && session.canDecideFor(replacementOrder.player)}
       <ReplacementOrderPrompt />
-    {:else if replacement && replacement.player === s.viewer}
+    {:else if replacement && session.canDecideFor(replacement.player)}
       <ReplacementPrompt />
-    {:else if copyTarget && copyTarget.player === s.viewer}
+    {:else if copyTarget && session.canDecideFor(copyTarget.player)}
       <CopyTargetPrompt />
-    {:else if resolveAll && resolveAll.representative === s.viewer}
+    {:else if resolveAll && session.canDecideFor(resolveAll.representative)}
       <ResolveAllConsentPrompt />
-    {:else if untap && untap.player === s.viewer}
+    {:else if untap && session.canDecideFor(untap.player)}
       <UntapChoicePrompt />
-    {:else if untapSubset && untapSubset.player === s.viewer}
+    {:else if untapSubset && session.canDecideFor(untapSubset.player)}
       <UntapSubsetPrompt />
-    {:else if exert && exert.player === s.viewer}
+    {:else if exert && session.canDecideFor(exert.player)}
       <ExertChoicePrompt />
-    {:else if enlist && enlist.player === s.viewer}
+    {:else if enlist && session.canDecideFor(enlist.player)}
       <EnlistChoicePrompt />
     {:else if payCost}
       <PayCostPrompt />
-    {:else if phyrexian && phyrexian.player === s.viewer}
+    {:else if phyrexian && session.canDecideFor(phyrexian.player)}
       <PhyrexianPaymentPrompt />
     {:else if combatTax}
       <CombatTaxPrompt />
@@ -445,39 +474,44 @@
       <RoomDoorPrompt />
     {:else if session.pickExactlyOnePrompt}
       <PickExactlyOnePrompt />
-    {:else if scry && scry.player === s.viewer}
+    {:else if scry && session.canDecideFor(scry.player)}
       <ScryPrompt />
-    {:else if startingPlayer && startingPlayer.player === s.viewer}
+    {:else if startingPlayer && session.canDecideFor(startingPlayer.player)}
       <StartingPlayerPrompt />
-    {:else if wardSacrifice && wardSacrifice.player === s.viewer}
+    {:else if wardSacrifice && session.canDecideFor(wardSacrifice.player)}
       <WardSacrificePrompt />
-    {:else if tribute && tribute.player === s.viewer}
+    {:else if tribute && session.canDecideFor(tribute.player)}
       <TributePrompt />
-    {:else if branches && branches.player === s.viewer}
+    {:else if branches && session.canDecideFor(branches.player)}
       <UnlessBranchPrompt />
-    {:else if host && host.player === s.viewer}
+    {:else if host && session.canDecideFor(host.player)}
       <TokenHostPrompt />
-    {:else if pair && pair.player === s.viewer}
+    {:else if pair && session.canDecideFor(pair.player)}
       <PairPrompt />
-    {:else if unless && unless.player === s.viewer}
+    {:else if unless && session.canDecideFor(unless.player)}
       <UnlessPrompt />
-    {:else if reveal && reveal.player === s.viewer}
+    {:else if reveal && session.canDecideFor(reveal.player)}
       <RevealPrompt />
-    {:else if pay && pay.player === s.viewer}
+    {:else if pay && session.canDecideFor(pay.player)}
       <PayAmountPrompt />
-    {:else if optional && optional.player === s.viewer}
+    {:else if optional && session.canDecideFor(optional.player)}
       <OptionalEffectPrompt />
-    {:else if dig && dig.player === s.viewer}
+      {#if selected && selectedMana.length > 1}
+        <div class="actions" aria-label={`Opciones de maná de ${selected.name}`}>
+          {#each selectedMana as action, i (i)}<button type="button" disabled={session.busy} onclick={() => play(action)}>{manaLabel(action)}</button>{/each}
+        </div>
+      {/if}
+    {:else if dig && session.canDecideFor(dig.player)}
       <DigPrompt />
-    {:else if search && search.player === s.viewer}
+    {:else if search && session.canDecideFor(search.player)}
       <SearchPrompt />
-    {:else if modes && modes.player === s.viewer}
+    {:else if modes && session.canDecideFor(modes.player)}
       <ModeChoicePrompt />
-    {:else if triggerOrder && triggerOrder.player === s.viewer}
+    {:else if triggerOrder && session.canDecideFor(triggerOrder.player)}
       <TriggerOrderPrompt />
-    {:else if chooseX && chooseX.player === s.viewer}
+    {:else if chooseX && session.canDecideFor(chooseX.player)}
       <ChooseXPrompt />
-    {:else if discard && discard.player === s.viewer}
+    {:else if discard && session.canDecideFor(discard.player)}
       <DiscardPrompt />
     {:else if targetPrompt}
       <!-- UX-TARGETING 1.0: the announcement is its own surface (semantics,
@@ -509,7 +543,15 @@
     {:else if kind === 'DeclareAttackers' || kind === 'DeclareBlockers'}
       <!-- UX-COMBAT-DECLARATION 1.0: una sola superficie para las dos ventanas,
            sobre el mismo borrador que el campo de batalla. -->
-      <CombatDeclaration />
+      {#if !inertCombat}
+        <details class="combat-options">
+          <summary>Asignaciones y destinos</summary>
+          <CombatDeclaration />
+          {#if projection}<DecisionTiers {projection} disabled={session.busy} onplay={play} />{/if}
+        </details>
+      {:else}
+        <CombatDeclaration />
+      {/if}
     {:else if selected}
       <div class="prompt" aria-label={`Carta seleccionada: ${selected.name}`}>
         <strong>{selected.name}</strong>
@@ -543,10 +585,10 @@
          siempre a la vista y el resto de las acciones legales de Phase
          organizadas por niveles bajo demanda. Ninguna acción se elimina:
          `projection.integrity.ok` es la garantía y `DecisionTiers` la publica. -->
-    {#if discard && discard.player === s.viewer && !session.discardReady}
+    {#if discard && session.canDecideFor(discard.player) && !session.discardReady}
       <p class="muted discard-count">{discard.upTo ? `Puedes descartar hasta ${discard.count} carta(s).` : `Elige exactamente ${discard.count} carta(s).`}</p>
     {/if}
-    {#if projection}
+    {#if projection && !session.boardChoice}
       {#if inertCombat}
         <!-- UX-COMBAT-DECLARATION 1.1 · G: en una ventana de combate que no es de
              este asiento no hay nada que confirmar. Antes el panel seguía
@@ -561,49 +603,161 @@
         </div>
       {:else}
         <div class="decision-surface confirmations" data-decision-surface data-visible-controls={projection.counters.visible}>
+          {#if kind === 'DeclareAttackers'}
+            <button type="button" class="combat-secondary" disabled={session.busy || (!attackCount && !canAttackAll)}
+              onclick={() => attackCount ? session.clearCombatDraft() : selectAllAttackers()}>
+              {attackCount ? 'Cancelar atacantes' : 'Atacar con todas'}
+            </button>
+          {:else if kind === 'DeclareBlockers' && Object.keys(session.blocks).length}
+            <button type="button" class="combat-secondary" disabled={session.busy} onclick={() => session.clearCombatDraft()}>Retirar bloqueos</button>
+          {/if}
           <div class="primary-slot"><PrimaryAction action={projection.primary} disabled={session.busy} onplay={play} /></div>
-          <div class="tiers-slot"><DecisionTiers {projection} disabled={session.busy} onplay={play} /></div>
+          {#if !combatRail}<div class="tiers-slot"><DecisionTiers {projection} disabled={session.busy} onplay={play} /></div>{/if}
         </div>
       {/if}
     {/if}
     {#if s.outcome}<p class="finished">{s.outcome.draw ? 'La partida terminó en empate.' : `Jugador ${s.outcome.winner! + 1} gana la partida.`}</p>{/if}
   {:else}<p class="muted">Inicia una partida para jugar.</p>{/if}
+  </div>
 </section>
 
 <style>
-  /* El rail de Arena tiene `max-height` y scroll propio: la decisión nunca
-     debe exceder la ventana, o su último botón queda fuera del hit-test. */
   .decision {
-    background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
-    padding: .8rem; min-width: 0;
-    max-height: calc(100dvh - 1.2rem); overflow-y: auto;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 0.65rem 0.75rem;
+    min-width: 0;
+    max-height: calc(100dvh - 1rem);
+    overflow-y: auto;
+    color: var(--ink);
+    box-shadow: var(--phase-shadow-float, 0 12px 32px rgb(0 0 0 / 55%));
   }
-  h2 { margin: 0 0 .4rem; font-size: .95rem; }
-  .prompt { display: grid; gap: .45rem; border: 1px solid var(--line); border-radius: 10px; padding: .65rem; background: var(--surface-2); }
-  .prompt strong { font-size: .9rem; }
-  .prompt span, .prompt p { font-size: .82rem; margin: 0; }
-  .actions { display: flex; flex-direction: column; gap: .4rem; }
-  .actions button { text-align: left; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 9px; padding: .55rem .65rem; font-size: .84rem; min-height: 44px; }
-  .actions button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 650; }
-  /* Compatibilidad: `.confirmations` es el nombre que el gate de Playwright y
-     los drivers de partida completa ya conocen. La nueva superficie se reparte
-     en dos columnas para no sumar una fila entera de alto. */
+  /* When the engine publishes only the choice already rendered on the field,
+     do not create an empty floating control over the game. */
+  .decision.empty-board-choice.mode-rail {
+    width: 1px; height: 1px; min-height: 0; padding: 0; border: 0;
+    background: transparent; box-shadow: none; overflow: hidden;
+  }
+  .decision.mode-rail {
+    padding: 0.55rem 0.65rem;
+    border-radius: 16px;
+  }
+  .decision.combat-rail.mode-rail {
+    padding: 6px;
+    border-radius: 10px;
+    background: rgb(2 6 23 / 92%);
+  }
+  .priority-rail :global(.decision-context) {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .combat-rail .decision-inner { display: flex; flex-direction: column; }
+  .combat-rail .decision-surface { order: -1; display: flex; flex-direction: column; margin: 0; gap: 4px; }
+  .combat-rail .primary-slot { flex: none; width: 100%; }
+  .combat-secondary { width: 100%; min-height: 44px; border-radius: 8px; border: 1px solid #a96016;
+    background: #783b0d; color: white; font: inherit; font-size: .76rem; font-weight: 700; }
+  .combat-secondary:disabled { opacity: .5; }
+  .combat-rail .combat-options > summary { min-height: 44px; justify-content: center; font-size: .68rem; color: #cbd5e1; }
+  @media (min-width: 821px) {
+    .combat-rail .decision-surface { flex-direction: row; }
+    .combat-rail .primary-slot, .combat-rail .combat-secondary { flex: 1 1 0; width: auto; }
+  }
+  .decision.mode-rail [data-decision-guidance] {
+    display: none;
+  }
+  .decision.is-peeking {
+    padding: 0.3rem 0.5rem;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .decision-inner[hidden] {
+    display: none;
+  }
+  .peek-bar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 0.25rem;
+  }
+  .decision.is-peeking .peek-bar {
+    margin-bottom: 0;
+    justify-content: center;
+  }
+  .peek-btn {
+    padding: 0.2rem 0.6rem;
+    min-height: 44px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink);
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+  h2 { margin: 0 0 .35rem; font-size: .9rem; }
+  .prompt { display: grid; gap: .4rem; border: 1px solid var(--line); border-radius: 10px; padding: .55rem .65rem; background: var(--surface-2); margin-top: .3rem; }
+  .prompt strong { font-size: .88rem; }
+  .prompt span, .prompt p { font-size: .8rem; margin: 0; }
+  .actions { display: flex; flex-direction: column; gap: .35rem; }
+  .actions button { text-align: left; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 9px; padding: .5rem .65rem; font-size: .82rem; min-height: 42px; }
+  .actions button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
   .decision-surface {
-    margin-top: .4rem; display: flex; flex-wrap: wrap;
-    align-items: flex-start; gap: .35rem;
+    margin-top: .35rem; display: flex; flex-wrap: wrap;
+    align-items: center; gap: .35rem;
   }
-  .primary-slot { flex: 1 1 190px; min-width: 0; }
-  .tiers-slot { flex: 1 1 160px; min-width: 0; }
+  .primary-slot { flex: 1 1 170px; min-width: 0; }
+  .tiers-slot { flex: 1 1 140px; min-width: 0; }
+  .board-choice-extra > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: .72rem; color: var(--ink-muted); }
+  .combat-options > summary {
+    cursor: pointer;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    color: var(--ink);
+    font-weight: 650;
+    font-size: .8rem;
+  }
+  .combat-options > summary::before { content: '▸'; margin-right: .45rem; }
+  .combat-options[open] > summary::before { content: '▾'; }
   .inert-controls { flex: 1 1 100%; }
   .inert-controls > summary {
-    cursor: pointer; font-size: .82rem; color: var(--ink-muted);
-    min-height: 44px; display: flex; align-items: center;
+    cursor: pointer; font-size: .8rem; color: var(--ink-muted);
+    min-height: 38px; display: flex; align-items: center;
   }
-  .discard-count { margin: .35rem 0 0; }
-  .link { background: none; border: none; color: var(--focus); font-size: .78rem; padding: .2rem; text-align: left; }
-  .actions button.manual { font-size: .76rem; color: var(--ink-muted); min-height: 44px; }
+  .discard-count { margin: .3rem 0 0; }
+  .link { background: none; border: none; color: var(--focus); font-size: .76rem; padding: .2rem; text-align: left; }
+  .actions button.manual { font-size: .75rem; color: var(--ink-muted); min-height: 40px; }
   .board-hint { color: var(--ink-muted); }
-  .muted { color: var(--ink-muted); font-size: .82rem; }
+  .muted { color: var(--ink-muted); font-size: .8rem; }
   .finished { font-weight: 700; color: var(--ok); }
   button:disabled { opacity: .55; cursor: wait; }
+  @media (max-height: 540px) {
+    /* The fixed rail has less room than the viewport. Keep the confirmation
+       visible while the longer combat draft scrolls inside the panel. */
+    .decision.mode-rail { max-height: calc(100dvh - 88px); }
+    .decision.mode-rail .decision-surface {
+      position: sticky;
+      bottom: 0;
+      z-index: 2;
+      background: var(--surface);
+      padding: .3rem 0;
+    }
+    /* The target specialist repeats these facts in its own heading and the
+       phase track. Keep them available to assistive technology without
+       forcing the actionable list below the fold on a landscape phone. */
+    .decision:has(:global([data-target-prompt])) :global(.decision-context .phase),
+    .decision:has(:global([data-target-prompt])) :global(.decision-context .consequence),
+    .decision:has(:global([data-target-prompt])) :global(.decision-context .progress) {
+      position: absolute;
+      width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+    }
+    .decision:has(:global([data-target-prompt])) :global(.decision-context h2) {
+      font-size: .75rem;
+      white-space: nowrap;
+    }
+  }
+  @media (max-width: 640px) {
+    /* Keep the rail title on one line so it does not cover the active field. */
+    .mode-rail :global(.decision-context .heading h2) { font-size: .72rem; white-space: nowrap; }
+  }
 </style>

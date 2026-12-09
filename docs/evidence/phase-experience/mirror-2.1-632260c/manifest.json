@@ -1,0 +1,296 @@
+{
+  "phaseCommit": "4aafdda3b33db2d34685cfcd9cb644b54f57f8d2",
+  "phaseProvenance": {
+    "phaseCommit": "4aafdda3b33db2d34685cfcd9cb644b54f57f8d2",
+    "referenceRun": "47575566943",
+    "reused": true
+  },
+  "mesaCommit": "632260cfdc45353ed15b70bfbf1fefcb78ee1765",
+  "mesaDirty": false,
+  "hashes": {
+    "fixture": "60bacf8ea2c38bcdab2e5d1b8d8f206f5639921bf13ea4213fb9e62420f6c9df",
+    "phaseEngine": "0f79f90759d4cb85676788d06385776b3bde7b7c87d6c358031dc014ee31a974",
+    "mesaEngine": "64304f0c1abbfd2bd1d0f31aad8214a0355e49fb06fc3a413b0bdb7d993ebfb9"
+  },
+  "fixture": "tests/e2e/fixtures/genuine-sacrifice.json",
+  "origin": "Synthetic Limited game generated from legal Phase engine actions; see fixture provenance",
+  "limitations": "Phase local renders seat 0 and Mesa hotseat changes viewer at handoff. After the sacrifice, the seat-1 comparison uses Phase getViewerSnapshot(1) as a read-only engine observation, not a rendered Phase seat-1 screenshot. Mesa seat-1 FullControl is configured by a test-only session preference before the gesture, not by changing game state. The Standard run deliberately uses different automation; it is a negative control, not a parity comparison. Only this single choice, the specified public projection and immediate consequences are compared.",
+  "results": [
+    {
+      "viewport": {
+        "width": 320,
+        "height": 844
+      },
+      "mode": "equal-full-control",
+      "status": "action-and-seat1-projection-match",
+      "beforeDiff": [],
+      "beforeImages": [
+        "320x844-equal-full-control-before-phase.png",
+        "320x844-equal-full-control-before-mesa.png"
+      ],
+      "selection": {
+        "objectId": 5,
+        "action": {
+          "type": "SelectCards",
+          "data": {
+            "cards": [
+              5
+            ]
+          }
+        },
+        "actor": 0,
+        "phaseAccepted": true,
+        "mesaAccepted": true
+      },
+      "phasePriorityAfterChoice": 1,
+      "mesaPriorityAfterChoice": 1,
+      "mesaAutomaticPasses": 0,
+      "after": {
+        "phaseViewer": 0,
+        "mesaViewer": 1,
+        "mesaPriority": 1,
+        "graveyardContainsChoice": true
+      },
+      "seat1ProjectionDiff": []
+    },
+    {
+      "viewport": {
+        "width": 320,
+        "height": 844
+      },
+      "mode": "seat1-standard",
+      "status": "expected-automation-mismatch-reproduced",
+      "beforeDiff": [],
+      "selection": {
+        "objectId": 5,
+        "action": {
+          "type": "SelectCards",
+          "data": {
+            "cards": [
+              5
+            ]
+          }
+        },
+        "actor": 0,
+        "phaseAccepted": true,
+        "mesaAccepted": true
+      },
+      "phasePriorityAfterChoice": 1,
+      "mesaPriorityAfterChoice": 1,
+      "mesaAutomaticPasses": 1,
+      "after": {
+        "phaseViewer": 0,
+        "mesaViewer": 0,
+        "mesaPriority": 0,
+        "graveyardContainsChoice": true
+      }
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "mode": "equal-full-control",
+      "status": "action-and-seat1-projection-match",
+      "beforeDiff": [],
+      "beforeImages": [
+        "390x844-equal-full-control-before-phase.png",
+        "390x844-equal-full-control-before-mesa.png"
+      ],
+      "selection": {
+        "objectId": 5,
+        "action": {
+          "type": "SelectCards",
+          "data": {
+            "cards": [
+              5
+            ]
+          }
+        },
+        "actor": 0,
+        "phaseAccepted": true,
+        "mesaAccepted": true
+      },
+      "phasePriorityAfterChoice": 1,
+      "mesaPriorityAfterChoice": 1,
+      "mesaAutomaticPasses": 0,
+      "after": {
+        "phaseViewer": 0,
+        "mesaViewer": 1,
+        "mesaPriority": 1,
+        "graveyardContainsChoice": true
+      },
+      "seat1ProjectionDiff": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "mode": "seat1-standard",
+      "status": "expected-automation-mismatch-reproduced",
+      "beforeDiff": [],
+      "selection": {
+        "objectId": 5,
+        "action": {
+          "type": "SelectCards",
+          "data": {
+            "cards": [
+              5
+            ]
+          }
+        },
+        "actor": 0,
+        "phaseAccepted": true,
+        "mesaAccepted": true
+      },
+      "phasePriorityAfterChoice": 1,
+      "mesaPriorityAfterChoice": 1,
+      "mesaAutomaticPasses": 1,
+      "after": {
+        "phaseViewer": 0,
+        "mesaViewer": 0,
+        "mesaPriority": 0,
+        "graveyardContainsChoice": true
+      }
+    },
+    {
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "mode": "equal-full-control",
+      "status": "action-and-seat1-projection-match",
+      "beforeDiff": [],
+      "beforeImages": [
+        "768x1024-equal-full-control-before-phase.png",
+        "768x1024-equal-full-control-before-mesa.png"
+      ],
+      "selection": {
+        "objectId": 5,
+        "action": {
+          "type": "SelectCards",
+          "data": {
+            "cards": [
+              5
+            ]
+          }
+        },
+        "actor": 0,
+        "phaseAccepted": true,
+        "mesaAccepted": true
+      },
+      "phasePriorityAfterChoice": 1,
+      "mesaPriorityAfterChoice": 1,
+      "mesaAutomaticPasses": 0,
+      "after": {
+        "phaseViewer": 0,
+        "mesaViewer": 1,
+        "mesaPriority": 1,
+        "graveyardContainsChoice": true
+      },
+      "seat1ProjectionDiff": []
+    },
+    {
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "mode": "seat1-standard",
+      "status": "expected-automation-mismatch-reproduced",
+      "beforeDiff": [],
+      "selection": {
+        "objectId": 5,
+        "action": {
+          "type": "SelectCards",
+          "data": {
+            "cards": [
+              5
+            ]
+          }
+        },
+        "actor": 0,
+        "phaseAccepted": true,
+        "mesaAccepted": true
+      },
+      "phasePriorityAfterChoice": 1,
+      "mesaPriorityAfterChoice": 1,
+      "mesaAutomaticPasses": 1,
+      "after": {
+        "phaseViewer": 0,
+        "mesaViewer": 0,
+        "mesaPriority": 0,
+        "graveyardContainsChoice": true
+      }
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "mode": "equal-full-control",
+      "status": "action-and-seat1-projection-match",
+      "beforeDiff": [],
+      "beforeImages": [
+        "1440x900-equal-full-control-before-phase.png",
+        "1440x900-equal-full-control-before-mesa.png"
+      ],
+      "selection": {
+        "objectId": 5,
+        "action": {
+          "type": "SelectCards",
+          "data": {
+            "cards": [
+              5
+            ]
+          }
+        },
+        "actor": 0,
+        "phaseAccepted": true,
+        "mesaAccepted": true
+      },
+      "phasePriorityAfterChoice": 1,
+      "mesaPriorityAfterChoice": 1,
+      "mesaAutomaticPasses": 0,
+      "after": {
+        "phaseViewer": 0,
+        "mesaViewer": 1,
+        "mesaPriority": 1,
+        "graveyardContainsChoice": true
+      },
+      "seat1ProjectionDiff": []
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "mode": "seat1-standard",
+      "status": "expected-automation-mismatch-reproduced",
+      "beforeDiff": [],
+      "selection": {
+        "objectId": 5,
+        "action": {
+          "type": "SelectCards",
+          "data": {
+            "cards": [
+              5
+            ]
+          }
+        },
+        "actor": 0,
+        "phaseAccepted": true,
+        "mesaAccepted": true
+      },
+      "phasePriorityAfterChoice": 1,
+      "mesaPriorityAfterChoice": 1,
+      "mesaAutomaticPasses": 1,
+      "after": {
+        "phaseViewer": 0,
+        "mesaViewer": 0,
+        "mesaPriority": 0,
+        "graveyardContainsChoice": true
+      }
+    }
+  ]
+}

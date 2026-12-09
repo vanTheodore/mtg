@@ -87,7 +87,7 @@ async function openLesson(page: Page): Promise<void> {
 
 /** The names of the cards in the learner's hand, in the order Mesa shows them. */
 async function handNames(page: Page): Promise<string[]> {
-  return page.locator('section[aria-label^="Tu mano"] [data-card-id] .fallback-name').allTextContents();
+  return page.locator('section[aria-label^="Tu mano"] [data-card-id] :is(.full-art-name, .tile-name)').allTextContents();
 }
 
 test('la lección se completa jugando de verdad con el motor Phase', async ({ page }) => {

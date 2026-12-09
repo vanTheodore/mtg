@@ -1,0 +1,90 @@
+name: Generate real 7799 shortcut scenario (native only)
+
+# A new Phase-driven scenario needs its native generator, not another WASM
+# build. Preserve its binary and fixtures so later UI runs can reuse them.
+on:
+  push:
+    branches: [arena/287b719b-mtg]
+    paths:
+      - .github/workflows/phase-7799-shortcut-scenario.yml
+      - crates/mtg-engine-wasm/src/bin/e2e_scenarios.rs
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scenario:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    env:
+      PHASE_CANDIDATE: '7799bb6fca248b98a1ae7812edbf4e9d77c203aa'
+      PHASE_CANDIDATE_SCENARIOS: '7799'
+      MESA_CARGO_JOBS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: mesa
+      - uses: actions/checkout@v4
+        with:
+          repository: phase-rs/phase
+          ref: 7799bb6fca248b98a1ae7812edbf4e9d77c203aa
+          path: phase
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2025-03-02
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Install and prepare candidate in disposable checkout
+        run: |
+          set -euo pipefail
+          cd mesa
+          bun install --frozen-lockfile
+          bun run phase:audit
+          cd ..
+          PHASE_CANDIDATE_DISPOSABLE=1 python3 mesa/scripts/phase-candidate-prepare.py phase mesa
+          test "$(git -C phase rev-parse HEAD)" = "$PHASE_CANDIDATE"
+          test -z "$(git -C phase status --porcelain)"
+          for pair in 'engine/src phase-engine/src' 'engine/data phase-engine/data' 'phase-ast/src phase-ast/src' 'phase-ast/data phase-ast/data' 'phase-parser/src phase-parser/src'; do
+            read -r source dest <<< "$pair"
+            diff -qr "phase/crates/$source" "mesa/crates/$dest"
+          done
+      - name: Build native generator and produce genuine candidate scenarios
+        working-directory: mesa
+        shell: bash
+        run: |
+          set +e
+          set -o pipefail
+          bun run e2e:scenarios static/e2e-scenarios 2>&1 | tee "$RUNNER_TEMP/scenarios.log"
+          result=${PIPESTATUS[0]}
+          if (( result != 0 )); then
+            python3 -c 'import os; from pathlib import Path; s="\n".join((Path(os.environ["RUNNER_TEMP"])/"scenarios.log").read_text().splitlines()[-90:]); print("::error title=Candidate scenario generation::"+s[-9000:].replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
+          fi
+          exit "$result"
+      - name: Record candidate source and fixture identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -z "$(git -C phase status --porcelain)"
+          for pair in 'engine/src phase-engine/src' 'engine/data phase-engine/data' 'phase-ast/src phase-ast/src' 'phase-ast/data phase-ast/data' 'phase-parser/src phase-parser/src'; do
+            read -r source dest <<< "$pair"
+            diff -qr "phase/crates/$source" "mesa/crates/$dest"
+          done
+          mkdir -p mesa/candidate-scenarios
+          {
+            echo "mesa_head=$(git -C mesa rev-parse HEAD)"
+            echo "phase_commit=$PHASE_CANDIDATE"
+            echo "phase_tree=$(git -C phase rev-parse HEAD^{tree})"
+            echo "mesa_import_diff_sha256=$(git -C mesa diff --binary | sha256sum | cut -d' ' -f1)"
+            rustc --version --verbose
+            sha256sum mesa/Cargo.lock mesa/crates/mtg-engine-wasm/src/bin/e2e_scenarios.rs mesa/.cache/mesa-scenario-gen-bin/e2e_scenarios mesa/static/e2e-scenarios/candidate-shortcut-start.json mesa/static/e2e-scenarios/candidate-shortened-shortcut.json
+          } | tee mesa/candidate-scenarios/provenance.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase-7799-native-scenarios
+          path: |
+            mesa/.cache/mesa-scenario-gen-bin/e2e_scenarios
+            mesa/candidate-scenarios/provenance.txt
+            mesa/static/e2e-scenarios/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14

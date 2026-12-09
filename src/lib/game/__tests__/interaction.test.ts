@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { attackTargets, blockedAttackerIds, blockTargets, canSelectObject, combatRole, isHiddenObject, manaActions, manualCast, nextBlockAssignment, permanentStates, sameTarget, targetAction } from '../interaction';
+import { attackTargets, blockedAttackerIds, blockTargets, canSelectObject, combatRole, isHiddenObject, manaActions, manualCast, nextBlockAssignment, permanentStates, sameTarget, targetAction, undoManaAction, objectSelectLabel } from '../interaction';
 import type { EngineSnapshot } from '../../engine/types';
 
 const object = { id: 10, card_id: 10, owner: 0, controller: 0, zone: 'Battlefield', name: 'Savannah Lions' };
@@ -12,6 +12,26 @@ const snapshot = {
   },
   derived: {}, legal: { actions: [{ type: 'DeclareAttackers', data: { attacks: [[10, { type: 'Player', data: 1 }]] } }], spell_costs: {}, by_object: {} }
 } as unknown as EngineSnapshot;
+
+test('undo de maná sigue únicamente la proyección filtrada, incluso en un efecto opcional', () => {
+  const state = { ...snapshot, state: { ...snapshot.state, waiting_for: { type: 'OptionalEffectChoice', data: { player: 0 } } }, derived: { undoable_mana_taps: [10, 99] }, legal: { actions: [], spell_costs: {}, by_object: {} } } as unknown as EngineSnapshot;
+  expect(undoManaAction(state, 10)).toEqual({ type: 'UntapLandForMana', data: { object_id: 10 } });
+  expect(canSelectObject(state, 10)).toBe(true);
+  expect(objectSelectLabel(state, 10)).toBe('Deshacer giro para maná');
+  expect(undoManaAction(state, 99)).toBeUndefined(); // no está en el campo
+  expect(undoManaAction({ ...state, derived: {} }, 10)).toBeUndefined();
+  expect(undoManaAction({ ...state, derived: { undoable_mana_taps: '10' } }, 10)).toBeUndefined();
+});
+
+test('efecto opcional ofrece sólo maná publicado en el mapa agrupado', () => {
+  const activation = { type: 'ActivateAbility', data: { source_id: 10, ability_index: 0 } };
+  const optional = { ...snapshot, state: { ...snapshot.state, waiting_for: { type: 'OptionalEffectChoice', data: { player: 0 } } }, legal: { actions: [], spell_costs: {}, by_object: { '10': [activation] } } } as unknown as EngineSnapshot;
+  expect(manaActions(optional, 10)).toEqual([activation]);
+  expect(canSelectObject(optional, 10)).toBe(true);
+  const noMana = { ...optional, legal: { ...optional.legal, by_object: {} } };
+  expect(manaActions(noMana, 10)).toEqual([]);
+  expect(canSelectObject(noMana, 10)).toBe(false);
+});
 
 test('attack destinations come from the engine prompt', () => {
   expect(attackTargets(snapshot, 10)).toEqual([{ type: 'Player', data: 1 }]);
@@ -67,6 +87,9 @@ test('permanent states include counters and hidden objects expose no name', () =
   expect(permanentStates({ ...object, tapped: true, counters: { PlusOnePlusOne: 2 } })).toEqual(['Girada', '2 +1/+1']);
   expect(isHiddenObject({ ...object, face_down: true })).toBe(true);
   expect(permanentStates({ ...object, face_down: true })).toEqual([]);
+  expect(isHiddenObject({ ...object, face_down: true, display_visible_to_viewer: true })).toBe(true);
+  expect(isHiddenObject({ ...object, zone: 'Exile', face_down: true, display_visible_to_viewer: true })).toBe(false);
+  expect(isHiddenObject({ ...object, face_down: true, display_visible_to_viewer: false })).toBe(true);
 });
 test('mana actions are filtered from engine buckets only', () => {
   const s = { ...snapshot, legal: { ...snapshot.legal, actions: [{ type: 'TapLandForMana', data: { selection: { source: { object_id: 5 }, mana_type: 'Green' } } }], by_object: { '5': [{ type: 'ActivateManaSource', data: { selection: { source: { object_id: 5 }, mana_type: 'Green' } } }] } } } as unknown as EngineSnapshot;
@@ -110,4 +133,15 @@ test('a blocking creature is labelled from the map Phase actually sends', () => 
   // The field that never existed must not be treated as truth either.
   const legacy = { ...withBlock, state: { ...withBlock.state, combat: { attackers: [], blockers: { '10': [20] } } } } as unknown as EngineSnapshot;
   expect(combatRole(legacy, 20)).toBeUndefined();
+});
+
+
+test('a face-down battlefield permanent remains selectable only when Phase offers it', () => {
+  const slot = { current_slot: 0, current_legal_targets: [{ Object: 10 }] };
+  const hidden = { ...object, face_down: true, display_visible_to_viewer: false };
+  const target = { ...snapshot, state: { ...snapshot.state, objects: { '10': hidden }, waiting_for: { type: 'TargetSelection', data: { player: 0, selection: slot } } }, legal: { ...snapshot.legal, actions: [{ type: 'ChooseTarget', data: { target: { Object: 10 } } }] } } as unknown as EngineSnapshot;
+  expect(canSelectObject(target, 10)).toBe(true);
+  expect(isHiddenObject(hidden)).toBe(true);
+  const notOffered = { ...target, legal: { ...target.legal, actions: [] }, state: { ...target.state, waiting_for: { type: 'TargetSelection', data: { player: 0, selection: { current_slot: 0, current_legal_targets: [] } } } } } as EngineSnapshot;
+  expect(canSelectObject(notOffered, 10)).toBe(false);
 });

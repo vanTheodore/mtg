@@ -415,12 +415,12 @@ pub fn resolve(
 
     bind_contextual_filter_to_condition(&mut condition, &ability.targets);
 
-    // CR 603.7b: "until your next turn" is fixed at CREATION. The parser emits the
+    // CR 603.7b: The next-turn window is fixed at creation. The parser emits the
     // symbolic `AfterCreationTurn` floor (compile-time AST has no runtime turn
     // number); stamp it to the actual creation turn here, mirroring the
     // `AtNextPhaseForPlayer` gate rewrite below.
     if let DelayedTriggerCondition::WheneverEvent {
-        expiry: crate::types::ability::WheneverEventExpiry::UntilControllersNextTurn { after },
+        expiry: crate::types::ability::WheneverEventExpiry::UntilControllersNextTurn { after, .. },
         ..
     } = &mut condition
     {
@@ -949,7 +949,28 @@ pub fn resolve(
     // (Mirror March #5966) does not make every per-win delayed exile re-resolve
     // to only the final win's token at end-step. Must run while the effect still
     // reads `LastCreated` and before `targets` is consumed downstream.
-    if !snapshot_targets.is_empty() && effect_references_last_created(&delayed_ability.effect) {
+    if state.last_created_token_ids.is_empty()
+        && matches!(
+            &delayed_ability.effect,
+            Effect::ChangeZone {
+                target: TargetFilter::LastCreated,
+                ..
+            } | Effect::ChangeZoneAll {
+                target: TargetFilter::LastCreated,
+                ..
+            } | Effect::Sacrifice {
+                target: TargetFilter::LastCreated,
+                ..
+            }
+        )
+    {
+        // CR 603.7c + CR 609.3: no object was created for this cleanup.
+        // Keep the trigger and its continuation. Leaving a live LastCreated
+        // operand here could move a token from a later resolution.
+        delayed_ability.effect = Effect::NoOp;
+    } else if !snapshot_targets.is_empty()
+        && effect_references_last_created(&delayed_ability.effect)
+    {
         rebind_last_created_to_parent_target(&mut delayed_ability.effect);
     }
 
@@ -2408,6 +2429,8 @@ fn bind_tracked_set_to_effect(effect: &mut Effect, real_id: TrackedSetId) {
                 library_position: None,
                 library_shuffle: Default::default(),
                 random_order: false,
+                // CR 303.4f: a `ChangeZone` has no host restriction to carry over.
+                host_restriction: None,
             };
         }
         _ => {}
@@ -4158,6 +4181,7 @@ mod tests {
         let attacking_bear = ObjectId(10);
         state.current_trigger_event = Some(GameEvent::BlockersDeclared {
             assignments: vec![(blocker_asp, attacking_bear)],
+            blocker_incarnations: Vec::new(),
         });
 
         let effect_def = AbilityDefinition::new(
@@ -4808,6 +4832,7 @@ mod tests {
                     trigger: Box::new(trigger),
                     expiry: WheneverEventExpiry::UntilControllersNextTurn {
                         after: TurnGate::AfterCreationTurn,
+                        ends: crate::types::ability::NextTurnExpiryBoundary::Start,
                     },
                 },
                 effect: Box::new(effect_def),
@@ -4830,6 +4855,7 @@ mod tests {
             *expiry,
             WheneverEventExpiry::UntilControllersNextTurn {
                 after: TurnGate::After(7),
+                ends: crate::types::ability::NextTurnExpiryBoundary::Start,
             },
             "AfterCreationTurn must be stamped to After(creation turn = 7)"
         );
@@ -4860,6 +4886,7 @@ mod tests {
                 library_position: None,
                 library_shuffle: Default::default(),
                 random_order: false,
+                host_restriction: None,
             },
         );
         let ability = ResolvedAbility::new(
@@ -4920,6 +4947,7 @@ mod tests {
                 library_position: None,
                 library_shuffle: Default::default(),
                 random_order: false,
+                host_restriction: None,
             },
         );
         let ability = ResolvedAbility::new(
@@ -5005,6 +5033,7 @@ mod tests {
                 library_position: None,
                 library_shuffle: Default::default(),
                 random_order: false,
+                host_restriction: None,
             },
         ));
         let ability = ResolvedAbility::new(
@@ -5087,6 +5116,7 @@ mod tests {
                 library_position: None,
                 library_shuffle: Default::default(),
                 random_order: false,
+                host_restriction: None,
             },
         );
         let effect_def = AbilityDefinition::new(
@@ -5165,6 +5195,7 @@ mod tests {
                 library_position: None,
                 library_shuffle: Default::default(),
                 random_order: false,
+                host_restriction: None,
             },
         );
         let nested_delayed = AbilityDefinition::new(
@@ -6440,6 +6471,7 @@ mod tests {
             cast_mana_value: None,
             cast_mana_spent: None,
             cast_incarnation: None,
+            linked_exile: Vec::new(),
         });
 
         // Demonstrative "that spell" ref with NO parent target -> event-context path.
@@ -7199,6 +7231,37 @@ mod tests {
         (state, create, tokens)
     }
 
+    #[test]
+    fn empty_token_cleanup_keeps_the_independent_delayed_instruction() {
+        let (mut state, mut create, later_tokens) =
+            last_created_sacrifice_fixture(DelayedTriggerCondition::AtNextPhase {
+                phase: Phase::End,
+            });
+        state.last_created_token_ids.clear();
+        let Effect::CreateDelayedTrigger { effect, .. } = &mut create.effect else {
+            unreachable!()
+        };
+        effect.sub_ability = Some(Box::new(AbilityDefinition::new(
+            AbilityKind::Spell,
+            Effect::GainLife {
+                amount: QuantityExpr::Fixed { value: 3 },
+                player: TargetFilter::Controller,
+            },
+        )));
+
+        let mut events = Vec::new();
+        resolve(&mut state, &create, &mut events).unwrap();
+        let [trigger] = state.delayed_triggers.as_slice() else {
+            panic!("the delayed ability must still register");
+        };
+        let fired = trigger.ability.clone();
+        state.last_created_token_ids = later_tokens.clone();
+        let life = state.players[0].life;
+        crate::game::effects::resolve_ability_chain(&mut state, &fired, &mut events, 0).unwrap();
+        assert_eq!(state.players[0].life, life + 3);
+        assert!(later_tokens.iter().all(|id| state.battlefield.contains(id)));
+    }
+
     /// CR 603.7c + CR 400.7: the `LastCreated` snapshot records the incarnation of
     /// each referent, so a token that has left the battlefield by the time the
     /// delayed ability resolves is recognised as gone instead of the ability
@@ -7306,6 +7369,7 @@ mod tests {
                 library_position: None,
                 library_shuffle: Default::default(),
                 random_order: false,
+                host_restriction: None,
             },
             vec![],
             ObjectId(100),

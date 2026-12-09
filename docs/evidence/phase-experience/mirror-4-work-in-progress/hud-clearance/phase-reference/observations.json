@@ -1,0 +1,246 @@
+[
+  {
+    "button": {
+      "x": 188,
+      "y": 603.75,
+      "w": 52.34375,
+      "h": 19
+    },
+    "hud": {
+      "x": 138.515625,
+      "y": 589.25,
+      "w": 45.484375,
+      "h": 48
+    },
+    "side": {
+      "x": 188,
+      "y": 603.75,
+      "w": 52.34375,
+      "h": 19
+    },
+    "rail": {
+      "x": 0,
+      "y": 600.5,
+      "w": 320,
+      "h": 231.5
+    },
+    "status": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "text": "Manual",
+    "points": [
+      {
+        "own": false,
+        "html": "<span class=\"truncate\">Tu prioridad</span>"
+      },
+      {
+        "own": false,
+        "html": "<span class=\"truncate\">Tu prioridad</span>"
+      },
+      {
+        "own": false,
+        "html": "<span class=\"truncate\">Tu prioridad</span>"
+      },
+      {
+        "own": false,
+        "html": "<span class=\"truncate\">Tu prioridad</span>"
+      },
+      {
+        "own": false,
+        "html": "<span class=\"truncate\">Tu prioridad</span>"
+      }
+    ],
+    "clickError": "TimeoutError: click: Timeout 2500ms exceeded.\nCall log:\n  - waiting for locator('[data-player-hud-side-controls] button').first()\n    - locator resolved to <button type=\"button\" aria-pressed=\"false\" class=\"group relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors before:absolute before:-inset-2 before:content-[''] bg-gray-800/80 text-gray-400 hover:bg-gray-700/80 hover:text-gray-200\">…</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling into view if needed\n      - done scrolling\n      - <span class=\"truncate\">Tu prioridad</span> from <div data-flex-zone=\"actionRail\" class=\"fixed z-30 flex flex-col items-end gap-1.5 max-lg:portrait:w-full max-lg:portrait:flex-row max-lg:portrait:items-end max-lg:portrait:justify-between max-lg:portrait:gap-2\">…</div> subtree intercepts pointer events\n    - retrying click action\n    - waiting 20ms\n    2 × waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling into view if needed\n      - done scrolling\n      - <span class=\"t",
+    "pressed": "false",
+    "viewport": {
+      "width": 320,
+      "height": 844
+    }
+  },
+  {
+    "button": {
+      "x": 223,
+      "y": 603.75,
+      "w": 52.34375,
+      "h": 19
+    },
+    "hud": {
+      "x": 173.515625,
+      "y": 589.25,
+      "w": 45.484375,
+      "h": 48
+    },
+    "side": {
+      "x": 223,
+      "y": 603.75,
+      "w": 52.34375,
+      "h": 19
+    },
+    "rail": {
+      "x": 0,
+      "y": 600.5,
+      "w": 390,
+      "h": 231.5
+    },
+    "status": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "text": "Manual",
+    "points": [
+      {
+        "own": false,
+        "html": "<span class=\"truncate\">Tu prioridad</span>"
+      },
+      {
+        "own": false,
+        "html": "<div role=\"status\" aria-live=\"polite\" class=\"group relative flex max-w-[min(22rem,calc(100vw-1.25rem))] items-center rounded-[8px] border px-2.5 py-1 text-[11px] font-medium tracking-wide shadow-[0_8px_20px_rgba(15,23,42,0.38)]  border-emerald-400/40"
+      },
+      {
+        "own": false,
+        "html": "<span class=\"truncate\">Tu prioridad</span>"
+      },
+      {
+        "own": false,
+        "html": "<div role=\"status\" aria-live=\"polite\" class=\"group relative flex max-w-[min(22rem,calc(100vw-1.25rem))] items-center rounded-[8px] border px-2.5 py-1 text-[11px] font-medium tracking-wide shadow-[0_8px_20px_rgba(15,23,42,0.38)]  border-emerald-400/40"
+      },
+      {
+        "own": false,
+        "html": "<span class=\"truncate\">Tu prioridad</span>"
+      }
+    ],
+    "clickError": "TimeoutError: click: Timeout 2500ms exceeded.\nCall log:\n  - waiting for locator('[data-player-hud-side-controls] button').first()\n    - locator resolved to <button type=\"button\" aria-pressed=\"false\" class=\"group relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors before:absolute before:-inset-2 before:content-[''] bg-gray-800/80 text-gray-400 hover:bg-gray-700/80 hover:text-gray-200\">…</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling into view if needed\n      - done scrolling\n      - <span class=\"truncate\">Tu prioridad</span> from <div data-flex-zone=\"actionRail\" class=\"fixed z-30 flex flex-col items-end gap-1.5 max-lg:portrait:w-full max-lg:portrait:flex-row max-lg:portrait:items-end max-lg:portrait:justify-between max-lg:portrait:gap-2\">…</div> subtree intercepts pointer events\n    - retrying click action\n    - waiting 20ms\n    2 × waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling into view if needed\n      - done scrolling\n      - <span class=\"t",
+    "pressed": "false",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    }
+  },
+  {
+    "button": {
+      "x": 448.7421875,
+      "y": 312.703125,
+      "w": 52.34375,
+      "h": 19
+    },
+    "hud": {
+      "x": 399.2578125,
+      "y": 298.203125,
+      "w": 45.484375,
+      "h": 48
+    },
+    "side": {
+      "x": 448.7421875,
+      "y": 312.703125,
+      "w": 52.34375,
+      "h": 19
+    },
+    "rail": {
+      "x": 598,
+      "y": 237.5,
+      "w": 240,
+      "h": 148.5
+    },
+    "status": {
+      "x": 631.109375,
+      "y": 243.5,
+      "w": 206.890625,
+      "h": 25
+    },
+    "text": "Manual",
+    "points": [
+      {
+        "own": true,
+        "html": "<button type=\"button\" aria-pressed=\"false\" class=\"group relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors before:absolute before:-inset-2 before:content-[''] bg-gray-800/80 text-gray-400 hover:"
+      },
+      {
+        "own": true,
+        "html": "<button type=\"button\" aria-pressed=\"false\" class=\"group relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors before:absolute before:-inset-2 before:content-[''] bg-gray-800/80 text-gray-400 hover:"
+      },
+      {
+        "own": true,
+        "html": "<button type=\"button\" aria-pressed=\"false\" class=\"group relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors before:absolute before:-inset-2 before:content-[''] bg-gray-800/80 text-gray-400 hover:"
+      },
+      {
+        "own": true,
+        "html": "<button type=\"button\" aria-pressed=\"false\" class=\"group relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors before:absolute before:-inset-2 before:content-[''] bg-gray-800/80 text-gray-400 hover:"
+      },
+      {
+        "own": true,
+        "html": "<button type=\"button\" aria-pressed=\"false\" class=\"group relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors before:absolute before:-inset-2 before:content-[''] bg-gray-800/80 text-gray-400 hover:"
+      }
+    ],
+    "clickError": null,
+    "pressed": "true",
+    "viewport": {
+      "width": 844,
+      "height": 390
+    }
+  },
+  {
+    "button": {
+      "x": 875.703125,
+      "y": 734.296875,
+      "w": 52.34375,
+      "h": 19
+    },
+    "hud": {
+      "x": 568.296875,
+      "y": 706.046875,
+      "w": 303.40625,
+      "h": 75.5
+    },
+    "side": {
+      "x": 875.703125,
+      "y": 734.296875,
+      "w": 52.34375,
+      "h": 19
+    },
+    "rail": {
+      "x": 1080,
+      "y": 686,
+      "w": 344,
+      "h": 202
+    },
+    "status": {
+      "x": 1218.203125,
+      "y": 734,
+      "w": 205.796875,
+      "h": 30.5
+    },
+    "text": "Manual",
+    "points": [
+      {
+        "own": true,
+        "html": "<button type=\"button\" aria-pressed=\"false\" class=\"group relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors before:absolute before:-inset-2 before:content-[''] bg-gray-800/80 text-gray-400 hover:"
+      },
+      {
+        "own": true,
+        "html": "<button type=\"button\" aria-pressed=\"false\" class=\"group relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors before:absolute before:-inset-2 before:content-[''] bg-gray-800/80 text-gray-400 hover:"
+      },
+      {
+        "own": true,
+        "html": "<button type=\"button\" aria-pressed=\"false\" class=\"group relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors before:absolute before:-inset-2 before:content-[''] bg-gray-800/80 text-gray-400 hover:"
+      },
+      {
+        "own": true,
+        "html": "<button type=\"button\" aria-pressed=\"false\" class=\"group relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors before:absolute before:-inset-2 before:content-[''] bg-gray-800/80 text-gray-400 hover:"
+      },
+      {
+        "own": true,
+        "html": "<button type=\"button\" aria-pressed=\"false\" class=\"group relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors before:absolute before:-inset-2 before:content-[''] bg-gray-800/80 text-gray-400 hover:"
+      }
+    ],
+    "clickError": null,
+    "pressed": "true",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    }
+  }
+]

@@ -1,0 +1,4716 @@
+{
+  "method": "Chromium real UI, production WASM, 60 fresh seeded starts, optional keep, GC before samples; Scryfall requests aborted",
+  "browser": "133.0.6943.0",
+  "samples": [
+    {
+      "label": "baseline",
+      "heapUsedBytes": 10646584,
+      "heapTotalBytes": 12578816,
+      "dom": {
+        "documents": 2,
+        "nodes": 593,
+        "jsEventListeners": 45
+      },
+      "detachedRoots": 0,
+      "retainedDetachedNodeIds": 0,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 0,
+          "targets": 0
+        }
+      },
+      "workers": 0,
+      "imageRequests": 0,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-0",
+      "heapUsedBytes": 12337676,
+      "heapTotalBytes": 13889536,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 48
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 0,
+          "targets": 0
+        }
+      },
+      "workers": 1,
+      "imageRequests": 2,
+      "engine": {
+        "engine_ms": 0.29999999701976776,
+        "legal_ms": 19.5,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 10.399999998509884,
+        "serialize_ms": 1.5,
+        "worker_ms": 37,
+        "wasm_compile_ms": 1038.7000000029802,
+        "response_bytes": 58393,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 36.70000000298023,
+        "decode_ms": 0.29999999701976776,
+        "transport_ms": 1.5999999940395355,
+        "svelte_commit_ms": 14.700000002980232,
+        "presentation_ms": 27
+      },
+      "wallMs": 1832
+    },
+    {
+      "label": "closed-0",
+      "heapUsedBytes": 12610164,
+      "heapTotalBytes": 14483456,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 2,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-1",
+      "heapUsedBytes": 13167892,
+      "heapTotalBytes": 15007744,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 3,
+      "engine": {
+        "engine_ms": 0.29999999701976776,
+        "legal_ms": 17,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 25.5,
+        "serialize_ms": 0.8000000044703484,
+        "worker_ms": 47.399999998509884,
+        "wasm_compile_ms": 548.1999999955297,
+        "response_bytes": 58394,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 46.899999998509884,
+        "decode_ms": 0.3999999985098839,
+        "transport_ms": 0.8000000044703484,
+        "svelte_commit_ms": 6.699999995529652,
+        "presentation_ms": 16.799999997019768
+      },
+      "wallMs": 1267
+    },
+    {
+      "label": "closed-1",
+      "heapUsedBytes": 12963372,
+      "heapTotalBytes": 15007744,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 3,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-2",
+      "heapUsedBytes": 13523432,
+      "heapTotalBytes": 15532032,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 5,
+      "engine": {
+        "engine_ms": 0.29999999701976776,
+        "legal_ms": 19.200000002980232,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 13.299999997019768,
+        "serialize_ms": 0.9000000059604645,
+        "worker_ms": 39.5,
+        "wasm_compile_ms": 566.5,
+        "response_bytes": 58422,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 39.100000001490116,
+        "decode_ms": 0.3999999985098839,
+        "transport_ms": 1.3999999985098839,
+        "svelte_commit_ms": 5.5,
+        "presentation_ms": 16.399999998509884
+      },
+      "wallMs": 1254
+    },
+    {
+      "label": "closed-2",
+      "heapUsedBytes": 13299364,
+      "heapTotalBytes": 15269888,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 5,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-3",
+      "heapUsedBytes": 13600040,
+      "heapTotalBytes": 15269888,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 7,
+      "engine": {
+        "engine_ms": 0.29999999701976776,
+        "legal_ms": 27,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 18.600000001490116,
+        "serialize_ms": 1.3999999985098839,
+        "worker_ms": 51.099999994039536,
+        "wasm_compile_ms": 608.8000000044703,
+        "response_bytes": 58408,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 50.600000001490116,
+        "decode_ms": 0.29999999701976776,
+        "transport_ms": 2.1000000089406967,
+        "svelte_commit_ms": 5,
+        "presentation_ms": 76
+      },
+      "wallMs": 1324
+    },
+    {
+      "label": "closed-3",
+      "heapUsedBytes": 13375220,
+      "heapTotalBytes": 15269888,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 7,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-4",
+      "heapUsedBytes": 13768956,
+      "heapTotalBytes": 15794176,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 8,
+      "engine": {
+        "engine_ms": 0.30000000447034836,
+        "legal_ms": 14.5,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 7,
+        "serialize_ms": 0.7999999970197678,
+        "worker_ms": 26.200000002980232,
+        "wasm_compile_ms": 523.7999999970198,
+        "response_bytes": 58393,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 25.80000000447035,
+        "decode_ms": 0.3999999985098839,
+        "transport_ms": 6.499999992549419,
+        "svelte_commit_ms": 8.100000001490116,
+        "presentation_ms": 11.399999998509884
+      },
+      "wallMs": 1199
+    },
+    {
+      "label": "closed-4",
+      "heapUsedBytes": 13540512,
+      "heapTotalBytes": 15007744,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 8,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-5",
+      "heapUsedBytes": 13831808,
+      "heapTotalBytes": 15532032,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 9,
+      "engine": {
+        "engine_ms": 0.29999999701976776,
+        "legal_ms": 14.800000004470348,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 7.399999998509884,
+        "serialize_ms": 1.2999999970197678,
+        "worker_ms": 28.900000005960464,
+        "wasm_compile_ms": 508.29999999701977,
+        "response_bytes": 58421,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 28.600000001490116,
+        "decode_ms": 0.20000000298023224,
+        "transport_ms": 2.8999999910593033,
+        "svelte_commit_ms": 6.4000000059604645,
+        "presentation_ms": 16.200000002980232
+      },
+      "wallMs": 1172
+    },
+    {
+      "label": "closed-5",
+      "heapUsedBytes": 13594060,
+      "heapTotalBytes": 15532032,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 9,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-6",
+      "heapUsedBytes": 13856792,
+      "heapTotalBytes": 15794176,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 11,
+      "engine": {
+        "engine_ms": 0.4000000059604645,
+        "legal_ms": 22.299999997019768,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 22.399999998509884,
+        "serialize_ms": 0.7000000029802322,
+        "worker_ms": 49.399999998509884,
+        "wasm_compile_ms": 506.6000000014901,
+        "response_bytes": 58421,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 49,
+        "decode_ms": 0.20000000298023224,
+        "transport_ms": 0.8999999985098839,
+        "svelte_commit_ms": 4.700000002980232,
+        "presentation_ms": 69.10000000149012
+      },
+      "wallMs": 1218
+    },
+    {
+      "label": "closed-6",
+      "heapUsedBytes": 13633208,
+      "heapTotalBytes": 15532032,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 11,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-7",
+      "heapUsedBytes": 13867000,
+      "heapTotalBytes": 15532032,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 12,
+      "engine": {
+        "engine_ms": 0.4000000059604645,
+        "legal_ms": 16.399999998509884,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 14.899999998509884,
+        "serialize_ms": 0.7999999970197678,
+        "worker_ms": 36.19999999552965,
+        "wasm_compile_ms": 546.1000000014901,
+        "response_bytes": 58421,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 35.79999999701977,
+        "decode_ms": 0.29999999701976776,
+        "transport_ms": 0.9000000059604645,
+        "svelte_commit_ms": 5.100000001490116,
+        "presentation_ms": 17.100000001490116
+      },
+      "wallMs": 1224
+    },
+    {
+      "label": "closed-7",
+      "heapUsedBytes": 13675160,
+      "heapTotalBytes": 15532032,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 12,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-8",
+      "heapUsedBytes": 14379900,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 13,
+      "engine": {
+        "engine_ms": 0.19999999552965164,
+        "legal_ms": 15.400000005960464,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 8.399999998509884,
+        "serialize_ms": 0.8999999985098839,
+        "worker_ms": 30.600000001490116,
+        "wasm_compile_ms": 513.5,
+        "response_bytes": 58421,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 30.200000002980232,
+        "decode_ms": 0.3999999985098839,
+        "transport_ms": 0.8000000044703484,
+        "svelte_commit_ms": 4.799999997019768,
+        "presentation_ms": 66.19999999552965
+      },
+      "wallMs": 1186
+    },
+    {
+      "label": "closed-8",
+      "heapUsedBytes": 14158712,
+      "heapTotalBytes": 16056320,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 13,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-9",
+      "heapUsedBytes": 14453504,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 14,
+      "engine": {
+        "engine_ms": 0.20000000298023224,
+        "legal_ms": 16.799999997019768,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 16.899999998509884,
+        "serialize_ms": 0.7000000029802322,
+        "worker_ms": 38.29999999701977,
+        "wasm_compile_ms": 528.7999999970198,
+        "response_bytes": 58422,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 38,
+        "decode_ms": 0.29999999701976776,
+        "transport_ms": 0.9000000059604645,
+        "svelte_commit_ms": 5,
+        "presentation_ms": 7.399999998509884
+      },
+      "wallMs": 1189
+    },
+    {
+      "label": "closed-9",
+      "heapUsedBytes": 14198220,
+      "heapTotalBytes": 16056320,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 14,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-10",
+      "heapUsedBytes": 14459104,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 15,
+      "engine": {
+        "engine_ms": 0.5999999940395355,
+        "legal_ms": 24.30000000447035,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 9,
+        "serialize_ms": 0.6999999955296516,
+        "worker_ms": 40,
+        "wasm_compile_ms": 516.7999999970198,
+        "response_bytes": 58405,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0.10000000149011612,
+        "wasm_call_ms": 39.600000001490116,
+        "decode_ms": 0.19999999552965164,
+        "transport_ms": 1,
+        "svelte_commit_ms": 6.700000002980232,
+        "presentation_ms": 71.30000000447035
+      },
+      "wallMs": 1180
+    },
+    {
+      "label": "closed-10",
+      "heapUsedBytes": 14221528,
+      "heapTotalBytes": 16056320,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 15,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-11",
+      "heapUsedBytes": 14487328,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 16,
+      "engine": {
+        "engine_ms": 0.20000000298023224,
+        "legal_ms": 15.5,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 7.199999995529652,
+        "serialize_ms": 1.2000000029802322,
+        "worker_ms": 28.69999999552965,
+        "wasm_compile_ms": 493.5,
+        "response_bytes": 58407,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 28.299999997019768,
+        "decode_ms": 0.3999999985098839,
+        "transport_ms": 1.4000000059604645,
+        "svelte_commit_ms": 5.399999998509884,
+        "presentation_ms": 13.600000001490116
+      },
+      "wallMs": 1180
+    },
+    {
+      "label": "closed-11",
+      "heapUsedBytes": 14249064,
+      "heapTotalBytes": 16056320,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 16,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-12",
+      "heapUsedBytes": 14493112,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 17,
+      "engine": {
+        "engine_ms": 0.30000000447034836,
+        "legal_ms": 17.799999997019768,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 8.600000001490116,
+        "serialize_ms": 0.8999999985098839,
+        "worker_ms": 33.5,
+        "wasm_compile_ms": 564.5999999940395,
+        "response_bytes": 58421,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 32.899999998509884,
+        "decode_ms": 0.6000000014901161,
+        "transport_ms": 1.6000000014901161,
+        "svelte_commit_ms": 4.399999998509884,
+        "presentation_ms": 14
+      },
+      "wallMs": 1222
+    },
+    {
+      "label": "closed-12",
+      "heapUsedBytes": 14256112,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 17,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-13",
+      "heapUsedBytes": 14484456,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 18,
+      "engine": {
+        "engine_ms": 0.20000000298023224,
+        "legal_ms": 21.899999998509884,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 11.100000001490116,
+        "serialize_ms": 0.8999999985098839,
+        "worker_ms": 38.80000000447035,
+        "wasm_compile_ms": 510.19999999552965,
+        "response_bytes": 58422,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 38.5,
+        "decode_ms": 0.20000000298023224,
+        "transport_ms": 1.1999999955296516,
+        "svelte_commit_ms": 7.600000001490116,
+        "presentation_ms": 17.100000001490116
+      },
+      "wallMs": 1175
+    },
+    {
+      "label": "closed-13",
+      "heapUsedBytes": 14252080,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 18,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-14",
+      "heapUsedBytes": 14515756,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 19,
+      "engine": {
+        "engine_ms": 0.30000000447034836,
+        "legal_ms": 15.100000001490116,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 6.800000004470348,
+        "serialize_ms": 0.8999999985098839,
+        "worker_ms": 28.80000000447035,
+        "wasm_compile_ms": 495.70000000298023,
+        "response_bytes": 58421,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0.10000000149011612,
+        "wasm_call_ms": 28.299999997019768,
+        "decode_ms": 0.4000000059604645,
+        "transport_ms": 1.8999999985098839,
+        "svelte_commit_ms": 5.799999997019768,
+        "presentation_ms": 7.5
+      },
+      "wallMs": 1146
+    },
+    {
+      "label": "closed-14",
+      "heapUsedBytes": 14277492,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 19,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-15",
+      "heapUsedBytes": 14540644,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 21,
+      "engine": {
+        "engine_ms": 0.3999999985098839,
+        "legal_ms": 25.600000001490116,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 18.899999998509884,
+        "serialize_ms": 0.8999999985098839,
+        "worker_ms": 56.80000000447035,
+        "wasm_compile_ms": 531.7000000029802,
+        "response_bytes": 58421,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 56.30000000447035,
+        "decode_ms": 0.3999999985098839,
+        "transport_ms": 2.899999998509884,
+        "svelte_commit_ms": 4.5,
+        "presentation_ms": 13.799999997019768
+      },
+      "wallMs": 1210
+    },
+    {
+      "label": "closed-15",
+      "heapUsedBytes": 14309072,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 21,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-16",
+      "heapUsedBytes": 14550528,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 22,
+      "engine": {
+        "engine_ms": 0.29999999701976776,
+        "legal_ms": 21.200000002980232,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 13.699999995529652,
+        "serialize_ms": 1.1000000014901161,
+        "worker_ms": 39.80000000447035,
+        "wasm_compile_ms": 500,
+        "response_bytes": 58422,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 39.29999999701977,
+        "decode_ms": 0.30000000447034836,
+        "transport_ms": 1.1999999955296516,
+        "svelte_commit_ms": 12.700000002980232,
+        "presentation_ms": 14.399999998509884
+      },
+      "wallMs": 1162
+    },
+    {
+      "label": "closed-16",
+      "heapUsedBytes": 14317768,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 22,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-17",
+      "heapUsedBytes": 14579852,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 23,
+      "engine": {
+        "engine_ms": 0.29999999701976776,
+        "legal_ms": 19.100000001490116,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 12.799999997019768,
+        "serialize_ms": 1.1000000014901161,
+        "worker_ms": 37.5,
+        "wasm_compile_ms": 475.70000000298023,
+        "response_bytes": 58422,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 37.100000001490116,
+        "decode_ms": 0.19999999552965164,
+        "transport_ms": 1,
+        "svelte_commit_ms": 4.5,
+        "presentation_ms": 14.099999994039536
+      },
+      "wallMs": 1127
+    },
+    {
+      "label": "closed-17",
+      "heapUsedBytes": 14341588,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 23,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-18",
+      "heapUsedBytes": 14591892,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 25,
+      "engine": {
+        "engine_ms": 0.30000000447034836,
+        "legal_ms": 21.299999997019768,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 7.899999998509884,
+        "serialize_ms": 1.3000000044703484,
+        "worker_ms": 44.100000001490116,
+        "wasm_compile_ms": 491.1000000014901,
+        "response_bytes": 58421,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 43.600000001490116,
+        "decode_ms": 0.29999999701976776,
+        "transport_ms": 2.5,
+        "svelte_commit_ms": 6.199999995529652,
+        "presentation_ms": 70.5
+      },
+      "wallMs": 1197
+    },
+    {
+      "label": "closed-18",
+      "heapUsedBytes": 14357044,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 25,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-19",
+      "heapUsedBytes": 14579808,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 26,
+      "engine": {
+        "engine_ms": 0.29999999701976776,
+        "legal_ms": 14.300000004470348,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 9.100000001490116,
+        "serialize_ms": 1.2999999970197678,
+        "worker_ms": 30.700000002980232,
+        "wasm_compile_ms": 529.8999999985099,
+        "response_bytes": 58421,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 30.30000000447035,
+        "decode_ms": 0.30000000447034836,
+        "transport_ms": 0.7999999970197678,
+        "svelte_commit_ms": 5,
+        "presentation_ms": 70.10000000149012
+      },
+      "wallMs": 1186
+    },
+    {
+      "label": "closed-19",
+      "heapUsedBytes": 14344836,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 26,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-20",
+      "heapUsedBytes": 14583584,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 27,
+      "engine": {
+        "engine_ms": 0.3999999985098839,
+        "legal_ms": 14.700000002980232,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 10,
+        "serialize_ms": 1.2999999970197678,
+        "worker_ms": 32.100000001490116,
+        "wasm_compile_ms": 482.5,
+        "response_bytes": 58407,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 31.700000002980232,
+        "decode_ms": 0.29999999701976776,
+        "transport_ms": 0.8999999985098839,
+        "svelte_commit_ms": 4.5999999940395355,
+        "presentation_ms": 62.69999999552965
+      },
+      "wallMs": 1137
+    },
+    {
+      "label": "closed-20",
+      "heapUsedBytes": 14345320,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 27,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-21",
+      "heapUsedBytes": 14612312,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 28,
+      "engine": {
+        "engine_ms": 0.29999999701976776,
+        "legal_ms": 15.300000004470348,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 7,
+        "serialize_ms": 0.8999999985098839,
+        "worker_ms": 28.599999994039536,
+        "wasm_compile_ms": 580.6999999955297,
+        "response_bytes": 58407,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 28.200000002980232,
+        "decode_ms": 0.29999999701976776,
+        "transport_ms": 5.200000010430813,
+        "svelte_commit_ms": 5.399999998509884,
+        "presentation_ms": 70.29999999701977
+      },
+      "wallMs": 1236
+    },
+    {
+      "label": "closed-21",
+      "heapUsedBytes": 14377560,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 28,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-22",
+      "heapUsedBytes": 14610400,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 29,
+      "engine": {
+        "engine_ms": 0.19999999552965164,
+        "legal_ms": 15.900000005960464,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 15.5,
+        "serialize_ms": 1.3999999985098839,
+        "worker_ms": 37.29999999701977,
+        "wasm_compile_ms": 481.1000000014901,
+        "response_bytes": 58408,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 37,
+        "decode_ms": 0.20000000298023224,
+        "transport_ms": 1.1000000014901161,
+        "svelte_commit_ms": 4.9000000059604645,
+        "presentation_ms": 16
+      },
+      "wallMs": 1146
+    },
+    {
+      "label": "closed-22",
+      "heapUsedBytes": 14370280,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 29,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-23",
+      "heapUsedBytes": 14616508,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 30,
+      "engine": {
+        "engine_ms": 0.19999999552965164,
+        "legal_ms": 24.30000000447035,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 15.199999995529652,
+        "serialize_ms": 1.5,
+        "worker_ms": 45.30000000447035,
+        "wasm_compile_ms": 501.30000000447035,
+        "response_bytes": 58406,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 44.80000000447035,
+        "decode_ms": 0.3999999985098839,
+        "transport_ms": 0.9999999925494194,
+        "svelte_commit_ms": 4.700000002980232,
+        "presentation_ms": 13.400000005960464
+      },
+      "wallMs": 1174
+    },
+    {
+      "label": "closed-23",
+      "heapUsedBytes": 14378076,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 30,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-24",
+      "heapUsedBytes": 14664840,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 31,
+      "engine": {
+        "engine_ms": 0.29999999701976776,
+        "legal_ms": 19.30000000447035,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 14.600000001490116,
+        "serialize_ms": 0.6999999955296516,
+        "worker_ms": 39.400000005960464,
+        "wasm_compile_ms": 475.29999999701977,
+        "response_bytes": 58421,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 39,
+        "decode_ms": 0.4000000059604645,
+        "transport_ms": 0.7999999895691872,
+        "svelte_commit_ms": 5.600000001490116,
+        "presentation_ms": 14.200000002980232
+      },
+      "wallMs": 1155
+    },
+    {
+      "label": "closed-24",
+      "heapUsedBytes": 14434332,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 31,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-25",
+      "heapUsedBytes": 14671004,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 32,
+      "engine": {
+        "engine_ms": 0.29999999701976776,
+        "legal_ms": 21.700000002980232,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 6.899999998509884,
+        "serialize_ms": 0.7999999970197678,
+        "worker_ms": 37.5,
+        "wasm_compile_ms": 475.90000000596046,
+        "response_bytes": 58421,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0.10000000149011612,
+        "wasm_call_ms": 37.100000001490116,
+        "decode_ms": 0.29999999701976776,
+        "transport_ms": 0.8000000044703484,
+        "svelte_commit_ms": 4.299999997019768,
+        "presentation_ms": 21.099999994039536
+      },
+      "wallMs": 1141
+    },
+    {
+      "label": "closed-25",
+      "heapUsedBytes": 14428932,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 32,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-26",
+      "heapUsedBytes": 14675100,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 33,
+      "engine": {
+        "engine_ms": 0.29999999701976776,
+        "legal_ms": 20,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 11.5,
+        "serialize_ms": 0.9000000059604645,
+        "worker_ms": 38.70000000298023,
+        "wasm_compile_ms": 504.90000000596046,
+        "response_bytes": 58394,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 38.400000005960464,
+        "decode_ms": 0.20000000298023224,
+        "transport_ms": 2.8999999910593033,
+        "svelte_commit_ms": 6.200000002980232,
+        "presentation_ms": 8.100000001490116
+      },
+      "wallMs": 1173
+    },
+    {
+      "label": "closed-26",
+      "heapUsedBytes": 14442776,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 33,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-27",
+      "heapUsedBytes": 14686896,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 34,
+      "engine": {
+        "engine_ms": 0.30000000447034836,
+        "legal_ms": 22.299999997019768,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 17.200000002980232,
+        "serialize_ms": 0.6999999955296516,
+        "worker_ms": 48,
+        "wasm_compile_ms": 516.3000000044703,
+        "response_bytes": 58422,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 47.5,
+        "decode_ms": 0.4000000059604645,
+        "transport_ms": 1,
+        "svelte_commit_ms": 6.600000001490116,
+        "presentation_ms": 15.200000002980232
+      },
+      "wallMs": 1174
+    },
+    {
+      "label": "closed-27",
+      "heapUsedBytes": 14453192,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 34,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-28",
+      "heapUsedBytes": 14690352,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 36,
+      "engine": {
+        "engine_ms": 0.3999999985098839,
+        "legal_ms": 29.80000000447035,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 7.299999997019768,
+        "serialize_ms": 22,
+        "worker_ms": 71.30000000447035,
+        "wasm_compile_ms": 703.5,
+        "response_bytes": 58405,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 71,
+        "decode_ms": 0.30000000447034836,
+        "transport_ms": 3.6999999955296516,
+        "svelte_commit_ms": 11.299999997019768,
+        "presentation_ms": 14.199999995529652
+      },
+      "wallMs": 1563
+    },
+    {
+      "label": "closed-28",
+      "heapUsedBytes": 14456900,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 36,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-29",
+      "heapUsedBytes": 14705600,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 38,
+      "engine": {
+        "engine_ms": 0.5,
+        "legal_ms": 50.399999998509884,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 24.799999997019768,
+        "serialize_ms": 13.899999998509884,
+        "worker_ms": 95.39999999850988,
+        "wasm_compile_ms": 843.7000000029802,
+        "response_bytes": 58406,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 95,
+        "decode_ms": 0.29999999701976776,
+        "transport_ms": 7.300000004470348,
+        "svelte_commit_ms": 5.5,
+        "presentation_ms": 7.5
+      },
+      "wallMs": 1901
+    },
+    {
+      "label": "closed-29",
+      "heapUsedBytes": 14467388,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 38,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-30",
+      "heapUsedBytes": 14716444,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 40,
+      "engine": {
+        "engine_ms": 0.4000000059604645,
+        "legal_ms": 34.399999998509884,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 10.600000001490116,
+        "serialize_ms": 0.7999999970197678,
+        "worker_ms": 58.899999998509884,
+        "wasm_compile_ms": 704.8000000044703,
+        "response_bytes": 58421,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 58.5,
+        "decode_ms": 0.20000000298023224,
+        "transport_ms": 4.299999997019768,
+        "svelte_commit_ms": 5.600000001490116,
+        "presentation_ms": 91
+      },
+      "wallMs": 1635
+    },
+    {
+      "label": "closed-30",
+      "heapUsedBytes": 14484864,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 40,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-31",
+      "heapUsedBytes": 14708568,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 42,
+      "engine": {
+        "engine_ms": 0.3999999985098839,
+        "legal_ms": 23.5,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 7,
+        "serialize_ms": 0.8999999985098839,
+        "worker_ms": 36.5,
+        "wasm_compile_ms": 484.6000000014901,
+        "response_bytes": 58392,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 36.099999994039536,
+        "decode_ms": 0.30000000447034836,
+        "transport_ms": 1.7000000029802322,
+        "svelte_commit_ms": 8.600000001490116,
+        "presentation_ms": 19.600000001490116
+      },
+      "wallMs": 1195
+    },
+    {
+      "label": "closed-31",
+      "heapUsedBytes": 14467396,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 42,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-32",
+      "heapUsedBytes": 14701492,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 44,
+      "engine": {
+        "engine_ms": 0.5,
+        "legal_ms": 17.399999998509884,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 7.899999998509884,
+        "serialize_ms": 1.6000000014901161,
+        "worker_ms": 32.399999998509884,
+        "wasm_compile_ms": 554.5999999940395,
+        "response_bytes": 58405,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 32,
+        "decode_ms": 0.30000000447034836,
+        "transport_ms": 1.8999999985098839,
+        "svelte_commit_ms": 6.600000001490116,
+        "presentation_ms": 66
+      },
+      "wallMs": 1255
+    },
+    {
+      "label": "closed-32",
+      "heapUsedBytes": 14463228,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 44,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-33",
+      "heapUsedBytes": 14728996,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 45,
+      "engine": {
+        "engine_ms": 0.29999999701976776,
+        "legal_ms": 22.700000002980232,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 14.899999998509884,
+        "serialize_ms": 0.7000000029802322,
+        "worker_ms": 42.100000001490116,
+        "wasm_compile_ms": 594.4000000059605,
+        "response_bytes": 58422,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 41.70000000298023,
+        "decode_ms": 0.3999999985098839,
+        "transport_ms": 2.100000001490116,
+        "svelte_commit_ms": 4.600000001490116,
+        "presentation_ms": 71.79999999701977
+      },
+      "wallMs": 1275
+    },
+    {
+      "label": "closed-33",
+      "heapUsedBytes": 14497408,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 45,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-34",
+      "heapUsedBytes": 14721156,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 46,
+      "engine": {
+        "engine_ms": 0.3999999985098839,
+        "legal_ms": 26.5,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 13.299999997019768,
+        "serialize_ms": 0.8000000044703484,
+        "worker_ms": 45.600000001490116,
+        "wasm_compile_ms": 526.5,
+        "response_bytes": 58407,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 45.20000000298023,
+        "decode_ms": 0.3999999985098839,
+        "transport_ms": 0.8000000044703484,
+        "svelte_commit_ms": 5.799999997019768,
+        "presentation_ms": 7.399999998509884
+      },
+      "wallMs": 1188
+    },
+    {
+      "label": "closed-34",
+      "heapUsedBytes": 14480252,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 46,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-35",
+      "heapUsedBytes": 14727912,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 47,
+      "engine": {
+        "engine_ms": 0.20000000298023224,
+        "legal_ms": 23,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 6.200000002980232,
+        "serialize_ms": 0.6999999955296516,
+        "worker_ms": 35,
+        "wasm_compile_ms": 491.6000000014901,
+        "response_bytes": 58407,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 34.600000001490116,
+        "decode_ms": 0.3999999985098839,
+        "transport_ms": 0.7999999970197678,
+        "svelte_commit_ms": 6.100000001490116,
+        "presentation_ms": 40.600000001490116
+      },
+      "wallMs": 1133
+    },
+    {
+      "label": "closed-35",
+      "heapUsedBytes": 14489648,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 47,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-36",
+      "heapUsedBytes": 14733804,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 48,
+      "engine": {
+        "engine_ms": 0.29999999701976776,
+        "legal_ms": 23.5,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 6.200000002980232,
+        "serialize_ms": 0.7000000029802322,
+        "worker_ms": 34.100000001490116,
+        "wasm_compile_ms": 522.4000000059605,
+        "response_bytes": 58407,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 33.600000001490116,
+        "decode_ms": 0.3999999985098839,
+        "transport_ms": 0.7999999970197678,
+        "svelte_commit_ms": 9.399999998509884,
+        "presentation_ms": 18.899999998509884
+      },
+      "wallMs": 1192
+    },
+    {
+      "label": "closed-36",
+      "heapUsedBytes": 14499612,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 48,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-37",
+      "heapUsedBytes": 14726892,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 49,
+      "engine": {
+        "engine_ms": 0.30000000447034836,
+        "legal_ms": 15.099999994039536,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 6.700000002980232,
+        "serialize_ms": 0.8999999985098839,
+        "worker_ms": 28.30000000447035,
+        "wasm_compile_ms": 496.40000000596046,
+        "response_bytes": 58421,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 28,
+        "decode_ms": 0.30000000447034836,
+        "transport_ms": 5.399999991059303,
+        "svelte_commit_ms": 7.4000000059604645,
+        "presentation_ms": 14.800000004470348
+      },
+      "wallMs": 1163
+    },
+    {
+      "label": "closed-37",
+      "heapUsedBytes": 14486736,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 49,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-38",
+      "heapUsedBytes": 14730312,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 51,
+      "engine": {
+        "engine_ms": 0.5,
+        "legal_ms": 24.30000000447035,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 19,
+        "serialize_ms": 0.7999999970197678,
+        "worker_ms": 49,
+        "wasm_compile_ms": 512.7000000029802,
+        "response_bytes": 58391,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 48.70000000298023,
+        "decode_ms": 0.29999999701976776,
+        "transport_ms": 0.9000000059604645,
+        "svelte_commit_ms": 5.799999997019768,
+        "presentation_ms": 9
+      },
+      "wallMs": 1186
+    },
+    {
+      "label": "closed-38",
+      "heapUsedBytes": 14492012,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 51,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-39",
+      "heapUsedBytes": 14758788,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 52,
+      "engine": {
+        "engine_ms": 0.20000000298023224,
+        "legal_ms": 15.399999998509884,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 7.299999997019768,
+        "serialize_ms": 0.9000000059604645,
+        "worker_ms": 29.600000001490116,
+        "wasm_compile_ms": 506.69999999552965,
+        "response_bytes": 58421,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 29.099999994039536,
+        "decode_ms": 0.30000000447034836,
+        "transport_ms": 0.7999999970197678,
+        "svelte_commit_ms": 4.800000004470348,
+        "presentation_ms": 69
+      },
+      "wallMs": 1161
+    },
+    {
+      "label": "closed-39",
+      "heapUsedBytes": 14520488,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 52,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-40",
+      "heapUsedBytes": 14748632,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 53,
+      "engine": {
+        "engine_ms": 0.30000000447034836,
+        "legal_ms": 21.19999999552965,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 5.9000000059604645,
+        "serialize_ms": 0.6999999955296516,
+        "worker_ms": 31.600000001490116,
+        "wasm_compile_ms": 478.80000000447035,
+        "response_bytes": 58421,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 31,
+        "decode_ms": 0.4000000059604645,
+        "transport_ms": 0.7999999970197678,
+        "svelte_commit_ms": 12,
+        "presentation_ms": 18
+      },
+      "wallMs": 1132
+    },
+    {
+      "label": "closed-40",
+      "heapUsedBytes": 14515236,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 53,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-41",
+      "heapUsedBytes": 14758432,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 55,
+      "engine": {
+        "engine_ms": 0.3999999985098839,
+        "legal_ms": 22.700000002980232,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 12.699999995529652,
+        "serialize_ms": 1.3999999985098839,
+        "worker_ms": 46.900000005960464,
+        "wasm_compile_ms": 614.6000000014901,
+        "response_bytes": 58421,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0.10000000149011612,
+        "wasm_call_ms": 46.20000000298023,
+        "decode_ms": 0.5,
+        "transport_ms": 1.4999999925494194,
+        "svelte_commit_ms": 7.200000002980232,
+        "presentation_ms": 19.100000001490116
+      },
+      "wallMs": 1321
+    },
+    {
+      "label": "closed-41",
+      "heapUsedBytes": 14517108,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 55,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-42",
+      "heapUsedBytes": 14789780,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 57,
+      "engine": {
+        "engine_ms": 0.29999999701976776,
+        "legal_ms": 17,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 12.200000002980232,
+        "serialize_ms": 0.7999999970197678,
+        "worker_ms": 52.5,
+        "wasm_compile_ms": 557.3999999985099,
+        "response_bytes": 58408,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0.09999999403953552,
+        "wasm_call_ms": 51.900000005960464,
+        "decode_ms": 0.30000000447034836,
+        "transport_ms": 2,
+        "svelte_commit_ms": 6.700000002980232,
+        "presentation_ms": 71.30000000447035
+      },
+      "wallMs": 1254
+    },
+    {
+      "label": "closed-42",
+      "heapUsedBytes": 14521476,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 57,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-43",
+      "heapUsedBytes": 14750616,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 58,
+      "engine": {
+        "engine_ms": 0.29999999701976776,
+        "legal_ms": 20,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 17,
+        "serialize_ms": 0.7000000029802322,
+        "worker_ms": 41.900000005960464,
+        "wasm_compile_ms": 544.1999999955297,
+        "response_bytes": 58394,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0.10000000149011612,
+        "wasm_call_ms": 41.29999999701977,
+        "decode_ms": 0.30000000447034836,
+        "transport_ms": 1.5999999940395355,
+        "svelte_commit_ms": 7,
+        "presentation_ms": 20.099999994039536
+      },
+      "wallMs": 1207
+    },
+    {
+      "label": "closed-43",
+      "heapUsedBytes": 14508332,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 58,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-44",
+      "heapUsedBytes": 14742972,
+      "heapTotalBytes": 16842752,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 59,
+      "engine": {
+        "engine_ms": 0.20000000298023224,
+        "legal_ms": 26.5,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 15.699999995529652,
+        "serialize_ms": 0.7000000029802322,
+        "worker_ms": 47.30000000447035,
+        "wasm_compile_ms": 499.29999999701977,
+        "response_bytes": 58408,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 47,
+        "decode_ms": 0.30000000447034836,
+        "transport_ms": 1.0999999940395355,
+        "svelte_commit_ms": 8.100000001490116,
+        "presentation_ms": 10
+      },
+      "wallMs": 1179
+    },
+    {
+      "label": "closed-44",
+      "heapUsedBytes": 14511400,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 59,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-45",
+      "heapUsedBytes": 14766232,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 61,
+      "engine": {
+        "engine_ms": 0.29999999701976776,
+        "legal_ms": 25,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 8.900000005960464,
+        "serialize_ms": 0.8999999985098839,
+        "worker_ms": 42.20000000298023,
+        "wasm_compile_ms": 555.7000000029802,
+        "response_bytes": 58407,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0.10000000149011612,
+        "wasm_call_ms": 41.70000000298023,
+        "decode_ms": 0.29999999701976776,
+        "transport_ms": 2.100000001490116,
+        "svelte_commit_ms": 5.299999997019768,
+        "presentation_ms": 15.299999997019768
+      },
+      "wallMs": 1251
+    },
+    {
+      "label": "closed-45",
+      "heapUsedBytes": 14527892,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 61,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-46",
+      "heapUsedBytes": 14784372,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 62,
+      "engine": {
+        "engine_ms": 0.20000000298023224,
+        "legal_ms": 15.399999998509884,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 6.300000004470348,
+        "serialize_ms": 0.7000000029802322,
+        "worker_ms": 28.899999998509884,
+        "wasm_compile_ms": 518.2999999970198,
+        "response_bytes": 58421,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0.10000000149011612,
+        "wasm_call_ms": 28.299999997019768,
+        "decode_ms": 0.29999999701976776,
+        "transport_ms": 0.9000000059604645,
+        "svelte_commit_ms": 7.299999997019768,
+        "presentation_ms": 16.5
+      },
+      "wallMs": 1186
+    },
+    {
+      "label": "closed-46",
+      "heapUsedBytes": 14523700,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 62,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-47",
+      "heapUsedBytes": 14763824,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 64,
+      "engine": {
+        "engine_ms": 0.3999999985098839,
+        "legal_ms": 15,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 6.200000002980232,
+        "serialize_ms": 0.7999999970197678,
+        "worker_ms": 30.200000002980232,
+        "wasm_compile_ms": 533.1999999955297,
+        "response_bytes": 58406,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 29.80000000447035,
+        "decode_ms": 0.29999999701976776,
+        "transport_ms": 0.7999999970197678,
+        "svelte_commit_ms": 6,
+        "presentation_ms": 65.29999999701977
+      },
+      "wallMs": 1196
+    },
+    {
+      "label": "closed-47",
+      "heapUsedBytes": 14525560,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 64,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-48",
+      "heapUsedBytes": 14769912,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 65,
+      "engine": {
+        "engine_ms": 0.29999999701976776,
+        "legal_ms": 21.200000002980232,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 17,
+        "serialize_ms": 0.8999999985098839,
+        "worker_ms": 46.20000000298023,
+        "wasm_compile_ms": 506.19999999552965,
+        "response_bytes": 58408,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 45.899999998509884,
+        "decode_ms": 0.30000000447034836,
+        "transport_ms": 0.7999999970197678,
+        "svelte_commit_ms": 4.100000001490116,
+        "presentation_ms": 66.39999999850988
+      },
+      "wallMs": 1168
+    },
+    {
+      "label": "closed-48",
+      "heapUsedBytes": 14538420,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 65,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-49",
+      "heapUsedBytes": 14763068,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 66,
+      "engine": {
+        "engine_ms": 0.20000000298023224,
+        "legal_ms": 14.899999998509884,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 16.600000001490116,
+        "serialize_ms": 0.7999999970197678,
+        "worker_ms": 36.70000000298023,
+        "wasm_compile_ms": 494.6000000014901,
+        "response_bytes": 58422,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 36.400000005960464,
+        "decode_ms": 0.29999999701976776,
+        "transport_ms": 1.0999999940395355,
+        "svelte_commit_ms": 6.5,
+        "presentation_ms": 62.80000000447035
+      },
+      "wallMs": 1150
+    },
+    {
+      "label": "closed-49",
+      "heapUsedBytes": 14522912,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 66,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-50",
+      "heapUsedBytes": 14761640,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 68,
+      "engine": {
+        "engine_ms": 0.5,
+        "legal_ms": 22,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 18.5,
+        "serialize_ms": 0.7000000029802322,
+        "worker_ms": 47.5,
+        "wasm_compile_ms": 557,
+        "response_bytes": 58378,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 47.099999994039536,
+        "decode_ms": 0.4000000059604645,
+        "transport_ms": 2.399999998509884,
+        "svelte_commit_ms": 8.200000002980232,
+        "presentation_ms": 10
+      },
+      "wallMs": 1240
+    },
+    {
+      "label": "closed-50",
+      "heapUsedBytes": 14530100,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 68,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-51",
+      "heapUsedBytes": 14803368,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 70,
+      "engine": {
+        "engine_ms": 0.6000000014901161,
+        "legal_ms": 23.19999999552965,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 6.9000000059604645,
+        "serialize_ms": 0.7999999970197678,
+        "worker_ms": 36.400000005960464,
+        "wasm_compile_ms": 568.1999999955297,
+        "response_bytes": 58420,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0.10000000149011612,
+        "wasm_call_ms": 35.899999998509884,
+        "decode_ms": 0.30000000447034836,
+        "transport_ms": 5.499999992549419,
+        "svelte_commit_ms": 4.700000002980232,
+        "presentation_ms": 38.5
+      },
+      "wallMs": 1393
+    },
+    {
+      "label": "closed-51",
+      "heapUsedBytes": 14547856,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 70,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-52",
+      "heapUsedBytes": 14778604,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 72,
+      "engine": {
+        "engine_ms": 0.3999999985098839,
+        "legal_ms": 22.200000002980232,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 17.399999998509884,
+        "serialize_ms": 2.5,
+        "worker_ms": 53.399999998509884,
+        "wasm_compile_ms": 521.8999999985099,
+        "response_bytes": 58406,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0.09999999403953552,
+        "wasm_call_ms": 52.20000000298023,
+        "decode_ms": 1.1000000014901161,
+        "transport_ms": 5.299999997019768,
+        "svelte_commit_ms": 4.5,
+        "presentation_ms": 11.800000004470348
+      },
+      "wallMs": 1241
+    },
+    {
+      "label": "closed-52",
+      "heapUsedBytes": 14538480,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 72,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-53",
+      "heapUsedBytes": 14788632,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 74,
+      "engine": {
+        "engine_ms": 0.30000000447034836,
+        "legal_ms": 15.899999998509884,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 11.399999998509884,
+        "serialize_ms": 6.700000002980232,
+        "worker_ms": 38.899999998509884,
+        "wasm_compile_ms": 516.9000000059605,
+        "response_bytes": 58421,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 38.400000005960464,
+        "decode_ms": 0.20000000298023224,
+        "transport_ms": 0.8999999985098839,
+        "svelte_commit_ms": 6.300000004470348,
+        "presentation_ms": 71.30000000447035
+      },
+      "wallMs": 1200
+    },
+    {
+      "label": "closed-53",
+      "heapUsedBytes": 14557040,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 74,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-54",
+      "heapUsedBytes": 14794348,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 75,
+      "engine": {
+        "engine_ms": 0.30000000447034836,
+        "legal_ms": 16.799999997019768,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 6.399999998509884,
+        "serialize_ms": 0.7000000029802322,
+        "worker_ms": 27.899999998509884,
+        "wasm_compile_ms": 498.8999999985099,
+        "response_bytes": 58421,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 27.399999998509884,
+        "decode_ms": 0.3999999985098839,
+        "transport_ms": 1.4000000059604645,
+        "svelte_commit_ms": 6.299999997019768,
+        "presentation_ms": 69.59999999403954
+      },
+      "wallMs": 1170
+    },
+    {
+      "label": "closed-54",
+      "heapUsedBytes": 14553924,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 75,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-55",
+      "heapUsedBytes": 14777752,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 76,
+      "engine": {
+        "engine_ms": 0.4000000059604645,
+        "legal_ms": 22,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 11.599999994039536,
+        "serialize_ms": 0.9000000059604645,
+        "worker_ms": 40.5,
+        "wasm_compile_ms": 547.9000000059605,
+        "response_bytes": 58407,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 40,
+        "decode_ms": 0.3999999985098839,
+        "transport_ms": 2.0999999940395355,
+        "svelte_commit_ms": 5.4000000059604645,
+        "presentation_ms": 9.400000005960464
+      },
+      "wallMs": 1237
+    },
+    {
+      "label": "closed-55",
+      "heapUsedBytes": 14544320,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 76,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-56",
+      "heapUsedBytes": 14790912,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 78,
+      "engine": {
+        "engine_ms": 0.30000000447034836,
+        "legal_ms": 21.100000001490116,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 14.399999998509884,
+        "serialize_ms": 0.7999999970197678,
+        "worker_ms": 43.5,
+        "wasm_compile_ms": 507.80000000447035,
+        "response_bytes": 58422,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0.10000000149011612,
+        "wasm_call_ms": 43,
+        "decode_ms": 0.29999999701976776,
+        "transport_ms": 0.8000000044703484,
+        "svelte_commit_ms": 4.9000000059604645,
+        "presentation_ms": 68.60000000149012
+      },
+      "wallMs": 1181
+    },
+    {
+      "label": "closed-56",
+      "heapUsedBytes": 14548420,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 78,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-57",
+      "heapUsedBytes": 14825220,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 80,
+      "engine": {
+        "engine_ms": 0.30000000447034836,
+        "legal_ms": 16.5,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 6.399999998509884,
+        "serialize_ms": 0.7999999970197678,
+        "worker_ms": 45.80000000447035,
+        "wasm_compile_ms": 595.6999999955297,
+        "response_bytes": 58407,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 45.20000000298023,
+        "decode_ms": 0.6000000014901161,
+        "transport_ms": 1.1999999955296516,
+        "svelte_commit_ms": 7.100000001490116,
+        "presentation_ms": 18.299999997019768
+      },
+      "wallMs": 1299
+    },
+    {
+      "label": "closed-57",
+      "heapUsedBytes": 14592876,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 80,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-58",
+      "heapUsedBytes": 14814792,
+      "heapTotalBytes": 16842752,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 81,
+      "engine": {
+        "engine_ms": 0.3999999985098839,
+        "legal_ms": 21.30000000447035,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 14.799999997019768,
+        "serialize_ms": 0.6000000014901161,
+        "worker_ms": 50.399999998509884,
+        "wasm_compile_ms": 549.8000000044703,
+        "response_bytes": 58420,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0,
+        "wasm_call_ms": 49.5,
+        "decode_ms": 0.5999999940395355,
+        "transport_ms": 0.9000000059604645,
+        "svelte_commit_ms": 4.0999999940395355,
+        "presentation_ms": 5.699999995529652
+      },
+      "wallMs": 1215
+    },
+    {
+      "label": "closed-58",
+      "heapUsedBytes": 14574264,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 81,
+      "engine": null,
+      "wallMs": null
+    },
+    {
+      "label": "open-59",
+      "heapUsedBytes": 14826728,
+      "heapTotalBytes": 16580608,
+      "dom": {
+        "documents": 2,
+        "nodes": 1716,
+        "jsEventListeners": 61
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 6,
+          "targets": 14
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 1,
+      "imageRequests": 82,
+      "engine": {
+        "engine_ms": 0.3999999985098839,
+        "legal_ms": 18.80000000447035,
+        "objects": 64,
+        "projection_bytes": 57832,
+        "projection_ms": 7.5999999940395355,
+        "serialize_ms": 0.6000000014901161,
+        "worker_ms": 34.19999999552965,
+        "wasm_compile_ms": 501.90000000596046,
+        "response_bytes": 58420,
+        "wasm_transfer_bytes": 70198474,
+        "wasm_memory_bytes": 28966912,
+        "encode_ms": 0.09999999403953552,
+        "wasm_call_ms": 32.600000001490116,
+        "decode_ms": 0.5,
+        "transport_ms": 1.2000000029802322,
+        "svelte_commit_ms": 7,
+        "presentation_ms": 16
+      },
+      "wallMs": 1169
+    },
+    {
+      "label": "closed-59",
+      "heapUsedBytes": 14595152,
+      "heapTotalBytes": 16318464,
+      "dom": {
+        "documents": 2,
+        "nodes": 1341,
+        "jsEventListeners": 58
+      },
+      "detachedRoots": 3,
+      "retainedDetachedNodeIds": 3,
+      "observers": {
+        "resize": {
+          "instances": 0,
+          "targets": 0
+        },
+        "intersection": {
+          "instances": 0,
+          "targets": 0
+        },
+        "mutation": {
+          "instances": 1,
+          "targets": 1
+        }
+      },
+      "workers": 0,
+      "imageRequests": 82,
+      "engine": null,
+      "wallMs": null
+    }
+  ]
+}

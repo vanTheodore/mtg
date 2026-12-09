@@ -188,44 +188,27 @@ async function reachAnnouncement(page: Page, spec: ScenarioSpec): Promise<number
     if (!(await page.locator('.handoff').isVisible().catch(() => false))) break;
   }
   checkpoint('evidence: elegir carta de la mano');
-  // At phone widths the hand lives behind its sheet. The evidence covers
-  // 320/375/844 px on purpose, so the card is activated the way the hand sheet
-  // wires it: a real click on the real card element, dispatching that card's
-  // own action. Nothing about the engine state is synthesized.
-  const trigger = page.locator('.hand-trigger');
-  if (await trigger.count()) await trigger.click({ timeout: 5_000 }).catch(() => {});
-  const card = driver.hand.locator('[data-card-id]').first();
-  await card.click({ timeout: 3_000 }).catch(async () => {
-    await card.evaluate((element) => (element as HTMLElement).click());
-  });
-  let interactions = 1;
-  // The hand sheet publishes the card's own play control and, at phone widths,
-  // it also covers the decision panel. Press that control where it exists;
-  // otherwise close the sheet first so the panel's cast is the control the
-  // pointer actually reaches. Both are the product's own controls.
-  const namedCast = spec.card
-    ? panel(page).locator('button').filter({ hasText: new RegExp(`^Lanzar ${spec.card}`) }).first()
-    : panel(page).locator('button').filter({ hasText: /^Lanzar / }).first();
-  const sheetPlay = page.locator('.hand-sheet .sheet-play').first();
-  const panelCast = namedCast;
-  let cast = sheetPlay;
-  if (await sheetPlay.count()) {
-    checkpoint('evidence: lanzar desde la hoja');
-  } else {
-    const close = page.locator('.hand-sheet button[aria-label^="Cerrar"]').first();
-    if (await close.count()) await close.click({ timeout: 3_000 }).catch(() => {});
-    else await page.keyboard.press('Escape').catch(() => {});
-    cast = panelCast;
-    checkpoint('evidence: lanzar desde el panel');
-  }
-  await expect(cast).toBeVisible({ timeout: 15_000 });
-  // The app's own settle gate: no dispatch in flight and no preference sync
-  // pending, which is when a captured action is still Phase's current one.
+  // Phase's hand badge opens the same drawer on phone and desktop. A unique
+  // published cast is dispatched by the card itself; ambiguous offers require
+  // an explicit choice. Count each genuine pointer interaction and retain all
+  // subsequent target, reachability, axe and engine-acceptance assertions.
   const app = page.locator('.app');
   await expect(app).toHaveAttribute('data-busy', 'false');
   await expect(app).toHaveAttribute('data-priority-sync-pending', 'false');
-  await cast.click({ timeout: 8_000 }).catch(() => {});
+  await page.getByRole('button', {name:/ver toda la mano/}).filter({visible:true}).click();
+  let interactions = 1;
+  const drawer = page.locator('dialog.hand-drawer[open]');
+  const card = drawer.locator('[data-card-id]').filter({hasText:spec.card!}).first();
+  await expect(card).toBeVisible();
+  await card.click();
   interactions += 1;
+  if (await drawer.isVisible()) {
+    checkpoint('evidence: elegir oferta explícita');
+    const cast = drawer.getByRole('region', {name:`Acciones de ${spec.card}`}).getByRole('button', {name:/^Lanzar/}).first();
+    await expect(cast).toBeVisible();
+    await cast.click();
+    interactions += 1;
+  }
   checkpoint('evidence: esperar el anuncio');
 
   let polls = 0;
@@ -246,9 +229,6 @@ async function reachAnnouncement(page: Page, spec: ScenarioSpec): Promise<number
         }
         return 'paying';
       }
-      // Nothing moved: the press did not land. A person presses the same control
-      // again, but not on every poll — a bounded retry, not a click storm.
-      if (polls % 20 === 0) await cast.click({ timeout: 2_000 }).catch(() => {});
       return 'waiting';
     }, { timeout: 45_000 })
     .toBe('prompt');
@@ -275,14 +255,6 @@ async function reachAnnouncement(page: Page, spec: ScenarioSpec): Promise<number
     }
     interactions += 1;
     await expect(prompt(page)).toHaveAttribute('data-target-slot', '2/2');
-  }
-  if (scenario === 'target-graveyard' || scenario === 'target-exile') {
-    // The zone is the surface: the capture opens it the way a person does and the
-    // measured announcement is the one over the real viewer.
-    const zone = scenario === 'target-graveyard' ? 'graveyard' : 'exile';
-    await page.locator(`.player-bar[data-player-id="0"] [data-zone-pile="${zone}"]`).click();
-    interactions += 1;
-    await expect(page.locator(`[data-zone-viewer="${zone}"]`)).toBeVisible();
   }
   await expect(prompt(page)).toBeVisible();
   return interactions;
@@ -330,6 +302,18 @@ async function measure(page: Page, spec: ScenarioSpec, viewport: string): Promis
         return hit === button || button.contains(hit);
       });
 
+  // The target banner must not cover the settings popup: the player can
+  // change appearance and close it without losing the pending target window.
+  if (spec.id === 'target-arc-trail' && viewport === '1440x900') {
+    await page.locator('.game-menu > summary').click();
+    await page.getByRole('button', { name: 'Ajustes', exact: true }).first().click();
+    const settings = page.getByRole('group', { name: 'Ajustes de apariencia' });
+    await expect(settings).toBeVisible();
+    await settings.getByRole('button', { name: 'Cerrar' }).click({ timeout: 5_000 });
+    await expect(settings).toBeHidden();
+    await expect(prompt(page)).toBeVisible();
+  }
+
   // The audit runs HERE, while the announcement is on screen: answering first
   // would remove the surface the evidence claims to audit.
   let axeSerious: number | null = null;
@@ -345,6 +329,23 @@ async function measure(page: Page, spec: ScenarioSpec, viewport: string): Promis
   }
 
   let answerDispatched = false;
+  if (spec.id === 'target-graveyard' || spec.id === 'target-exile') {
+    const zone = spec.id === 'target-graveyard' ? 'graveyard' : 'exile';
+    const pile = page.locator(`[data-zone-owner="0"][data-zone-pile="${zone}"]`);
+    // On a narrow board the target panel may cover the seat. The real peek
+    // control temporarily clears it before opening the native zone dialog.
+    const pileReachable = await pile.evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      return hit === node || node.contains(hit);
+    });
+    if (!pileReachable && await page.locator('[data-peek-toggle]').getAttribute('aria-pressed') !== 'true') {
+      await page.locator('[data-peek-toggle]').click();
+    }
+    await pile.click({ timeout: 8000 });
+    await expect(page.locator(`[data-zone-viewer="${zone}"]`)).toBeVisible();
+    await page.screenshot({ path: `${EVIDENCE_DIR}${spec.id}-${viewport}-zone.png`, fullPage: false });
+  }
   if (spec.answer) {
     const before = await appliedNumber(page);
     for (let attempt = 0; attempt < 4 && !answerDispatched; attempt += 1) {
@@ -449,6 +450,9 @@ for (const spec of SCENARIOS) {
       measurement.interactionsToAnnouncement = interactions;
       MEASUREMENTS.push(measurement);
       expect(measurement.announcementVisible, `${spec.id} @ ${viewport.slug}`).toBe(true);
+      if (spec.layer === 'engine' && measurement.choices > 0) {
+        expect(measurement.pointerReachable, `primer objetivo tapado en ${spec.id} @ ${viewport.slug}`).toBe(true);
+      }
       if (spec.layer === 'engine') {
         // 44 px is the audit's own thumb minimum, and landscape is where the
         // decision panel's own rules shrink a button. Measured, not assumed:

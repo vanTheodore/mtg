@@ -90,7 +90,7 @@ describe('the 10E end-to-end deck', () => {
   test('exactly one card has a known limitation, and it is Arcane Teachings', () => {
     const limited = parsed.lines.filter((line) => limitationOf(line.name).length > 0);
     expect(limited.map((line) => line.name)).toEqual(['Arcane Teachings']);
-    expect(limitationOf('Arcane Teachings')).toEqual(['SilentDrop:1_of_2']);
+    expect(limitationOf('Arcane Teachings')).toEqual(['SilentDrop:1_of_2: Enchant creature']);
     // The spec has to name the same card, or the consent step proves nothing.
     expect(/const LIMITED = '([^']+)'/.exec(spec)?.[1]).toBe('Arcane Teachings');
   });

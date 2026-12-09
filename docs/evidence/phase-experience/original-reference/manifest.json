@@ -1,0 +1,41 @@
+{
+  "fixtureSha256": "4fe355243113962430883c4656e6945d3d6b132c2fdcf5215069c569d1baf846",
+  "browser": "159.0.8154.6",
+  "source": "Phase pin 48da1400ea8227b9412c7802c510a741d216e0f7",
+  "limitation": "Imported synthetic native state via the original client UI, with a minimal database and no remote art; restored equivalence and interaction are not yet verified.",
+  "results": [
+    {
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "status": "board-rendered",
+      "errors": [],
+      "url": "http://127.0.0.1:4173/game/620fc2fb-60fe-4f35-82d4-8ed562bfc9d3?mode=ai&difficulty=Medium",
+      "text": "Nissa is under attack\nNISSA\n20\nYOU\n20\nManual\nWaiting for Nissa\nCONTROL\nPass\nGAME LOG\nCopy\nExport\n×\nTimeline\nDetails\nDiagnostics\n0 entries\nFilters (0)\n\nNo matching events\n\nClear filters\n\n0 entries\n\nSaved game loaded\n\nNo stack automation needed to resume.\n\nDismiss",
+      "screenshot": "phase-1920x1080.png"
+    },
+    {
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "status": "board-rendered",
+      "errors": [],
+      "url": "http://127.0.0.1:4173/game/19b9845d-0afc-4f80-b16c-10eb7497b738?mode=ai&difficulty=Medium",
+      "text": "Liliana is under attack\nLILIANA\n20\nYOU\n20\nManual\nWaiting for Liliana\nCONTROL\nPass\nGAME LOG\nCopy\nExport\n×\nTimeline\nDetails\nDiagnostics\n0 entries\nFilters (0)\n\nNo matching events\n\nClear filters\n\n0 entries\n\nSaved game loaded\n\nNo stack automation needed to resume.\n\nDismiss",
+      "screenshot": "phase-1024x768.png"
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "status": "board-rendered",
+      "errors": [],
+      "url": "http://127.0.0.1:4173/game/c95e1bcd-50ce-4bd0-822a-6f17ce7be29a?mode=ai&difficulty=Medium",
+      "text": "Vivien is under attack\nVIVIEN\n20\nYOU\n20\nManual\nDECLARE BLOCKERS\nCONTROL\nWaiting for Vivien\nPass\nSaved game loaded\n\nNo stack automation needed to resume.\n\nDismiss",
+      "screenshot": "phase-390x844.png"
+    }
+  ]
+}

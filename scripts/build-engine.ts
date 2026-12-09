@@ -1,5 +1,6 @@
-import { copyFileSync, existsSync, mkdirSync, statSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { basename, dirname, join, resolve } from 'node:path';
 import { DEFAULT_RUST_TOOLCHAIN, effectiveWasmRustflags } from './engine-cache.ts';
 
 const toolchain = process.env.RUST_TOOLCHAIN ?? DEFAULT_RUST_TOOLCHAIN;
@@ -65,4 +66,11 @@ if (optimize) {
 }
 
 const bytes = statSync(out).size;
+// Local builds get a minimal identity record so the worker can reject stale or
+// mixed binaries. CI's engine-cache pack replaces this with its full provenance
+// manifest; this local record is deliberately not a CI certification.
+const phasePinCommit = JSON.parse(readFileSync('docs/PHASE-UPSTREAM-PIN.json', 'utf8')).commit;
+const artifactKind = features.split(',').includes('e2e-scenarios') ? 'wasm-e2e' : 'wasm-prod';
+const sha256 = createHash('sha256').update(readFileSync(out)).digest('hex');
+writeFileSync(join(dirname(out), 'manifest.json'), JSON.stringify({artifactKind, inputs:{phasePinCommit}, outputs:[{path:basename(out), sha256, bytes}], localBuild:true}, null, 2) + '\n');
 console.log(`wrote ${out} (${(bytes / 1024 / 1024).toFixed(2)} MiB)`);

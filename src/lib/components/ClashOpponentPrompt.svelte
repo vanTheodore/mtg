@@ -13,7 +13,7 @@
   import { clashOffers } from '#lib/game/interaction.ts';
 
   const prompt = $derived(session.clashPrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const offers = $derived(clashOffers(session.snapshot?.legal.actions ?? []));
 
   function seat(id: number) {

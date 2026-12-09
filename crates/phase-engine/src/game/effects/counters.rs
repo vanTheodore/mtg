@@ -455,15 +455,10 @@ pub(crate) fn retire_exhausted_counter_additions(state: &mut GameState) {
     }
 }
 
-/// CR 614.1a + CR 608.2c: when the active queue is the rest of a compound
-/// CreateToken event, parked over a copy batch's pause
-/// (`token::drive_token_event_delivery`), that batch has now finished: deliver
-/// the rest of the event. Returns `false` when that delivery paused.
-pub(crate) fn resume_parked_token_event_delivery(
-    state: &mut GameState,
-    events: &mut Vec<GameEvent>,
-) -> bool {
-    let parked = state.active_counter_additions().is_some_and(|queue| {
+/// CR 614.1a + CR 608.2c: The active counter frame holds the rest of a
+/// compound CreateToken event behind one batch's pause.
+pub(crate) fn parked_token_event_delivery_is_ready(state: &GameState) -> bool {
+    state.active_counter_additions().is_some_and(|queue| {
         queue.remaining.is_empty()
             && queue.completion.as_ref().is_some_and(|completion| {
                 matches!(
@@ -471,8 +466,16 @@ pub(crate) fn resume_parked_token_event_delivery(
                     Some(PendingCounterPostAction::ContinueTokenEventDelivery { .. })
                 )
             })
-    });
-    if !parked {
+    })
+}
+
+/// CR 608.2c: Resume the queued creation after the paused batch's final entry
+/// has been handed off. Returns `false` when delivery paused again.
+pub(crate) fn resume_parked_token_event_delivery(
+    state: &mut GameState,
+    events: &mut Vec<GameEvent>,
+) -> bool {
+    if !parked_token_event_delivery_is_ready(state) {
         return true;
     }
     drain_pending_counter_additions(state, events);
@@ -690,6 +693,13 @@ fn drain_pending_counter_additions_inner(state: &mut GameState, events: &mut Vec
         .filter(|queue| ready_copy_entry_completion(queue).is_none())
         .cloned()
     {
+        // CR 614.12a + CR 608.2c: The active batch still owes its liminal
+        // entry. Its terminal resumes the compound event after that entry.
+        if parked_token_event_delivery_is_ready(state)
+            && crate::game::engine_replacement::liminal_token_entry_resume_is_pending(state)
+        {
+            return;
+        }
         let Some(next) = queue.remaining.first().cloned() else {
             state
                 .take_active_counter_additions()
@@ -2162,6 +2172,70 @@ pub fn resolve_add(
     Ok(())
 }
 
+/// CR 115.10a + CR 608.2d: whether a `PutCounter` still awaits a recipient
+/// chosen as it resolves ("a creature they control", no "target"). An
+/// attachment host ("equipped creature") is fixed by the game, not chosen.
+pub(super) fn awaits_resolution_recipient_choice(ability: &ResolvedAbility) -> bool {
+    matches!(&ability.effect, Effect::PutCounter { target, .. }
+        if !target.contains_source_attachment_host())
+        && super::awaits_resolution_object_choice(ability)
+}
+
+/// CR 608.2d + CR 614.17b: optional counter placements require a recipient
+/// that can receive the counters. CR 609.3: mandatory placements still choose
+/// a recipient so later instructions can affect it even if the placement fails.
+pub(super) fn resolution_recipient_candidates(
+    state: &GameState,
+    ability: &ResolvedAbility,
+) -> Vec<ObjectId> {
+    let Effect::PutCounter {
+        target,
+        counter_type,
+        count,
+    } = &ability.effect
+    else {
+        return Vec::new();
+    };
+    if !ability.optional
+        && ability.optional_for.is_none()
+        && ability.accepted_counter_placement.is_none()
+    {
+        return super::resolution_choice_candidates(state, ability, target, |_| true);
+    }
+    let counter_count = counter_addition_quantity(state, ability, count);
+    let prohibitions = replacement::CounterPlacementProhibitions::active(state);
+    super::resolution_choice_candidates(state, ability, target, |id| {
+        !prohibitions.forbid_object_counters(
+            state,
+            ability.controller,
+            id,
+            counter_type.clone(),
+            counter_count(id),
+            CounterCause::ResolvingEffect,
+        )
+    })
+}
+
+fn counter_addition_quantity<'a>(
+    state: &'a GameState,
+    ability: &'a ResolvedAbility,
+    count: &'a QuantityExpr,
+) -> impl Fn(ObjectId) -> u32 + 'a {
+    // CR 608.2h: Recipient-relative quantities are evaluated per object.
+    // CR 107.1b: A negative counter count is treated as zero.
+    let shared = (!crate::types::ability::quantity_expr_uses_recipient(count)).then(|| {
+        crate::game::quantity::resolve_quantity_with_targets(state, count, ability).max(0) as u32
+    });
+    move |id| {
+        shared.unwrap_or_else(|| {
+            crate::game::quantity::resolve_quantity_with_targets_and_recipient(
+                state, count, ability, id,
+            )
+            .max(0) as u32
+        })
+    }
+}
+
 pub(crate) fn resolved_counter_additions(
     state: &GameState,
     ability: &ResolvedAbility,
@@ -2199,32 +2273,15 @@ pub(crate) fn resolved_counter_additions(
             .collect()
     } else {
         let targets = resolve_defined_or_targets(state, ability);
-        // CR 608.2c: A quantity bound to the resolved recipient (such as
-        // Sovereign Okinec Ahau's "the difference") is evaluated separately
-        // for each object. Source-relative quantities remain one shared value.
-        let count_uses_recipient = crate::types::ability::quantity_expr_uses_recipient(&count);
-        let counter_num_shared = (!count_uses_recipient).then(|| {
-            // CR 107.1b: Ability-context resolve preserves the announced X for
-            // source-relative counter quantities.
-            crate::game::quantity::resolve_quantity_with_targets(state, &count, ability).max(0)
-                as u32
-        });
+        let counter_count = counter_addition_quantity(state, ability, &count);
         targets
             .into_iter()
             .map(|obj_id| {
-                let counter_num = if count_uses_recipient {
-                    crate::game::quantity::resolve_quantity_with_targets_and_recipient(
-                        state, &count, ability, obj_id,
-                    )
-                    .max(0) as u32
-                } else {
-                    counter_num_shared.expect("shared counter quantity must be resolved")
-                };
                 object_counter_addition(
                     ability.controller,
                     obj_id,
                     counter_type.clone(),
-                    counter_num,
+                    counter_count(obj_id),
                     // CR 614.16: resolving-effect placements are eligible.
                     CounterCause::ResolvingEffect,
                 )
@@ -6969,6 +7026,7 @@ mod tests {
                 count: QuantityExpr::Ref {
                     qty: QuantityRef::Power {
                         scope: crate::types::ability::ObjectScope::Source,
+                        target_slot: crate::types::ability::PowerTargetSlot::Derived,
                     },
                 },
                 target,

@@ -1,0 +1,308 @@
+{
+  "pin": "4aafdda3b33db2d34685cfcd9cb644b54f57f8d2",
+  "mesaCommit": "c1fdbbafb3c7df68f93e94af48b4b1d6585ced04",
+  "mesaDirty": false,
+  "ciRunId": null,
+  "originalProvenance": {
+    "phaseCommit": "4aafdda3b33db2d34685cfcd9cb644b54f57f8d2",
+    "referenceRun": "47575566943",
+    "reused": true
+  },
+  "hashes": {
+    "phaseEngine": "0f79f90759d4cb85676788d06385776b3bde7b7c87d6c358031dc014ee31a974",
+    "mesaE2eEngine": "64304f0c1abbfd2bd1d0f31aad8214a0355e49fb06fc3a413b0bdb7d993ebfb9"
+  },
+  "browser": "153.0.8010.0",
+  "conditions": {
+    "theme": "dark",
+    "locale": "es-419",
+    "phaseLanguage": "es",
+    "log": "closed",
+    "remoteArt": false,
+    "phaseBackground": "air_angelic_sky",
+    "mesaBackground": "practice/white",
+    "phaseMode": "ai",
+    "viewer": 0
+  },
+  "limitations": "Only the projected initial state and published actions are compared. Mesa WASM and fixture manifests pass content-addressed CI provenance checks; the original binary hash records identity, while its compilation provenance requires the workflow run. For matching attacker projections the harness attempts selection, cancellation and one declaration; for the keeper fixture it compares selected IDs and the immediate engine receipt including the sacrificed card; no later AI continuation, random consequence, meaningful animation or visual equality is certified. Original loads the state without the scenario seed; do not treat subsequent random actions as equivalent.",
+  "results": [
+    {
+      "scenario": "obligatory-decision",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "fixtureSha256": "d7192a0368cf1abeb65f77aa5c9bbca4fcf626e7d40e6ed40bd77f03cc1615c6",
+      "status": "initial-projection-matches",
+      "differences": [],
+      "privacy": {
+        "secretsTested": 0,
+        "phaseExposures": 0,
+        "mesaExposures": 0
+      },
+      "phase": "obligatory-decision-390x844-phase.png",
+      "mesa": "obligatory-decision-390x844-mesa.png",
+      "geometry": {
+        "phase": {
+          "own": {
+            "x": 0,
+            "y": 401.5,
+            "width": 390,
+            "height": 292.5
+          },
+          "opponent": {
+            "x": 0,
+            "y": 100,
+            "width": 390,
+            "height": 292.5
+          }
+        },
+        "mesa": {
+          "own": {
+            "x": 4,
+            "y": 405.359375,
+            "width": 382,
+            "height": 308.625
+          },
+          "opponent": {
+            "x": 4,
+            "y": 122,
+            "width": 382,
+            "height": 278.359375
+          }
+        },
+        "differences": []
+      },
+      "phaseSelected": "obligatory-decision-390x844-phase-selected.png",
+      "mesaSelected": "obligatory-decision-390x844-mesa-selected.png",
+      "interaction": {
+        "kind": "choose-kept-permanents",
+        "selected": [
+          1,
+          2
+        ],
+        "selectedDiff": [],
+        "phaseTrace": [
+          {
+            "worker": 1,
+            "id": 101,
+            "request": {
+              "actor": 0,
+              "action": {
+                "type": "ChooseKeptPermanents",
+                "data": {
+                  "kept": [
+                    1,
+                    2
+                  ]
+                }
+              }
+            },
+            "accepted": true,
+            "result": {
+              "turn": 2,
+              "phase": "PreCombatMain",
+              "waiting": "Priority",
+              "battlefield": [
+                1,
+                2
+              ],
+              "life": [
+                20,
+                20
+              ],
+              "graveyards": [
+                [
+                  3
+                ],
+                []
+              ],
+              "attackers": []
+            }
+          }
+        ],
+        "mesaTrace": [
+          {
+            "worker": 1,
+            "id": 4,
+            "request": {
+              "actor": 0,
+              "action": {
+                "type": "ChooseKeptPermanents",
+                "data": {
+                  "kept": [
+                    1,
+                    2
+                  ]
+                }
+              }
+            },
+            "accepted": true,
+            "result": {
+              "turn": 2,
+              "phase": "PreCombatMain",
+              "waiting": "Priority",
+              "battlefield": [
+                1,
+                2
+              ],
+              "life": [
+                20,
+                20
+              ],
+              "graveyards": [
+                [
+                  3
+                ],
+                []
+              ],
+              "attackers": []
+            }
+          }
+        ],
+        "phaseRequests": 1,
+        "mesaRequests": 1,
+        "resultDiff": []
+      }
+    },
+    {
+      "scenario": "obligatory-decision",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "fixtureSha256": "d7192a0368cf1abeb65f77aa5c9bbca4fcf626e7d40e6ed40bd77f03cc1615c6",
+      "status": "initial-projection-matches",
+      "differences": [],
+      "privacy": {
+        "secretsTested": 0,
+        "phaseExposures": 0,
+        "mesaExposures": 0
+      },
+      "phase": "obligatory-decision-1440x900-phase.png",
+      "mesa": "obligatory-decision-1440x900-mesa.png",
+      "geometry": {
+        "phase": {
+          "own": {
+            "x": 0,
+            "y": 429.5,
+            "width": 1440,
+            "height": 320.5
+          },
+          "opponent": {
+            "x": 0,
+            "y": 100,
+            "width": 1440,
+            "height": 320.5
+          }
+        },
+        "mesa": {
+          "own": {
+            "x": 10,
+            "y": 386.296875,
+            "width": 1420,
+            "height": 365.6875
+          },
+          "opponent": {
+            "x": 10,
+            "y": 56,
+            "width": 1420,
+            "height": 324.296875
+          }
+        },
+        "differences": []
+      },
+      "phaseSelected": "obligatory-decision-1440x900-phase-selected.png",
+      "mesaSelected": "obligatory-decision-1440x900-mesa-selected.png",
+      "interaction": {
+        "kind": "choose-kept-permanents",
+        "selected": [
+          1,
+          2
+        ],
+        "selectedDiff": [],
+        "phaseTrace": [
+          {
+            "worker": 1,
+            "id": 109,
+            "request": {
+              "actor": 0,
+              "action": {
+                "type": "ChooseKeptPermanents",
+                "data": {
+                  "kept": [
+                    1,
+                    2
+                  ]
+                }
+              }
+            },
+            "accepted": true,
+            "result": {
+              "turn": 2,
+              "phase": "PreCombatMain",
+              "waiting": "Priority",
+              "battlefield": [
+                1,
+                2
+              ],
+              "life": [
+                20,
+                20
+              ],
+              "graveyards": [
+                [
+                  3
+                ],
+                []
+              ],
+              "attackers": []
+            }
+          }
+        ],
+        "mesaTrace": [
+          {
+            "worker": 1,
+            "id": 4,
+            "request": {
+              "actor": 0,
+              "action": {
+                "type": "ChooseKeptPermanents",
+                "data": {
+                  "kept": [
+                    1,
+                    2
+                  ]
+                }
+              }
+            },
+            "accepted": true,
+            "result": {
+              "turn": 2,
+              "phase": "PreCombatMain",
+              "waiting": "Priority",
+              "battlefield": [
+                1,
+                2
+              ],
+              "life": [
+                20,
+                20
+              ],
+              "graveyards": [
+                [
+                  3
+                ],
+                []
+              ],
+              "attackers": []
+            }
+          }
+        ],
+        "phaseRequests": 1,
+        "mesaRequests": 1,
+        "resultDiff": []
+      }
+    }
+  ]
+}

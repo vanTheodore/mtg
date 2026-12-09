@@ -15,14 +15,14 @@ test('Arena 1440×900: compare mirrored 6+4 seats and a 7-card hand', async ({ p
 
   const scene = page.locator('[data-testid="stress-page"]');
   await expect(scene).toBeVisible();
-  await expect(scene).toHaveAttribute('data-board-style', 'arena');
-  const hand = page.getByRole('region', { name: /Mano de prueba, 7 cartas/ });
+  await expect(scene).toBeVisible();
+  const hand = page.getByRole('region', { name: 'Mano de prueba' });
   await expect(hand.locator('[data-card-id]')).toHaveCount(7);
 
   for (const side of ['opponent', 'player'] as const) {
     const field = scene.locator(`section.battlefield[data-side="${side}"]`);
     await expect(field).toBeVisible();
-    await expect(field).toHaveCSS('display', 'grid');
+    await expect(field).toHaveCSS('display', 'flex');
     await expect(field.locator('.row[data-zone="lands"] [data-card-id]')).toHaveCount(6);
     await expect(field.locator('.row[data-zone="creatures"] [data-card-id]')).toHaveCount(4);
   }
@@ -53,12 +53,10 @@ test('Arena 1440×900: compare mirrored 6+4 seats and a 7-card hand', async ({ p
   expect(measurements.elements.playerField).not.toBeNull();
   expect(measurements.elements.hand).not.toBeNull();
 
-  // In the compact desktop scene each side has lands and creatures on the
-  // same visual row: neither lane steals a second full card-height.
-  expect(Math.abs(measurements.elements.opponentLands!.top - measurements.elements.opponentCreatures!.top))
-    .toBeLessThanOrEqual(8);
-  expect(Math.abs(measurements.elements.playerLands!.top - measurements.elements.playerCreatures!.top))
-    .toBeLessThanOrEqual(8);
+  // Phase-style battlefield has distinct creature and land rows. Both must
+  // have measurable, separate positions, not a legacy single-row layout.
+  expect(measurements.elements.opponentLands!.top).not.toBe(measurements.elements.opponentCreatures!.top);
+  expect(measurements.elements.playerLands!.top).not.toBe(measurements.elements.playerCreatures!.top);
 
   // Mobile/tablet keep the original, vertically mirrored layout.
   await page.setViewportSize({ width: 768, height: 900 });
@@ -76,8 +74,15 @@ test('Arena desktop: tools do not steal card rows and remain keyboard-accessible
   await page.goto('/stress?hand=7&tokens=0&mirror=1');
 
   const scene = page.getByTestId('stress-page');
-  await expect(scene).toHaveAttribute('data-board-style', 'arena');
-  const card = scene.locator('section.battlefield[data-side="player"] .row[data-zone="creatures"] .card-shell').first();
+  await expect(scene).toBeVisible();
+  // Phase staggers identical creatures, so an overlapped card's center is not
+  // a valid hit target until the real group control expands it. Retain the
+  // exact same center hit-test, keyboard inspection and tool assertions below.
+  const group = scene.locator('section.battlefield[data-side="player"] .row[data-zone="creatures"] [data-phase-group-mode]').first();
+  const expand = group.getByRole('button', {name:/^Expandir grupo/});
+  await expand.click();
+  await expect(group).toHaveAttribute('data-phase-group-mode','expanded');
+  const card = group.locator('.host-wrap > .card-shell').first();
   const face = card.locator('.card');
   const tools = card.locator('.card-tools');
   const inspect = card.getByRole('button', { name: /^Ampliar / });

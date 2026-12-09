@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 for (const width of widths) {
   test(`todas las cartas de una mano de 30 son accesibles a ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/stress?hand=30&tokens=20');
+    await page.goto('/stress?hand=30&tokens=20&actions=1');
     const hand = page.getByRole('region', { name: 'Mano de prueba', exact: true });
     await expect(hand).toBeVisible();
     const cards = hand.locator('[role="button"][data-card-id]');
@@ -20,15 +20,16 @@ for (const width of widths) {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(1);
 
-    // Every card can be scrolled into view and focused. UX-HAND: on a phone
-    // the hand is the sheet, so the cards live there and the inline strip is
-    // `inert`; on desktop it is the fan/strip and the region's own cards are
-    // the focusable ones.
-    const sheetTrigger = page.locator('.hand-trigger');
-    const isPhone = await sheetTrigger.isVisible();
-    if (isPhone) await sheetTrigger.click();
-    const focusable = isPhone ? page.locator('.hand-sheet [role="button"][data-card-id]') : cards;
+    // On phones exercise the actual Phase drawer; on desktop use the fan.
+    const ids = await cards.evaluateAll(els => els.map(el => el.getAttribute('data-card-id')));
+    const isPhone = width < 1024;
+    if (isPhone) await page.getByRole('button', { name: /ver toda la mano/ }).click();
+    const drawer = page.getByRole('dialog', { name: /Mano \(/ });
+    const focusable = isPhone ? drawer.locator('[role="button"][data-card-id]') : cards;
     await expect(focusable).toHaveCount(30);
+    const focusedIds = await focusable.evaluateAll(els => els.map(el => el.getAttribute('data-card-id')));
+    expect(new Set(focusedIds).size).toBe(30);
+    expect(focusedIds.slice().sort()).toEqual(ids.slice().sort());
     for (let i = 0; i < 30; i++) {
       const card = focusable.nth(i);
       await card.scrollIntoViewIfNeeded();
@@ -37,14 +38,17 @@ for (const width of widths) {
       await expect(card).toBeFocused();
     }
     if (isPhone) {
-      await page.locator('.hand-sheet .sheet-close').click();
+      await page.keyboard.press('Escape');
+      await expect(drawer).toBeHidden();
     }
 
     // Token-heavy board: collapsed group exposes an expansion control and all members after expansion.
-    const toggle = page.getByRole('button', { name: /Soldier Token × 20/ });
+    const toggle = page.getByRole('button', { name: /Expandir grupo Soldier Token ×\s*20/ });
     await expect(toggle).toBeVisible();
     await toggle.click();
     await expect(page.locator('.battlefield [data-card-id]')).toHaveCount(30); // 6 lands + 4 bears + 20 tokens
+    await page.getByRole('button', { name: /Agrupar Soldier Token/ }).click();
+    await expect(toggle).toBeVisible();
   });
 }
 
@@ -108,20 +112,23 @@ test('la cara de la carta no se desborda ni tapa texto, a 320 y 1440', async ({ 
     await expect(battlefield.first()).toBeVisible();
 
     const faces = await battlefield.evaluateAll((cards) => cards.map((card) => {
-      const face = card.querySelector('.fallback') as HTMLElement;
-      const art = card.querySelector('.fallback-art') as HTMLElement;
+      // Battlefield cards are compact Phase art-crop tiles, not full hand faces.
+      const face = card.querySelector('.tile-frame') as HTMLElement;
+      const art = card.querySelector('.tile-art') as HTMLElement;
       const name = card.querySelector('.fallback-name') as HTMLElement;
-      const cost = card.querySelector('.fallback-cost') as HTMLElement;
       const box = card.getBoundingClientRect();
       const artBox = art.getBoundingClientRect();
-      const costBox = cost.getBoundingClientRect();
+      const nameBox = name.getBoundingClientRect();
       return {
         zone: (card.closest('[data-zone="lands"], [data-zone="creatures"], [data-zone="support"]') as HTMLElement | null)?.dataset.zone ?? 'other',
-        height: Math.round(box.height),
+        // Compare layout heights, not transformed bounding boxes: Phase tilts
+        // tapped permanents, so their axis-aligned bounds are taller despite
+        // sharing the same underlying face size.
+        height: (card as HTMLElement).offsetHeight,
         overflows: face.scrollHeight - face.clientHeight,
         artHeight: Math.round(artBox.height),
         artText: art.textContent?.trim() ?? '',
-        costClipped: costBox.right > box.right + 1,
+        nameClipped: nameBox.right > box.right + 1,
         nameVisible: name.offsetParent !== null
       };
     }));
@@ -139,7 +146,7 @@ test('la cara de la carta no se desborda ni tapa texto, a 320 y 1440', async ({ 
 
     for (const face of faces) {
       expect(face.overflows, `contenido fuera de la cara a ${width}px`).toBeLessThanOrEqual(1);
-      expect(face.costClipped, `coste recortado a ${width}px`).toBe(false);
+      expect(face.nameClipped, `nombre fuera de la carta a ${width}px`).toBe(false);
       expect(face.nameVisible).toBe(true);
       // The art box keeps room for its note; it must never collapse to a sliver.
       if (face.artText) expect(face.artHeight, `caja de arte aplastada a ${width}px`).toBeGreaterThan(12);

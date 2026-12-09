@@ -32,3 +32,11 @@ test('decision guide explains prompts instead of raw action names', () => {
   expect(decisionGuide('Priority', 'DeclareBlockers', 1)).toContain('bloqueadoras');
   expect(decisionGuide('GameOver', 'End', 0)).toContain('terminó');
 });
+
+test('distinguishes engine-issued pre-cast shortcut responses', () => {
+  const action = (response: unknown) => ({ type: 'PrecastCopyShortcut', data: { epoch: 7, response } });
+  expect(describeAction(action({type:'Propose',data:{route_id:7}}))).toBe('Proponer el atajo');
+  expect(describeAction(action({type:'Decline'}))).toBe('Rechazar el atajo');
+  expect(describeAction(action({type:'Accept'}))).toBe('Aceptar el atajo');
+  expect(describeAction(action({type:'Shorten',data:{breakpoint_id:9}}))).toBe('Acortar en el punto 9');
+});

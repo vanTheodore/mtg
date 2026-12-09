@@ -4,7 +4,7 @@
  * The pipeline is: MTGJSON v3 set file → `scripts/import-set.ts` → Phase's
  * `catalog` binary (`CardDatabase::from_mtgjson` + `export_subset_json`) → pack →
  * index. The pack itself was certified separately by `packcheck`
- * (`docs/packcheck-10e.json`): Phase deserialized it and played a full game with
+ * (the pinned catalog's evidence report): Phase deserialized it and played a full game with
  * these cards. What is checked here is that the *shipped* artifacts still match
  * that evidence and that the client still plans the right loads — no simulation
  * of the engine is involved.
@@ -12,6 +12,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import pin from '../../../../docs/PHASE-UPSTREAM-PIN.json';
 import { planLoad, searchableNames, type Catalog, type CatalogIndex } from '../catalog.ts';
 
 const root = new URL('../../../../', import.meta.url).pathname;
@@ -69,7 +70,7 @@ describe('the shipped catalog carries a second real set', () => {
     // Searching is index-only: the test never fetches a pack to assert this.
     // 9 names exist in both packs (the core pack has demo staples from 10E), so
     // the union is smaller than the sum and the index must not double-count them.
-    expect(names.length).toBe(444);
+    expect(names.length).toBe(452); // 98 fixture + 354 unique 10E faces
     expect(new Set(names).size).toBe(names.length);
   });
 
@@ -89,13 +90,15 @@ describe('the shipped catalog carries a second real set', () => {
     expect(record.sha256).toBe(meta.sha256);
     expect(record.faces).toBe(meta.faces);
     expect(record.levels.parsed).toBe(true);
-    const game = readJson('docs/packcheck-10e.json') as {
+    const game = readJson(`docs/evidence/phase-experience/mirror-5-upstream/catalog-${pin.commit.slice(0, 8)}/10e.json`) as {
+      engine_source: string;
       loaded: boolean;
       unresolved_names: string[];
       resolved: { player: number; opponent: number };
       steps: number;
       game_over: unknown;
     };
+    expect(game.engine_source).toBe(`phase ${pin.commit}`);
     expect({ loaded: game.loaded, unresolved: game.unresolved_names }).toEqual({ loaded: true, unresolved: [] });
     expect(game.resolved).toEqual({ player: 40, opponent: 40 });
     expect(game.steps).toBeGreaterThan(100);

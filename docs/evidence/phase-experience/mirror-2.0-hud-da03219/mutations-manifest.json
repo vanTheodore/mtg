@@ -1,0 +1,261 @@
+{
+  "phaseCommit": "4aafdda3b33db2d34685cfcd9cb644b54f57f8d2",
+  "provenance": {
+    "phaseCommit": "4aafdda3b33db2d34685cfcd9cb644b54f57f8d2",
+    "referenceRun": "47575566943",
+    "reused": true
+  },
+  "fixtureSha256": "60bacf8ea2c38bcdab2e5d1b8d8f206f5639921bf13ea4213fb9e62420f6c9df",
+  "mesaCommit": "da0321970bfd09156cc6d2ad1faf56f4ed1dc14b",
+  "mesaDirty": false,
+  "conditions": {
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "locale": "es-419",
+    "colorScheme": "dark",
+    "reducedMotion": "reduce",
+    "serviceWorkers": "block"
+  },
+  "scope": "All mutants alter a served client module/style before initialization; no Phase source, engine response, projected observation or screenshot is edited. Same real-game position and pointer gesture. Seven independent faults cover this one choice only; missing feedback and moved lands are detected against the unmutated rendered baseline and Phase, not by claiming global pixel parity.",
+  "results": [
+    {
+      "id": "baseline",
+      "kind": "control",
+      "status": "control-passed",
+      "images": {
+        "before": "baseline-before.png",
+        "after": "baseline-after.png"
+      },
+      "actual": {
+        "mutationApplications": 0,
+        "selectable": "true",
+        "badge": true,
+        "landX": 11.428192138671875,
+        "wire": [
+          {
+            "actor": 0,
+            "action": {
+              "type": "SelectCards",
+              "data": {
+                "cards": [
+                  5
+                ]
+              }
+            },
+            "accepted": true
+          }
+        ],
+        "chosenInGraveyard": true,
+        "otherInGraveyard": false,
+        "waiting": "Priority"
+      }
+    },
+    {
+      "id": "missing-candidate",
+      "kind": "selectable entities",
+      "status": "mutation-detected",
+      "images": {
+        "before": "missing-candidate-before.png",
+        "after": "missing-candidate-after.png"
+      },
+      "actual": {
+        "mutationApplications": 1,
+        "selectable": "false",
+        "badge": false,
+        "landX": 11.428192138671875,
+        "wire": [],
+        "chosenInGraveyard": false,
+        "otherInGraveyard": false,
+        "waiting": "EffectZoneChoice"
+      }
+    },
+    {
+      "id": "requires-confirmation",
+      "kind": "cardinality and gestures",
+      "status": "mutation-detected",
+      "images": {
+        "before": "requires-confirmation-before.png",
+        "after": "requires-confirmation-after.png"
+      },
+      "actual": {
+        "mutationApplications": 1,
+        "selectable": "true",
+        "badge": true,
+        "landX": 11.428192138671875,
+        "wire": [],
+        "chosenInGraveyard": false,
+        "otherInGraveyard": false,
+        "waiting": "EffectZoneChoice"
+      }
+    },
+    {
+      "id": "wrong-object",
+      "kind": "action and resulting state",
+      "status": "mutation-detected",
+      "images": {
+        "before": "wrong-object-before.png",
+        "after": "wrong-object-after.png"
+      },
+      "actual": {
+        "mutationApplications": 1,
+        "selectable": "true",
+        "badge": true,
+        "landX": 11.428192138671875,
+        "wire": [
+          {
+            "actor": 0,
+            "action": {
+              "type": "SelectCards",
+              "data": {
+                "cards": [
+                  13
+                ]
+              }
+            },
+            "accepted": true
+          }
+        ],
+        "chosenInGraveyard": false,
+        "otherInGraveyard": true,
+        "waiting": "Priority"
+      }
+    },
+    {
+      "id": "wrong-actor",
+      "kind": "actor and acceptance",
+      "status": "mutation-detected",
+      "images": {
+        "before": "wrong-actor-before.png",
+        "after": "wrong-actor-after.png"
+      },
+      "actual": {
+        "mutationApplications": 1,
+        "selectable": "true",
+        "badge": true,
+        "landX": 11.428192138671875,
+        "wire": [
+          {
+            "actor": 1,
+            "action": {
+              "type": "SelectCards",
+              "data": {
+                "cards": [
+                  5
+                ]
+              }
+            },
+            "accepted": false,
+            "code": "wrong_player"
+          }
+        ],
+        "chosenInGraveyard": false,
+        "otherInGraveyard": false,
+        "waiting": "EffectZoneChoice"
+      }
+    },
+    {
+      "id": "missing-dispatch",
+      "kind": "gesture and missing transition",
+      "status": "mutation-detected",
+      "images": {
+        "before": "missing-dispatch-before.png",
+        "after": "missing-dispatch-after.png"
+      },
+      "actual": {
+        "mutationApplications": 1,
+        "selectable": "true",
+        "badge": true,
+        "landX": 11.428192138671875,
+        "wire": [],
+        "chosenInGraveyard": false,
+        "otherInGraveyard": false,
+        "waiting": "EffectZoneChoice"
+      }
+    },
+    {
+      "id": "missing-feedback",
+      "kind": "visual feedback",
+      "status": "mutation-detected",
+      "images": {
+        "before": "missing-feedback-before.png",
+        "after": "missing-feedback-after.png"
+      },
+      "actual": {
+        "mutationApplications": 1,
+        "selectable": "true",
+        "badge": false,
+        "landX": 11.428192138671875,
+        "wire": [
+          {
+            "actor": 0,
+            "action": {
+              "type": "SelectCards",
+              "data": {
+                "cards": [
+                  5
+                ]
+              }
+            },
+            "accepted": true
+          }
+        ],
+        "chosenInGraveyard": true,
+        "otherInGraveyard": false,
+        "waiting": "Priority"
+      }
+    },
+    {
+      "id": "displaced-lands",
+      "kind": "geometry",
+      "status": "mutation-detected",
+      "images": {
+        "before": "displaced-lands-before.png",
+        "after": "displaced-lands-after.png"
+      },
+      "actual": {
+        "mutationApplications": 1,
+        "selectable": "true",
+        "badge": true,
+        "landX": 783.92822265625,
+        "wire": [
+          {
+            "actor": 0,
+            "action": {
+              "type": "SelectCards",
+              "data": {
+                "cards": [
+                  5
+                ]
+              }
+            },
+            "accepted": true
+          }
+        ],
+        "chosenInGraveyard": true,
+        "otherInGraveyard": false,
+        "waiting": "Priority"
+      }
+    }
+  ],
+  "reference": {
+    "candidateIds": [
+      5,
+      13
+    ],
+    "action": {
+      "type": "SelectCards",
+      "data": {
+        "cards": [
+          5
+        ]
+      }
+    },
+    "actor": 0,
+    "accepted": true,
+    "landX": 1.1845083236694336,
+    "before": "phase-before.png",
+    "after": "phase-after.png"
+  }
+}

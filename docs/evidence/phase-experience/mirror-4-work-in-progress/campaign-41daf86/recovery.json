@@ -1,0 +1,9 @@
+{
+  "run": "47930298607",
+  "captureJob": 147025482697,
+  "recoveryJob": 147027996901,
+  "commit": "41daf86a3636bfa13625f35d8c75231b5e543863",
+  "gitObjectTree": "84eb67cc2fc362a8426203c3caeec22077a94f45",
+  "bundleSha256": "ab2f790a2d1693b052a3a47f1c7fb45dff7dee92dd40b62af5b15b749f3a5ebe",
+  "note": "Preview PNGs have their lower 45 percent redacted. The metrics in summary.json were computed before redaction; their original pixel hashes are not retained here. Git tree is temporary, this directory preserves redacted captures and report."
+}

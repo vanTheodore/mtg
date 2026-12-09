@@ -1,0 +1,60 @@
+{
+  "action_kinds": {
+    "ActivateAbility": 3,
+    "CastSpell": 14,
+    "ChooseTarget": 6,
+    "DeclareAttackers": 7,
+    "DeclareBlockers": 1,
+    "MulliganDecision": 2,
+    "PassPriority": 265,
+    "PlayLand": 12
+  },
+  "decks": "static/data/decks.json",
+  "engine_source": "phase 001873be20c735bc84321999b35ae14bf25cf18e",
+  "exercised_names": [
+    "armored armadillo",
+    "charging paladin",
+    "counterspell",
+    "forest",
+    "goblin guide",
+    "island",
+    "lava spike",
+    "lightning bolt",
+    "lightning strike",
+    "monastery swiftspear",
+    "mountain",
+    "plains",
+    "rancor",
+    "shock"
+  ],
+  "faces": 98,
+  "game_over": {
+    "winner": 1
+  },
+  "library_counts": [
+    25,
+    28
+  ],
+  "loaded": true,
+  "pack": "/home/runner/work/_temp/new-catalog/packs/fixture.json",
+  "requested": {
+    "opponent": 42,
+    "player": 40
+  },
+  "resolved": {
+    "opponent": 42,
+    "player": 40
+  },
+  "seed": 42,
+  "steps": 310,
+  "timing_ms": {
+    "deck_resolve": 0.6,
+    "engine_start": 36.4,
+    "game": 1915.6,
+    "pack_parse": 15.4,
+    "per_step": 6.179,
+    "total": 1957.8
+  },
+  "trace": null,
+  "unresolved_names": []
+}

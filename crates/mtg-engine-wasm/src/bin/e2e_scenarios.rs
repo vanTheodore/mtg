@@ -99,6 +99,107 @@ fn scenario() -> GameScenario {
     game
 }
 
+/// Candidate-only integration fixture adapted from Phase's
+/// `delayed_trigger_occurrence_fanout::mage_hunters_onslaught_uses_blocker_incarnation_after_blink`.
+/// After setup, casts, attack and block are genuine Phase actions. The browser
+/// continues from the pending trigger through blink and its actual resolution.
+fn write_candidate_blocker_fixture(out: &Path) {
+    use engine::types::card_type::CoreType;
+    use engine::types::mana::ManaCost;
+    const CONTROL: &str = "Enchant creature\nYou control enchanted creature.";
+    const ONSLAUGHT: &str = "Destroy target creature or planeswalker.\nWhenever a creature blocks this turn, its controller loses 1 life.";
+    const FLICKER: &str = "Exile target creature or enchantment, then return it to the battlefield under its owner's control.";
+    let mut board = scenario();
+    let library0: Vec<String> = (0..10).map(|i| format!("P0 Card {i}")).collect();
+    let library1: Vec<String> = (0..10).map(|i| format!("P1 Card {i}")).collect();
+    board.with_library_top(P0, &library0.iter().map(String::as_str).collect::<Vec<_>>());
+    board.with_library_top(P1, &library1.iter().map(String::as_str).collect::<Vec<_>>());
+    let target = board.add_creature(P1, "Glory Seeker", 2, 2).id();
+    let attacker = board.add_creature(P0, "Hill Giant", 3, 3).id();
+    let blocker = board.add_creature(P0, "Grizzly Bears", 2, 2).id();
+    let control = board.add_artifact_to_hand_from_oracle(P1, "Control Magic", CONTROL)
+        .with_subtypes(vec!["Aura"]).with_mana_cost(ManaCost::zero()).id();
+    let onslaught = board.add_spell_to_hand_from_oracle(P0, "Mage Hunters' Onslaught", false, ONSLAUGHT)
+        .with_mana_cost(ManaCost::zero()).id();
+    board.add_spell_to_hand_from_oracle(P0, "Flicker of Fate", true, FLICKER)
+        .with_mana_cost(ManaCost::zero());
+    let mut runner = board.build();
+    {
+        let object = runner.state_mut().objects.get_mut(&control).expect("control aura");
+        object.card_types.core_types = vec![CoreType::Enchantment];
+        object.base_card_types = object.card_types.clone();
+        let enchant = Keyword::Enchant(engine::types::ability::TargetFilter::Typed(
+            engine::types::ability::TypedFilter::creature()));
+        object.keywords.push(enchant.clone());
+        object.base_keywords.push(enchant);
+    }
+    runner.state_mut().active_player = P1;
+    runner.state_mut().priority_player = P1;
+    runner.state_mut().waiting_for = WaitingFor::Priority { player: P1 };
+    runner.cast(control).target_object(blocker).resolve();
+    assert_eq!(runner.state().objects[&blocker].controller, P1);
+    runner.state_mut().active_player = P0;
+    runner.state_mut().priority_player = P0;
+    runner.state_mut().waiting_for = WaitingFor::Priority { player: P0 };
+    runner.cast(onslaught).target_object(target).resolve();
+    assert_eq!(drive_until(&mut runner, "DeclareAttackers", 200), "DeclareAttackers");
+    runner.declare_attackers(&[(attacker, AttackTarget::Player(P1))]).expect("attack");
+    assert_eq!(drive_until(&mut runner, "DeclareBlockers", 200), "DeclareBlockers");
+    runner.act(GameAction::DeclareBlockers { assignments: vec![(blocker, attacker)] }).expect("block");
+    for _ in 0..20 {
+        if matches!(runner.state().waiting_for, WaitingFor::Priority { player: P0 }) { break; }
+        runner.act(GameAction::PassPriority).expect("pass to response");
+    }
+    assert!(matches!(runner.state().waiting_for, WaitingFor::Priority { player: P0 }));
+    assert!(!runner.state().stack.is_empty(), "delayed block trigger must be pending");
+    write_runner_fixture(out, "candidate-blocker-blink", runner);
+}
+
+/// Candidate-only genuine CR 732.2c refusal, adapted from Phase's
+/// `precast_shorten_publishes_the_end_of_turn_refusal_until_the_holder_diverges`.
+/// Every shortcut action is made by Phase before the fixture is saved; no
+/// internal divergence latch is patched by Mesa.
+fn write_candidate_shortened_shortcut_fixture(out: &Path, db: &CardDatabase) {
+    use engine::types::actions::PrecastCopyShortcutResponse;
+    use engine::types::mana::{ManaColor, ManaCost, ManaCostShard};
+    const CHAIN: &str = "Target player discards two cards. That player may copy this spell and may choose a new target for that copy.";
+    let mut board = scenario();
+    board.add_real_card(P0, "Witherbloom Apprentice", Zone::Battlefield, db);
+    let chain = board.add_spell_to_hand_from_oracle(P0, "Chain of Smog", false, CHAIN)
+        .with_mana_cost(ManaCost::Cost { shards: vec![ManaCostShard::Black], generic: 1 }).id();
+    for _ in 0..2 { board.add_basic_land(P0, ManaColor::Black); }
+    board.add_real_card(P1, "Lightning Bolt", Zone::Hand, db);
+    board.add_basic_land(P1, ManaColor::Red);
+    let mut runner = board.build();
+    // Phase intentionally excludes shortcut runtime from raw GameState JSON.
+    // Save the pre-cast state so the WASM can build that runtime through real
+    // actions; a post-shortening raw save cannot preserve the divergence latch.
+    write_runner_fixture(out, "candidate-shortcut-start", GameRunner::from_state(runner.state().clone()));
+    let card_id = runner.state().objects[&chain].card_id;
+    runner.act(GameAction::CastSpell {
+        object_id: chain, card_id, targets: Vec::new(), payment_mode: CastPaymentMode::Auto,
+    }).expect("cast Chain through the normal pipeline");
+    let mut offer = None;
+    for _ in 0..8 {
+        match runner.state().waiting_for.clone() {
+            WaitingFor::TargetSelection { .. } => { runner.act(GameAction::ChooseTarget { target: Some(TargetRef::Player(P0)) }).expect("target caster"); }
+            WaitingFor::PrecastCopyShortcutOffer { epoch, .. } => { offer = Some(epoch); break; }
+            other => panic!("expected target selection or shortcut offer, got {other:?}"),
+        }
+    }
+    let epoch = offer.expect("shortcut offer");
+    runner.act(GameAction::PrecastCopyShortcut { epoch, response: PrecastCopyShortcutResponse::Propose { route_id: epoch } }).expect("propose shortcut");
+    let breakpoint = match runner.state().waiting_for.clone() {
+        WaitingFor::RespondToPrecastCopyShortcut { breakpoint_ids, .. } => breakpoint_ids[0],
+        other => panic!("expected shortcut response, got {other:?}"),
+    };
+    runner.act(GameAction::PrecastCopyShortcut { epoch, response: PrecastCopyShortcutResponse::Shorten { breakpoint_id: breakpoint } }).expect("shorten shortcut");
+    assert!(matches!(runner.state().waiting_for, WaitingFor::Priority { player } if player == P1));
+    let view = serde_json::to_value(engine::game::derived_views::derive_views(runner.state(), Some(P1))).expect("serialize candidate view");
+    assert_eq!(view["auto_pass_refusal"], "ShortenedShortcut");
+    write_runner_fixture(out, "candidate-shortened-shortcut", runner);
+}
+
 /// A real two-seat Ward trigger, not a fabricated payment prompt. The printed
 /// Ward cost is in the pin's curated integration fixture, not Mesa's card pack.
 fn write_ward_fixture(out: &Path, db: &CardDatabase) {
@@ -1469,6 +1570,10 @@ fn main() {
     let out = Path::new(&args[2]);
     fs::create_dir_all(out).expect("create fixture output directory");
 
+    if std::env::var("PHASE_CANDIDATE_SCENARIOS").ok().as_deref() == Some("7799") {
+        write_candidate_blocker_fixture(out);
+        write_candidate_shortened_shortcut_fixture(out, &db);
+    }
     write_ward_fixture(out, &db);
 
     // 1 · Targeting / manual payment / cancellation: the real printed spell is
@@ -1569,6 +1674,58 @@ fn main() {
         vec![ManaUnit::new(ManaType::Red, ObjectId(0), false, vec![])],
     );
     write_fixture(out, "priority-stack", pending);
+
+    // CR 701.20a · a real reflexive trigger retains only its revealed hit
+    // while it is on the stack. Scenario setup is synthetic; the cast, passes
+    // and target choice below are accepted Phase actions, never patched state.
+    // The unrelated private card is a negative disclosure control for P1.
+    {
+        use engine::types::mana::ManaCost;
+        const WHISTLE: &str = "Reveal cards from the top of your library until you reveal a creature card. Put that card into your hand and the rest on the bottom of your library in a random order. When you reveal a creature card this way, put X +1/+1 counters on target creature you control, where X is the mana value of that card.";
+        for with_response in [false, true] {
+            let mut reveal = scenario();
+            let bear = reveal.add_creature(P0, "Bear", 2, 2).id();
+            reveal.add_creature(P0, "Cub", 1, 1);
+            reveal.add_creature(P1, "Opp Bear", 2, 2);
+            let spell = reveal.add_spell_to_hand_from_oracle(P0, "Yuna's Whistle", true, WHISTLE).id();
+            let secret = reveal.add_spell_to_hand_from_oracle(P0, "Private Untold", true, "Draw a card.").id();
+            reveal.add_spell_to_library_top(P0, "Spare", false).as_land();
+            let hit = reveal.add_spell_to_library_top(P0, "Library Beast", false)
+                .as_creature().with_mana_cost(ManaCost::generic(4)).id();
+            reveal.add_spell_to_library_top(P0, "Forest", false).as_land();
+            // Separate variant for a real opponent response over the revealed
+            // reflexive ability. The original fixture remains byte-identical.
+            let response = with_response.then(|| reveal.add_spell_to_hand_from_oracle(P1, "Flash Response", true, "You gain 1 life.").id());
+            let mut reveal = reveal.build();
+            reveal.cast(spell).commit();
+            for _ in 0..8 {
+                if matches!(reveal.state().waiting_for, WaitingFor::TriggerTargetSelection { .. }) { break; }
+                assert!(matches!(reveal.state().waiting_for, WaitingFor::Priority { .. }) && !reveal.state().stack.is_empty(), "whistle must reach the reflexive target prompt");
+                reveal.act(GameAction::PassPriority).expect("pass until reflexive target selection");
+            }
+            assert!(matches!(reveal.state().waiting_for, WaitingFor::TriggerTargetSelection { .. }), "reflexive target prompt reached");
+            reveal.act(GameAction::ChooseTarget { target: Some(TargetRef::Object(bear)) }).expect("choose Bear");
+            let filtered = engine::game::visibility::filter_state_for_viewer(reveal.state(), P1);
+            let views = engine::game::derived_views::derive_filtered_views(reveal.state(), &filtered, Some(P1));
+            assert_eq!(filtered.objects[&hit].name, "Library Beast");
+            assert_eq!(filtered.objects[&secret].name, "Hidden Card");
+            assert!(views.stack_revealed_cards.values().any(|names| names.iter().any(|name| name == "Library Beast")), "reveal is attached to a live stack entry");
+            if let Some(response) = response {
+                // The active player gives priority to P1, who casts and passes;
+                // P0's next genuine pass resolves the response without changing
+                // the viewer, leaving the revealed reflexive ability underneath.
+                reveal.act(GameAction::PassPriority).expect("pass to response");
+                assert!(matches!(&reveal.state().waiting_for, WaitingFor::Priority { player } if *player == P1));
+                reveal.cast(response).commit();
+                reveal.act(GameAction::PassPriority).expect("response owner passes");
+                assert!(matches!(&reveal.state().waiting_for, WaitingFor::Priority { player } if *player == P0));
+                assert_eq!(reveal.state().stack.len(), 2);
+                write_runner_fixture(out, "stack-reveal-response", reveal);
+            } else {
+                write_runner_fixture(out, "stack-reveal-reflexive", reveal);
+            }
+        }
+    }
 
     // UX-STACK · long real stack for layout/scroll verification. Every entry is
     // cast by Phase from a real card in P0's hand through GameRunner's legal

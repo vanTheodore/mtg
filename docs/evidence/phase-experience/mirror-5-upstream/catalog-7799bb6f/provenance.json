@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "kind": "phase-catalog",
+  "head": "3b8fd47eb4cbf8285668cfccd0a90c3b472aec94",
+  "phase": "7799bb6fca248b98a1ae7812edbf4e9d77c203aa",
+  "run": "48023496523",
+  "bundleSha256": "fe96a30047794ba29008cc581012d5e3d1bd35bff8e6cb7d7494657ba8c6a2ad",
+  "bundleBytes": 87270,
+  "chunks": 1,
+  "tree": "f84e827b53b2cd44dfb14422009882d184f85e36"
+}

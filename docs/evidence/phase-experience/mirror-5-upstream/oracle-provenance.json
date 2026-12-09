@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "kind": "phase-7799-candidate-wasm",
+  "phase": "7799bb6fca248b98a1ae7812edbf4e9d77c203aa",
+  "sourceRun": "47969142322",
+  "sourceHead": "291ca8b59112b7732cf79c4f82d9a979cec28975",
+  "digests": {
+    "engine_wasm.js": "7f6af887e9b5fd08322d0b375a054f18588ac0e6ef4a2653528d38d0e857b735",
+    "engine_wasm_bg.wasm": "dc9051d5dda970848e4665c278bc27969bcb8671334f2dbc563595e461485216",
+    "draft_wasm.js": "ace6e090ad8d7fa816a5fa7bd90dcb6ce528f593d191ba778a3faafc7b86ecd9",
+    "draft_wasm_bg.wasm": "6112824b524a5a6dcfdb1d4c31bbd5e0c9336dde0f53013d1f38192f60c30ec8",
+    "mirror-provenance.json": "d5211be8e2540d5f6deaa1aec52ce5cd71f5705edff65d7245629bca2c6e558c"
+  },
+  "run": "47971800883",
+  "bundleSha256": "6858d7e3fa6045514e69c10e79c7cba794eecd8484ce211ff946c50bb63884c0",
+  "bundleBytes": 45977802,
+  "chunks": 22
+}

@@ -4,60 +4,45 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api.scryfall.com/**', (route) => route.abort());
 });
 
-test('la mano con 7 cartas se abre como abanico sin perder foco ni cartas', async ({ page }) => {
+test('la mano de 7 cartas usa abanico en escritorio y conserva el foco', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/stress?hand=7&tokens=0');
-  const region = page.getByRole('region', { name: /Mano de prueba, 7 cartas/ });
-  const fan = region; // role=region is the scroll container itself
-  const cards = fan.locator('[data-card-id]');
+  const hand = page.getByRole('region', { name: 'Mano de prueba' });
+  const fan = hand.locator('.hand-scroll');
   await expect(fan).toHaveClass(/fan/);
+  const cards = fan.locator('[data-card-id]');
   await expect(cards).toHaveCount(7);
-
-  const first = fan.locator('.hand-card').first();
-  await expect.poll(() => first.evaluate((el) => getComputedStyle(el).transform)).not.toBe('none');
+  await expect.poll(() => fan.locator('.hand-card').first().evaluate(el => getComputedStyle(el).transform)).not.toBe('none');
   for (let i = 0; i < 7; i++) {
     await cards.nth(i).focus();
     await expect(cards.nth(i)).toBeFocused();
   }
-
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  expect(overflow).toBeLessThanOrEqual(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
 });
 
-test('el modo clásico y la mano de 30 mantienen desplazamiento sin abanico', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+test('las manos densas se desplazan sin duplicar cartas ni perder foco', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
   await page.goto('/stress?hand=30&tokens=0');
-  const region = page.getByRole('region', { name: /Mano de prueba, 30 cartas/ });
-  const scroller = region; // role=region is the scroll container itself
-  await expect(scroller).not.toHaveClass(/fan/);
-  await expect(scroller.locator('[data-card-id]')).toHaveCount(30);
+  const cards = page.getByRole('region', { name: 'Mano de prueba' }).locator('.hand-scroll [data-card-id]');
+  await expect(cards).toHaveCount(30);
+  expect(new Set(await cards.evaluateAll(els => els.map(el => el.getAttribute('data-card-id')))).size).toBe(30);
+  for (let i = 0; i < 30; i++) {
+    await cards.nth(i).focus();
+    await expect(cards.nth(i)).toBeFocused();
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
 
-  await page.goto('/stress?hand=7&tokens=0');
-  await page.getByRole('button', { name: 'Ajustes' }).click();
-  await page.getByRole('combobox', { name: 'Estilo del tablero' }).selectOption('classic');
-  const plain = page.getByRole('region', { name: /Mano de prueba, 7 cartas/ });
-  await expect(plain).not.toHaveClass(/fan/);
-  await expect(plain.locator('[data-card-id]')).toHaveCount(7);
-});
-
-test('a 320px las siete cartas siguen accesibles, ahora en la hoja de la mano', async ({ page }) => {
+  // At phone widths Phase exposes the same identities in its modal grid.
   await page.setViewportSize({ width: 320, height: 800 });
-  await page.goto('/stress?hand=7&tokens=0');
-  // UX-HAND: at 320px the hand is the full-screen sheet, not the inline strip.
-  // The strip is still in the DOM (counts, aria list) but `inert`, so it must
-  // not take focus; the cards are reachable in the sheet that replaced it.
-  const region = page.getByRole('region', { name: /Mano de prueba, 7 cartas/ });
-  await expect(region.locator('[data-card-id]')).toHaveCount(7);
-  await page.locator('.hand-trigger').click();
-  await expect(page.locator('.hand-sheet')).toBeVisible();
-  const items = page.locator('.hand-sheet [data-card-id]');
+  await page.goto('/stress?hand=7&tokens=0&actions=1');
+  await page.getByRole('button', {name: /ver toda la mano/}).click();
+  const drawer = page.getByRole('dialog', {name: /Mano \(/});
+  const items = drawer.locator('[data-card-id]');
   await expect(items).toHaveCount(7);
   for (let i = 0; i < 7; i++) {
     await items.nth(i).scrollIntoViewIfNeeded();
     await items.nth(i).focus();
     await expect(items.nth(i)).toBeFocused();
   }
-  // No fan at this width on either surface: the sheet is a flat grid.
-  const transform = await page.locator('.hand-sheet .sheet-cell').first().evaluate((el) => getComputedStyle(el).transform);
-  expect(transform).toBe('none');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
 });

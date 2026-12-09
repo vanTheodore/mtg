@@ -1,0 +1,36 @@
+{
+  "pin": "4aafdda3b33db2d34685cfcd9cb644b54f57f8d2",
+  "mesaCommit": "98f2ea1460422326f98a8741c14a0d9423f3a822",
+  "mesaDirty": true,
+  "fixtureSha256": "9eaa94c3a2409295d22429126150f0f39d2718f24561347acbb2088678f02578",
+  "mesaWasmSha256": "64304f0c1abbfd2bd1d0f31aad8214a0355e49fb06fc3a413b0bdb7d993ebfb9",
+  "wasmBaseline": "external verified baseline",
+  "browser": "153.0.8010.0",
+  "limitations": "Synthetic game created with accepted Phase actions; seat 0 only. Remote artwork blocked. Mesa uses the CI E2E WASM, which may not include local Rust changes. This is not a parity assertion.",
+  "rows": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "status": "captured",
+      "publicDifferences": [],
+      "images": [
+        "1440x900-phase.png",
+        "1440x900-mesa.png"
+      ]
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "status": "captured",
+      "publicDifferences": [],
+      "images": [
+        "390x844-phase.png",
+        "390x844-mesa.png"
+      ]
+    }
+  ]
+}

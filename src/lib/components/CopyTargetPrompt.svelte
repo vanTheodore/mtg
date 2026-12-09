@@ -22,7 +22,7 @@
   import { manaText, typeLine as cardTypeLine } from '#lib/game/cards.ts';
 
   const prompt = $derived(session.copyTargetPrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const objects = $derived(session.snapshot?.state.objects ?? {});
   const labels = $derived(distinctTargetLabels((prompt?.targets ?? []).map((id) => objectTarget(id)), objects));
   const nameOf = (id: number) => {

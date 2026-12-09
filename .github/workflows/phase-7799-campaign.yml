@@ -1,0 +1,128 @@
+name: Phase 001873 candidate gameplay campaigns (reuse WASM)
+
+# Reuse the already-built candidate, not the production cache. No Rust build.
+on:
+  push:
+    branches: [arena/287b719b-mtg]
+    paths: [.github/workflows/phase-7799-campaign.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  campaign:
+    name: Candidate 001873 UI campaign (${{ matrix.scenario }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [practice-42, practice-19, sparks-7]
+    env:
+      MESA_CAMPAIGN: ${{ matrix.scenario }}
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_RUN: '48215070583'
+      SOURCE_HEAD: '12ba4f16c051f7a256e363e05b2fec0696104107'
+      PHASE_CANDIDATE: '001873be20c735bc84321999b35ae14bf25cf18e'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - run: bun install --frozen-lockfile
+      - name: Verify source run and unchanged engine build inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" > "$RUNNER_TEMP/source-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN/jobs?per_page=100" > "$RUNNER_TEMP/source-jobs.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          temp = Path(os.environ['RUNNER_TEMP'])
+          run = json.loads((temp/'source-run.json').read_text())
+          assert run['head_sha'] == os.environ['SOURCE_HEAD']
+          assert run['path'] == '.github/workflows/phase-upstream-candidate.yml'
+          assert run['event'] == 'pull_request'
+          jobs = json.loads((temp/'source-jobs.json').read_text())['jobs']
+          job, = (j for j in jobs if j['name'] == 'Mesa bridge against 001873 (disposable)')
+          for name in ('Prepare candidate trees in disposable checkout', 'Verify candidate trees before compilation', 'Compile candidate bridge', 'Build candidate production and E2E WASM', 'Verify imported source and record candidate artifact identity', 'Save candidate WASM and provenance'):
+              step, = (s for s in job['steps'] if s['name'] == name)
+              assert step['conclusion'] == 'success', (name, step['conclusion'])
+          PY
+          git merge-base --is-ancestor "$SOURCE_HEAD" HEAD
+          # Native scenario binaries are not linked into the production or E2E
+          # WASM libraries; shortcut fixture generation changed independently.
+          # Every other engine build input still invalidates reuse.
+          git diff --exit-code "$SOURCE_HEAD" HEAD -- Cargo.toml Cargo.lock .cargo crates data/bracket_lists.json docs/PHASE-UPSTREAM-PIN.json scripts/build-engine.ts scripts/engine-cache.ts scripts/phase-candidate-prepare.py ':(exclude)crates/mtg-engine-wasm/src/bin/**'
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-001873-mesa-candidate-wasm
+          run-id: ${{ env.SOURCE_RUN }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/candidate
+      - name: Verify artifact hashes and install candidate into disposable checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, shutil
+          from pathlib import Path
+          candidate = Path(os.environ['RUNNER_TEMP'])/'candidate'
+          p = (candidate/'candidate-evidence/provenance.txt').read_text()
+          assert f"mesa_head={os.environ['SOURCE_HEAD']}\n" in p
+          assert f"phase_commit={os.environ['PHASE_CANDIDATE']}\n" in p
+          assert 'phase_tree=ba8bc34224e5d22b14500a2d0be2532ea15b74d2\n' in p
+          def digest(path): return hashlib.sha256(path.read_bytes()).hexdigest()
+          for relative in ('static/wasm/mtg_engine_wasm.wasm', 'static/wasm/manifest.json', 'static/wasm-e2e/mtg_engine_wasm_e2e.wasm', 'static/wasm-e2e/manifest.json'):
+              path = candidate/relative
+              assert f'{digest(path)}  mesa/{relative}\n' in p, relative
+          assert f"{digest(Path('Cargo.lock'))}  mesa/Cargo.lock\n" in p
+          for directory, kind, filename in (('wasm', 'wasm-prod', 'mtg_engine_wasm.wasm'), ('wasm-e2e', 'wasm-e2e', 'mtg_engine_wasm_e2e.wasm')):
+              root = candidate/'static'/directory
+              manifest = json.loads((root/'manifest.json').read_text())
+              assert manifest['artifactKind'] == kind and manifest['inputs']['phasePinCommit'] == os.environ['PHASE_CANDIDATE']
+              output, = (o for o in manifest['outputs'] if o['path'] == filename)
+              assert output['sha256'] == digest(root/filename) and output['bytes'] == (root/filename).stat().st_size
+              dest = Path('static')/directory
+              dest.mkdir(parents=True, exist_ok=True)
+              shutil.copy2(root/filename, dest/filename)
+              shutil.copy2(root/'manifest.json', dest/'manifest.json')
+          # Worker rejects mixed pins: mirror precisely the disposable candidate
+          # pin change of the build job, without touching the tracked branch.
+          pin = Path('docs/PHASE-UPSTREAM-PIN.json')
+          data = json.loads(pin.read_text())
+          assert data['commit'] == '7799bb6fca248b98a1ae7812edbf4e9d77c203aa'
+          data['commit'] = os.environ['PHASE_CANDIDATE']
+          pin.write_text(json.dumps(data, indent=2)+'\n')
+          print(p)
+          PY
+          bun run engine:verify-no-e2e-op
+      - name: Install Playwright Chromium
+        run: bunx playwright install --with-deps chromium
+      - name: Play complete game through the Svelte UI using candidate production WASM
+        shell: bash
+        run: |
+          set +e
+          set -o pipefail
+          bun --bun playwright test --config tests/campaign/playwright.config.ts --workers=1 2>&1 | tee "$RUNNER_TEMP/candidate-campaign.log"
+          result=${PIPESTATUS[0]}
+          if (( result != 0 )); then
+            node -e 'const s=require("fs").readFileSync(process.env.RUNNER_TEMP+"/candidate-campaign.log","utf8").split("\n").slice(-35).join("\n").replace(/%/g,"%25").replace(/\r/g,"%0D").replace(/\n/g,"%0A"); console.log("::error title=Candidate campaign tail::"+s)'
+          fi
+          exit "$result"
+      - name: Save campaign and provenance
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase-001873-campaign-${{ matrix.scenario }}
+          path: |
+            test-results/campaign-evidence/
+            test-results/campaign/
+            ${{ runner.temp }}/candidate/candidate-evidence/provenance.txt
+          if-no-files-found: warn
+          retention-days: 14

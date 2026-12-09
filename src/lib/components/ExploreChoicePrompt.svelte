@@ -17,7 +17,7 @@
   import { distinctTargetLabels, objectTarget } from '#lib/game/interaction.ts';
 
   const prompt = $derived(session.explorePrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const objects = $derived(session.snapshot?.state.objects ?? {});
   // One label pass over the union: two Merfolk can share a name on either side.
   const labels = $derived(

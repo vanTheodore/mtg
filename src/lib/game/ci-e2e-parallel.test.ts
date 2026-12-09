@@ -13,6 +13,10 @@ import {
 const SUMMARY_SCRIPT = resolve('scripts/e2e-summary.ts');
 const DIAGNOSE_SCRIPT = resolve('scripts/e2e-diagnose-summary.ts');
 const DURATIONS_PATH = resolve('docs/ci-e2e-durations.json');
+const parseYaml = (relPath: string) =>
+  (Bun as unknown as { YAML: { parse: (s: string) => Record<string, unknown> } }).YAML.parse(
+    readFileSync(resolve(relPath), 'utf8')
+  );
 
 const tmp = mkdtempSync(join(tmpdir(), 'mesa-e2e-parallel-'));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -21,7 +25,7 @@ const REQUIRED_SUITES = [
   {
     file: 'arena-hand-sheet.spec.ts',
     specs: [
-      'contrato de despacho (motor real, mazo determinista) › lanzar desde la hoja ejecuta una acción legal del motor',
+      'contrato de despacho (motor real, mazo determinista) › jugar desde la mano ejecuta una acción legal del motor',
       'contrato de despacho (motor real, mazo determinista) › doble pulsación produce exactamente un despacho aceptado',
       'escenarios deterministas (Phase GameScenario, motor real) › 1 · lanzamiento con objetivo',
       'escenarios deterministas (Phase GameScenario, motor real) › 2 · pago manual',
@@ -31,7 +35,7 @@ const REQUIRED_SUITES = [
       'escenarios deterministas (Phase GameScenario, motor real) › 5 · cambio de asiento',
       'legalidad explícita (fixture con acciones) › una carta con lanzamiento y activación no se ejecuta de un toque',
       'legalidad explícita (fixture con acciones) › las alternativas del mismo lanzamiento se identifican',
-      'navegación por teclado de la hoja › Tab y Shift+Tab'
+      'navegación por teclado del drawer de mano › Tab y Shift+Tab'
     ]
   },
   {
@@ -426,10 +430,6 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
   });
 
   test('TECH-CI 1.0.1 (A & C): workflows declare direct needs for every needs.* reference, enable genuine heavy=false & heavy=true gating, and avoid shell template injection', () => {
-    const parseYaml = (relPath: string) =>
-      (Bun as unknown as { YAML: { parse: (s: string) => Record<string, unknown> } }).YAML.parse(
-        readFileSync(resolve(relPath), 'utf8')
-      );
 
     for (const wfPath of [
       '.github/workflows/ci.yml',
@@ -485,13 +485,14 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
       });
     };
 
-    // 1. heavy=true: all 8 heavy jobs succeed -> gate passes
+    // 1. heavy=true: all heavy jobs succeed -> gate passes
     expect(
       runGate({
         HEAVY: 'true',
         WASM: 'success',
         WASM_E2E: 'success',
         FIXTURES: 'success',
+        BRIDGE_PROJECTION: 'success',
         NATIVE: 'success',
         BROWSER: 'success',
         BROWSER_GATE: 'success',
@@ -508,6 +509,7 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
         WASM: 'success',
         WASM_E2E: 'success',
         FIXTURES: 'success',
+        BRIDGE_PROJECTION: 'success',
         NATIVE: 'success',
         BROWSER: 'skipped',
         BROWSER_GATE: 'skipped',
@@ -517,13 +519,14 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
       }).status
     ).toBe(1);
 
-    // 3. heavy=false on docs-only pull_request: all 8 heavy jobs skipped -> gate passes
+    // 3. heavy=false on docs-only pull_request: all heavy jobs skipped -> gate passes
     expect(
       runGate({
         HEAVY: 'false',
         WASM: 'skipped',
         WASM_E2E: 'skipped',
         FIXTURES: 'skipped',
+        BRIDGE_PROJECTION: 'skipped',
         NATIVE: 'skipped',
         BROWSER: 'skipped',
         BROWSER_GATE: 'skipped',
@@ -541,6 +544,7 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
         WASM: 'skipped',
         WASM_E2E: 'skipped',
         FIXTURES: 'skipped',
+        BRIDGE_PROJECTION: 'skipped',
         NATIVE: 'skipped',
         BROWSER: 'skipped',
         BROWSER_GATE: 'skipped',
@@ -559,6 +563,7 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
         WASM: 'success',
         WASM_E2E: 'success',
         FIXTURES: 'success',
+        BRIDGE_PROJECTION: 'success',
         NATIVE: 'success',
         BROWSER: 'success',
         BROWSER_GATE: 'success',
@@ -573,6 +578,7 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
         WASM: 'success',
         WASM_E2E: 'success',
         FIXTURES: 'success',
+        BRIDGE_PROJECTION: 'success',
         NATIVE: 'success',
         BROWSER: 'success',
         BROWSER_GATE: 'success',
@@ -581,6 +587,13 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
         UX_PRIORITY: 'success'
       }).status
     ).toBe(1);
+
+    // The bridge regression is mandatory, not an optional side job.
+    expect(runGate({
+      HEAVY: 'true', WASM: 'success', WASM_E2E: 'success', FIXTURES: 'success',
+      BRIDGE_PROJECTION: 'failure', NATIVE: 'success', BROWSER: 'success',
+      BROWSER_GATE: 'success', RETAINED_TREE: 'success', UX_DECISION: 'success', UX_PRIORITY: 'success'
+    }).status).toBe(1);
 
     // 5. e2e-diagnose.yml is a read-only cache consumer with zero inline ${{ ... }} inside run: blocks
     const diagRaw = readFileSync(resolve('.github/workflows/e2e-diagnose.yml'), 'utf8');
@@ -652,7 +665,8 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
         // Counterspell repetitions + stack/inspection contracts); the count
         // is the real catalog size, reconciled with the contractual check
         // below (every legacy test exists verbatim in the shard catalog).
-        expected: 30
+        // UP-144 adds the engine-bound pass transport regression.
+        expected: 31
       },
       {
         name: 'target_double_dispatch',
@@ -675,7 +689,7 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
           'tests/e2e/ui-deck-10e.spec.ts',
           'tests/e2e/ui-game.spec.ts'
         ],
-        grep: '390×844: la acción de la carta|320×800: la hoja más estrecha|tablet con la mesa llena|escritorio con la mesa llena|partida real: inicializa WASM|bloqueo real: asignar bloqueadora|la partida se juega hasta el final|partida completa y victoria|la interfaz explica objetivos|objetivo elegido con clic',
+        grep: '390×844: la acción de la carta|320×800: la mano en el teléfono más estrecho|tablet con la mesa llena|escritorio con la mesa llena|partida real: inicializa WASM|bloqueo real: asignar bloqueadora|la partida se juega hasta el final|partida completa y victoria|la interfaz explica objetivos|objetivo elegido con clic',
         expected: 10
       },
       {
@@ -687,7 +701,7 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
       {
         name: 'target_accessibility',
         specs: ['tests/e2e/ux-lab.spec.ts'],
-        grep: 'cromo de mesa nombra la prioridad|en el teléfono la ficha de fase',
+        grep: 'la mesa real muestra turno, mano y prioridad|en el teléfono la ficha de fase',
         expected: 2
       }
     ];
@@ -709,7 +723,7 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
       }
       totalLegacyTests += subItems.length;
     }
-    expect(totalLegacyTests).toBe(48);
+    expect(totalLegacyTests).toBe(49);
 
     // Single authorized Scryfall conditional skip exists in images-live.spec.ts
     const scryfallTest = fullTests.find(
@@ -718,5 +732,42 @@ describe('Parallel Chromium shard planner, multi-shard gate & diagnostic reporte
         t.fullTitle === 'Scryfall real: cartas por nombre/oracle y ficha cargan ilustración'
     );
     expect(scryfallTest).toBeDefined();
+  });
+
+  test('optional recovery channels cannot block the exact Phase campaign', () => {
+    const workflow = parseYaml('.github/workflows/phase-mirror.yml');
+    const jobs = workflow.jobs as Record<string, Record<string, unknown>>;
+    const mesa = jobs.mesa!;
+    const campaign = jobs['convergence-captures']!;
+    expect(mesa.permissions).toBeUndefined();
+    expect(campaign.permissions).toBeUndefined();
+    expect(campaign.needs).toEqual(['original', 'mesa']);
+    expect(jobs['recover-wasm']!.needs).toEqual(['mesa']);
+    expect(jobs['recover-campaign']!.needs).toEqual(['convergence-captures']);
+    const steps = (job: Record<string, unknown>) => job.steps as Array<Record<string, unknown>>;
+    expect(steps(mesa).some(s => String(s.run ?? '').includes('transfer-current-ci.mjs'))).toBe(false);
+    expect(steps(campaign).some(s => String(s.run ?? '').includes('transfer-campaign-ci.mjs'))).toBe(false);
+    expect(steps(jobs['recover-wasm']!).some(s => String(s.run ?? '').includes('transfer-current-ci.mjs'))).toBe(true);
+    expect(steps(jobs['recover-campaign']!).some(s => String(s.run ?? '').includes('transfer-campaign-ci.mjs'))).toBe(true);
+  });
+
+  test('bridge CI proves the named Rust tests ran instead of accepting zero tests', () => {
+    const workflow = parseYaml('.github/workflows/ci.yml');
+    const jobs = workflow.jobs as Record<string, Record<string, unknown>>;
+    const steps = jobs['bridge-projection']!.steps as Array<Record<string, unknown>>;
+    const assertion = steps.find(s => s.name === 'Confirm named bridge regressions executed');
+    expect(assertion).toBeDefined();
+    const dir = mkdtempSync(join(tmp, 'bridge-test-'));
+    const run = () => spawnSync('bash', ['-c', String(assertion!.run)], { cwd: dir, encoding: 'utf8', env: { ...process.env, GITHUB_SHA: 'candidate' } });
+    writeFileSync(join(dir, 'bridge-test.log'), 'running 0 tests\ntest result: ok. 0 passed\n');
+    expect(run().status).not.toBe(0);
+    writeFileSync(join(dir, 'bridge-test.log'), [
+      'test projection_tests::library_projection_preserves_only_phase_viewer_filtered_order_and_faces ... ok',
+      'test projection_tests::revealed_companion_projection_is_small_and_does_not_fabricate_an_object ... ok',
+      'test result: ok. 2 passed; 0 failed'
+    ].join('\n'));
+    const passed = run();
+    expect(passed.status).toBe(0);
+    expect(passed.stdout).toContain('candidate');
   });
 });
