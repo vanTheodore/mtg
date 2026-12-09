@@ -1,4 +1,4 @@
-name: Phase 7799 candidate gameplay campaigns (reuse WASM)
+name: Phase 001873 candidate gameplay campaigns (reuse WASM)
 
 # Reuse the already-built candidate, not the production cache. No Rust build.
 on:
@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   campaign:
-    name: Candidate 7799 UI campaign (${{ matrix.scenario }})
+    name: Candidate 001873 UI campaign (${{ matrix.scenario }})
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -23,9 +23,9 @@ jobs:
     env:
       MESA_CAMPAIGN: ${{ matrix.scenario }}
       GH_TOKEN: ${{ github.token }}
-      SOURCE_RUN: '47985008180'
-      SOURCE_HEAD: '3434cf361b5f387d3e1b9f73aae904d7036b6219'
-      PHASE_CANDIDATE: '7799bb6fca248b98a1ae7812edbf4e9d77c203aa'
+      SOURCE_RUN: '48215070583'
+      SOURCE_HEAD: '12ba4f16c051f7a256e363e05b2fec0696104107'
+      PHASE_CANDIDATE: '001873be20c735bc84321999b35ae14bf25cf18e'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -49,7 +49,7 @@ jobs:
           assert run['path'] == '.github/workflows/phase-upstream-candidate.yml'
           assert run['event'] == 'pull_request'
           jobs = json.loads((temp/'source-jobs.json').read_text())['jobs']
-          job, = (j for j in jobs if j['name'] == 'Mesa bridge against 7799 (disposable)')
+          job, = (j for j in jobs if j['name'] == 'Mesa bridge against 001873 (disposable)')
           for name in ('Prepare candidate trees in disposable checkout', 'Verify candidate trees before compilation', 'Compile candidate bridge', 'Build candidate production and E2E WASM', 'Verify imported source and record candidate artifact identity', 'Save candidate WASM and provenance'):
               step, = (s for s in job['steps'] if s['name'] == name)
               assert step['conclusion'] == 'success', (name, step['conclusion'])
@@ -61,7 +61,7 @@ jobs:
           git diff --exit-code "$SOURCE_HEAD" HEAD -- Cargo.toml Cargo.lock .cargo crates data/bracket_lists.json docs/PHASE-UPSTREAM-PIN.json scripts/build-engine.ts scripts/engine-cache.ts scripts/phase-candidate-prepare.py ':(exclude)crates/mtg-engine-wasm/src/bin/**'
       - uses: actions/download-artifact@v4
         with:
-          name: phase-7799-mesa-candidate-wasm
+          name: phase-001873-mesa-candidate-wasm
           run-id: ${{ env.SOURCE_RUN }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/candidate
@@ -76,7 +76,7 @@ jobs:
           p = (candidate/'candidate-evidence/provenance.txt').read_text()
           assert f"mesa_head={os.environ['SOURCE_HEAD']}\n" in p
           assert f"phase_commit={os.environ['PHASE_CANDIDATE']}\n" in p
-          assert 'phase_tree=e9a2019200258fb5a42854974e788af4e002e20e\n' in p
+          assert 'phase_tree=ba8bc34224e5d22b14500a2d0be2532ea15b74d2\n' in p
           def digest(path): return hashlib.sha256(path.read_bytes()).hexdigest()
           for relative in ('static/wasm/mtg_engine_wasm.wasm', 'static/wasm/manifest.json', 'static/wasm-e2e/mtg_engine_wasm_e2e.wasm', 'static/wasm-e2e/manifest.json'):
               path = candidate/relative
@@ -96,7 +96,7 @@ jobs:
           # pin change of the build job, without touching the tracked branch.
           pin = Path('docs/PHASE-UPSTREAM-PIN.json')
           data = json.loads(pin.read_text())
-          assert data['commit'] == 'ed241e9a2f79e0483a4bd0963d1d3a247ce59d69'
+          assert data['commit'] == '7799bb6fca248b98a1ae7812edbf4e9d77c203aa'
           data['commit'] = os.environ['PHASE_CANDIDATE']
           pin.write_text(json.dumps(data, indent=2)+'\n')
           print(p)
@@ -119,7 +119,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: phase-7799-campaign-${{ matrix.scenario }}
+          name: phase-001873-campaign-${{ matrix.scenario }}
           path: |
             test-results/campaign-evidence/
             test-results/campaign/
