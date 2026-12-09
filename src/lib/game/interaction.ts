@@ -1,5 +1,6 @@
 import type { AttackTarget, EngineSnapshot, GameAction, GameObject, ObjectId, PlayerId, TargetRef } from '#lib/engine/types.ts';
 import { combatAuthority, blockPairsOf, type BlockDraft } from './combat.ts';
+import { canDecideFor } from './authority.ts';
 import { isHidden, manaText } from './cards.ts';
 
 /** Presentation of Phase's legal-action DTO. This module never evaluates rules. */
@@ -79,7 +80,7 @@ export function actionsForViewer(actions: GameAction[], s: EngineSnapshot | null
   const scoped = SEAT_SCOPED_ACTIONS[waiting.type];
   if (!scoped) return actions;
   const actor = promptActor(s);
-  if (actor === null || actor === viewer) return actions;
+  if (actor === null || (s?.viewer === viewer && canDecideFor(s, actor))) return actions;
   return actions.filter((a) => !scoped.includes(a.type));
 }
 /** Phase computes this list using the live reducer and viewer-filtered state.
@@ -126,7 +127,7 @@ export function targetAction(s: EngineSnapshot | null, target: TargetRef): GameA
   // A window belongs to the seat Phase named. Without this gate a snapshot
   // projected for another seat would mark its cards, stack rows and life totals
   // as selectable — the surface would offer a choice the engine would reject.
-  if (targetWindowPlayer(s) !== s!.viewer) return undefined;
+  if (!canDecideFor(s, targetWindowPlayer(s))) return undefined;
   return s!.legal.actions.find((a) => a.type === 'ChooseTarget' && sameTarget(a.data?.target, target));
 }
 export function attackTargets(s: EngineSnapshot | null, id: ObjectId): AttackTarget[] {

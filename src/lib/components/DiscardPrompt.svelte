@@ -20,7 +20,7 @@
 
   const prompt = $derived(session.discardPrompt);
   const objects = $derived(session.snapshot?.state.objects ?? {});
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
 
   /**
    * `name` is the block's accessible name and stays stable per prompt, so a

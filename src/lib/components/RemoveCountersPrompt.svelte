@@ -18,7 +18,7 @@
   import { counterLabel } from '#lib/game/interaction.ts';
 
   const prompt = $derived(session.removeCountersPrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const objects = $derived(session.snapshot?.state.objects ?? {});
   const source = $derived(prompt ? objects[String(prompt.sourceId)]?.name : undefined);
   const offers = $derived(prompt?.available.filter((offer) => offer.count > 0) ?? []);

@@ -18,7 +18,7 @@
   import { session } from '#lib/game/session.svelte.ts';
 
   const prompt = $derived(session.phyrexianPrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const objects = $derived(session.snapshot?.state.objects ?? {});
   const spellName = $derived(
     prompt ? objects[String(prompt.spellId)]?.name ?? `Hechizo ${prompt.spellId}` : ''

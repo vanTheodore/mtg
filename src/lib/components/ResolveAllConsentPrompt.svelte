@@ -17,7 +17,7 @@
   import { session } from '#lib/game/session.svelte.ts';
 
   const prompt = $derived(session.resolveAllPrompt);
-  const mine = $derived(prompt !== null && prompt.representative === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.representative));
   const offered = $derived(prompt !== null && (prompt.grantOffered || prompt.declineOffered));
 </script>
 

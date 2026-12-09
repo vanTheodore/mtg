@@ -15,7 +15,7 @@
   import { cipherOffers } from '#lib/game/interaction.ts';
 
   const prompt = $derived(session.cipherPrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const objects = $derived(session.snapshot?.state.objects ?? {});
   const offers = $derived(cipherOffers(session.snapshot?.legal.actions ?? []));
   const card = $derived(prompt?.cardId != null ? objects[String(prompt.cardId)] : undefined);

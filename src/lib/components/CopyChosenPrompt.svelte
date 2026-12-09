@@ -17,7 +17,7 @@
   import { counterLabel, distinctTargetLabels, objectPropertyLabel, objectTarget } from '#lib/game/interaction.ts';
 
   const prompt = $derived(session.copyChosenPrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const objects = $derived(session.snapshot?.state.objects ?? {});
   const labels = $derived(distinctTargetLabels((prompt?.eligible ?? []).map((id) => objectTarget(id)), objects));
   const nameOf = (id: number) => {

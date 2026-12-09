@@ -13,7 +13,7 @@
   import { playDrawOffers } from '#lib/game/interaction.ts';
 
   const prompt = $derived(session.playDrawPrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const offers = $derived(playDrawOffers(session.snapshot?.legal.actions ?? []));
 
   const score = $derived.by(() => {

@@ -18,7 +18,7 @@
   import { modeCanCancel, modeIsBudget, modeSingleChoice, modeSpent, modeWeight } from '#lib/game/interaction.ts';
 
   const prompt = $derived(session.modeChoicePrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const selected = $derived(session.modes);
   const budget = $derived(prompt ? modeIsBudget(prompt) : false);
   const single = $derived(prompt ? modeSingleChoice(prompt) : false);

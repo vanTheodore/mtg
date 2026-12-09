@@ -1,4 +1,5 @@
 import type { EngineSnapshot, ObjectId, PlayerId } from '../engine/types.ts';
+import { canDecideFor } from './authority.ts';
 import { keepExactPrompt, keepPowerPrompt, selectFromListPrompt } from './interaction.ts';
 
 /** A view of an engine-published battlefield choice, not another legality engine.
@@ -17,19 +18,19 @@ export type BoardChoiceView = {
 export function boardChoiceView(snapshot: EngineSnapshot | null): BoardChoiceView | null {
   if (!snapshot) return null;
   const exact = keepExactPrompt(snapshot);
-  if (exact && exact.player === snapshot.viewer) return {
+  if (exact && canDecideFor(snapshot, exact.player)) return {
     kind: 'keep-exact', player: exact.player, eligible: exact.eligible, intent: 'keep',
     selection: { type: 'count', min: exact.minimumCount, max: exact.requiredCount, immediate: false }, sourceId: exact.sourceId
   };
   const power = keepPowerPrompt(snapshot);
-  if (power && power.player === snapshot.viewer) return {
+  if (power && canDecideFor(snapshot, power.player)) return {
     kind: 'keep-power', player: power.player, eligible: power.eligible, intent: 'keep',
     selection: { type: 'power-at-most', cap: power.cap }, sourceId: power.sourceId
   };
   const waiting = snapshot.state.waiting_for;
   const data = waiting.data;
   const list = selectFromListPrompt(snapshot);
-  if (waiting.type !== 'EffectZoneChoice' || data?.zone !== 'Battlefield' || !list || list.player !== snapshot.viewer) return null;
+  if (waiting.type !== 'EffectZoneChoice' || data?.zone !== 'Battlefield' || !list || !canDecideFor(snapshot, list.player)) return null;
   const intent = data.effect_kind === 'Sacrifice' && data.destination == null ? 'sacrifice'
     : data.destination === 'Hand' ? 'return'
     : data.destination === 'Exile' ? 'exile'

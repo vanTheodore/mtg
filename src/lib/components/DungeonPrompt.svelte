@@ -14,7 +14,7 @@
   import { dungeonOffers } from '#lib/game/interaction.ts';
 
   const prompt = $derived(session.dungeonPrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const offers = $derived(dungeonOffers(session.snapshot?.legal.actions ?? []));
   const choosingDungeon = $derived((prompt?.dungeons.length ?? 0) > 0);
   // `DungeonId` comes over the wire as an object, so `String(id)` is `[object

@@ -14,7 +14,7 @@
   import { mutateMergeOffers, type MergeSideName } from '#lib/game/interaction.ts';
 
   const prompt = $derived(session.mutateMergePrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const objects = $derived(session.snapshot?.state.objects ?? {});
   const offers = $derived(mutateMergeOffers(session.snapshot?.legal.actions ?? []));
   const order: MergeSideName[] = ['Top', 'Bottom'];

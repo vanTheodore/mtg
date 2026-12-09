@@ -8,6 +8,7 @@
   import CardActionMenu from './CardActionMenu.svelte';
   import AttackTargetPicker from './AttackTargetPicker.svelte';
   import Hand from './Hand.svelte';
+  import { decisionHandSeat } from '#lib/game/authority.ts';
   import OpponentHand from './OpponentHand.svelte';
   import HandBadge from './HandBadge.svelte';
   import ZonePile from './ZonePile.svelte';
@@ -95,7 +96,9 @@
   const opponent = $derived(viewer === 0 ? 1 : 0);
   const player = $derived(snapshot?.state.players[viewer]);
   const rival = $derived(snapshot?.state.players[opponent]);
-  const handObjects = $derived((player?.hand ?? []).map((id) => objects[String(id)]).filter(Boolean) as GameObject[]);
+  const handSeat = $derived(decisionHandSeat(snapshot) ?? viewer);
+  const handPlayer = $derived(snapshot?.state.players.find(p => p.id === handSeat));
+  const handObjects = $derived((handPlayer?.hand ?? []).map((id) => objects[String(id)]).filter(Boolean) as GameObject[]);
   const rivalHand = $derived((rival?.hand ?? []).map((id) => objects[String(id)]).filter(Boolean) as GameObject[]);
   const battlefieldObjects = $derived((snapshot?.state.battlefield ?? []).map((id) => objects[String(id)]).filter(Boolean) as GameObject[]);
   const needsHandoff = $derived(session.needsHandoff);
@@ -641,7 +644,7 @@
           </div>
           {#if !needsHandoff}
             <div class="bottom-hand-dock" class:card-selected={session.selected !== null}>
-              <Hand objects={handObjects} {metas} title={`Tu mano · Jugador ${viewer + 1}`} externalBadge bind:drawerOpen={handDrawerOpen} />
+              <Hand objects={handObjects} {metas} title={handSeat === viewer ? `Tu mano · Jugador ${viewer + 1}` : `Mano controlada · Jugador ${handSeat + 1}`} handOwner={handSeat} externalBadge bind:drawerOpen={handDrawerOpen} />
             </div>
           {/if}
         </div>
@@ -669,7 +672,7 @@
         {#if !needsHandoff && !snapshot.outcome}
           <div class="action-rail-status" data-testid="action-rail-status-row">
             <TurnStatusLine />
-            {#if player}<div class="rail-hand-badge"><HandBadge count={player.hand.length} onclick={() => { handDrawerOpen = true; }} /></div>{/if}
+            {#if handPlayer}<div class="rail-hand-badge"><HandBadge count={handPlayer.hand.length} onclick={() => { handDrawerOpen = true; }} /></div>{/if}
           </div>
           <PriorityControl />
         {/if}
@@ -694,12 +697,12 @@
       {/if}
 
       {#if showDecision && session.boardChoice}<BoardChoicePrompt overlay />{/if}
-      {#if !needsHandoff && player}
-        <div class="hand-badge-dock"><HandBadge count={player.hand.length} onclick={() => { handDrawerOpen = true; }} /></div>
+      {#if !needsHandoff && handPlayer}
+        <div class="hand-badge-dock"><HandBadge count={handPlayer.hand.length} onclick={() => { handDrawerOpen = true; }} /></div>
       {/if}
 
       {#if !needsHandoff}
-        <BoardOverlay activeStackId={stackCallouts.selection.active} />
+        <BoardOverlay activeStackId={stackCallouts.selection.active} {stackHost} />
         <HoverPreview />
       {/if}
 

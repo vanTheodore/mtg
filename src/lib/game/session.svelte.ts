@@ -1,4 +1,5 @@
 import { boardChoiceView } from './board-choice.ts';
+import { canDecideFor } from './authority.ts';
 import { phasePaymentAction } from './phase-payment.ts';
 import { clearImageCache } from './scryfall.ts';
 import { tick } from 'svelte';
@@ -244,6 +245,9 @@ class GameSession {
 
   /** Turno en el que cada asiento ya confirmó su relevo (privacidad por turno). */
   private readonly revealedSeats = new Map<number, number>();
+
+  /** Phase's current actor can differ from the semantic owner under turn control. */
+  canDecideFor(owner: PlayerId | null | undefined): boolean { return canDecideFor(this.snapshot, owner); }
 
   private get preferenceSeat(): number { return this.snapshot?.viewer ?? 0; }
   private preferencesFor(seat: number): SeatPriorityPreferences {
@@ -2244,7 +2248,7 @@ class GameSession {
   }
   toggleSelectFromList(id: ObjectId) {
     const prompt = this.selectFromListPrompt;
-    if (!prompt || prompt.player !== this.snapshot?.viewer || this.busy || !prompt.cards.includes(id)) return;
+    if (!prompt || !this.canDecideFor(prompt.player) || this.busy || !prompt.cards.includes(id)) return;
     if (this.selectFromList.includes(id)) {
       this.selectFromList = this.selectFromList.filter((value) => value !== id);
       return;
@@ -2256,7 +2260,7 @@ class GameSession {
   }
   confirmSelectFromList() {
     const prompt = this.selectFromListPrompt;
-    if (!prompt || prompt.player !== this.snapshot?.viewer || this.busy) return;
+    if (!prompt || !this.canDecideFor(prompt.player) || this.busy) return;
     const action = selectFromListAction(prompt, this.selectFromList);
     if (!action) return;
     const s = this.snapshot!;
@@ -2661,7 +2665,7 @@ class GameSession {
   }
   toggleKeepPower(id: ObjectId) {
     const prompt = this.keepPowerPrompt;
-    if (!prompt || prompt.player !== this.snapshot?.viewer || this.busy) return;
+    if (!prompt || !this.canDecideFor(prompt.player) || this.busy) return;
     if (this.keepPowerPick.includes(id)) {
       this.keepPowerPick = this.keepPowerPick.filter((entry) => entry !== id);
       return;
@@ -2672,7 +2676,7 @@ class GameSession {
   /** Zero is a legal answer, and it sacrifices everything: nothing blocks here. */
   confirmKeepPower() {
     const prompt = this.keepPowerPrompt;
-    if (!prompt || prompt.player !== this.snapshot?.viewer || this.busy) return;
+    if (!prompt || !this.canDecideFor(prompt.player) || this.busy) return;
     const kept = this.keepPowerPick;
     this.keepPowerPick = [];
     void this.dispatch(keepPowerAction(kept));
@@ -2693,7 +2697,7 @@ class GameSession {
   }
   toggleKeepExact(id: ObjectId) {
     const prompt = this.keepExactPrompt;
-    if (!prompt || prompt.player !== this.snapshot?.viewer || this.busy) return;
+    if (!prompt || !this.canDecideFor(prompt.player) || this.busy) return;
     if (this.keepExactPick.includes(id)) {
       this.keepExactPick = this.keepExactPick.filter((entry) => entry !== id);
       return;
@@ -2712,7 +2716,7 @@ class GameSession {
     return picked >= prompt.minimumCount && picked <= prompt.requiredCount;
   }
   confirmKeepExact() {
-    if (!this.keepExactReady || this.keepExactPrompt?.player !== this.snapshot?.viewer || this.busy) return;
+    if (!this.keepExactReady || !this.canDecideFor(this.keepExactPrompt?.player) || this.busy) return;
     const kept = this.keepExactPick;
     this.keepExactPick = [];
     void this.dispatch(keepExactAction(kept));

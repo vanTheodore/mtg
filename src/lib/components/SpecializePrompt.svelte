@@ -14,7 +14,7 @@
   import { colorName, specializeOffers } from '#lib/game/interaction.ts';
 
   const prompt = $derived(session.specializePrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const offers = $derived(specializeOffers(session.snapshot?.legal.actions ?? []));
   const objects = $derived(session.snapshot?.state.objects ?? {});
   const sourceName = $derived(

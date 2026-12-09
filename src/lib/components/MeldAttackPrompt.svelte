@@ -13,7 +13,7 @@
   import { attackLabel } from '#lib/game/interaction.ts';
 
   const prompt = $derived(session.meldAttackPrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const objects = $derived(session.snapshot?.state.objects ?? {});
   // The engine commits the melded identity before asking, so the instruction's
   // result is the accurate name; the object is the fallback when it is absent.

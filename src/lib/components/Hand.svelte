@@ -28,6 +28,7 @@
     objects,
     metas,
     title,
+    handOwner,
     focusId = null,
     onselect,
     drawerOpen = $bindable(false),
@@ -36,6 +37,7 @@
     objects: GameObject[];
     metas: Record<string, CardMeta>;
     title: string;
+    handOwner?: number;
     focusId?: number | null;
     onselect?: (id: number) => void;
     drawerOpen?: boolean;
@@ -77,7 +79,7 @@
   });
 
   const fan = $derived(composeHandFan(objects, wingCards));
-  const companion = $derived(s?.state.players[s.viewer]?.companion?.used === false ? s.state.players[s.viewer].companion : null);
+  const companion = $derived((handOwner === undefined || handOwner === s?.viewer) && s?.state.players[s.viewer]?.companion?.used === false ? s.state.players[s.viewer].companion : null);
   const fanCount = $derived(fan.cards.length + (companion ? 1 : 0));
   const fanSeams = $derived(companion && fan.cards.length ? [...fan.seams, fan.cards.length] : fan.seams);
   const layout = $derived(
@@ -110,7 +112,7 @@
   {#if !externalBadge && !onselect}
     <div class="standalone-badge"><HandBadge count={objects.length} onclick={() => { drawerOpen = true; }} /></div>
   {/if}
-  <MobileHandDrawer {objects} {metas} bind:open={drawerOpen} />
+  <MobileHandDrawer {objects} {metas} {handOwner} bind:open={drawerOpen} />
 
   <div class="hand-stage">
     {#if objects.length === 0}<p class="empty-hand">Mano vacía</p>{/if}

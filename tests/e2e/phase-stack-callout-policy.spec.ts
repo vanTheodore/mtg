@@ -123,3 +123,27 @@ test('el bolt de una entrada cubierta reclama la burbuja sin reabrir la que se c
   await covered.click();
   await expect(bubble).toHaveAttribute('data-stack-entry-id','99');
 });
+
+// A rail can change placement without resizing the viewport or changing the
+// engine revision. The arc must follow the rendered (possibly clipped) card,
+// not the earlier centered position. No synthetic geometry or offsets.
+test('el arco sigue la tarjeta al mover el rail sin cambiar la ventana', async ({page}) => {
+  const {card,app} = await open(page,1440);
+  const initial=await app.getAttribute('data-actions-applied');
+  const stack=page.locator('.stack-host .stack');
+  const arc=page.locator('.board-overlay .arc[data-kind="stack"] .stroke');
+  const matched=async()=>card.evaluate(node=>{
+    const row=node.closest('li')!.getBoundingClientRect();
+    const band=node.closest('.stack-list')!.getBoundingClientRect();
+    const path=document.querySelector('.board-overlay .arc[data-kind="stack"] .stroke')?.getAttribute('d');
+    const m=path?.match(/^M\s+(-?[\d.]+)\s+(-?[\d.]+)/);
+    const top=Math.min(Math.max(row.top,band.top),band.bottom), bottom=Math.max(Math.min(row.bottom,band.bottom),band.top);
+    return !!m && Math.abs(Number(m[1])-(row.left+row.width/2))<2 && Math.abs(Number(m[2])-(top+bottom)/2)<2;
+  });
+  await expect(arc).toBeAttached();
+  for (const above of [true,false,true]) {
+    await stack.evaluate((node,value)=>node.classList.toggle('above-rail',value),above);
+    await expect.poll(matched).toBe(true);
+  }
+  expect(await app.getAttribute('data-actions-applied')).toBe(initial);
+});

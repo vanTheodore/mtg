@@ -17,7 +17,7 @@
   import { unlessCostLabel } from '#lib/game/interaction.ts';
 
   const prompt = $derived(session.unlessPrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const base = $derived(prompt ? unlessCostLabel(prompt.cost) : null);
   // CR 702.24a: a compact cumulative upkeep pays the printed instruction N times.
   const cost = $derived(base ? (prompt?.repeat ? `${base} × ${prompt.repeat}` : base) : null);

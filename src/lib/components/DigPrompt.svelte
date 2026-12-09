@@ -15,7 +15,7 @@
   import { manaText } from '#lib/game/cards.ts';
 
   const prompt = $derived(session.digPrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const objects = $derived(session.snapshot?.state.objects ?? {});
   const kept = $derived(session.dug);
 

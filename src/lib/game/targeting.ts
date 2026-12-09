@@ -27,6 +27,7 @@ import type {
   TargetSelectionSlot
 } from '#lib/engine/types.ts';
 import { parseTarget, targetKey, targetLabel, targetWindowPlayer } from './interaction.ts';
+import { canDecideFor } from './authority.ts';
 
 export const TARGET_PROMPT_KINDS = ['TargetSelection', 'TriggerTargetSelection'] as const;
 
@@ -346,7 +347,7 @@ export function targetingPrompt(snapshot: EngineSnapshot | null): TargetingPromp
   return {
     waitingKind: waiting.type as TargetingPromptView['waitingKind'],
     player,
-    authorized: player === snapshot.viewer,
+    authorized: canDecideFor(snapshot, player),
     sourceId,
     sourceName: sourceId !== null ? objects[String(sourceId)]?.name ?? null : null,
     slot,

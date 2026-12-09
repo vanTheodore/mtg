@@ -3,13 +3,14 @@
    * Legality and consuming-cost flags come from the same snapshot as the fan. */
   import CardView from './CardView.svelte';
   import { session } from '#lib/game/session.svelte.ts';
+  import { canDecideFor } from '#lib/game/authority.ts';
   import { sheetActions, type SheetActionChoice } from '#lib/game/handSheetActions.ts';
   import { cardConsumesSource } from '#lib/game/decisionProjection.ts';
   import { phasePaymentAction } from '#lib/game/phase-payment.ts';
   import type { CardMeta, GameObject } from '#lib/engine/types.ts';
 
-  let { objects, metas, open = $bindable(false) }: {
-    objects: GameObject[]; metas: Record<string, CardMeta>; open: boolean;
+  let { objects, metas, handOwner, open = $bindable(false) }: {
+    objects: GameObject[]; metas: Record<string, CardMeta>; handOwner?: number; open: boolean;
   } = $props();
   let dialog = $state<HTMLDialogElement>();
   let closeButton = $state<HTMLButtonElement>();
@@ -18,18 +19,19 @@
   let playableOnly = $state(false);
   let opener: HTMLElement | null = null;
   let openedViewer: number | undefined;
+  let openedHandOwner: number | undefined;
   let swipeStart: { y: number; time: number } | null = null;
   let hold: { pointer: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null = null;
   const snapshot = $derived(session.snapshot);
   const waiting = $derived(snapshot?.state.waiting_for.type);
   const forbidden = $derived(['TargetSelection', 'TriggerTargetSelection', 'ChooseXValue', 'PayAmountChoice'].includes(waiting ?? ''));
   const hasPriority = $derived(!!snapshot && waiting === 'Priority' &&
-    snapshot.state.priority_player === snapshot.viewer && !session.needsHandoff && !snapshot.outcome);
+    canDecideFor(snapshot, (snapshot.state.waiting_for.data?.player as number | undefined) ?? snapshot.state.priority_player) && !session.needsHandoff && !snapshot.outcome);
   // Unlike Phase's separate discard grid, Mesa's discard prompt selects from
   // the hand. The mobile drawer must offer the exact same engine-published
   // candidates; merely opening an inspector would strand the decision.
   const discard = $derived(session.discardPrompt);
-  const canDiscard = $derived(!!snapshot && !!discard && discard.player === snapshot.viewer && !session.needsHandoff);
+  const canDiscard = $derived(!!snapshot && !!discard && canDecideFor(snapshot, discard.player) && !session.needsHandoff);
   const visible = $derived.by(() => {
     const pending = waiting === 'TargetSelection' ? snapshot?.state.waiting_for.data?.pending_cast?.object_id : undefined;
     const cards = objects.filter(o => o.id !== pending && (!playableOnly || (hasPriority && sheetActions(snapshot, o.id).choices.length > 0)));
@@ -40,13 +42,15 @@
 
   $effect(() => {
     if (open && (!snapshot || session.needsHandoff || snapshot.outcome || forbidden ||
-      (openedViewer !== undefined && openedViewer !== snapshot.viewer))) open = false;
+      (openedViewer !== undefined && openedViewer !== snapshot.viewer) ||
+      (openedHandOwner !== undefined && openedHandOwner !== (handOwner ?? snapshot.viewer)))) open = false;
   });
   $effect(() => {
     if (!dialog) return;
     if (open && !dialog.open) {
       opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       openedViewer = snapshot?.viewer;
+      openedHandOwner = handOwner ?? snapshot?.viewer;
       dialog.showModal();
       // Initial focus is outside the scrolling card grid. Do not let the
       // explicit focus move an ancestor when the drawer opens on a small screen.
@@ -71,7 +75,7 @@
   }
   $effect(() => () => cancelHold());
   function close() { cancelHold(); open = false; chosen = null; }
-  function onClose() { open = false; chosen = null; openedViewer = undefined; opener?.focus(); opener = null; }
+  function onClose() { open = false; chosen = null; openedViewer = undefined; openedHandOwner = undefined; opener?.focus(); opener = null; }
   function metaFor(obj: GameObject) { return metas[obj.printed_ref?.oracle_id ?? ''] ?? metas[obj.name.toLowerCase()]; }
   function select(id: number) {
     const current = session.snapshot;

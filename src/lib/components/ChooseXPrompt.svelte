@@ -17,7 +17,7 @@
   import AmountField from './AmountField.svelte';
 
   const prompt = $derived(session.chooseXPrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer && prompt.min <= prompt.max);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player) && prompt.min <= prompt.max);
   const card = $derived(
     prompt?.objectId !== undefined
       ? session.snapshot?.state.objects[String(prompt.objectId)]?.name

@@ -17,7 +17,7 @@
   import { session } from '#lib/game/session.svelte.ts';
 
   const prompt = $derived(session.unlessBranchPrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const picked = $derived(session.branchPick);
   /** CR 702.24a: a run of disjunctions, one per age counter. */
   const sequence = $derived(prompt !== null && prompt.remainingChoices > 0);

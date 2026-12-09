@@ -25,7 +25,7 @@
   import { boardLines, type Anchors, type BoardLine } from '#lib/ui/board-lines.ts';
   import { withArcPaths, type Point } from '#lib/ui/arc.ts';
 
-  let { activeStackId = null }: { activeStackId?: number | null } = $props();
+  let { activeStackId = null, stackHost }: { activeStackId?: number | null; stackHost?: HTMLElement } = $props();
   let anchors = $state<Anchors>({ objects: {}, players: {}, stack: {} });
   let wake = () => {};
   const snapshot = $derived(session.snapshot);
@@ -144,9 +144,27 @@
     void tick().then(() => wake());
   });
 
+  // The host is bound by Board and can appear or be replaced after this
+  // component mounts (handoff, initial render). Never freeze a one-time query
+  // to null: its class/style changes move the cards without resizing the board.
+  $effect(() => {
+    const host = stackHost;
+    if (!host) return;
+    const schedule = () => wake();
+    const mutations = new MutationObserver(schedule);
+    mutations.observe(host, { childList:true, subtree:true, attributes:true, attributeFilter:['style','class','inert'] });
+    host.addEventListener('animationstart', schedule, true);
+    host.addEventListener('transitionrun', schedule, true);
+    void tick().then(schedule);
+    return () => {
+      mutations.disconnect();
+      host.removeEventListener('animationstart', schedule, true);
+      host.removeEventListener('transitionrun', schedule, true);
+    };
+  });
+
   onMount(() => {
     let frame = 0;
-    const stackHost = document.querySelector<HTMLElement>('.stack-host');
     // Sample for precisely the lifetime of a card's geometry animation. This
     // keeps the arc attached during reflow without a compensating timer or an
     // idle frame loop. DOM, scroll and resize changes also schedule one sample.
@@ -162,22 +180,16 @@
     window.addEventListener('resize', wake);
     window.addEventListener('scroll', wake, true);
     window.addEventListener('mesa:stack-layout', wake);
-    stackHost?.addEventListener('animationstart', wake, true);
-    stackHost?.addEventListener('transitionrun', wake, true);
     const observer = new ResizeObserver(wake);
     observer.observe(document.documentElement);
     const region = document.querySelector<HTMLElement>('[data-board-region]');
     if (region) observer.observe(region);
-    const mutations = new MutationObserver(wake);
-    if (stackHost) mutations.observe(stackHost, { childList:true, subtree:true, attributes:true, attributeFilter:['style','class'] });
     return () => {
       if (frame) cancelAnimationFrame(frame);
       window.removeEventListener('resize', wake);
       window.removeEventListener('scroll', wake, true);
       window.removeEventListener('mesa:stack-layout', wake);
-      stackHost?.removeEventListener('animationstart', wake, true);
-      stackHost?.removeEventListener('transitionrun', wake, true);
-      observer.disconnect(); mutations.disconnect(); wake = () => {};
+      observer.disconnect(); wake = () => {};
     };
   });
 </script>

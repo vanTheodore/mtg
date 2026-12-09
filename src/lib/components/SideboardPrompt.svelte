@@ -16,7 +16,7 @@
   import { sideboardOffers } from '#lib/game/interaction.ts';
 
   const prompt = $derived(session.sideboardPrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const offers = $derived(sideboardOffers(session.snapshot?.legal.actions ?? []));
 
   const bounds = $derived.by(() => {

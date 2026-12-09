@@ -41,14 +41,14 @@
       const eligible = ids.filter(id => blockTargets(snapshot,id).length > 0);
       if (eligible.length) return {mode:'blocker' as const, eligible};
     }
-    if (session.equipPrompt?.player === snapshot.viewer) {
+    if (session.canDecideFor(session.equipPrompt?.player)) {
       const eligible = ids.filter(id => session.equipPrompt?.targets.includes(id));
       if (eligible.length) return {mode:'equip' as const, eligible};
     }
     const targets = ids.filter(id => Boolean(targetAction(snapshot, objectTarget(id))));
     if (targets.length) return {mode:'target' as const, eligible:targets};
     const cost = session.payCostPrompt;
-    if (cost?.player === snapshot.viewer && cost.kind === 'tap-creatures') {
+    if (cost && session.canDecideFor(cost.player) && cost.kind === 'tap-creatures') {
       const eligible = ids.filter(id => cost.choices.includes(id));
       if (eligible.length) return {mode:'tap' as const, eligible};
     }

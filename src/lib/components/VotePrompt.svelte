@@ -19,7 +19,7 @@
   import { distinctTargetLabels, objectTarget } from '#lib/game/interaction.ts';
 
   const prompt = $derived(session.votePrompt);
-  const mine = $derived(prompt !== null && prompt.voter === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.voter));
   const objects = $derived(session.snapshot?.state.objects ?? {});
   const source = $derived(prompt ? objects[String(prompt.sourceId)]?.name : undefined);
   const open = $derived(prompt?.visibility === 'open');

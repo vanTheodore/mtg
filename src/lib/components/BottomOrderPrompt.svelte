@@ -15,7 +15,7 @@
   import { session } from '#lib/game/session.svelte.ts';
 
   const prompt = $derived(session.bottomOrderPrompt);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const objects = $derived(session.snapshot?.state.objects ?? {});
   const order = $derived(prompt ? session.bottomOrderFor(prompt) : []);
   // Seeding is an effect, not a derivation: writing state inside `$derived` is

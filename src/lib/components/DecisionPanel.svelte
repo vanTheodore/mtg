@@ -361,74 +361,74 @@
   {/if}
   {#if s}
 
-    {#if tapPower && tapPower.player === s.viewer}
+    {#if tapPower && session.canDecideFor(tapPower.player)}
       <TapPowerPrompt />
-    {:else if equip && equip.player === s.viewer}
+    {:else if equip && session.canDecideFor(equip.player)}
       <EquipPrompt />
-    {:else if station && station.player === s.viewer}
+    {:else if station && session.canDecideFor(station.player)}
       <StationPrompt />
-    {:else if multiTarget && multiTarget.player === s.viewer}
+    {:else if multiTarget && session.canDecideFor(multiTarget.player)}
       <MultiTargetPrompt />
-    {:else if distribute && distribute.player === s.viewer}
+    {:else if distribute && session.canDecideFor(distribute.player)}
       <DistributePrompt />
-    {:else if moveCounters && moveCounters.player === s.viewer}
+    {:else if moveCounters && session.canDecideFor(moveCounters.player)}
       <MoveCountersPrompt />
-    {:else if retarget && retarget.player === s.viewer}
+    {:else if retarget && session.canDecideFor(retarget.player)}
       <RetargetPrompt />
-    {:else if chooseObjects && chooseObjects.player === s.viewer}
+    {:else if chooseObjects && session.canDecideFor(chooseObjects.player)}
       <ChooseObjectsPrompt />
-    {:else if proliferate && proliferate.player === s.viewer}
+    {:else if proliferate && session.canDecideFor(proliferate.player)}
       <ProliferatePrompt />
-    {:else if timeTravel && timeTravel.player === s.viewer}
+    {:else if timeTravel && session.canDecideFor(timeTravel.player)}
       <TimeTravelPrompt />
-    {:else if category && category.player === s.viewer}
+    {:else if category && session.canDecideFor(category.player)}
       <CategoryPrompt />
-    {:else if copyChosen && copyChosen.player === s.viewer}
+    {:else if copyChosen && session.canDecideFor(copyChosen.player)}
       <CopyChosenPrompt />
     {:else if session.boardChoice}
       {#if !boardChoiceExternal}<BoardChoicePrompt />{/if}
       {#if projection && (!boardChoiceExternal || choiceHasExtras)}
         <details class="board-choice-extra"><summary>Otras acciones</summary><DecisionTiers {projection} disabled={session.busy} excludeActionType={boardChoiceExternal ? boardChoiceResponseType(session.boardChoice) : undefined} onplay={play} /></details>
       {/if}
-    {:else if removeCounters && removeCounters.player === s.viewer}
+    {:else if removeCounters && session.canDecideFor(removeCounters.player)}
       <RemoveCountersPrompt />
-    {:else if copyRetarget && copyRetarget.player === s.viewer}
+    {:else if copyRetarget && session.canDecideFor(copyRetarget.player)}
       <CopyRetargetPrompt />
-    {:else if vote && vote.voter === s.viewer}
+    {:else if vote && session.canDecideFor(vote.voter)}
       <VotePrompt />
-    {:else if explore && explore.player === s.viewer}
+    {:else if explore && session.canDecideFor(explore.player)}
       <ExploreChoicePrompt />
-    {:else if piles && piles.player === s.viewer}
+    {:else if piles && session.canDecideFor(piles.player)}
       <SeparatePilesPrompt />
-    {:else if miracle && miracle.player === s.viewer}
+    {:else if miracle && session.canDecideFor(miracle.player)}
       <MiracleRevealPrompt />
-    {:else if castOffer && castOffer.player === s.viewer}
+    {:else if castOffer && session.canDecideFor(castOffer.player)}
       <CastOfferPrompt />
-    {:else if meld && meld.player === s.viewer}
+    {:else if meld && session.canDecideFor(meld.player)}
       <MeldPairPrompt />
-    {:else if meldAttack && meldAttack.player === s.viewer}
+    {:else if meldAttack && session.canDecideFor(meldAttack.player)}
       <MeldAttackPrompt />
-    {:else if entryAttack && entryAttack.player === s.viewer}
+    {:else if entryAttack && session.canDecideFor(entryAttack.player)}
       <EntryAttackPrompt />
-    {:else if replacementOrder && replacementOrder.player === s.viewer}
+    {:else if replacementOrder && session.canDecideFor(replacementOrder.player)}
       <ReplacementOrderPrompt />
-    {:else if replacement && replacement.player === s.viewer}
+    {:else if replacement && session.canDecideFor(replacement.player)}
       <ReplacementPrompt />
-    {:else if copyTarget && copyTarget.player === s.viewer}
+    {:else if copyTarget && session.canDecideFor(copyTarget.player)}
       <CopyTargetPrompt />
-    {:else if resolveAll && resolveAll.representative === s.viewer}
+    {:else if resolveAll && session.canDecideFor(resolveAll.representative)}
       <ResolveAllConsentPrompt />
-    {:else if untap && untap.player === s.viewer}
+    {:else if untap && session.canDecideFor(untap.player)}
       <UntapChoicePrompt />
-    {:else if untapSubset && untapSubset.player === s.viewer}
+    {:else if untapSubset && session.canDecideFor(untapSubset.player)}
       <UntapSubsetPrompt />
-    {:else if exert && exert.player === s.viewer}
+    {:else if exert && session.canDecideFor(exert.player)}
       <ExertChoicePrompt />
-    {:else if enlist && enlist.player === s.viewer}
+    {:else if enlist && session.canDecideFor(enlist.player)}
       <EnlistChoicePrompt />
     {:else if payCost}
       <PayCostPrompt />
-    {:else if phyrexian && phyrexian.player === s.viewer}
+    {:else if phyrexian && session.canDecideFor(phyrexian.player)}
       <PhyrexianPaymentPrompt />
     {:else if combatTax}
       <CombatTaxPrompt />
@@ -474,44 +474,44 @@
       <RoomDoorPrompt />
     {:else if session.pickExactlyOnePrompt}
       <PickExactlyOnePrompt />
-    {:else if scry && scry.player === s.viewer}
+    {:else if scry && session.canDecideFor(scry.player)}
       <ScryPrompt />
-    {:else if startingPlayer && startingPlayer.player === s.viewer}
+    {:else if startingPlayer && session.canDecideFor(startingPlayer.player)}
       <StartingPlayerPrompt />
-    {:else if wardSacrifice && wardSacrifice.player === s.viewer}
+    {:else if wardSacrifice && session.canDecideFor(wardSacrifice.player)}
       <WardSacrificePrompt />
-    {:else if tribute && tribute.player === s.viewer}
+    {:else if tribute && session.canDecideFor(tribute.player)}
       <TributePrompt />
-    {:else if branches && branches.player === s.viewer}
+    {:else if branches && session.canDecideFor(branches.player)}
       <UnlessBranchPrompt />
-    {:else if host && host.player === s.viewer}
+    {:else if host && session.canDecideFor(host.player)}
       <TokenHostPrompt />
-    {:else if pair && pair.player === s.viewer}
+    {:else if pair && session.canDecideFor(pair.player)}
       <PairPrompt />
-    {:else if unless && unless.player === s.viewer}
+    {:else if unless && session.canDecideFor(unless.player)}
       <UnlessPrompt />
-    {:else if reveal && reveal.player === s.viewer}
+    {:else if reveal && session.canDecideFor(reveal.player)}
       <RevealPrompt />
-    {:else if pay && pay.player === s.viewer}
+    {:else if pay && session.canDecideFor(pay.player)}
       <PayAmountPrompt />
-    {:else if optional && optional.player === s.viewer}
+    {:else if optional && session.canDecideFor(optional.player)}
       <OptionalEffectPrompt />
       {#if selected && selectedMana.length > 1}
         <div class="actions" aria-label={`Opciones de maná de ${selected.name}`}>
           {#each selectedMana as action, i (i)}<button type="button" disabled={session.busy} onclick={() => play(action)}>{manaLabel(action)}</button>{/each}
         </div>
       {/if}
-    {:else if dig && dig.player === s.viewer}
+    {:else if dig && session.canDecideFor(dig.player)}
       <DigPrompt />
-    {:else if search && search.player === s.viewer}
+    {:else if search && session.canDecideFor(search.player)}
       <SearchPrompt />
-    {:else if modes && modes.player === s.viewer}
+    {:else if modes && session.canDecideFor(modes.player)}
       <ModeChoicePrompt />
-    {:else if triggerOrder && triggerOrder.player === s.viewer}
+    {:else if triggerOrder && session.canDecideFor(triggerOrder.player)}
       <TriggerOrderPrompt />
-    {:else if chooseX && chooseX.player === s.viewer}
+    {:else if chooseX && session.canDecideFor(chooseX.player)}
       <ChooseXPrompt />
-    {:else if discard && discard.player === s.viewer}
+    {:else if discard && session.canDecideFor(discard.player)}
       <DiscardPrompt />
     {:else if targetPrompt}
       <!-- UX-TARGETING 1.0: the announcement is its own surface (semantics,
@@ -585,7 +585,7 @@
          siempre a la vista y el resto de las acciones legales de Phase
          organizadas por niveles bajo demanda. Ninguna acción se elimina:
          `projection.integrity.ok` es la garantía y `DecisionTiers` la publica. -->
-    {#if discard && discard.player === s.viewer && !session.discardReady}
+    {#if discard && session.canDecideFor(discard.player) && !session.discardReady}
       <p class="muted discard-count">{discard.upTo ? `Puedes descartar hasta ${discard.count} carta(s).` : `Elige exactamente ${discard.count} carta(s).`}</p>
     {/if}
     {#if projection && !session.boardChoice}

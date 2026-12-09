@@ -19,7 +19,7 @@
   // player reads "puedes" as their own trigger and looks for their permanent.
   const theirs = $derived(prompt?.asked === 'opponent');
   const others = $derived(prompt?.remaining.length ?? 0);
-  const mine = $derived(prompt !== null && prompt.player === session.snapshot?.viewer);
+  const mine = $derived(prompt !== null && session.canDecideFor(prompt.player));
   const objects = $derived(session.snapshot?.state.objects ?? {});
   const source = $derived(prompt ? objects[String(prompt.sourceId)]?.name : undefined);
   const subject = $derived(
