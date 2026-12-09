@@ -268,3 +268,35 @@ test('un relevo real interrumpe la salida visible de una respuesta resuelta', as
   expect(passes.length).toBeGreaterThanOrEqual(4);
   for(const action of passes) expect(trace.some(reply=>reply.kind==='response' && reply.workerId===action.workerId && reply.id===action.id && reply.reply?.ok===true)).toBe(true);
 });
+
+// Phase generated the ability and P1's response with actual actions. The
+// browser supplies P0's decisive pass; the revealed ability remains live.
+test('la revelación genuina continúa bajo la resolución de una respuesta rival', async ({page}) => {
+  await page.addInitScript(()=>localStorage.setItem('mesa:autoPass','off'));
+  await page.route('**/api.scryfall.com/**',route=>route.abort());
+  await installEngineWorkerTrace(page);
+  await page.goto('/?e2e-scenario=stack-reveal-response');
+  const app=page.locator('.app'), bubble=page.locator('[data-stack-callout]');
+  await expect(app).toHaveAttribute('data-waiting','Priority',{timeout:90_000});
+  await expect(app).toHaveAttribute('data-priority-sync-pending','false');
+  await expect(page.locator('.stack')).toHaveAttribute('data-count','2');
+  await page.locator('[data-stack-details="10"]').click();
+  await expect(bubble).toHaveAttribute('data-stack-entry-id','10');
+  await expect(bubble).toContainText('Library Beast');
+  await page.locator('[data-decision-primary]').filter({hasText:'Pasar'}).click();
+  await expect(page.locator('.stack')).toHaveAttribute('data-count','1');
+  await expect(page.locator('button[data-stack-entry-id="9"]')).toHaveCount(0);
+  await expect(bubble).toHaveAttribute('data-stack-entry-id','10');
+  await expect(bubble).toContainText('Library Beast');
+  const view=await page.evaluate(async()=>{
+    const path='/src/lib/game/session.svelte.ts'; const {session}=await import(/* @vite-ignore */path);
+    const p1=await session.client.view(1);
+    return {viewer:p1.viewer,stack:p1.state.stack.map((e:{id:number})=>e.id),life:p1.state.players.map((p:{life:number})=>p.life),
+      response:p1.state.objects['9'].zone,secret:p1.state.objects['5'].name,revealed:p1.derived.stack_revealed_cards?.['10']};
+  });
+  expect(view).toEqual({viewer:1,stack:[10],life:[20,21],response:'Graveyard',secret:'Hidden Card',revealed:['Library Beast']});
+  const trace=await readEngineWorkerTrace(page);
+  const pass=trace.find(event=>event.kind==='request' && event.op===ENGINE_ACTION_OP && (event.payload as {action?:{type?:string}})?.action?.type==='PassPriority');
+  expect(pass).toBeDefined();
+  expect(trace.some(reply=>reply.kind==='response' && reply.workerId===pass!.workerId && reply.id===pass!.id && reply.reply?.ok===true)).toBe(true);
+});
