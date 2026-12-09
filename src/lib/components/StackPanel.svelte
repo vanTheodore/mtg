@@ -347,10 +347,10 @@
   .stack-list { position:relative; display:block; list-style:none; padding:0; margin:0; height:calc(var(--pile-height) + 20px); max-height:min(58dvh, 600px); overflow:auto; overscroll-behavior:contain; }
   li { position:absolute; width:var(--card-width); height:var(--card-height); animation:arrive 220ms ease-out; transition:top 220ms ease-out, left 220ms ease-out; }
   li.departure { pointer-events:none; animation:depart 260ms ease-in forwards; transition:none; }
-  /* Phase exits the containing panel as a unit when the last entry resolves.
-     A damped curve approximates its 300/30 spring; children retain their
-     geometry, while their content remains filtered and non-interactive. */
-  .stack.leaving { --exit-x:60px; pointer-events:none; animation:panel-depart 600ms cubic-bezier(.2,.8,.2,1) forwards; }
+  /* Phase exits the empty panel as a unit with a stiffness-300, damping-30
+     spring. Sample that damped response for CSS rather than retaining a
+     separate animation engine; rows remain filtered and non-interactive. */
+  .stack.leaving { --exit-x:60px; pointer-events:none; animation:panel-depart 600ms linear(0, .228 8.333%, .561 16.667%, .796 25%, .923 33.333%, .979 41.667%, .9996 50%, 1.0042 58.333%, 1.0037 66.667%, 1.0022 75%, 1.0011 83.333%, 1.0004 91.667%, 1) forwards; }
   .stack.leaving.dock-left { --exit-x:-60px; }
   .stack.leaving li.departure { animation:none; }
   .card-art { position:absolute; inset:0; pointer-events:none; }
