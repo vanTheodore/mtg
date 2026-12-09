@@ -1,13 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// This scenario is generated only by the disposable 7799 candidate job. It
-// starts with a real delayed block trigger already on the stack, then runs the
-// blink and trigger resolution through the candidate WASM worker/ABI.
-// The production-pin suite has no candidate-only fixture. This is registered
-// only in the explicit candidate run, where a missing fixture is a hard error.
+// The disposable candidate job generates this real delayed block trigger,
+// then runs blink and trigger resolution through its WASM worker/ABI. A missing
+// fixture or a WASM that does not match the explicit candidate is a hard error.
 async function runBlockerScenario(page: Page, stripStamps: boolean) {
+  const expectedPhase = process.env.MESA_EXPECTED_PHASE ?? '7799bb6fca248b98a1ae7812edbf4e9d77c203aa';
+  if (!/^[a-f0-9]{40}$/.test(expectedPhase)) throw Error('Invalid expected Phase commit');
   await page.goto('/?e2e-scenario=candidate-blocker-blink');
-  return page.evaluate(async (stripStamps) => {
+  return page.evaluate(async ({stripStamps, expectedPhase}) => {
     const path='/src/lib/engine/client.ts';
     const {EngineClient}=await import(/* @vite-ignore */path);
     const fixtureResponse=await fetch('/e2e-scenarios/candidate-blocker-blink.json');
@@ -27,7 +27,7 @@ async function runBlockerScenario(page: Page, stripStamps: boolean) {
     inspect(fixture.state);
     if(stamps.length===0 || !stamps.every(stamp=>JSON.stringify(stamp)==='[0]')) throw Error(`Unexpected real blocker stamps: ${JSON.stringify(stamps)}`);
     const manifest=await fetch('/wasm-e2e/manifest.json',{cache:'no-store'}).then(r=>r.json());
-    if(manifest.inputs?.phasePinCommit!=='7799bb6fca248b98a1ae7812edbf4e9d77c203aa') throw new Error('Not the candidate WASM');
+    if(manifest.inputs?.phasePinCommit!==expectedPhase) throw new Error('Not the candidate WASM');
     const client=new EngineClient();
     const trace:unknown[]=[];
     try {
@@ -69,7 +69,7 @@ async function runBlockerScenario(page: Page, stripStamps: boolean) {
       }
       return {fixtureHash, stamps, stripStamps, wasm:manifest.outputs, initial, returned, final:{life:snap.state.players.map((p:any)=>p.life),stack:snap.state.stack.length,waiting:snap.state.waiting_for.type},trace};
     } finally {client.terminate();}
-  }, stripStamps);
+  }, {stripStamps, expectedPhase});
 }
 
 if (process.env.MESA_PHASE_CANDIDATE === '7799') test('7799: el bloqueo conserva el controlador de la encarnación anterior al blink', async ({page}, testInfo) => {

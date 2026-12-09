@@ -199,6 +199,7 @@ jobs:
         env:
           MESA_E2E_WORKERS: '1'
           MESA_PHASE_CANDIDATE: '7799'
+          MESA_EXPECTED_PHASE: ${{ env.PHASE_CANDIDATE }}
           PLAYWRIGHT_JSON_OUTPUT_NAME: candidate-evidence/gameplay-report.json
         run: |
           set -o pipefail

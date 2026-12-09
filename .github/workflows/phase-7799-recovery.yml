@@ -81,4 +81,5 @@ jobs:
             return location ? [assertions.slice(0,8).join(' ')] : [];
           });
           console.log('::notice title=Candidate failure locations::' + (failures.length ? failures.join(' | ') : 'No failure section parsed; inspect candidate artifact.'));
+          console.log('::notice title=Candidate pin assertion::' + (text.includes('Not the candidate WASM') ? 'The test rejected the candidate WASM identity.' : 'No matching identity error in the log.'));
           NODE
