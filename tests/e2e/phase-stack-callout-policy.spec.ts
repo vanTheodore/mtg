@@ -25,14 +25,22 @@ test('habilidad genuina: apertura automática, cierre persistente y reapertura e
   const actions=await app.getAttribute('data-actions-applied');
   checkpoint('apertura inicial');
   await expect(bubble).toContainText('Library Beast');
-  checkpoint('arco activo y origen');
+  checkpoint('arco activo');
   const arc = page.locator('.board-overlay .arc[data-kind="stack"]');
   await expect(arc).toHaveAttribute('data-active', 'true');
+  checkpoint('origen del arco en tarjeta visible');
   await expect.poll(async () => {
     const start = await arc.locator('.stroke').getAttribute('d');
-    const match = start?.match(/^M\s+([\d.]+)\s+([\d.]+)/);
-    const box = await card.evaluate(node => node.closest('li')!.getBoundingClientRect().toJSON());
-    return !!match && Math.abs(Number(match[1]) - (box.x + box.width / 2)) < 2 && Math.abs(Number(match[2]) - (box.y + box.height / 2)) < 2;
+    const match = start?.match(/^M\s+(-?[\d.]+)\s+(-?[\d.]+)/);
+    const {x,y} = await card.evaluate(node => {
+      const row = node.closest('li')!.getBoundingClientRect();
+      const scroller = node.closest('.stack-list')!.getBoundingClientRect();
+      // The arrow must originate in the visible portion when the rail clips a card.
+      const top = Math.min(Math.max(row.top, scroller.top), scroller.bottom);
+      const bottom = Math.max(Math.min(row.bottom, scroller.bottom), scroller.top);
+      return {x: row.left + row.width / 2, y: (top + bottom) / 2};
+    });
+    return !!match && Math.abs(Number(match[1]) - x) < 2 && Math.abs(Number(match[2]) - y) < 2;
   }).toBe(true);
   checkpoint('cierre y persistencia');
   await expect(bolt).toHaveAttribute('aria-expanded','true');
