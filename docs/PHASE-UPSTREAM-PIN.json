@@ -40,7 +40,7 @@
       "sha256": "86b8a76846990d24538ebbfd51cac4a9cb65953feb882b9307415d4812703bd8"
     }
   ],
-  "tarballSha256": "f158e0f68e9d5eab5fe32108436678308c6e6d1064cea6835e2523e96c6daadb",
+  "tarballSha256": "f158e0f68e9d5eab5fe32108436678308c6e6d1064cea6835e2523d96c6daadb",
   "commitDate": "2026-12-08T20:16:05+00:00",
   "importedAt": "2026-12-04"
 }
