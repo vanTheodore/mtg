@@ -5,7 +5,6 @@ export class EngineClient {
   private worker: Worker | null = null;
   private nextId = 1;
   private pending = new Map<number, { resolve: (v: EngineReply) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout>; sentAt: number }>();
-  private bootPromise: Promise<void> | null = null;
 
   private ensure(): Worker {
     if (this.worker) return this.worker;
@@ -22,7 +21,9 @@ export class EngineClient {
       // makes the production game fail before the first decision.
       this.worker = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' });
     }
-    this.worker.addEventListener('message', (event: MessageEvent<WorkerResponse>) => {
+    const worker = this.worker;
+    worker.addEventListener('message', (event: MessageEvent<WorkerResponse>) => {
+      if (this.worker !== worker) return;
       const { id, reply, error, metrics } = event.data;
       const entry = this.pending.get(id);
       if (!entry) return;
@@ -38,14 +39,26 @@ export class EngineClient {
         entry.resolve(r);
       }
     });
-    this.worker.addEventListener('error', (event) => {
-      for (const entry of this.pending.values()) entry.reject(new Error(event.message || 'Error del worker del motor'));
+    worker.addEventListener('error', (event) => {
+      if (this.worker !== worker) return;
+      // A failed Worker cannot reliably service later requests. Reject all
+      // current work, release its timers and allow an explicit new start to
+      // create a fresh Worker; do not replay any action or fabricate a state.
+      this.worker = null;
+      worker.terminate();
+      for (const entry of this.pending.values()) {
+        clearTimeout(entry.timer);
+        entry.reject(new Error(event.message || 'Error del worker del motor'));
+      }
       this.pending.clear();
     });
-    return this.worker;
+    return worker;
   }
 
   private send(op: number, payload: unknown, timeoutMs = 30_000): Promise<EngineReply> {
+    // Serialize before reserving a timeout: invalid payloads must not leave a
+    // pending request that no Worker could ever answer.
+    const clonedPayload = JSON.parse(JSON.stringify(payload));
     const worker = this.ensure();
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
@@ -56,8 +69,14 @@ export class EngineClient {
       this.pending.set(id, { resolve, reject, timer, sentAt: performance.now() });
       // Svelte runes proxies are not structured-cloneable; cross the worker
       // boundary with plain JSON only.
-      const msg: WorkerRequest = { id, op, payload: JSON.parse(JSON.stringify(payload)) };
-      worker.postMessage(msg);
+      const msg: WorkerRequest = { id, op, payload: clonedPayload };
+      try {
+        worker.postMessage(msg);
+      } catch (error) {
+        clearTimeout(timer);
+        this.pending.delete(id);
+        reject(error);
+      }
     });
   }
 
