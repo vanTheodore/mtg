@@ -29,19 +29,32 @@ test('habilidad genuina: apertura automática, cierre persistente y reapertura e
   const arc = page.locator('.board-overlay .arc[data-kind="stack"]');
   await expect(arc).toHaveAttribute('data-active', 'true');
   checkpoint('origen del arco en tarjeta visible');
-  await expect.poll(async () => {
-    const start = await arc.locator('.stroke').getAttribute('d');
-    const match = start?.match(/^M\s+(-?[\d.]+)\s+(-?[\d.]+)/);
-    const {x,y} = await card.evaluate(node => {
-      const row = node.closest('li')!.getBoundingClientRect();
-      const scroller = node.closest('.stack-list')!.getBoundingClientRect();
-      // The arrow must originate in the visible portion when the rail clips a card.
-      const top = Math.min(Math.max(row.top, scroller.top), scroller.bottom);
-      const bottom = Math.max(Math.min(row.bottom, scroller.bottom), scroller.top);
-      return {x: row.left + row.width / 2, y: (top + bottom) / 2};
-    });
-    return !!match && Math.abs(Number(match[1]) - x) < 2 && Math.abs(Number(match[2]) - y) < 2;
-  }).toBe(true);
+  type Rect = {x:number;y:number;width:number;height:number};
+  const diagnostic: {last: {actual: {x:number;y:number} | null; expected: {x:number;y:number}; row: Rect; band: Rect} | null} = {last:null};
+  try {
+    await expect.poll(async () => {
+      // Read both sides in the same browser task: separate protocol round trips
+      // may straddle a layout or animation frame on a loaded CI worker.
+      diagnostic.last = await card.evaluate(node => {
+        const row = node.closest('li')!.getBoundingClientRect();
+        const scroller = node.closest('.stack-list')!.getBoundingClientRect();
+        const start = document.querySelector('.board-overlay .arc[data-kind="stack"] .stroke')?.getAttribute('d');
+        const match = start?.match(/^M\s+(-?[\d.]+)\s+(-?[\d.]+)/);
+        const top = Math.min(Math.max(row.top, scroller.top), scroller.bottom);
+        const bottom = Math.max(Math.min(row.bottom, scroller.bottom), scroller.top);
+        return {actual: match ? {x:Number(match[1]),y:Number(match[2])} : null,
+          expected:{x:row.left + row.width / 2,y:(top + bottom) / 2}, row:row.toJSON(), band:scroller.toJSON()};
+      });
+      const {actual,expected} = diagnostic.last;
+      return !!actual && Math.abs(actual.x - expected.x) < 2 && Math.abs(actual.y - expected.y) < 2;
+    }).toBe(true);
+  } catch (error) {
+    // Use the existing bounded geometry diagnostic; never emit names or hands.
+    const point = (p: {x:number;y:number} | null | undefined) => p ? {tag:'point',rect:{...p,width:0,height:0}} : null;
+    const rect = (r: Rect | undefined) => r ? {tag:'rect',rect:r} : null;
+    console.log(`MESA_E2E_POINTER_DIAGNOSTIC ${JSON.stringify({label:'stack-arc',target:point(diagnostic.last?.actual),firstHit:point(diagnostic.last?.expected),ancestors:[rect(diagnostic.last?.row),rect(diagnostic.last?.band)]})}`);
+    throw error;
+  }
   checkpoint('cierre y persistencia');
   await expect(bolt).toHaveAttribute('aria-expanded','true');
   await bolt.click();
